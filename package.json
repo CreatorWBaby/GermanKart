@@ -1,13 +1,13 @@
 {
   "name": "germankart",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "description": "Eigener Kart-Racer für den PC mit Online-Räumen",
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
     "play": "electron .",
-    "test": "node test/musik.mjs && node test/karte.mjs && node test/fair.mjs && node test/anticheat.mjs && node test/zeit.mjs && node test/serie.mjs && node test/erfolge.mjs && node test/regeln.mjs && node test/rennen.mjs && node test/online.mjs && node test/online.mjs ko && node test/online.mjs team",
+    "test": "node test/musik.mjs && node test/karte.mjs && node test/fair.mjs && node test/drift.mjs && node test/anticheat.mjs && node test/zeit.mjs && node test/serie.mjs && node test/erfolge.mjs && node test/regeln.mjs && node test/arena.mjs && node test/rennen.mjs && node test/online.mjs && node test/online.mjs ko && node test/online.mjs team && node test/online.mjs arena",
     "exe": "electron-builder --win zip --x64 --publish never"
   },
   "engines": {

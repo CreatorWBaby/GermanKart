@@ -372,6 +372,11 @@ def umgebung(art, l=16):
         y += publikum(n, np.full(n, .95), 100)
     elif art == 'wind':
         y += zwei(lambda: band(rauschen(n, .8), 250, 1700)) * .5
+    elif art == 'kirmes':                                      # Stimmengewirr, dreimal kreischt es in der Achterbahn, darunter brummen die Fahrgeschäfte
+        t = np.arange(n) / SR
+        laut = .3 + sum(.55 * np.exp(-((t - a) / .9) ** 2) for a in (2.6, 7.4, 11.3))
+        b = sum(np.sin(2 * np.pi * f * t + f) * a for f, a in ((62, .06), (93, .04)))
+        y += publikum(n, laut, 90) + np.stack([b, b], 1) + zwei(lambda: band(rauschen(n, 1.4), 60, 600)) * .10
     y = schleife(y, l, .4)
     if art == 'hafen':
         streue(y, moewe, 7, .32); streue(y, lambda: tief(schiffshorn(2.8, 98), 900), 1, .10)
@@ -387,6 +392,8 @@ def umgebung(art, l=16):
         streue(y, lambda: band(rauschen(int(1.4 * SR)), 1800, 8000) * huelle(int(1.4 * SR), .1, .35), 2, .05)
     if art == 'tunnel':
         streue(y, tropfen, 14, .10)
+    if art == 'kirmes':
+        streue(y, lambda: folge([(i * .11, glocke(1568, .7, .2), 1) for i in range(4)], 1.3), 3, .07); streue(y, lambda: tief(signalton(440, .35) + signalton(554.4, .35), 2200), 2, .07)
     return y
 
 
@@ -425,6 +432,23 @@ def funkeln():
     return folge(teile, 2.3)
 
 
+def herz():
+    """Lebkuchenherz eingesammelt: ein kurzer Biss und zwei helle Töne"""
+    return folge([(0, schlegel(1046.5, .25, .8), 1), (.055, schlegel(1568, .34, .9), .9), (.06, glocke(3136, .4, .09), .25)], .5)
+
+
+def herzweg():
+    """Herzen verloren: drei Töne purzeln nach unten"""
+    return folge([(i * .07, schlegel(f, .26, .4) + .4 * holz(f / 2, .26)[:len(schlegel(f, .26, .4))], 1) for i, f in enumerate((784, 622.3, 466.2, 349.2))], .7)
+
+
+def gold(da=False):
+    """Goldenes Herz: Glockenlauf nach oben. da: Es fällt gerade vom Himmel, der Lauf geht nach unten"""
+    lauf = (1046.5, 1318.5, 1568, 2093, 2637, 3136)
+    teile = [(i * .055, glocke(f, 1.2, .3), .7) for i, f in enumerate(reversed(lauf) if da else lauf)]
+    return folge(teile + [(.34, glocke(f, 1.6, .6), .7) for f in ((784, 1046.5) if da else (1046.5, 1318.5, 1568, 2093))], 1.9)
+
+
 def kurze():
     E = lambda name, x, v=.85: (name, spitze(aus(x), v), False)
     n = lambda l: int(l * SR)
@@ -440,7 +464,8 @@ def kurze():
     out += [E(f'roul{i}', schlegel(f, .16, .8), .5) for i, f in enumerate((784, 880, 1046.5, 1174.7, 1318.5))]
     x = [('drift', drift(n(3.4)), 3), ('funken1', funken(n(2.4), 0), 2), ('funken2', funken(n(2.4), 1), 2), ('funken3', funken(n(2.4), 2), 2)]
     x += [(a, rollen(a, n(3.4), np.full(n(3.4), .85)), 3) for a in ('asphalt', 'pflaster', 'holz', 'gras', 'wasser')]
-    return out + [(name, pegel(schleife(y, l, .2), -20), True) for name, y, l in x] + [E('kehr', kehr()), E('piep', signalton(1245, .26, .5), .5)]
+    return out + [(name, pegel(schleife(y, l, .2), -20), True) for name, y, l in x] + [E('kehr', kehr()), E('piep', signalton(1245, .26, .5), .5),
+                                                                                                E('herz', herz(), .6), E('herzweg', herzweg(), .7), E('gold', gold(), .75), E('goldda', gold(True), .6)]
 
 
 if __name__ == '__main__':
@@ -448,7 +473,7 @@ if __name__ == '__main__':
     fanfaren = [('win', tusch('sieg', 138, "1* 1* 5:2 3* 5* 1':2 | 6* 6* 2':2 7* 2'* 4':2 | 5'^:6 - -", 'I IV,V I', True), False), ('end', tusch('schluss', 112, '5:2 3* 5* 4:2 2:2 | 3^:6 - -', 'I,V I', False), False),
                 ('ehrung', tusch('ehrung', 124, "5* 5* 1':3 3'* 2'* 1'* | 6:2 1':2 4':3 1'* | 2'* 2'* 5':2 4'* 3'* 2':2 | 1'^:6 - -", 'I IV V I', True), False),
                 ('last', tusch('letzte', 168, "5* 5* 5* 1':2 5* 1'* 3'* | 5'^:5 - - -", 'I,V I', True), False)]
-    raum = [(a, pegel(umgebung(a, 9 if a == 'jubel' else 14), -24 if a not in ('jubel', 'leute') else -20), True) for a in ('hafen', 'stadt', 'nacht', 'berge', 'zeche', 'tunnel', 'tauchen', 'leute', 'jubel', 'wind')]
+    raum = [(a, pegel(umgebung(a, 9 if a == 'jubel' else 14), -24 if a not in ('jubel', 'leute') else -20), True) for a in ('hafen', 'stadt', 'nacht', 'berge', 'zeche', 'tunnel', 'tauchen', 'leute', 'jubel', 'wind', 'kirmes')]
     for datei, klaenge, breit in (('motoren', motoren(), False), ('effekte', kurze(), False), ('umgebung', raum, True), ('fanfaren', fanfaren, True)):
         x, l = sammeln(klaenge, breit)
         x = np.clip(x, -.99, .99)

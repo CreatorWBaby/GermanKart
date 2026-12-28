@@ -3,8 +3,8 @@ import { CUPS, cupReady } from './track.js';
 
 export const LAENDER = CUPS.map((_, i) => i).filter(i => CUPS[i].tracks.length);          // Länder mit mindestens einer fertigen Strecke
 export const ETAPPEN = Math.min(5, LAENDER.length), WAHL_T = 20;                          // Länder pro Tour, Sekunden für die Abstimmung
-export const ARTEN = ['one', 'cup', 'tour', 'welt', 'ko', 'team'];
-export const EINZELN = { one: '', ko: 'ko', team: 'team' };                                // Einzelne Rennen auf freier Strecke und ihre Regel (sim.js)
+export const ARTEN = ['one', 'cup', 'tour', 'welt', 'ko', 'team', 'arena'];
+export const EINZELN = { one: '', ko: 'ko', team: 'team', arena: 'arena' };                // Einzelne Rennen und ihre Regel (sim.js). Der Arena-Kampf hat seinen eigenen Platz
 const WELT_MAX = 16;
 
 // Grand-World-Cup: alle fertigen Strecken. Werden es zu viele, kommt aus jedem Land eine

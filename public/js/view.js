@@ -6,6 +6,7 @@ import { G, Build, toon, MAT, FIG, DETAIL, CLOCK, REAL, setFine, setStyle } from
 import { Post } from './post.js';
 import { podest, PLATZ } from './podest.js';
 import { kehrmaschine, flagge } from './spielart.js';
+import { Herzen, krone, herzGeo } from './kirmes.js';
 import { sample, place, project, ground, surf, zone, VOID, clamp, inGap, mod } from './track.js';
 import { DRIFT_T, ITEM, ITEMS, DT, HZ, DRIVERS, KARTS, LIFT_T, SIGN, CLOCK_T, TICKET, TEAMS } from './sim.js';
 
@@ -49,7 +50,7 @@ export class View {
     scene.add(this.hemi = new THREE.HemisphereLight(0xffffff, REAL ? 0x84868c : 0xa8b890, REAL ? .55 : 1.7)); const s = this.sun = new THREE.DirectionalLight(th.sun, (REAL ? 3.6 : 2.3) * (th.sunI ?? 1)); this.hemi.intensity *= th.hemiI ?? 1; if (th.night) this.hemi.color.set(0x8fa4e8); this.day = [this.hemi.intensity, s.intensity, .85 * (th.envI ?? 1)]; scene.environmentIntensity = this.day[2]; s.shadow.radius = 2.2; s.castShadow = this.opt.quality > 0; const q = [0, 1024, 2048, 4096][this.opt.quality]; if (q) s.shadow.mapSize.set(q, q);
     const c = s.shadow.camera; c.left = c.bottom = -far; c.right = c.top = far; c.near = 1; c.far = 260; s.shadow.bias = -.0006; s.shadow.normalBias = .06; scene.add(s, s.target); this.sunDir = new THREE.Vector3(...th.sunDir).normalize().multiplyScalar(130);
   }
-  clear() { this.seen = null; if (this.scene) { this.world?.dispose(); this.free(this.scene); this.sun?.shadow.map?.dispose(); this.scene = null; } this.world = null; this.K = []; this.kehr = null; this.garage = this.podest = null; }
+  clear() { this.seen = null; if (this.scene) { this.world?.dispose(); this.free(this.scene); this.sun?.shadow.map?.dispose(); this.scene = null; } this.world = null; this.K = []; this.kehr = this.herzen = this.krone = null; this.garage = this.podest = null; }
   // Gibt den Speicher auf der Grafikkarte frei. Gemeinsam genutzte Netze lädt Three.js beim nächsten Zeichnen von selbst neu
   free(root) { root.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); } }); }
   load(race, labels = [], me = -1, geist = null) {
@@ -60,6 +61,7 @@ export class View {
     this.geist = geist && this.spuk(s, geist); if (race.solo) this.world.boxes.weg();
     this.lamp = null; if (race.T.tunnels.length) { this.lamp = [0, 1].map(() => { const l = new THREE.PointLight(0xffffff, 0, 46, 1.1); s.add(l); return l; }); } this.fogC = new THREE.Color(this.world.th.fog); this.gl = 0; this.wetV = 0;
     this.fx = new Particles(1800); this.fx.m.material.uniforms.h.value = this.h * this.pr; s.add(this.fx.m); this.world.boxes.onPop = (b, c) => { for (let i = 0; i < 12; i++) { const q = Math.random() * 6.28, u = 2 + Math.random() * 6; this.fx.add(b.x, b.y + 1.4, b.z, Math.cos(q) * u, 1 + Math.random() * 5, Math.sin(q) * u, .28, .5, i % 3 ? 0xffffff : c, 8); } };
+    if (race.T.arena) { this.herzen = new Herzen(race.T, s, this.fx); this.krone = krone(); this.krone.visible = false; s.add(this.krone); }
     const proto = []; this.shots = [10, 12, 4, 12].map((n, t) => Array.from({ length: n }, () => { const e = t === 2 ? runner() : t === 3 ? roadSign() : null, m = e ? e.root : (proto[t] ??= itemModel(t ? ITEM.FASS : ITEM.BREZEL)).clone(); m.scale.setScalar([1.25, 1.35, 1.15, 1.25][t]); m.visible = false; m.parts = e; s.add(m); return m; }));
     this.ropes = race.karts.map(() => { const m = new THREE.Mesh(G.cyl(.07, .07, 1, 6), toon({ color: 0xffb02e })); m.visible = false; s.add(m); return m; });
     this.flash = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 48), new THREE.MeshBasicMaterial({ color: 0xfff6a8, transparent: true, side: THREE.DoubleSide, depthWrite: false })); this.flash.rotation.x = -Math.PI / 2; this.flash.visible = false; s.add(this.flash);
@@ -100,7 +102,7 @@ export class View {
     this.resize(); const real = performance.now() / 1000, T = this.T, mk = race.karts[me];
     race.karts.forEach((k, i) => this.kart(k, this.K[i], a, dt, err?.[i], race, i === me && !demo));
     this.world.eye = this.cam.position; this.world.update((mk.clock - 1 + a) * DT, real, race);
-    this.throws(race, a, real, dt); if (this.kehr) this.fege(race, dt, real, demo ? null : mk);
+    this.throws(race, a, real, dt); if (this.herzen) this.arena(race, dt, real, demo); if (this.kehr) this.fege(race, dt, real, demo ? null : mk);
     if (this.geist) { const G = this.geist, r = G.root, o = G.o, d = G.ist.at(mk.clock - 1 + a, o); r.visible = d; if (d) { r.position.set(o.x, o.y, o.z); G.neig = lerp(G.neig || 0, o.neig, 1 - Math.exp(-dt * 12)); r.rotation.set(G.neig, o.yaw, 0, 'YXZ'); G.farbe.opacity = clamp(.1 + (r.position.distanceTo(this.cam.position) - 5) / 22, .1, .8) * clamp(mk.clock / 60 + 1, 0, 1); } }
     if (this.world.grabs) this.world.grabs.forEach((g, i) => { const k = race.karts[i], m = this.K[i]; g.visible = !!k && k.crane > 0; if (g.visible) { g.position.copy(m.root.position); g.rotation.y = m.root.rotation.y; } });
     this.fx.step(dt); if (demo) this.demoCam(dt, race, me); else this.chase(dt, mk, this.K[me], back);
@@ -118,7 +120,7 @@ export class View {
   throws(race, a, real, dt) {
     const T = this.T, free = this.shots.map(l => [...l]), seen = this.seen ??= new Map();
     for (const o of race.shots) {
-      const m = free[o.type].pop(); if (!m) continue; const p = sample(T, o.s), x = o.x + o.vx * DT * (a - 1), z = o.z + o.vz * DT * (a - 1); m.visible = true;
+      if (o.type === 4) continue; const m = free[o.type].pop(); if (!m) continue; const p = sample(T, o.s), x = o.x + o.vx * DT * (a - 1), z = o.z + o.vz * DT * (a - 1); m.visible = true;
       if (o.type === 0) { m.position.set(x, p.y + 1, z); m.rotation.set(-Math.PI / 2 + .3, 0, real * 14); }
       else if (o.type === 1) { m.position.set(x, p.y + .75, z); m.rotation.set(0, o.id, 0); }
       else if (o.type === 2) {                                            // rennt, hüpft und schlenkert mit den Beinen
@@ -131,6 +133,11 @@ export class View {
     }
     for (const [id, [x, y, z, t, w]] of seen) if (w !== real) { seen.delete(id); if (t === 2) this.puff(x, y + .7, z, [0xe0301e, 0x2b62c4, 0xf7f4ee]); else if (t === 3) this.puff(x, y + 1, z, [0xffcf14, 0x23222e, 0xffffff]); }
     for (const l of free) for (const m of l) m.visible = false;
+  }
+  // Arena: Lebkuchenherzen und die Krone über dem, der gerade führt
+  arena(race, dt, real, demo) {
+    this.herzen.update(real, race, this.K); const k = race.order[0], m = this.K[k.id].root, C = this.krone; C.visible = !demo && race.tick > 0 && k.herzS > 0 && m.visible; if (!C.visible) return;
+    if (this.koenig !== k.id) { this.koenig = k.id; this.kt = 0; } this.kt = (this.kt || 0) + dt; const u = Math.min(1, this.kt / .45); C.position.set(m.position.x, m.position.y + 3 + Math.sin(real * 2.6) * .08 + (1 - u) * 2.5, m.position.z); C.rotation.y = real * 1.6; C.scale.setScalar(1.1 + (1 - u));
   }
   // Kehrmaschine im K.-o.-Rennen: fährt dem Letzten hinterher, kommt immer näher und fegt ihn am Ende von der Straße. Nur zum Anschauen, entschieden wird in sim.js
   fege(race, dt, real, mk) {
@@ -191,7 +198,7 @@ export class View {
     // Effekte
     const s = Math.sin(yaw - slip), c = Math.cos(yaw - slip), at = (lx, ly, lz) => [x + c * lx + s * lz, y + ly, z - s * lx + c * lz], some = n => rnd() < n * dt;
     if (m.glow) { const lv = k.dd && !k.air ? DRIFT_T.filter(q => k.charge >= q).length : 0, f = k.boost > 0 || k.rocket > 0, on = lv ? .55 + lv * .15 : f ? .7 : 0; m.gl = lerp(m.gl || 0, on, Math.min(1, dt * 12)); m.glow.visible = m.gl > .02 && R.visible; if (on) m.glow.material.color.set(lv ? SPARK[lv - 1] : 0xff8a2e); m.glow.material.opacity = m.gl * (.85 + rnd() * .3); m.glow.position.set(...at(0, .07, f && !lv ? -2 : -1)); m.glow.rotation.set(-Math.PI / 2 + m.pitch * 0, 0, 0); m.glow.scale.setScalar(lv ? 5.6 : 5); }
-    if (k.dd && !k.air) { const lv = DRIFT_T.filter(q => k.charge >= q).length; for (const e2 of [-1, 1]) { if (some(38)) { const p = at(e2 * .75, .12, -.85); fx.add(...p, (rnd() - .5) * 2, 1.5 + rnd() * 1.5, (rnd() - .5) * 2, .3, .35, 0xf3f6fa, 0, 1.1); } if (lv && some(75)) { const p = at(e2 * .75, .15, -.85); fx.add(...p, -s * 4 + (rnd() - .5) * 6, 2 + rnd() * 4, -c * 4 + (rnd() - .5) * 6, .2 + lv * .05, .34, SPARK[lv - 1], 16, 0, 3.2); } } }
+    if (k.dd && !k.air) { const lv = DRIFT_T.filter(q => k.charge >= q).length; for (const e2 of [-1, 1]) { if (some(38)) { const p = at(e2 * .75, .12, -.85); fx.add(...p, (rnd() - .5) * 2, 1.5 + rnd() * 1.5, (rnd() - .5) * 2, .3, .35, 0xf3f6fa, 0, 1.1); } if (lv && some(70 + lv * 14)) { const p = at(e2 * .75, .15, -.85); fx.add(...p, -s * 4 + (rnd() - .5) * 6, 2 + rnd() * 4, -c * 4 + (rnd() - .5) * 6, .22 + lv * .07, .34, SPARK[lv - 1], 16, 0, 3.4); } } }
     const slide = !k.air && !k.dead && !k.rocket && (k.dd || k.spin > 0 || k.clock > 0 && k.clock < 40); [[-.7, 0], [.7, 1]].forEach(([w, i]) => slide ? this.mark(m, i, at(w - .11, .05, -.72), at(w + .11, .05, -.72)) : this.mark(m, i, null)); m.lids.visible = (t * .7 + k.id * .37) % 2.6 < .09 || k.spin > 0 && Math.sin(t * 30) > 0;
     if (k.boost > 0 || k.rocket > 0) for (const e2 of [-1, 1]) if (some(k.rocket ? 90 : 60)) { const p = at(e2 * .3, .58, k.rocket ? -2 : -1.4); fx.add(...p, -s * 7 + (rnd() - .5) * 2, rnd() * 1.4, -c * 7 + (rnd() - .5) * 2, .5 + rnd() * .3, .28, [0xffe45c, 0xff8a1f, 0xff4a2e][rnd() * 3 | 0], 0, -1, 2.6); }
     const off = Math.abs(k.d) > p0.hw + .9; if (off && !k.air && spd > 6 && some(30)) fx.add(...at((rnd() - .5) * 1.4, .1, -.9), (rnd() - .5) * 2, 2 + rnd() * 2, (rnd() - .5) * 2, .4, .5, this.world.th.verge, 6, .8);
@@ -202,12 +209,15 @@ export class View {
     if (k.spin > 0 && some(26)) { const q = t * 7 + rnd(); fx.add(x + Math.cos(q) * .7, y + 2.5, z + Math.sin(q) * .7, 0, .6, 0, .38, .35, 0xffe45c); }
     const burst = (n, cols, v, size) => { for (let i = 0; i < n; i++) { const q = rnd() * 6.28, u = rnd() * v; fx.add(x, y + 1, z, Math.cos(q) * u, 2 + rnd() * v * .8, Math.sin(q) * u, size * (.6 + rnd() * .7), .7, cols[rnd() * cols.length | 0], 14); } };
     if (k.spin > (W.spin || 0) + .1) { burst(22, [0xffe45c, 0xff8a1f, 0xffffff], 9, .5); if (mine) this.shake = .5; }
+    // Neue Turbostufe: Funkenkranz an den Hinterrädern. Beim Loslassen ein Feuerstoß nach hinten, je Stufe kräftiger
+    { const lv = k.dd ? DRIFT_T.filter(q => k.charge >= q).length : 0; if (lv > (W.lv || 0) && k.dd) for (const e2 of [-1, 1]) for (let i = 0; i < 9 + lv * 4; i++) { const q = rnd() * 6.28, u = 2 + rnd() * (3 + lv * 1.5); fx.add(...at(e2 * .75, .3, -.85), Math.cos(q) * u, 1.5 + rnd() * 4, Math.sin(q) * u, .26 + lv * .07, .45, i % 4 ? SPARK[lv - 1] : 0xffffff, 10, 0, 3.4); }
+      if (!k.dd && W.lv && k.boost > (W.boost || 0) + .1) { for (let i = 0; i < 12 + W.lv * 8; i++) fx.add(...at((rnd() - .5) * 1.2, .5, -1.5), -s * (6 + rnd() * 9) + (rnd() - .5) * 5, rnd() * 3, -c * (6 + rnd() * 9) + (rnd() - .5) * 5, .34 + W.lv * .08, .5, i % 3 ? SPARK[W.lv - 1] : 0xffe45c, 2, -.6, 3); } }
     if (k.squash > (W.squash || 0) + .1) { burst(26, [0xc9ced8, 0xffffff], 10, .7); if (mine) this.shake = .8; }
     if (k.dead > 0 && !(W.dead > 0) && this.world.th.water !== undefined) for (let i = 0; i < 30; i++) fx.add(x + (rnd() - .5) * 3, this.world.th.water, z + (rnd() - .5) * 3, (rnd() - .5) * 6, 8 + rnd() * 9, (rnd() - .5) * 6, .7, 1.1, i % 2 ? 0xffffff : 0x8fdcff, 18);
     if (k.fin && !W.fin && !race.quiet) burst(70, [0xe22b26, 0xffcf1f, 0x2f8fe0, 0x37b34a, 0xffffff], 13, .4);
     if (k.emp > (W.emp || 0) + .1) { this.fk = k.id; if (mine) this.shake = .3; } if (this.fk === k.id) { const u = 1 - k.emp / .7; this.flash.visible = k.emp > 0; this.flash.position.set(x, y + .7, z); this.flash.scale.setScalar(Math.max(.1, 24 * u)); this.flash.material.opacity = 1 - u * .8; if (!k.emp) this.fk = -1; }
-    const rope = this.ropes[k.id]; rope.visible = false; if (k.pull > 0) { let o = null; for (const q of race.karts) if (q.slow > 0 && q.prog > k.prog && (!o || q.prog < o.prog)) o = q; if (o) { const A = new THREE.Vector3(x, y + .8, z), B = this.K[o.id].root.position.clone(); B.y += .8; const L = A.distanceTo(B); if (L < 95) { rope.visible = true; rope.position.copy(A).lerp(B, .5); rope.scale.set(1, L, 1); rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); } } }
-    Object.assign(W, { x, z, spin: k.spin, squash: k.squash, roul: k.roul, dead: k.dead, fin: k.fin, emp: k.emp });
+    const rope = this.ropes[k.id]; rope.visible = false; if (k.pull > 0) { let o = null; const weit = q => this.T.arena ? Math.hypot(q.x - k.x, q.z - k.z) : q.prog - k.prog; for (const q of race.karts) if (q !== k && q.slow > 0 && weit(q) > 0 && (!o || weit(q) < weit(o))) o = q; if (o) { const A = new THREE.Vector3(x, y + .8, z), B = this.K[o.id].root.position.clone(); B.y += .8; const L = A.distanceTo(B); if (L < 95) { rope.visible = true; rope.position.copy(A).lerp(B, .5); rope.scale.set(1, L, 1); rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); } } }
+    Object.assign(W, { x, z, spin: k.spin, squash: k.squash, roul: k.roul, dead: k.dead, fin: k.fin, emp: k.emp, lv: k.dd ? DRIFT_T.filter(q => k.charge >= q).length : 0, boost: k.boost });
   }
   // Automatisch: schwenkt mit dem Kart mit. Frei: Maus oder rechter Stick drehen, danach kehrt sie zurück.
   chase(dt, k, m, back) {
@@ -242,7 +252,7 @@ export class View {
   }
   // Siegerehrung: Podest vor dem Startbogen der gerade gefahrenen Strecke. Die ersten drei stehen mit ihren Karts darauf
   openPodest(top, art) {
-    const s = this.scene, T = this.T, q = this.opt.quality; for (const m of this.K) for (const o of [m.root, m.tag, m.glow, m.bug?.root]) if (o) o.visible = false; for (const o of [...this.ropes, ...this.shots.flat(), this.flash, this.mk, this.sl, this.geist?.root]) if (o) o.visible = false;
+    const s = this.scene, T = this.T, q = this.opt.quality; for (const m of this.K) for (const o of [m.root, m.tag, m.glow, m.bug?.root]) if (o) o.visible = false; for (const o of [...this.ropes, ...this.shots.flat(), this.flash, this.mk, this.sl, this.geist?.root, this.krone]) if (o) o.visible = false;
     const P = this.podest = podest(art), p = place(T, -13, 0); P.root.position.set(p.x, p.y, p.z); P.root.rotation.y = p.yaw + Math.PI; s.add(P.root); setFine([.55, .75, 1, 1][q]);
     P.K = top.map((r, i) => { const m = kartModel(r.driver, r.kart, true), [x, y] = PLATZ[i]; m.root.position.set(x, y, 0); m.root.rotation.y = [0, .32, -.32][i]; m.mouths.forEach((e, j) => { e.visible = j === 1; }); P.root.add(m.root); return m; }); setFine(1); P.t = 0; P.next = 0; this.tidy(s); P.root.updateMatrixWorld(true);
   }
@@ -267,6 +277,7 @@ export class View {
     const shot = o => { s.add(o); this.r.setRenderTarget(null); this.r.render(s, c); s.remove(o); x.clearRect(0, 0, S, S); x.drawImage(this.r.domElement, 0, 0, S, S); return cv.toDataURL('image/png'); };
     for (let i = 1; i < ITEMS.length; i++) { const m = itemModel(i); c.position.set(0, 1, 4.6); c.lookAt(0, -.02, 0); if (i === ITEM.BREZEL) { m.rotation.x = -.15; } out.items.push(shot(m)); }
     { const m = kehrmaschine().root; m.scale.setScalar(.47); m.position.y = -.68; m.rotation.y = -.62; const g = new THREE.Group(); g.add(m); out.kehr = shot(g); }
+    for (const n of ['herz', 'gold']) { const m = new THREE.Mesh(herzGeo(n === 'gold'), MAT); m.rotation.y = -.35; c.position.set(0, .15, 4.6); c.lookAt(0, .05, 0); out[n] = shot(m); }
     this.w = 0; this.resize(true); return out;
   }
 }

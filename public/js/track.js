@@ -5,6 +5,8 @@ export const PRESS = { period: 4.6, warn: 1.9, slam: 2.5, down: 2.68, up: 3.7 };
 
 // Stützpunkte: [x, z, Höhe, halbe Fahrbahnbreite]. Positionen auf der Strecke ("at") zählen in Stützpunkten.
 // Eine neue Strecke braucht nur einen Eintrag hier, einen Platz in CUPS und eine Kulisse in world.js.
+// Arena: ein runder Platz. Auch er ist eine Strecke, nur sehr breit und im Kreis. In der Mitte (0, 0) steht ein Hindernis
+const PLATZ_R = 55, PLATZ_W = 30, KREIS = Array.from({ length: 12 }, (_, i) => [Math.sin(i * Math.PI / 6) * PLATZ_R, -Math.cos(i * Math.PI / 6) * PLATZ_R, 0, PLATZ_W]);
 export const TRACKS = [
   {
     id: 'hamburg', name: 'Hamburg', ort: 'Hafen und Speicherstadt', info: 'Kran, Elbe und Speicher', tip: 'Links hebt dich der Kran über die Elbe, rechts springst du mit Schub. Danach geht es durch und über das Wasser!', shoulder: 4,
@@ -112,7 +114,16 @@ export const TRACKS = [
     stacks: [{ at: 2.5, d: 4.5 }, { at: 8, d: -4 }, { at: 15.2, d: 3.5 }],
     oil: [{ at: 7.3, d: 3 }, { at: 14.9, d: -3 }],
   },
+  {
+    id: 'kirmes', arena: true, wide: 1, name: 'Kirmes', ort: 'Kirmesplatz', info: 'Kettenkarussell, Buden und Riesenrad', tip: 'Sammle Lebkuchenherzen und halte sie fest. Wer getroffen wird, verliert welche.', shoulder: 3,
+    pts: KREIS,
+    pads: [{ at: 1.5, d: -11 }, { at: 4.5, d: 13 }, { at: 7.5, d: -11 }, { at: 10.5, d: 13 }],
+    boxes: [0, 3, 6, 9],
+    stacks: [{ at: .9, d: 12 }, { at: 2.2, d: -8 }, { at: 3.8, d: 5 }, { at: 5.2, d: -13 }, { at: 6.8, d: 14 }, { at: 8.2, d: -4 }, { at: 9.8, d: 9 }, { at: 11.2, d: -14 }],
+    oil: [{ at: 2.6, d: 15 }, { at: 8.7, d: 15 }],
+  },
 ];
+export const ARENEN = TRACKS.map((_, i) => i).filter(i => TRACKS[i].arena);
 // Fahrplan der Bahnübergänge, Gezeiten und Böen. Alles hängt nur an der Rennzeit, deshalb ist es überall gleich.
 export const TRAIN = { period: 9, warn: 2.4, speed: 24, len: 17, from: -31, half: 1.7 };
 export const TIDE = { period: 12, rise: 5.6, high: 7.2, fall: 10.6, dry: 11.8, safe: 3.4 };
@@ -164,13 +175,16 @@ export function buildTrack(index) {
   const span = z => { const s = at(z.at); return { ...z, s, len: mod(at(z.to) - s, total) }; };
   T.waters = (def.waters || []).map(span); T.tunnels = (def.tunnels || []).map(z => ({ h: 7.5, ...span(z) }));
   T.gap = null;
+  // Arena: freier Kreis in der Mitte und feste Plätze für die Lebkuchenherzen, drei Ringe gegeneinander versetzt
+T.herzen = [];
+  if (def.arena) { T.arena = true; T.innen = PLATZ_R - PLATZ_W - def.shoulder; T.aussen = PLATZ_R + PLATZ_W; T.herzen = [[19, 10], [0, 14], [-19, 18]].flatMap(([d, n], j) => Array.from({ length: n }, (_, i) => ({ s: (i + .25 + j * .5) / n * total, d }))); }
   if (def.gap) {
     const s0 = at(def.gap.at); T.gap = { s0, s1: s0 + def.gap.len, split: 1.5, grab: 9 };
     T.ramps.push({ s: s0 - def.gap.ramp.len, len: def.gap.ramp.len, h: def.gap.ramp.h, from: 2, to: 99 });
   }
   T.boxes = [];
   for (const u of def.boxes) { const s = at(u), w = sample(T, s).hw; for (let i = 0; i < 7; i++) T.boxes.push({ s, d: (i - 3) * (w * .27) }); }
-  for (const o of [...T.pads, ...T.stacks, ...T.oil, ...T.gears, ...T.boxes]) { const p = place(T, o.s, o.d); o.x = p.x; o.z = p.z; o.y = ground(T, o.s, o.d); }
+  for (const o of [...T.pads, ...T.stacks, ...T.oil, ...T.gears, ...T.boxes, ...T.herzen]) { const p = place(T, o.s, o.d); o.x = p.x; o.z = p.z; o.y = ground(T, o.s, o.d); }
   return T;
 }
 

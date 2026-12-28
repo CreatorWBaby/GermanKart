@@ -87,13 +87,17 @@ const ODDS = { 1: [1, 4, 8], 2: [4, 4, 1], 3: [0, 4, 4], 4: [5, 2, 0], 5: [6, 3,
 // Gartenzwerg: Tempo und Laufzeit. Schild: Flugzeit. Uhr: Sekunden bis zum Knall. Strafzettel: erst Anflug, dann Wirkung, danach ist der Erste eine Weile sicher
 export const DWARF = { v: 42, life: 9 }, SIGN = { fly: .8, life: 26, v: 40, time: 3 }, CLOCK_T = 9, TICKET = { all: 3.8, on: 2.4, safe: 16 };
 
-export const GAS = 1, BRAKE = 2, DRIFT = 4, USE = 8, RESET = 16;
+export const GAS = 1, BRAKE = 2, DRIFT = 4, USE = 8, RESET = 16, HILFE = 32, TASTEN = 63;   // HILFE: Lenkassistent ist an
 export const NEUTRAL = [0, 0];               // Eingabe: [Lenkung -100..100, Tasten]
+// Drift: grund ist die Drehung ohne Lenken (sie folgt der Kurve und bleibt in diesen Grenzen), rein und raus kommen beim Lenken dazu, alles als Anteil von turn
+export const DREH = { von: .3, bis: .95, platz: .62, rein: .4, raus: .36, quer: .3 };
+// Lenkassistent: schaut zeit Sekunden voraus, hält rand Meter Abstand zum Gras und greift über weich Meter immer stärker ein
+export const ASSI = { zeit: .6, rand: 1.6, weich: 1.8, max: 1.3 };
 export const DRIFT_T = [.85, 1.9, 3.1], DRIFT_B = [.65, 1.15, 1.8];
 export const CRANE_T = 2.5, R_KART = 1.15;
 
 // Diese Felder beschreiben ein Kart vollständig und gehen so übers Netz.
-export const FIELDS = ['clock', 'x', 'y', 'z', 'yaw', 'v', 'kx', 'kz', 'vy', 's', 'd', 'prog', 'air', 'dd', 'charge', 'slip', 'st', 'boost', 'spin', 'squash', 'inv', 'shield', 'item', 'itemN', 'roul', 'rocket', 'crane', 'craneS', 'craneD', 'dead', 'safe', 'trick', 'pull', 'slow', 'emp', 'held', 'stall', 'fin', 'vf', 'prev', 'inS', 'glide', 'lift', 'wirr', 'uhr', 'uhrS', 'zettel', 'zettelS', 'raus'];
+export const FIELDS = ['clock', 'x', 'y', 'z', 'yaw', 'v', 'kx', 'kz', 'vy', 's', 'd', 'prog', 'air', 'dd', 'charge', 'slip', 'st', 'boost', 'spin', 'squash', 'inv', 'shield', 'item', 'itemN', 'roul', 'rocket', 'crane', 'craneS', 'craneD', 'dead', 'safe', 'trick', 'pull', 'slow', 'emp', 'held', 'stall', 'fin', 'vf', 'prev', 'inS', 'glide', 'lift', 'wirr', 'uhr', 'uhrS', 'zettel', 'zettelS', 'raus', 'herz', 'herzS'];
 // Klassen: Die ganze Rechnung läuft im Takt der Klasse. Sprünge, Kurven und Items passen dadurch in jeder Klasse. level wählt auch die Stärke der CPU-Fahrer
 export const CLASSES = [{ name: '50cc', pace: .82, info: 'ruhig, die Gegner lassen dir Luft' }, { name: '100cc', pace: 1, info: 'das normale Tempo' }, { name: '150cc', pace: 1.2, info: 'sehr schnell, mit starken Gegnern' }];
 export const LIFT_T = 1.1, LIFT_H = 4.2;   // Marienkäfer setzt das Kart ab: Dauer und Höhe, für alle gleich
@@ -103,17 +107,20 @@ export const KO = { start: 24, dauer: 140, min: 5, max: 11 };
 export const koTakt = n => clamp(KO.dauer / Math.max(1, n - 1), KO.min, KO.max);
 // Team-Rennen: Nord gegen Süd, die Punkte einer Mannschaft zählen zusammen
 export const TEAMS = [{ name: 'Nord', color: 0x1f7fe0, css: '#1f7fe0' }, { name: 'Süd', color: 0xff8a1f, css: '#ff8a1f' }];
-export const REGELN = ['', 'ko', 'team'];
+// Arena-Kampf: Gesammelt werden Lebkuchenherzen. dauer in Sekunden, start: so viele hat jeder am Anfang, neu: nach so vielen Sekunden liegt am selben
+// Platz wieder eins, gold: Abstand der goldenen Herzen, wert: so viel zählen sie, liegt: so lange bleiben verlorene Herzen liegen
+export const JAGD = { dauer: 150, start: 3, neu: 7, gold: 25, wert: 5, liegt: 14, lose: 72 };
+export const REGELN = ['', 'ko', 'team', 'arena'];
 
 export class Race {
   // karts: [{ name, driver, kart, cpu }], authority: Server oder Einzelspieler (entscheidet über Items und Treffer)
   // solo: Zeitrennen ohne Kisten, dafür mit drei Currywürsten ab dem Start
   constructor({ track = 0, laps = LAPS, karts, level = 1, seed = 1, authority = true, solo = false, regel = '' }) {
-    this.regel = regel; if (regel === 'ko') laps = 99;
-    this.T = buildTrack(track); this.track = track; this.laps = laps; this.level = level; this.pace = CLASSES[level]?.pace ?? 1; this.authority = authority; this.solo = solo;
+    this.T = buildTrack(track); this.regel = regel = this.T.arena ? 'arena' : regel === 'arena' ? '' : regel; if (regel === 'ko' || regel === 'arena') laps = 99;
+    this.track = track; this.laps = laps; this.level = level; this.pace = CLASSES[level]?.pace ?? 1; this.authority = authority; this.solo = solo;
     this.tick = -COUNTDOWN; this.seed = seed >>> 0 || 1; this.shots = []; this.shotId = 1; this.over = false; this.firstFin = 0;
-    this.boxT = this.T.boxes.map(() => 0);
-    this.karts = karts.map((c, i) => this.makeKart(c, i));
+    this.boxT = this.T.boxes.map(() => 0); this.herzT = this.T.herzen.map(() => 0);
+    this.n = karts.length; this.karts = karts.map((c, i) => this.makeKart(c, i));
     this.ranks();
   }
   rnd() { let t = this.seed = this.seed + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, 1 | t); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
@@ -121,12 +128,14 @@ export class Race {
     const k = { id: i, name: c.name, driver: c.driver, kart: c.kart, cpu: !!c.cpu, team: c.team ?? 0 };
     for (const f of FIELDS) k[f] = 0;
     const back = 6 + Math.floor(i / 4) * 6.4 + (i % 4) * 1.3, d = this.solo ? 0 : [-7.2, -2.4, 2.4, 7.2][i % 4], p = place(this.T, -back, d);
-    Object.assign(k, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, s: this.T.len - back, d, prog: -back, safe: this.T.len - back, vf: 1, clock: -COUNTDOWN }); if (this.solo) { k.item = ITEM.WURST; k.itemN = 3; }
+    Object.assign(k, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, s: this.T.len - back, d, prog: -back, safe: this.T.len - back, vf: 1, clock: -COUNTDOWN }); if (this.T.arena) this.aufstellen(k, i); if (this.solo) { k.item = ITEM.WURST; k.itemN = 3; }
     const q = [0, 1, 2, 3].map(j => 1.5 * KARTS[c.kart].stats[j]);
     k.vmax = BASE_V * (1 + q[0] * .0055); k.acc = 17 * (1 + q[1] * .08); k.turn = 1.5 * (1 + q[2] * .035); k.mass = 1 + q[3] * .12;
     k.ai = { lane: ((i * 37) % 11 - 5) * 1.35, stuck: 0, wait: 0, back: 0 };
     this.keep(k); return k;
   }
+  // Arena: rundherum am Rand, alle schauen zur Mitte. So hat jeder den gleichen Weg
+  aufstellen(k, i) { const T = this.T, s = (i + .5) / this.n * T.len, p = place(T, s, -23); Object.assign(k, { x: p.x, y: p.y, z: p.z, s, d: -23, prog: 0, safe: s, yaw: Math.atan2(-p.x, -p.z), herz: JAGD.start }); }
   keep(k) { k.px = k.x; k.py = k.y; k.pz = k.z; k.pyaw = k.yaw; k.pslip = k.slip; }
 
   // Ein Schritt für ein einzelnes Kart. Muss für gleiche Eingaben überall das Gleiche ergeben.
@@ -162,10 +171,10 @@ export class Race {
     if (k.crane > 0) { this.stepCrane(k); return; }
 
     if (pressed & USE && k.item && !k.spin && !k.squash) this.use(k, b);
-    if (k.rocket > 0) { this.stepRocket(k); return; }
+    if (k.rocket > 0) { if (!T.arena) { this.stepRocket(k); return; } k.boost = .3; k.spin = k.squash = 0; if (k.rocket < DT * 1.5) k.inv = 1; }   // auf dem Platz lenkst du die Rakete selbst
 
     const water = T.waters.length ? zone(T.waters, T, k.s) : null, afloat = !!water && !water.under;
-    const here = sample(T, k.s), off = !k.air && !afloat && (Math.abs(k.d) > here.hw + .4 || Math.abs(k.d) > TIDE.safe && T.tides.some(w => within(T, w, k.s) && tideAt(w, k.clock * DT) > .5));
+    const here = sample(T, k.s), off = !k.air && !afloat && !T.arena && (Math.abs(k.d) > here.hw + .4 || Math.abs(k.d) > TIDE.safe && T.tides.some(w => within(T, w, k.s) && tideAt(w, k.clock * DT) > .5));
     const out = k.spin > 0;
     if (out) { st = 0; b &= ~(GAS | DRIFT); }
     if (k.wirr > 0) st = -st;
@@ -174,15 +183,15 @@ export class Race {
     // Driften: Sprungtaste mit Lenkung einrasten lassen, halten lädt auf, loslassen gibt Schub
     if (pressed & DRIFT && !out && !k.squash) {
       if (k.air) { if (!k.trick && k.y - ground(T, k.s, k.d, here) - surf(T, k.s, k.d, k.clock * DT) > .5) k.trick = 1; }
-      else { k.vy = 3.2; k.air = 1; k.y += .02; }
+      else { k.vy = 2.9; k.air = 1; k.y += .02; }
     }
     if (k.dd) {
-      const lost = k.v < 11 || out || k.squash > 0 || off && !k.boost;
+      const lost = k.v < (off && !k.boost ? 17 : 11) || out || k.squash > 0;   // ein Rad im Gras beendet den Drift noch nicht
       if (!(b & DRIFT) || lost) {
         if (!lost) for (let i = 2; i >= 0; i--) if (k.charge >= DRIFT_T[i]) { k.boost = Math.max(k.boost, DRIFT_B[i]); break; }
-        k.dd = 0; k.charge = 0;
+        k.dd = 0; k.charge = 0; k.yaw -= k.slip * .2; k.slip *= .8;           // herausfahren, wohin das Kart schaut
       } else if (!k.air) k.charge += DT * (1 + .45 * k.st * k.dd);
-    } else if (b & DRIFT && Math.abs(st) > .3 && k.v > 15 && !out && !k.squash && k.clock > 6) k.dd = Math.sign(st);
+    } else if (b & DRIFT && !k.air && Math.abs(st) > .25 && k.v > 14 && !out && !k.squash && k.clock > 6) k.dd = Math.sign(st);   // die Richtung steht erst nach dem Hüpfer fest
 
     // Tempo
     let vmax = k.vmax * k.vf, a = k.acc;
@@ -202,21 +211,43 @@ export class Race {
 
     // Lenken
     const grip = clamp(Math.abs(k.v) / 9, 0, 1) * (k.v < 0 ? -1 : 1);
-    let w = k.dd ? k.turn * (k.dd * .86 + k.st * .52) : k.turn * k.st * (off ? .85 : 1);
+    let w = k.turn * (k.dd ? this.drift(k) : k.st * (off ? .85 : 1));
+    k.lenkt = 0; if (b & HILFE && !T.arena && !out && k.v > 6) w = this.hilfe(k, w, here);
     if (k.air) w *= .55;
     k.yaw -= w * grip * DT;
-    k.slip += (k.dd * .42 - k.slip) * .12;
+    k.slip += ((k.dd || (k.air && b & DRIFT && Math.abs(st) > .25 && !k.trick ? Math.sign(st) * .5 : 0)) * DREH.quer - k.slip) * .12;
     // Auf dem Wasser rutscht das Kart der Lenkung hinterher, bergab von der Welle wird es schneller. An Land ist glide immer 0
     if (afloat && !k.air) { k.glide = k.glide * .945 + w * grip * DT * .8; k.v -= (surf(T, k.s + 1.5, k.d, k.clock * DT) - surf(T, k.s, k.d, k.clock * DT)) / 1.5 * 11 * DT; }
     else if (k.glide) k.glide = Math.abs(k.glide) < .002 ? 0 : k.glide * .8;
 
     // Bewegen
-    const dir = k.yaw + k.dd * .07 + k.glide;
+    const dir = k.yaw + k.glide;
     k.kx *= .92; k.kz *= .92;
     k.x += (Math.sin(dir) * k.v + k.kx) * DT; k.z += (Math.cos(dir) * k.v + k.kz) * DT;
     this.track1(k);
     this.contacts(k);
   }
+  // Lenkassistent: Nur wenn das Kart gleich ins Gras fahren würde, lenkt er zurück, sanft und nie stärker, als man es selbst könnte.
+  // Er macht nicht schneller. Reicht das Lenken nicht, nimmt er etwas Tempo weg
+  hilfe(k, w, here) {
+    const T = this.T, fx = Math.sin(k.yaw + k.glide), fz = Math.cos(k.yaw + k.glide), vor = fx * here.tx + fz * here.tz; if (vor < .25) return w;           // wer wendet, wird in Ruhe gelassen
+    const t = ASSI.zeit; let kr = 0, quer = k.v * (fz * here.tx - fx * here.tz); if (!(k.shield > 0)) for (const q of T.winds) if (within(T, q, k.s)) quer += gust(q, k.clock * DT) * WIND.force * q.side; for (const u of [.1, .35, .6]) kr += sample(T, k.s + k.v * u * vor).k / 3;
+    let rechts = Math.min(here.hw, sample(T, k.s + k.v * t).hw) - ASSI.rand, links = -rechts;
+    if (T.tides.some(f => (within(T, f, k.s) || within(T, f, k.s + k.v * t)) && tideAt(f, k.clock * DT + t) > .4)) { rechts = Math.min(rechts, TIDE.safe - .7); links = -rechts; }
+    // Vor der Lücke im Hafen auf die Seite mit dem Kran, außer es ist Schub für den Sprung da. Das Schubfeld davor bleibt erreichbar
+    if (T.gap && !k.air && !(k.boost > 0) && ![ITEM.WURST, ITEM.KAFFEE, ITEM.RAKETE].includes(k.item) && mod(T.gap.s0 - k.s, T.len) < 43) rechts = T.gap.split - 1.2;
+    const soll = k.v * kr, ziel = k.d + quer * t + .5 * k.v * (w - soll) * t * t, seite = ziel > rechts ? rechts : ziel < links ? links : null; if (seite === null) return w;
+    const a = clamp(Math.max(Math.abs(ziel - seite), (k.d - seite) * Math.sign(seite - (rechts + links) / 2) * 2) / ASSI.weich, 0, 1), grenze = k.turn * ASSI.max, need = soll + 2 * (seite - k.d - quer * t) / (Math.max(12, k.v) * t * t), n = clamp(need, -grenze, grenze);
+    k.lenkt = a; if (Math.abs(need) > grenze * 1.15 && k.v > 16) k.v -= 14 * a * DT; return w + (n - w) * a;
+  }
+  // Drehung im Drift als Anteil von turn, rechts positiv. Ohne Lenken folgt das Kart der Kurve, Lenken macht den Bogen enger oder weiter
+  driftBasis(k) {
+    const T = this.T; if (T.arena) return DREH.platz; let c = 0; for (const u of [.05, .25, .45]) c += sample(T, k.s + k.v * u).k / 3;
+    return clamp(c * k.dd * k.v / k.turn, DREH.von, DREH.bis);
+  }
+  drift(k) { const x = k.st * k.dd; return k.dd * (this.driftBasis(k) + x * (x > 0 ? DREH.rein : DREH.raus)); }
+  // Umkehrung für die CPU-Fahrer: welche Lenkung ergibt im Drift die Drehung w?
+  driftLenkung(k, w) { const x = w / k.turn * k.dd - this.driftBasis(k); return k.dd * x / (x > 0 ? DREH.rein : DREH.raus); }
   // Stelle auf der Strecke nachführen, Wände, Höhe
   track1(k) {
     const T = this.T, old = k.s, q = project(T, k.x, k.z, k.s), p = q.p; let ds = q.s - old;
@@ -293,8 +324,28 @@ export class Race {
   hit(k, time = 1.1) {
     if (k.inv > 0 || k.rocket > 0 || k.crane || k.dead > 0) return false;
     if (k.shield > 0) { k.shield = 0; k.inv = 1.2; return false; }
-    k.spin = time; k.inv = time + 1.4; k.dd = 0; k.charge = 0; k.boost = 0; k.v *= .6; k.pull = 0; return true;
+    if (this.T.arena && this.authority) this.verliere(k); k.spin = time; k.inv = time + 1.4; k.dd = 0; k.charge = 0; k.boost = 0; k.v *= .6; k.pull = 0; return true;
   }
+  // Arena: Wer getroffen wird, verliert ein Drittel seiner Herzen. Sie liegen dann für alle herum
+  verliere(k, n = Math.min(k.herz, Math.max(1, Math.min(6, Math.round(k.herz / 3))))) {
+    const T = this.T; if (!(n > 0) || this.over) return; k.herz -= n; k.herzS = this.tick;
+    for (let i = 0; i < n; i++) { const a = this.rnd() * 6.283, r = 3.5 + this.rnd() * 4.5, q = project(T, k.x + Math.sin(a) * r, k.z + Math.cos(a) * r, k.s), p = place(T, q.s, clamp(q.d, 5 - q.p.hw, q.p.hw - 5)); this.shots.push({ id: this.shotId++, type: 4, own: k.id, x: p.x, z: p.z, s: q.s, vx: 0, vz: 0, life: JAGD.liegt, n: 1 }); }
+    // Liegen zu viele herum, verschwinden die ältesten zuerst
+    const lose = this.shots.filter(o => o.type === 4 && o.n === 1); for (let i = 0; i < lose.length - JAGD.lose; i++) lose[i].life = 0;
+  }
+  nimm(k, n) { k.herz += n; k.herzS = this.tick; }
+  // Mit Schub rammen oder das Abschleppseil: ein Herz wechselt den Besitzer
+  klau(k, o) { if (o.inv > 0 || o.rocket > 0 || o.dead > 0 || o.lift || this.over) return; o.inv = 1; if (o.shield > 0) o.shield = 0; else if (o.herz > 0) { o.herz--; o.herzS = this.tick; this.nimm(k, 1); } }
+  // Zählt die Zeit, legt Herzen nach und verteilt sie an die Karts
+  jagd() {
+    const T = this.T, K = this.karts, t = this.tick * DT; if (this.tick <= 0) return;
+    for (let i = 0; i < this.herzT.length; i++) { if (this.herzT[i] > 0) { this.herzT[i] = Math.max(0, this.herzT[i] - DT); continue; } const b = T.herzen[i]; for (const k of K) if (!k.air && !k.dead && !k.lift && !k.spin && Math.hypot(k.x - b.x, k.z - b.z) < 2) { this.nimm(k, 1); this.herzT[i] = JAGD.neu; break; } }
+    for (const o of this.shots) if (o.type === 4 && o.life > 0 && (o.n > 1 || o.life < JAGD.liegt - .7)) for (const k of K) if (!k.dead && !k.lift && !k.spin && Math.hypot(k.x - o.x, k.z - o.z) < (o.n > 1 ? 2.6 : 2)) { this.nimm(k, o.n); o.life = 0; break; }
+    if (this.tick % Math.round(JAGD.gold * HZ) === 0 && t < this.dauer - 8) { const s = this.rnd() * T.len, d = (this.rnd() * 2 - 1) * 16, p = place(T, s, d); this.shots.push({ id: this.shotId++, type: 4, own: -1, x: p.x, z: p.z, s, vx: 0, vz: 0, life: JAGD.gold - 3, n: JAGD.wert }); }
+    if (t >= this.dauer) { this.over = true; for (const k of K) k.fin = k.clock; }
+  }
+  get dauer() { return JAGD.dauer * this.pace; }   // in jeder Klasse gleich lang
+  get rest() { return clamp(this.dauer - this.tick * DT, 0, this.dauer); }
   // Umleitung: kein Dreher, aber links und rechts sind eine Weile vertauscht
   divert(k) {
     if (k.inv > 0 || k.rocket > 0 || k.crane || k.dead > 0) return;
@@ -323,7 +374,7 @@ export class Race {
     if (k.rocket < DT * 1.5) { if (inGap(this.T, k.s)) k.rocket = DT * 2; else { k.rocket = 0; k.inv = 1; k.air = 1; k.v = 38; } }
   }
   use(k, b) {
-    const it = k.item, one = () => { if (--k.itemN <= 0) { k.item = 0; k.itemN = 0; } };
+    const T = this.T, it = k.item, one = () => { if (--k.itemN <= 0) { k.item = 0; k.itemN = 0; } };
     if (it === ITEM.RAKETE && k.air && inGap(this.T, k.s)) return;
     one();
     if (it === ITEM.WURST) k.boost = Math.max(k.boost, 1.35);
@@ -334,24 +385,29 @@ export class Race {
     else if (it === ITEM.UHR) { k.uhr = CLOCK_T; k.uhrS = .5; }
     if (!this.authority) return;
     const fx0 = Math.sin(k.yaw), fz0 = Math.cos(k.yaw), drop = { id: this.shotId, own: k.id, x: k.x - fx0 * 3.4, z: k.z - fz0 * 3.4, s: k.s, vx: 0, vz: 0, n: 0 };
-    if (it === ITEM.ZWERG) { const o = this.ahead(k, 160); this.shots.push({ ...drop, type: 2, x: k.x + fx0 * 2.8, z: k.z + fz0 * 2.8, vx: fx0 * DWARF.v, vz: fz0 * DWARF.v, life: DWARF.life, n: o ? o.id : -1 }); this.shotId++; }
-    if (it === ITEM.SCHILD) { this.shots.push(b & BRAKE ? { ...drop, type: 3, life: SIGN.life } : { ...drop, type: 3, x: k.x + fx0 * 2, z: k.z + fz0 * 2, life: SIGN.life + SIGN.fly, n: k.v + SIGN.v }); this.shotId++; }
+    if (it === ITEM.ZWERG) { const o = this.ahead(k, T.arena ? 60 : 160); this.shots.push({ ...drop, type: 2, x: k.x + fx0 * 2.8, z: k.z + fz0 * 2.8, vx: fx0 * DWARF.v, vz: fz0 * DWARF.v, life: T.arena ? 5 : DWARF.life, n: o ? o.id : -1 }); this.shotId++; }
+    if (it === ITEM.SCHILD) { this.shots.push(b & BRAKE ? { ...drop, type: 3, life: SIGN.life } : { ...drop, type: 3, x: k.x + fx0 * 2, z: k.z + fz0 * 2, life: SIGN.life + SIGN.fly, n: k.v + SIGN.v, ...(T.arena ? { vx: fx0 * (k.v + 24), vz: fz0 * (k.v + 24) } : {}) }); this.shotId++; }
     if (it === ITEM.ZETTEL) { const o = this.order.find(o => this.gegen(o, k) && !o.fin && !o.raus && !o.zettelS); if (o) { o.zettel = TICKET.all; o.zettelS = TICKET.safe; } }
     if (it === ITEM.BREZEL) { const back = b & BRAKE ? -1 : 1, fx = Math.sin(k.yaw) * back, fz = Math.cos(k.yaw) * back, v = back > 0 ? Math.max(50, k.v + 18) : 34; this.shots.push({ id: this.shotId++, type: 0, own: k.id, x: k.x + fx * 2.6, z: k.z + fz * 2.6, s: k.s, vx: fx * v, vz: fz * v, life: 4.5, n: 0 }); }
     if (it === ITEM.FASS) this.shots.push({ id: this.shotId++, type: 1, own: k.id, x: k.x - Math.sin(k.yaw) * 3.4, z: k.z - Math.cos(k.yaw) * 3.4, s: k.s, vx: 0, vz: 0, life: 40, n: 0 });
     if (it === ITEM.BLITZER) for (const o of this.karts) if (this.gegen(o, k) && Math.hypot(o.x - k.x, o.z - k.z) < 24) this.hit(o);
     if (it === ITEM.SEIL) {
       const best = this.ahead(k, 90);
-      k.pull = 2.6; if (best) { if (best.shield > 0) best.shield = 0; else if (!best.inv && !best.rocket) best.slow = 2.6; }
+      k.pull = 2.6; if (best) { if (best.shield > 0) best.shield = 0; else if (!best.inv && !best.rocket) best.slow = 2.6; if (T.arena && best.herz > 0 && !best.inv) this.klau(k, best); }
     }
   }
   // Sind die beiden Gegner? In einer Mannschaft trifft man sich nicht
   gegen(a, b) { return a !== b && (this.regel !== 'team' || a.team !== b.team); }
   // Der nächste Gegner vor einem Kart, höchstens reach Meter entfernt
-  ahead(k, reach) { let best = null; for (const o of this.karts) { const g = o.prog - k.prog; if (g > 0 && g < reach && !o.fin && !o.raus && this.gegen(o, k) && (!best || o.prog < best.prog)) best = o; } return best; }
+  ahead(k, reach) {
+    let best = null;
+    if (this.T.arena) { const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw); let g = reach; for (const o of this.karts) { const dx = o.x - k.x, dz = o.z - k.z, l = Math.hypot(dx, dz); if (l < g && this.gegen(o, k) && dx * fx + dz * fz > l * .82) { g = l; best = o; } } return best; }
+    for (const o of this.karts) { const g = o.prog - k.prog; if (g > 0 && g < reach && !o.fin && !o.raus && this.gegen(o, k) && (!best || o.prog < best.prog)) best = o; } return best;
+  }
   // Gartenzwerg: läuft die Strecke entlang und auf den letzten Metern direkt auf sein Ziel zu
   dwarf(o) {
-    const T = this.T, t = this.karts[o.n], q = t ? mod(t.s - o.s + T.len / 2, T.len) - T.len / 2 : 1e3; if (t && q < -9) { o.life = 0; return; }
+    const T = this.T, t = this.karts[o.n]; if (T.arena) { if (t && !t.dead) { const dx = t.x - o.x, dz = t.z - o.z, l = Math.hypot(dx, dz) || 1; o.vx += (dx / l * DWARF.v - o.vx) * .07; o.vz += (dz / l * DWARF.v - o.vz) * .07; } return; }
+    const q = t ? mod(t.s - o.s + T.len / 2, T.len) - T.len / 2 : 1e3; if (t && q < -9) { o.life = 0; return; }
     const p = place(T, o.s + 11, clamp(t ? t.d : 0, -6, 6)), tx = q < 24 && !(t.dead > 0) ? t.x : p.x, tz = q < 24 && !(t.dead > 0) ? t.z : p.z, l = Math.hypot(tx - o.x, tz - o.z) || 1;
     o.vx += ((tx - o.x) / l * DWARF.v - o.vx) * .16; o.vz += ((tz - o.z) / l * DWARF.v - o.vz) * .16;
   }
@@ -366,6 +422,7 @@ export class Race {
       const a = K[i], b = K[j]; if (a.dead > 0 || b.dead > 0 || a.lift || b.lift || a.crane || b.crane || Math.abs(a.y - b.y) > 1.8) continue;
       let dx = b.x - a.x, dz = b.z - a.z; const l = Math.hypot(dx, dz), R = 2 * R_KART; if (l >= R || l < 1e-6) continue; dx /= l; dz /= l;
       if (a.rocket > 0 !== b.rocket > 0) { const o = a.rocket > 0 ? b : a; if (this.authority && this.gegen(a, b)) this.hit(o); continue; }
+      if (T.arena && this.authority && !a.boost !== !b.boost) { const [r, o] = a.boost ? [a, b] : [b, a], vor = r === a ? 1 : -1; if ((Math.sin(r.yaw) * dx + Math.cos(r.yaw) * dz) * vor > .5 && r.v > 18 && this.gegen(a, b)) this.klau(r, o); }
       if (this.authority && !a.uhr !== !b.uhr && this.gegen(a, b)) { const [u, o] = a.uhr ? [a, b] : [b, a]; if (!u.uhrS && !o.uhrS && !o.fin && !o.rocket) { o.uhr = Math.max(u.uhr, 1.5); u.uhr = 0; u.uhrS = o.uhrS = .9; } }
       const ma = b.mass / (a.mass + b.mass), mb = 1 - ma, p = R - l;
       const va = Math.sin(a.yaw) * a.v * dx + Math.cos(a.yaw) * a.v * dz, vb = Math.sin(b.yaw) * b.v * dx + Math.cos(b.yaw) * b.v * dz, rel = Math.max(0, va - vb) * .55 + 2.5;
@@ -373,9 +430,10 @@ export class Race {
       a.kx -= dx * rel * ma; a.kz -= dz * rel * ma; b.kx += dx * rel * mb; b.kz += dz * rel * mb;
     }
     for (const o of this.shots) {
-      o.life -= DT; if (o.type === 1) continue;
+      o.life -= DT; if (o.type === 1 || o.type === 4) continue;
       if (o.type === 3) {                                                 // das Schild fliegt der Strecke nach und bleibt dann stehen
-        if (o.life <= SIGN.life) continue; const q = project(T, o.x, o.z, o.s), p = place(T, q.s + o.n * DT, clamp(q.d, 1.5 - q.p.hw, q.p.hw - 1.5)); o.x = p.x; o.z = p.z; o.s = mod(q.s + o.n * DT, T.len);
+        if (o.life <= SIGN.life) continue; if (T.arena) { const q = project(T, o.x + o.vx * DT, o.z + o.vz * DT, o.s), p = place(T, q.s, clamp(q.d, -q.p.hw, q.p.hw)); o.x = p.x; o.z = p.z; o.s = q.s; continue; }
+        const q = project(T, o.x, o.z, o.s), p = place(T, q.s + o.n * DT, clamp(q.d, 1.5 - q.p.hw, q.p.hw - 1.5)); o.x = p.x; o.z = p.z; o.s = mod(q.s + o.n * DT, T.len);
         if (o.life - DT <= SIGN.life && inGap(T, o.s)) o.life = 0; continue;
       }
       if (o.type === 2) this.dwarf(o);
@@ -388,11 +446,11 @@ export class Race {
       if (inGap(T, o.s)) o.life = 0;
     }
     if (this.authority) {
-      for (const o of this.shots) for (const k of K) {
+      for (const o of this.shots) if (o.type !== 4) for (const k of K) {
         if (o.life <= 0 || k.dead > 0 || k.lift || k.crane || o.own === k.id && [4.1, 39.4, 0, SIGN.life - .6][o.type] < o.life || o.type === 3 && o.life > SIGN.life || o.own !== k.id && this.karts[o.own] && !this.gegen(this.karts[o.own], k)) continue;
         if (Math.hypot(o.x - k.x, o.z - k.z) < 1.9 && k.y - sample(T, o.s).y < 2.2) { if (o.type === 3) this.divert(k); else this.hit(k); o.life = 0; }
       }
-      for (const o of this.shots) if (o.type === 2) for (const q of this.shots) if (q.type !== 3 && q !== o && q.life > 0 && o.life > 0 && q.own !== o.own && Math.hypot(o.x - q.x, o.z - q.z) < 1.6) o.life = q.life = 0;   // Fass oder Brezel stoppen den Zwerg
+      for (const o of this.shots) if (o.type === 2) for (const q of this.shots) if (q.type < 3 && q !== o && q.life > 0 && o.life > 0 && q.own !== o.own && Math.hypot(o.x - q.x, o.z - q.z) < 1.6) o.life = q.life = 0;   // Fass oder Brezel stoppen den Zwerg
       for (const k of K) if (k.uhr > 0) { if (k.fin) k.uhr = 0; else if (k.uhr <= DT) this.boom(k); }
       if (!this.solo) for (let i = 0; i < this.boxT.length; i++) {
         if (this.boxT[i] > 0) { this.boxT[i] = Math.max(0, this.boxT[i] - DT); continue; }
@@ -403,9 +461,9 @@ export class Race {
       }
       for (const k of K) if (k.wants && !k.roul) { k.wants = 0; this.give(k); }
       for (const k of K) if (!k.fin && k.prog >= this.laps * T.len) { k.fin = k.clock - (k.prog - this.laps * T.len) / Math.max(5, k.v) * HZ; if (!this.firstFin) this.firstFin = this.tick; }
-      if (this.regel === 'ko') this.fegen();
+      if (this.regel === 'ko') this.fegen(); if (T.arena && !this.over) this.jagd();
       const humans = K.filter(k => !k.cpu), da = humans.filter(k => !k.raus), lead = Math.max(...(da.length ? da : K.filter(k => !k.raus)).map(k => k.prog));
-      if (this.tick % 15 === 0) for (const k of K) if (k.cpu) k.vf = [.87, .935, .985][this.level] * (1 - clamp((k.prog - lead) / 90, -1, 1) * (this.level === 2 ? .035 : .06)) + (k.id % 4) * .006;
+      if (this.tick % 15 === 0) for (const k of K) if (k.cpu) k.vf = T.arena ? [.86, .93, .98][this.level] + (k.id % 4) * .006 : [.87, .935, .985][this.level] * (1 - clamp((k.prog - lead) / 90, -1, 1) * (this.level === 2 ? .035 : .06)) + (k.id % 4) * .006;
       if (!this.over && (humans.length ? humans : K).every(k => k.fin || k.gone || k.raus)) this.over = true;
       if (!this.over && this.firstFin && K.some(k => k.fin && !k.cpu) && this.tick - Math.max(this.firstFin, Math.min(...humans.filter(k => k.fin).map(k => k.fin))) > 45 * HZ) this.over = true;
     }
@@ -431,7 +489,7 @@ export class Race {
     k.item = i + 1; k.itemN = k.item === ITEM.KAFFEE || k.item === ITEM.WURST && u > .6 ? 3 : 1;
   }
   ranks() {
-    this.order = [...this.karts].sort((a, b) => b.raus - a.raus && (!a.raus ? -1 : !b.raus ? 1 : b.raus - a.raus) || (a.fin || 1e9) - (b.fin || 1e9) || b.prog - a.prog || a.id - b.id);
+    if (this.T.arena) this.order = [...this.karts].sort((a, b) => b.herz - a.herz || a.herzS - b.herzS || a.id - b.id); else this.order = [...this.karts].sort((a, b) => b.raus - a.raus && (!a.raus ? -1 : !b.raus ? 1 : b.raus - a.raus) || (a.fin || 1e9) - (b.fin || 1e9) || b.prog - a.prog || a.id - b.id);
     this.order.forEach((k, i) => k.rank = i + 1);
   }
   // Einzelspieler und Tests: alle Karts einen Schritt weiter. inputs[id] nur für Menschen.
@@ -439,12 +497,12 @@ export class Race {
 
   // Wer beim Abpfiff noch fährt, bekommt eine hochgerechnete Zeit nach seinem bisherigen Schnitt
   results() {
-    return this.order.map((k, i) => ({ id: k.id, name: k.name, driver: k.driver, kart: k.kart, cpu: k.cpu, team: k.team, raus: k.raus ? k.raus / HZ / this.pace : 0, time: k.fin ? k.fin / HZ / this.pace : k.gone || k.prog < this.T.len * .5 ? null : (k.clock * this.laps * this.T.len / k.prog) / HZ / this.pace, points: POINTS[i] ?? 0 }));
+    return this.order.map((k, i) => ({ id: k.id, name: k.name, driver: k.driver, kart: k.kart, cpu: k.cpu, team: k.team, raus: k.raus ? k.raus / HZ / this.pace : 0, herz: k.herz, time: this.T.arena ? null : k.fin ? k.fin / HZ / this.pace : k.gone || k.prog < this.T.len * .5 ? null : (k.clock * this.laps * this.T.len / k.prog) / HZ / this.pace, points: POINTS[i] ?? 0 }));
   }
 
   // CPU-Fahrer: gibt dieselbe Art Eingabe zurück wie ein Mensch
   think(k) {
-    const T = this.T, A = k.ai, t = k.clock * DT; let b = GAS;
+    const T = this.T, A = k.ai, t = k.clock * DT; let b = GAS; if (T.arena && k.clock > 0 && !k.dead && !k.lift) return this.jage(k);
     if (k.clock <= 0) return [0, k.clock > -(30 + (k.id * 13) % 50) ? GAS : 0];
     if (k.dead > 0 || k.lift || k.crane) return [0, GAS];
     const v = Math.max(6, k.v), look = 7 + v * .42, p = sample(T, k.s + look), far = sample(T, k.s + look + 14);
@@ -473,11 +531,11 @@ export class Race {
     }
     const tx = p.x - p.tz * lane, tz = p.z + p.tx * lane, want = Math.atan2(tx - k.x, tz - k.z), diff = -(mod(want - k.yaw + Math.PI, 2 * Math.PI) - Math.PI);   // rechts positiv
     let st;
-    if (k.dd) { const w = diff * 3.2; st = (w / k.turn - k.dd * .86) / .52; } else st = diff * 2.9;
+    if (k.dd) st = this.driftLenkung(k, diff * 3.2); else st = diff * 2.9;
     if (k.wirr > 0 && k.wirr < SIGN.time - .7) st = -st;                   // kurz verwirrt, dann begriffen
     let bend = 0; for (let i = 1; i <= 5; i++) bend += sample(T, k.s + 4 + i * 6).k / 5;
     if (this.level > 0 || k.fin) {
-      if (k.dd) { if (bend * k.dd > .009 && !slow) b |= DRIFT; }
+      if (k.dd) { if (bend * k.dd > .009 && !slow) b |= DRIFT; } else if (k.air && k.prev & DRIFT && !k.trick) b |= DRIFT;   // im Hüpfer festhalten
       else if (!k.air && Math.abs(bend) > .023 && k.v > 19 && Math.sign(diff) === Math.sign(bend) && !slow) { b |= DRIFT; if (Math.abs(st) < .4) st = Math.sign(bend) * .4; }
     }
     if (Math.abs(diff) > .75 && k.v > 16) b = b & ~GAS | BRAKE;
@@ -498,10 +556,54 @@ export class Race {
     return [Math.round(clamp(st, -1, 1) * 100), b];
   }
 
+  // CPU-Fahrer in der Arena: sucht sich das lohnendste Herz, eine Kiste oder ein Opfer und fährt um die Mitte herum dorthin
+  jage(k) {
+    const T = this.T, A = k.ai, fx = Math.sin(k.yaw), fz = Math.cos(k.yaw), v = Math.max(4, k.v), item = k.fin ? 0 : k.item; let b = GAS;
+    if (A.back > 0) { A.back -= DT; return [A.dreh ?? 60, BRAKE]; }
+    if (!A.ziel || (A.denk -= DT) < 0) {
+      const waffe = [ITEM.WURST, ITEM.BREZEL, ITEM.SEIL, ITEM.ZWERG, ITEM.KAFFEE, ITEM.BLITZER, ITEM.RAKETE].includes(item) || k.uhr > 0; let best = null, top = 0; A.denk = [.9, .55, .35][this.level] + (k.id % 5) * .04;
+      const pruefe = (x, z, wert, o) => { const dx = x - k.x, dz = z - k.z, l = Math.hypot(dx, dz), c = (dx * fx + dz * fz) / (l || 1), n = wert / (9 + l + (1 - c) * 13) * (.85 + this.hash(k.id * 31 + Math.round(x * 7 + z * 13)) * .3); if (n > top) { top = n; best = { x, z, o }; } };
+      if (!k.uhr) { for (let i = 0; i < T.herzen.length; i++) if (!this.herzT[i]) pruefe(T.herzen[i].x, T.herzen[i].z, 1); for (const o of this.shots) if (o.type === 4 && o.life > 1) pruefe(o.x, o.z, o.n > 1 ? 4 : 1.1); }
+      if (!k.item && !k.roul && !k.uhr) for (let i = 0; i < T.boxes.length; i++) if (!this.boxT[i]) pruefe(T.boxes[i].x, T.boxes[i].z, 1.5);
+      if (waffe) for (const o of this.karts) if (this.gegen(o, k) && !o.dead && !o.inv && (o.herz > 0 || k.uhr)) pruefe(o.x, o.z, k.uhr ? 4 : 1 + Math.min(o.herz, 12) * .12, o);
+      A.ziel = best ?? { x: -k.z, z: k.x };
+    }
+    const Z = A.ziel; let zx = Z.o ? Z.o.x + Math.sin(Z.o.yaw) * Z.o.v * .3 : Z.x, zz = Z.o ? Z.o.z + Math.cos(Z.o.yaw) * Z.o.v * .3 : Z.z, l = Math.hypot(zx - k.x, zz - k.z); if (l < 2.4) A.denk = 0;
+    // Liegt die Mitte im Weg, geht es außen herum
+    const dx = zx - k.x, dz = zz - k.z, u = clamp(-(k.x * dx + k.z * dz) / (l * l || 1), 0, 1), nx = k.x + dx * u, nz = k.z + dz * u, r = Math.hypot(nx, nz), frei = T.innen + 5; let um = false;
+    if (r < frei && u > .02 && u < 1) { const s = r > .5 ? 1 / r : 0; zx = s ? nx * s * (frei + 6) : -k.z * .7; zz = s ? nz * s * (frei + 6) : k.x * .7; l = Math.hypot(zx - k.x, zz - k.z); um = true; }
+    let diff = -(mod(Math.atan2(zx - k.x, zz - k.z) - k.yaw + Math.PI, 2 * Math.PI) - Math.PI);                                                  // rechts positiv
+    // Vor der Bande rechtzeitig einlenken, am Rand entlang und etwas nach innen
+    const weit = 4 + v * .62, vx = k.x + fx * weit, vz = k.z + fz * weit, rand = T.aussen - 1.5, vr = Math.hypot(vx, vz); let eng = false;
+    if (vr > rand && !(k.spin > 0)) { const m = vz * fx - vx * fz > 0 ? 1 : -1, w = Math.atan2(vz * m - vx * .35, -vx * m - vz * .35); diff = -(mod(w - k.yaw + Math.PI, 2 * Math.PI) - Math.PI); eng = Math.abs(diff) > .75; }
+    const meide = (x, z, R, weit) => { const ax = x - k.x, az = z - k.z, f = ax * fx + az * fz, q = az * fx - ax * fz; if (f > 0 && f < weit && Math.abs(q) < R) diff += (q > 0 ? -1 : 1) * (1 - f / weit) * 1.5; };   // q: rechts positiv
+    for (const o of T.stacks) meide(o.x, o.z, 3.4, 9 + v * .45); for (const o of T.oil) meide(o.x, o.z, 3.2, 9 + v * .45);
+    for (const o of this.shots) if (o.type === 1 || o.type === 3) meide(o.x, o.z, 2.8, 8 + v * .4); for (const o of this.karts) if (o.uhr && o !== k) meide(o.x, o.z, 3.5, 16);
+    let st = diff * 2.9; if (k.dd) st = this.driftLenkung(k, diff * 3.2); if (k.wirr > 0 && k.wirr < SIGN.time - .7) st = -st;
+    // Liegt das Ziel innerhalb des Wendekreises: vom Gas. Bei weiten Bögen lohnt sich ein Drift
+    const kreis = 2 * v / k.turn * Math.abs(Math.sin(clamp(diff, -1.57, 1.57)));
+    if (Math.abs(diff) > .5 && l < kreis && k.v > 11) b = k.v > 17 ? BRAKE : 0;
+    if (eng && k.v > 15) b = BRAKE;
+    if (this.level > 0) { if (k.dd) { if (diff * k.dd > .06) b |= DRIFT; } else if (k.air && k.prev & DRIFT && !k.trick) b |= DRIFT; else if (!k.air && Math.abs(diff) > .55 && l > kreis * .8 && k.v > 19 && b & GAS) { b |= DRIFT; if (Math.abs(st) < .4) st = Math.sign(diff) * .4; } }
+    if (k.v < 3 && !k.spin && !k.squash) A.stuck += DT; else A.stuck = Math.max(0, A.stuck - DT * .5);
+    if (A.stuck > .7) { A.stuck = 0; A.back = .7 + (k.id % 3) * .15; A.dreh = diff > 0 ? -90 : 90; A.denk = 0; }
+    if (item) {
+      if ((A.wait -= DT) < -8) A.wait = .6 + (k.id * 7 + (k.clock >> 5)) % 3;
+      if (A.wait <= 0 && !(k.prev & USE)) {
+        const sicht = (weit, eng, back = 1) => this.karts.some(o => { if (!this.gegen(o, k) || o.dead || o.inv) return false; const ax = o.x - k.x, az = o.z - k.z, d = Math.hypot(ax, az), t = back > 0 ? d / 60 : 0, bx = ax + Math.sin(o.yaw) * o.v * t, bz = az + Math.cos(o.yaw) * o.v * t, e = Math.hypot(bx, bz); return d > 3 && d < weit && (bx * fx + bz * fz) * back > e * eng; });
+        const vorn = sicht(38, .995), hinten = sicht(20, .9, -1), nah = this.karts.some(o => this.gegen(o, k) && !o.dead && !o.inv && Math.hypot(o.x - k.x, o.z - k.z) < 15), ramme = sicht(24, .97);
+        const go = [0, ramme || A.wait < -5, vorn || A.wait < -6, sicht(50, .82), hinten || A.wait < -4, k.herz > 3 || A.wait < -3, nah, 1, sicht(50, .85), sicht(40, .97) || hinten, nah, ramme || A.wait < -4, k.rank > 1][item];
+        if (go) { b |= USE; A.wait = 1 + (k.id % 3) * .5; if (item === ITEM.BREZEL && !vorn && hinten || item === ITEM.SCHILD && hinten) b |= BRAKE; if (item === ITEM.KAFFEE && k.itemN > 1) A.wait = .8; }
+      }
+    }
+    return [Math.round(clamp(st, -1, 1) * 100), b];
+  }
+  hash(n) { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); }
+
   // Zustand fürs Netz
-  pack() { return { tick: this.tick, k: this.karts.map(k => FIELDS.map(f => Math.round(k[f] * 1e4) / 1e4)), b: this.boxT.map(v => Math.ceil(v * 10) / 10), o: this.shots.map(o => [o.id, o.type, o.own, o.x, o.z, o.s, o.vx, o.vz, o.life, o.n].map(v => Math.round(v * 100) / 100)) }; }
+  pack() { return { tick: this.tick, k: this.karts.map(k => FIELDS.map(f => Math.round(k[f] * 1e4) / 1e4)), b: this.boxT.map(v => Math.ceil(v * 10) / 10), ...(this.T.arena ? { z: this.herzT.map(v => Math.ceil(v * 10) / 10) } : {}), o: this.shots.map(o => [o.id, o.type, o.own, o.x, o.z, o.s, o.vx, o.vz, o.life, o.n].map(v => Math.round(v * 100) / 100)) }; }
   unpack(m) {
     this.tick = m.tick; m.k.forEach((a, i) => { const k = this.karts[i]; if (k) FIELDS.forEach((f, j) => k[f] = a[j]); });
-    this.boxT = m.b; this.shots = m.o.map(([id, type, own, x, z, s, vx, vz, life, n]) => ({ id, type, own, x, z, s, vx, vz, life, n })); this.ranks();
+    this.boxT = m.b; if (m.z) this.herzT = m.z; this.shots = m.o.map(([id, type, own, x, z, s, vx, vz, life, n]) => ({ id, type, own, x, z, s, vx, vz, life, n })); this.ranks();
   }
 }
