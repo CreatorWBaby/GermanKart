@@ -31,5 +31,5 @@ TX = texturen(D, ORD + '/Bilder'); MI = MA.fassungen(D, ORD + '/Materialien', M,
 KT = texturen(KD, '/Game/Karts/Bruno/Bilder'); KM = MA.fassungen(KD, '/Game/Karts/Bruno/Materialien', M, KT); log('Bilder', round(time.time() - t0))
 for o in ('Welt', 'Dinge', 'Bewegt'): E.delete_directory(f'{ORD}/{o}') # sonst bleiben alte Netze und Materialplätze übrig
 N.glb('KartBruno.glb', '/Game/Karts/Bruno', False); zuweisen('/Game/Karts/Bruno', KM)
-N.glb(NAME + '_Welt.glb', ORD + '/Welt', True); N.glb(NAME + '_Dinge.glb', ORD + '/Dinge', True); N.glb(NAME + '_Bewegt.glb', ORD + '/Bewegt', True); zuweisen(ORD + '/Bewegt', MI); log('Netze', zuweisen(ORD + '/Welt', MI), zuweisen(ORD + '/Dinge', MI), round(time.time() - t0))
+N.glb(NAME + '_Welt.glb', ORD + '/Welt', True); N.glb(NAME + '_Dinge.glb', ORD + '/Dinge', True); N.glb(NAME + '_Bewegt.glb', ORD + '/Bewegt', False); zuweisen(ORD + '/Bewegt', MI); log('Netze', zuweisen(ORD + '/Welt', MI), zuweisen(ORD + '/Dinge', MI), round(time.time() - t0))
 E.save_directory('/Game', only_if_is_dirty=True); log('gespeichert', round(time.time() - t0)); log('FERTIG')
