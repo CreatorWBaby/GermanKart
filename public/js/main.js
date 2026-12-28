@@ -34,8 +34,8 @@ async function home() {
   on('#solo', solo); on('#net', online); on('#gar', () => garage(home)); on('#set', () => settings(home)); on('#quit', () => window.close());
 }
 async function demo() {
-  const order = [1, 0, 2, 3], track = order[(demo.n = (demo.n ?? -1) + 1) % 4], ds = DRIVERS.map((_, i) => i).sort(() => Math.random() - .5).slice(0, 8);
-  await busy(async () => { game = null; const race = new Race({ track, level: 1, laps: 99, seed: Date.now(), karts: ds.map(d => ({ driver: d, kart: d % 4, cpu: true })) }); race.quiet = true; for (let i = 0; i < 1100; i++) race.step({}); view.load(race); await view.warm(); game = { kind: 'demo', race, me: race.order[3].id, acc: 0 }; });
+  const order = [1, 0, 2, 3], track = order[(demo.n = (demo.n ?? -1) + 1) % 4];
+  await busy(async () => { game = null; const race = new Race({ track, level: 1, laps: 99, seed: Date.now(), karts: bots(8) }); race.quiet = true; for (let i = 0; i < 1100; i++) race.step({}); view.load(race); await view.warm(); game = { kind: 'demo', race, me: race.order[3].id, acc: 0 }; });
 }
 let pick = { mode: 'cup', cup: 0, track: 0 };
 function solo() {
@@ -44,12 +44,30 @@ function solo() {
   on('[data-c=mode]', v => { pick.mode = v; solo(); }); on('[data-c=level]', v => { cfg.level = +v; save(); solo(); }); on('.ort[data-t]', (_, e) => { pick.track = +e.dataset.t; pick.cup = +e.dataset.cup; solo(); });
   on('#b', home); on('#g', () => garage(solo)); on('#go', () => startSolo());
 }
+// Werkstatt: links die Auswahl mit Bildern, rechts dreht sich das fertige Kart. Im Raum ist gesperrt, was schon jemand fährt
+let fach = 'driver', wish = 0, liebling = null;
+const other = (what, i) => lobby?.players.find(p => p.id !== myId && p[what] === i)?.name;
+const werte = q => `<div class="werte">${['Tempo', 'Beschleunigung', 'Lenkung', 'Gewicht'].map((t, i) => `<span>${t}</span><i style="--w:${50 + q[i] * 16}%"></i>`).join('')}</div>`;
 function garage(ret) {
-  if (game?.kind === 'demo') game = null; view.openGarage(cfg.driver, cfg.kart); const D = DRIVERS[cfg.driver], bar = v => `<i style="--w:${50 + v * 16}%"></i>`, q = KARTS[cfg.kart].stats;
-  show('garage', `<div class="board links"><h1>${D.name}, ${D.job}</h1><div class="scroll"><label class="zeile"><span>Dein Name</span><input type="text" id="n" maxlength="14" value="${esc(cfg.name)}"></label><h2>Fahrer, alle fahren gleich gut</h2><div class="fahrer">${DRIVERS.map((d, i) => `<button data-d="${i}" aria-pressed="${i === cfg.driver}" ${i === cfg.driver ? 'data-first' : ''}><img src="${pics.drivers[i]}" alt="${d.job}"></button>`).join('')}</div><h2>Kart</h2><div class="karts">${KARTS.map((k, i) => `<button data-k="${i}" aria-pressed="${i === cfg.kart}"><b>${k.name}</b><small>${k.info}</small></button>`).join('')}</div><div class="werte">Tempo${bar(q[0])}Beschleunigung${bar(q[1])}Lenkung${bar(q[2])}Gewicht${bar(q[3])}</div></div><div class="fuss"><button class="btn los" id="b">Fertig</button></div></div>`, done);
-  function done() { save(); if (lobby) net.send({ t: 'me', name: cfg.name, driver: cfg.driver, kart: cfg.kart }); ret(); }
-  on('[data-d]', (_, e) => { cfg.driver = +e.dataset.d; garage(ret); }); on('[data-k]', (_, e) => { cfg.kart = +e.dataset.k; garage(ret); }); on('#n', (_, e) => { cfg.name = e.value.trim().slice(0, 14) || 'Fahrer'; }, 'input'); on('#b', done);
+  const first = screen !== 'garage', D = DRIVERS[cfg.driver], K = KARTS[cfg.kart], fahrer = fach === 'driver';
+  const card = (what, i, img, name, title) => { const w = other(what, i), mine = cfg[what] === i; return `<button data-w="${what}" data-i="${i}" aria-pressed="${mine}" ${w ? 'disabled' : ''} ${mine ? 'data-first' : ''} title="${esc(title)}"><img src="${img}" alt="" decoding="async"><b${name.length > 14 && !w ? ' class="lang"' : ''}>${esc(w || name)}</b></button>`; };
+  show('garage', `<div class="board links werkstatt"><div class="kopfzeile"><div><h1>${fahrer ? D.name : K.name}</h1><p>${fahrer ? `${D.job}. Alle Fahrer sind gleich gut.` : K.info}</p></div>${choice('fach', [['driver', 'Fahrer'], ['kart', 'Kart']], fach)}</div><div class="scroll">${fahrer ? `<div class="fahrer">${DRIVERS.map((d, i) => card('driver', i, pics.drivers[i], d.job, d.name)).join('')}</div>` : `<div class="karts">${KARTS.map((k, i) => card('kart', i, pics.karts[i], k.name, k.info)).join('')}</div>`}</div>${werte(K.stats)}<div class="fuss"><label class="mitte"><span>Dein Name</span><input type="text" id="n" maxlength="14" value="${esc(cfg.name)}" autocomplete="off" spellcheck="false"></label><button class="btn los" id="b">Fertig</button></div></div>`, done);
+  // Erst das Menü zeigen, dann das Modell bauen, sonst wirkt der Klick träge
+  if (first) { if (game?.kind === 'demo') game = null; view.openGarage(cfg.driver, cfg.kart); } else { clearTimeout(garage.t); garage.t = setTimeout(() => { if (screen === 'garage') view.openGarage(cfg.driver, cfg.kart); }, 60); }
+  if (first || garage.fach !== fach) ui.querySelector('.scroll [aria-pressed=true]').scrollIntoView({ block: 'center' }); garage.fach = fach;
+  garage.ret = ret; function done() { save(); melden(); ret(); }
+  on('[data-c=fach]', v => { fach = v; garage(ret); });
+  on('[data-w]', (_, e) => { const w = e.dataset.w, i = +e.dataset.i; if (cfg[w] === i) return; cfg[w] = i; if (liebling) liebling[w] = i; save(); melden(); garage(ret); });
+  on('#n', (_, e) => { cfg.name = e.value.trim().slice(0, 14) || 'Fahrer'; }, 'input'); on('#b', done);
 }
+function melden() { if (lobby) net.send({ t: 'me', name: cfg.name, driver: cfg.driver, kart: cfg.kart, w: ++wish }); }
+// Der Server entscheidet, wer einen Fahrer oder ein Kart bekommt. War jemand schneller, gibt es Ersatz bis zum Verlassen des Raums
+function zuteilen() {
+  const p = lobby.players.find(q => q.id === myId); if (!p || p.w !== wish) return; const t = [];
+  if (p.driver !== cfg.driver) t.push(`${DRIVERS[cfg.driver].job} ist schon vergeben, du bist jetzt ${DRIVERS[p.driver].name}.`); if (p.kart !== cfg.kart) t.push(`${KARTS[cfg.kart].name} ist schon vergeben, du fährst jetzt ${KARTS[p.kart].name}.`);
+  if (t.length) { liebling ??= { driver: cfg.driver, kart: cfg.kart }; cfg.driver = p.driver; cfg.kart = p.kart; toast(t.join(' ')); }
+}
+function raumEnde() { lobby = null; if (liebling) { Object.assign(cfg, liebling); liebling = null; save(); } }
 let tab = 'bild';
 function settings(ret) {
   const range = (id, a, b, st, f = v => v) => `<div class="regler"><input type="range" data-r="${id}" min="${a}" max="${b}" step="${st}" value="${cfg[id]}"><span>${f(cfg[id])}</span></div>`, row = (t, h) => `<div class="zeile"><span>${t}</span>${h}</div>`, yes = [[true, 'An'], [false, 'Aus']], pct = v => Math.round(v * 100) + ' %';
@@ -83,12 +101,12 @@ function room() {
   show('room', `<div class="board"><h1>Raum</h1><div class="zwei voll"><div class="scroll"><div class="raumcode">${L.code}</div>${links.length ? `<p>Adresse für deine Freunde: <span class="adr">${links.map(esc).join(' oder ')}</span></p>` : ''}<ul class="liste" style="margin-top:1rem">${L.players.map(p => `<li><img src="${pics.drivers[p.driver]}" alt="">${esc(p.name)}<small>${p.id === L.host ? 'Gastgeber' : KARTS[p.kart].name}</small></li>`).join('')}</ul></div><div class="scroll"><h2 style="margin-top:0">Was wird gefahren?</h2><div class="wahl">${CUPS.map((c, i) => cupReady(i) ? `<button ${dis} data-s="cup" data-v="${i + 1}" aria-pressed="${L.cup === i + 1}">${c.name}, ${c.tracks.length} Rennen</button>` : '').join('')}${CUPS.flatMap(c => c.tracks).map(i => [TRACKS[i], i]).map(([t, i]) => t.soon ? '' : `<button ${dis} data-s="track" data-v="${i}" aria-pressed="${!L.cup && L.track === i}">${t.ort}</button>`).join('')}</div><h2>CPU-Gegner</h2><div class="wahl"><button ${dis} data-s="cpus" data-v="1" aria-pressed="${!!L.cpus}">Auffüllen bis 24</button><button ${dis} data-s="cpus" data-v="0" aria-pressed="${!L.cpus}">Nur wir</button></div><h2>Klasse</h2><div class="wahl">${LEVELS.map((l, i) => `<button ${dis} data-s="level" data-v="${i}" aria-pressed="${L.level === i}">${l}</button>`).join('')}</div></div></div><div class="fuss"><button class="btn still" id="b">Raum verlassen</button><span class="mitte"></span><button class="btn" id="g">Fahrer und Kart</button>${host ? '<button class="btn los" id="go" data-first>Rennen starten</button>' : `<span>${L.state === 'lobby' ? 'Der Gastgeber startet das Rennen' : 'Rennen läuft, gleich geht es für dich weiter'}</span>`}</div></div>`, quitRoom);
   on('[data-s]', (v, e) => { const s = { track: L.track, level: L.level, cpus: L.cpus, cup: L.cup, [e.dataset.s]: +v }; if (e.dataset.s === 'track') s.cup = 0; net.send({ t: 'set', ...s }); }); on('#go', () => net.send({ t: 'start' })); on('#g', () => garage(async () => { await demo(); room(); })); on('#b', quitRoom);
 }
-function quitRoom() { net.send({ t: 'leave' }); lobby = null; net.close(); home(); }
+function quitRoom() { net.send({ t: 'leave' }); raumEnde(); net.close(); home(); }
 async function handle(m) {
   if (m.t === 'err') { toast(m.x); if (!lobby) net.close(); }
-  else if (m.t === 'closed') { if (lobby) { lobby = null; toast('Die Verbindung zum Raum ist weg.'); home(); } }
-  else if (m.t === 'joined') { myId = m.id; if (!cfg.addr) fetch('/adressen').then(r => r.json()).then(j => { ips = j; if (screen === 'room') room(); }).catch(() => {}); }
-  else if (m.t === 'lobby') { lobby = m; if (m.state === 'lobby' && game?.kind === 'net') { await demo(); room(); } else if (screen === 'room' || screen === 'online') room(); }
+  else if (m.t === 'closed') { if (lobby) { raumEnde(); toast('Die Verbindung zum Raum ist weg.'); home(); } }
+  else if (m.t === 'joined') { myId = m.id; wish = 0; if (!cfg.addr) fetch('/adressen').then(r => r.json()).then(j => { ips = j; if (screen === 'room') room(); }).catch(() => {}); }
+  else if (m.t === 'lobby') { lobby = m; zuteilen(); if (m.state === 'lobby' && game?.kind === 'net') { await demo(); room(); } else if (screen === 'room' || screen === 'online') room(); else if (screen === 'garage') garage(garage.ret); }
   else if (m.t === 'load') { await busy(async () => { const nr = new NetRace(net, m); await begin('net', nr.race, m.you, { nr, cupRace: m.cupRace, cup: m.cup, total: m.cup ? CUPS[m.cup - 1].tracks.length : 1 }); }); net.send({ t: 'loaded' }); }
   else if (m.t === 'go') { game?.nr?.go(); }
   else if (m.t === 's') game?.nr?.snap(m);
@@ -97,7 +115,7 @@ async function handle(m) {
 
 /* ---------- Rennen ---------- */
 let cup = null;
-async function startSolo() { cup = pick.mode === 'cup' ? { list: CUPS[pick.cup].tracks, i: 0, pts: {}, name: CUPS[pick.cup].name } : null; startSolo.field = bots(SOLO_KARTS - 1, [cfg.driver]); await soloRace(); }
+async function startSolo() { cup = pick.mode === 'cup' ? { list: CUPS[pick.cup].tracks, i: 0, pts: {}, name: CUPS[pick.cup].name } : null; startSolo.field = bots(SOLO_KARTS - 1, [[cfg.driver, cfg.kart]]); await soloRace(); }
 async function soloRace() {
   const f = startSolo.field, me = cup && cup.i ? 0 : f.length, karts = [...f]; karts.splice(cup && cup.i ? 3 : f.length, 0, { name: cfg.name, driver: cfg.driver, kart: cfg.kart }); const id = karts.findIndex(k => !k.cpu);
   await busy(() => begin('solo', new Race({ track: cup ? cup.list[cup.i] : pick.track, level: cfg.level, seed: Date.now() & 0x7fffffff, karts }), id, { cup: !!cup, cupRace: cup?.i, total: cup?.list.length }));
@@ -191,7 +209,7 @@ addEventListener('pointerdown', () => snd.start());
 /* ---------- Hauptschleife ---------- */
 // Chromium hebt die 60-FPS-Grenze nur auf, wenn sich auch neben der 3D-Fläche etwas ändert. Dafür flackert ein unsichtbarer Punkt.
 const tick = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'tick' })); let odd = false;
-let lastT = performance.now(), next = 0, fc = 0, ft = 0; const stats = globalThis.__gk = { cfg, view, input, get game() { return game; }, get screen() { return screen; }, get lobby() { return lobby; }, go: { home, solo, startSolo, garage, settings, online, results, demo }, pick, frames: 0 };
+let lastT = performance.now(), next = 0, fc = 0, ft = 0; const stats = globalThis.__gk = { cfg, view, input, get game() { return game; }, get screen() { return screen; }, get lobby() { return lobby; }, go: { home, solo, startSolo, garage, settings, online, room, handle, results, demo }, pick, frames: 0 };
 function frame(now) {
   requestAnimationFrame(frame); if (app) tick.style.opacity = (odd = !odd) ? '.99' : '1'; if (stats.halt) return; const gap = 1000 / cfg.fps; if (now < next - .15) return; next = Math.max(next + gap, now - gap); const span = now - lastT, real = Math.min(.25, span / 1000); lastT = now; stats.frames++;
   if (++fc && now - ft > 500) { if (cfg.showFps) $('#fps').textContent = Math.round(fc * 1000 / (now - ft)) + ' FPS'; fc = 0; ft = now; }

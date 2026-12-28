@@ -115,7 +115,7 @@ export class Race {
     const back = 6 + Math.floor(i / 4) * 6.4 + (i % 4) * 1.3, d = [-7.2, -2.4, 2.4, 7.2][i % 4], p = place(this.T, -back, d);
     Object.assign(k, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, s: this.T.len - back, d, prog: -back, safe: this.T.len - back, vf: 1, clock: -COUNTDOWN });
     const q = [0, 1, 2, 3].map(j => 1.5 * KARTS[c.kart].stats[j]);
-    k.vmax = BASE_V * (1 + q[0] * .009); k.acc = 17 * (1 + q[1] * .06); k.turn = 1.5 * (1 + q[2] * .035); k.mass = 1 + q[3] * .12;
+    k.vmax = BASE_V * (1 + q[0] * .0055); k.acc = 17 * (1 + q[1] * .08); k.turn = 1.5 * (1 + q[2] * .035); k.mass = 1 + q[3] * .12;
     k.ai = { lane: ((i * 37) % 11 - 5) * 1.35, stuck: 0, wait: 0, back: 0 };
     this.keep(k); return k;
   }

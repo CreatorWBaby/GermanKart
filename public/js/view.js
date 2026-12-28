@@ -5,7 +5,7 @@ import { kartModel, itemModel, ladybug, swimRing, runner, roadSign } from './mod
 import { G, Build, toon, MAT, FIG, DETAIL, CLOCK, REAL, setFine, setStyle } from './gfx.js';
 import { Post } from './post.js';
 import { sample, place, project, ground, surf, zone, VOID, clamp, inGap } from './track.js';
-import { DRIFT_T, ITEM, ITEMS, DT, HZ, DRIVERS, LIFT_T, SIGN, CLOCK_T, TICKET } from './sim.js';
+import { DRIFT_T, ITEM, ITEMS, DT, HZ, DRIVERS, KARTS, LIFT_T, SIGN, CLOCK_T, TICKET } from './sim.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const SPARK = [0x9fe8ff, 0xffb02e, 0xff4fd8];      // Farben der drei Driftstufen
@@ -218,11 +218,11 @@ export class View {
     const wide = this.w / this.h > 1.2, D = wide ? 9.4 : 11; this.cam.position.set(0, 2.7, D); this.cam.lookAt(0, 1.15, 0); if (wide) this.cam.setViewOffset(this.w, this.h, -this.w * .3, 0, this.w, this.h); this.sun.position.copy(this.sunDir); this.draw(g.s); this.cam.clearViewOffset();
   }
   // Kleine Bilder für Auswahl und Anzeige, einmal beim Start erzeugt
+  // Bilder der Items für Anzeige und Hinweise. Fahrer und Karts liegen fertig unter bilder/ (werkzeug/bilder)
   pictures() {
-    const S = 192, s = new THREE.Scene(), c = new THREE.PerspectiveCamera(30, 1, .1, 50), out = { drivers: [], items: [null] }; s.add(new THREE.HemisphereLight(0xffffff, 0xb8c4d8, 1.9)); const l = new THREE.DirectionalLight(0xfff3d6, 2.4); l.position.set(2, 4, 5); s.add(l); setStyle(this.opt.quality); if (REAL) { this.surround(s, null, 0x9fb0c2); s.children[0].intensity = .7; }
+    const S = 192, s = new THREE.Scene(), c = new THREE.PerspectiveCamera(30, 1, .1, 50), out = { drivers: DRIVERS.map((_, i) => `bilder/fahrer-${i}.webp`), karts: KARTS.map((_, i) => `bilder/kart-${i}.webp`), items: [null] }; s.add(new THREE.HemisphereLight(0xffffff, 0xb8c4d8, 1.9)); const l = new THREE.DirectionalLight(0xfff3d6, 2.4); l.position.set(2, 4, 5); s.add(l); setStyle(this.opt.quality); if (REAL) { this.surround(s, null, 0x9fb0c2); s.children[0].intensity = .7; }
     this.r.setPixelRatio(1); this.r.setSize(S, S, false); this.r.setClearColor(0, 0); const cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d');
     const shot = o => { s.add(o); this.r.setRenderTarget(null); this.r.render(s, c); s.remove(o); x.clearRect(0, 0, S, S); x.drawImage(this.r.domElement, 0, 0, S, S); return cv.toDataURL('image/png'); };
-    DRIVERS.forEach((_, i) => { const m = kartModel(i, 0); c.position.set(1.3, 2.0, 4.1); c.lookAt(0, 1.68, 0); out.drivers.push(shot(m.man)); });
     for (let i = 1; i < ITEMS.length; i++) { const m = itemModel(i); c.position.set(0, 1, 4.6); c.lookAt(0, -.02, 0); if (i === ITEM.BREZEL) { m.rotation.x = -.15; } out.items.push(shot(m)); }
     this.w = 0; this.resize(true); return out;
   }

@@ -15,7 +15,7 @@ export class Room {
   add(send, name, driver, kart) {
     if (this.players.size >= MAX_KARTS) return null;
     const id = this.nextId++, d = this.free('driver', int(driver, this.drivers), this.drivers), k = this.free('kart', int(kart, KARTS.length), KARTS.length);
-    this.players.set(id, { id, send, name: cleanName(name), driver: d, kart: k, ready: false, slot: -1, queue: [], last: NEUTRAL, seen: 0 });
+    this.players.set(id, { id, send, name: cleanName(name), driver: d, kart: k, wish: 0, ready: false, slot: -1, queue: [], last: NEUTRAL, seen: 0 });
     this.host ??= id; send({ t: 'joined', code: this.code, id }); this.lobby();
     return id;
   }
@@ -31,12 +31,12 @@ export class Room {
     this.lobby(); if (this.state === 'load') this.tryGo();
   }
   lobby() {
-    this.all({ t: 'lobby', code: this.code, host: this.host, state: this.state, track: this.track, level: this.level, cpus: this.cpus, cup: this.cup, players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, driver: p.driver, kart: p.kart, playing: p.slot >= 0 })) });
+    this.all({ t: 'lobby', code: this.code, host: this.host, state: this.state, track: this.track, level: this.level, cpus: this.cpus, cup: this.cup, players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, driver: p.driver, kart: p.kart, w: p.wish, playing: p.slot >= 0 })) });
   }
   handle(id, m) {
     const p = this.players.get(id); if (!p) return; const host = id === this.host;
     if (m.t === 'in') return this.input(p, m);
-    if (m.t === 'me') { p.name = cleanName(m.name); const d = int(m.driver, this.drivers, p.driver), k = int(m.kart, KARTS.length, p.kart); if (!this.taken('driver', d, p)) p.driver = d; if (!this.taken('kart', k, p)) p.kart = k; this.lobby(); }
+    if (m.t === 'me') { p.name = cleanName(m.name); const d = int(m.driver, this.drivers, p.driver), k = int(m.kart, KARTS.length, p.kart); if (!this.taken('driver', d, p)) p.driver = d; if (!this.taken('kart', k, p)) p.kart = k; p.wish = int(m.w, 1e6, p.wish); this.lobby(); }
     else if (m.t === 'set' && host && this.state === 'lobby') { this.track = int(m.track, this.tracks, this.track); this.level = int(m.level, 3, this.level); this.cpus = m.cpus ? 1 : 0; this.cup = cupReady(m.cup - 1) ? m.cup : 0; this.lobby(); }
     else if (m.t === 'start' && host && (this.state === 'lobby' || this.state === 'result')) this.start();
     else if (m.t === 'loaded' && this.state === 'load') { p.ready = true; this.tryGo(); }
