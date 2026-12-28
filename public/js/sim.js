@@ -219,7 +219,7 @@ export class Race {
     // Bei hohem Tempo etwas ruhiger, und die Drehung folgt weich: kein Zucken beim Antippen und beim Einrasten des Drifts
     if (!k.dd) w *= 1 - .09 * clamp((k.v - 18) / 14, 0, 1);
     if (k.air) w *= .55;
-    k.wd += (w - k.wd) * (out ? 1 : k.dd ? .7 : .3); w = k.wd;
+    k.wd += (w - k.wd) * (out ? 1 : k.dd ? .5 : .3); w = k.wd;
     k.yaw -= w * grip * DT;
     k.slip += ((k.dd || (k.air && b & DRIFT && Math.abs(st) > .25 && !k.trick ? Math.sign(st) * .5 : 0)) * DREH.quer - k.slip) * .12;
     // Auf dem Wasser rutscht das Kart der Lenkung hinterher, bergab von der Welle wird es schneller. An Land ist glide sonst immer 0
