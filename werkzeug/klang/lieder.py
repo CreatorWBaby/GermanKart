@@ -980,7 +980,151 @@ def bayern():
     return L
 
 
+# ---------------------------------------------------------------- Volksfest: Zeltpolka
+def bayern2():
+    """Schnelle Polka im Bierzelt: Tuba und Nachschlag, Klarinettenläufe, Blech, Klatschen"""
+    L = Lied('bayern2', 152, 58, raster=.5)
+    m = melodie
+    L.spur('trommel', 1, vol=0, raum=.10, trommel=True, streu=.005, fx=lambda x: eq(druck(x, -16, 3, .006, .1), 'hoch', 7000, 2))
+    L.spur('klatsch', 0, vol=-7, raum=.3, trommel=True, breit=.4)
+    L.spur('tuba', 58, 17, vol=.5, raum=.08, ausdruck=True, breit=-.5, fx=lambda x: eq(eq(x, 'glocke', 500, 3), 'tief', 80, 2))
+    L.spur('bass', 33, vol=-4, raum=.02, fx=lambda x: druck(x, -18, 4))
+    L.spur('nach', 60, 17, vol=-7, pan=-.35, raum=.16, ausdruck=True, breit=-.2)
+    L.spur('akko', 21, 18, vol=-4, pan=.4, raum=.16, ausdruck=True, breit=-.3)
+    L.spur('e_git', 27, vol=-8, raum=.08, breit=.6, fx=ampere(26, 4200))
+    L.spur('klari', 71, 17, vol=-1.5, pan=.12, raum=.2, ausdruck=True, breit=-.4)
+    L.spur('trompete', 56, 17, vol=-2.5, pan=-.1, raum=.2, ausdruck=True, breit=-.4)
+    L.spur('posaune', 57, 17, vol=-5.5, pan=-.3, raum=.2, ausdruck=True, breit=-.4)
+    L.spur('floete', 73, vol=-6, pan=.3, raum=.3, breit=-.3)
+    L.spur('glocken', 0, vol=-13, pan=-.3, raum=.4, trommel=True)
+
+    thema = m("""5 3 5 1' 3':2 1':2 | 2' 7 5 7 2':2 5:2 | 4' 2' 7 2' 4' 3' 2' 7 | 1' 3' 5' 3' 1':4 | 5 3 5 1' 3':2 5':2 | 4' 2' 4' 6' 5':2 4':2 | 3' 1' 6 1' 2' 4' 3' 2' | 1':2 5:2 1'^:4 """)
+    jubel = m("""3':3 3' 3':2 1':2 | 5':6 3':2 | 4':3 4' 4':2 2':2 | 7:6 5:2 | 3':3 3' 3':2 5':2 | 6':4 4':4 | 5' 3' 1' 3' 2':2 7:2 | 1'^:2 - 5 1'^:4 """)
+    lauf = m("""1' 7 1' 3' 5' 3' 1' 3' | 2' #1' 2' 4' 5' 4' 2' 7 | 7 #6 7 2' 4' 2' 7 5 | 1' 2' 3' 4' 5':2 3':2 | 6' 5' 4' 3' 4' 6' 4' 1' | 5' 4' 3' 2' 3' 5' 3' 1' | 2' 3' 4' 2' 7 2' 5 7 | 1' 5 3 5 1'^:4 """)
+    A = akkorde('I V7 V7 I I IV V7 I')
+    B = akkorde('I I IV V7 I IV V7 I')
+    polka = {'K': 'x...x...', 'S': '..x...x.', 'H': 'xoxoxoxo'}
+    voll = {'K': 'x..xx..x', 'S': '..X...X.', 'O': '..o...o.', 'R': 'xxxxxxxx'}
+    fuell = {'K': 'x...x...', 'S': 'xxx.xxxx', 'C': '........', 'L': '...x...x'}
+
+    def grund(t, n, akk, laut, muster, ende=True):
+        L.trommel('trommel', t, n, muster, 100 + laut * 5, fuell if ende else None)
+        L.spuren['trommel'].n(t, 1, 49, 102)
+        s = L.spuren['tuba']
+        for i, (a, d, root, toene, b) in enumerate(akk):
+            g = 34 + ((b + L.key) % 12 - 10) % 12
+            for q, p in ((0, g), (2, g - 5 if g - 5 >= 29 else g + 7)):
+                s.n(t + a + q, .6, p, 106)
+                s.regler += [(t + a + q, 2, 118), (t + a + q + .5, 2, 84)]
+                L.spuren['bass'].n(t + a + q, .6, p, 96)
+        for k, u, o, v in (('nach', 58, 72, 92), ('akko', 63, 79, 92)):
+            L.schlag(k, t, akk, '.x.x.x.x' if laut else '..x...x.', u, o, v, .2, 3, .003)
+            L.spuren[k].regler.append((t, 2, 104))
+
+    t = L.abschnitt('Vorspiel', 4)
+    vor = akkorde('I I V7 V7')
+    L.singe('trompete', t, m("5:1 5 5:2 1':4 | 5:1 5 5:2 3':4 | 2' 4' 2' 7 5:4 | 7 2' 4' 5' 7':4"), 0, 104)
+    L.trommel('trommel', t + 8, 2, {'S': 'xoxoxoxo', 'K': 'x...x...'}, 98, fuell)
+    L.schlag('akko', t, vor, 'x...x...', 63, 79, 88, .3, 3, .004)
+
+    def strophe(wer, zwei=False):
+        t = L.abschnitt('Strophe', 8)
+        L.loop = L.loop if L.loop is not None else t
+        grund(t, 8, A, 0, polka)
+        L.singe(wer, t, thema, 0, 104)
+        if zwei:
+            L.singe('posaune', t, L.zweite(thema, A, -1), 0, 90)
+            L.singe('floete', t, thema, 1, 76)
+            powern(L, 'e_git', t, A, 'X...x...', .4, 94)
+
+    def refrain():
+        t = L.abschnitt('Refrain', 8)
+        grund(t, 8, B, 1, voll)
+        L.trommel('klatsch', t, 8, {'E': '..x...x.', 'A': 'o-o-o-o-'}, 96)
+        L.singe('trompete', t, jubel, 0, 108)
+        L.singe('posaune', t, L.zweite(jubel, B, -1), 0, 94)
+        L.singe('klari', t, jubel, 0, 88)
+        powern(L, 'e_git', t, B, 'x.xxx.xx', .36)
+
+    strophe('klari'); refrain(); strophe('trompete', True)
+    t = L.abschnitt('Klarinettenlauf', 8)
+    grund(t, 8, A, 0, polka)
+    L.trommel('glocken', t, 8, {'W': '..o..-.o', 'D': '.-..o..-'}, 76)
+    L.singe('klari', t, lauf, 0, 108)
+    refrain(); strophe('klari', True); refrain()
+    L.ende = L.pos
+    strophe('klari')
+    return L
+
+
+# ---------------------------------------------------------------- Zugspitze: Gipfelsturm
+def bayern3():
+    """Weite Bergluft: Hörner und Alphorn, Glöckchen, treibende Streicher und Rockschlagzeug"""
+    L = Lied('bayern3', 144, 62, raster=.5)
+    m = melodie
+    L.spur('trommel', 1, vol=0, raum=.14, trommel=True, streu=.004, fx=lambda x: eq(druck(x, -16, 3, .006, .1), 'hoch', 7000, 2))
+    L.spur('glocken', 0, vol=-12, pan=-.3, raum=.45, trommel=True)
+    L.spur('bass', 33, vol=-2, raum=.03, fx=lambda x: druck(x, -18, 4))
+    L.spur('e_git', 29, vol=-7, raum=.1, breit=.6, fx=ampere(26, 4400))
+    L.spur('horn', 60, 17, vol=-.5, raum=.45, ausdruck=True, breit=-.4)
+    L.spur('alphorn', 60, 17, vol=-1, raum=.65, ausdruck=True)
+    L.spur('trompete', 56, 17, vol=-3, pan=-.1, raum=.28, ausdruck=True, breit=-.4)
+    L.spur('streich', 48, 17, vol=-7, raum=.4, ausdruck=True, breit=.4)
+    L.spur('celesta', 8, vol=-7, pan=.35, raum=.4, breit=-.3)
+    L.spur('floete', 73, vol=-4, pan=.2, raum=.35, breit=-.3)
+
+    ruf = m("""5,:2 1:2 5:4 | 3:3 2 1:2 5,:2 | 6,:2 2:2 6:4 | 5:6 - - """)
+    held = m("""1':4 5:2 1':2 | 3':3 2' 1':4 | 6:4 4':2 6':2 | 5':6 3':2 | 4':4 2':2 4':2 | 3':3 1' 5:4 | 6:2 1':2 4':2 3':2 | 2':8 """)
+    hoch = m("""5':3 5' 5':2 3':2 | 6':4 4':4 | 5':3 4' 3':2 1':2 | 2':6 5:2 | 5':3 5' 5':2 3':2 | 6':4 1'':4 | 7':3 6' 5':2 2':2 | 1':8 """)
+    A = akkorde('I I IV I IIm I IV V7')
+    B = akkorde('I IV I V I IV V I')
+    rock = {'K': 'x.x.x.x.', 'S': '..x...x.', 'H': 'xxxxxxxx'}
+    voll = {'K': 'x.xxx.x.', 'S': '..X...X.', 'O': 'o.o.o.o.'}
+    fuell = {'K': 'x...x...', 'S': 'x.xxxxxx', 'C': '........', 'L': '..xx....'}
+
+    def grund(t, n, akk, laut, muster):
+        L.trommel('trommel', t, n, muster, 100 + laut * 6, fuell)
+        L.spuren['trommel'].n(t, 1, 49, 104)
+        L.bass('bass', t, akk, '1.5.1.5.' if not laut else '11511158', 100, laenge=.45)
+        L.flaeche('streich', t, akk, 55, 76, 84 + laut * 8)
+
+    t = L.abschnitt('Vorspiel', 4)
+    L.singe('alphorn', t, ruf, 0, 104)
+    L.trommel('glocken', t, 4, {'W': '..o..-.o', 'D': '.-..o..-'}, 80)
+    L.trommel('trommel', t + 12, 1, {'S': 'xoxoxxxx', 'K': 'x...x...'}, 100, fuell)
+
+    def aufstieg(wer):
+        t = L.abschnitt('Strophe', 8)
+        L.loop = L.loop if L.loop is not None else t
+        grund(t, 8, A, 0, rock)
+        L.singe(wer, t, held, 0, 102)
+        L.zupfen('celesta', t, A, [0, 1, 2, 3, 2, 1], 72, 93, 70, .25, .3)
+        powern(L, 'e_git', t, A, 'X.......', .5, 90)
+
+    def gipfel():
+        t = L.abschnitt('Refrain', 8)
+        grund(t, 8, B, 1, voll)
+        L.singe('trompete', t, hoch, 0, 108)
+        L.singe('horn', t, L.zweite(hoch, B, -1), 0, 94)
+        L.singe('floete', t, hoch, 0, 80)
+        powern(L, 'e_git', t, B, 'x.xxx.xx', .36)
+        L.trommel('glocken', t, 8, {'W': '..o...o.'}, 74)
+
+    aufstieg('horn'); gipfel(); aufstieg('trompete')
+    t = L.abschnitt('Eisgrotte', 8)
+    L.trommel('trommel', t, 8, {'K': 'x.......', 'R': 'o.o.o.o.', 'X': '....x...'}, 86, fuell)
+    L.zupfen('celesta', t, A, [0, 2, 3, 4, 3, 2, 4, 3], 67, 91, 86, .25, .5)
+    L.singe('floete', t, held, 0, 88)
+    L.flaeche('streich', t, A, 55, 76, 80)
+    L.bass('bass', t, A, '1.......', 88, laenge=3.4)
+    gipfel(); aufstieg('horn'); gipfel()
+    L.ende = L.pos
+    aufstieg('horn')
+    return L
+
+
 # ---------------------------------------------------------------- NRW: Zeche Zollverein
+
 def nrw():
     """Kohle und Stahl: schwere Gitarren, Hammerschläge auf Amboss, Orgel, und in der Brücke spielt die Bergmannskapelle"""
     import synth
@@ -1200,7 +1344,7 @@ def kirmes():
     return L
 
 
-LIEDER = {'menu': menu, 'hamburg': hamburg, 'hamburg2': hamburg2, 'hamburg3': hamburg3, 'berlin': berlin, 'berlin2': berlin2, 'berlin3': berlin3, 'bayern': bayern, 'nrw': nrw, 'kirmes': kirmes}
+LIEDER = {'menu': menu, 'hamburg': hamburg, 'hamburg2': hamburg2, 'hamburg3': hamburg3, 'berlin': berlin, 'berlin2': berlin2, 'berlin3': berlin3, 'bayern': bayern, 'bayern2': bayern2, 'bayern3': bayern3, 'nrw': nrw, 'kirmes': kirmes}
 
 def baue(name, ziel):
     """Mischt ein Lied, schreibt es und liefert Schleifenanfang und Schleifenende in Sekunden"""

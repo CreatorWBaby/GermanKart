@@ -1,4 +1,13 @@
-**GermanKart 1.7.0** mit dem Berlin-Cup: drei lange Strecken durch die Hauptstadt.
+**GermanKart 1.8.0** mit dem Bayern-Cup: drei lange Strecken in neuer Grafik.
+
+Neu in 1.8:
+- Schloss Neuschwanstein: Bergdorf, Alpsee mit Schwänen, Wasserfall, eine Fahrt durch den Sängersaal des Schlosses und über die Marienbrücke
+- Volksfest in München: Altstadt mit vielen Häusern und Läden, Ritt auf dem Eisbach, Bierzelte, Riesenrad, Kettenkarussell und Besucher in Tracht
+- Zugspitze: Spirale den Berg hinauf, Eisgrotte, Glatteis, Zahnradbahn, Seilbahn, Skifahrer und Schneefall
+- Strecken kreuzen sich auf Brücken, mit Haarnadeln und Spiralen
+- Abkürzungen: die goldene Schanze trägt dich nur mit Schub hinüber
+- In der letzten Runde ändert sich etwas: auf dem Schloss und an der Zugspitze öffnet ein neuer Weg, dazu Feuerwerk oder Schneesturm
+- Zwei neue Lieder
 
 Neu in 1.7:
 - Brandenburger Tor und Spree: die Berliner Strecke ist jetzt 1620 statt 940 Meter lang, mit Siegessäule, Reichstag, Museumsinsel, Dom, bemalter Mauer und einer Fahrt auf der Spree

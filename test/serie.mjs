@@ -31,6 +31,7 @@ R.handle(a, { t: 'stimme', land: LAENDER[1] }); R.handle(a, { t: 'stimme', land:
 const spaet = rein('D'); assert.equal(letzte('D', 'wahl').stimmen.length, 2); R.remove(spaet); assert(!R.gewaehlt);
 R.handle(c, { t: 'stimme', land: LAENDER[1] }); assert.equal(letzte('A', 'wahl').land, LAENDER[2]); R.handle(c, { t: 'stimme', land: LAENDER[3] }); assert.equal(R.stimmen.get(c), LAENDER[1]);
 await warte(2700); assert.equal(R.state, 'load'); const L = letzte('B', 'load'); assert.equal(L.track, CUPS[LAENDER[2]].tracks[0]); assert.equal(L.serie.etappe, 2); assert.deepEqual(L.karts.slice(3), post.B.find(m => m.t === 'load').karts.slice(3), 'Gegner bleiben die ganze Tour');
-rennen(); R.handle(a, { t: 'start' }); assert.equal(R.state, 'wahl'); R.remove(b); R.remove(c); R.handle(a, { t: 'stimme', land: LAENDER[1] }); await warte(2700); assert.equal(R.state, 'load');
+for (const n of CUPS[LAENDER[2]].tracks) { rennen(); R.handle(a, { t: 'start' }); }   // alle Rennen des Landes, dann die nächste Wahl
+assert.equal(R.state, 'wahl'); R.remove(b); R.remove(c); R.handle(a, { t: 'stimme', land: LAENDER[1] }); await warte(2700); assert.equal(R.state, 'load');
 R.handle(a, { t: 'back' }); assert.equal(R.state, 'lobby'); assert.equal(R.serie, null);
 console.log('Abstimmung OK'); process.exit(0);
