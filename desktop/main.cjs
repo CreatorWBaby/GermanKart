@@ -12,7 +12,8 @@ if (TEST) { app.commandLine.appendSwitch('enable-unsafe-swiftshader'); app.comma
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(async () => {
-  Menu.setApplicationMenu(null);
+  // Am Mac braucht es das Programm-Menü, sonst geht Cmd+Q nicht
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
   const { startLocal } = await import(pathToFileURL(path.join(__dirname, '..', 'server.mjs')).href), url = await startLocal();
   const ordner = TEST ? path.join(path.dirname(TEST), 'achievements-test') : path.join(app.getPath('appData'), 'W-BABY', 'Achievements'), eigen = e => e.senderFrame?.url.startsWith(url + '/');
   ipcMain.handle('achievements-lesen', e => eigen(e) ? achievements.lesen(ordner) : null); ipcMain.handle('achievements-schreiben', (e, liste) => eigen(e) && achievements.schreiben(ordner, liste));
