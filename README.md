@@ -23,6 +23,8 @@ Das Programm ist nicht signiert. Warnt Windows deshalb, hilft „Weitere Informa
 
 Alles außer F11 lässt sich in den Einstellungen umbelegen.
 
+**Klassen:** 50cc ist ruhig, 100cc normal, 150cc sehr schnell mit starken Gegnern. Online wählt der Gastgeber.
+
 **Driften:** beim Lenken die Drifttaste drücken und halten. Die Funken werden hellblau, orange und pink. Je später du loslässt, desto länger der Schub. **Startschub:** Gas genau beim dritten roten Licht drücken und halten. **Sprünge:** in der Luft noch einmal die Drifttaste drücken, das gibt Schub bei der Landung.
 
 ## Mit Freunden
@@ -30,7 +32,7 @@ Alles außer F11 lässt sich in den Einstellungen umbelegen.
 1. Einer öffnet „Mit Freunden“ und dann „Raum öffnen“. Das Spiel zeigt einen Code und eine Adresse. Fragt die Windows-Firewall, den Zugriff erlauben.
 2. Die anderen tragen unter „Mit Freunden“ die Adresse und den Code ein.
 
-Im selben Netzwerk geht das sofort. **Über das Internet** muss der PC des Gastgebers erreichbar sein: im Router TCP-Port 3000 auf diesen PC weiterleiten und den Freunden die öffentliche IP-Adresse geben. Bequemer ist ein kleiner Server, auf dem `npm ci --omit=dev && npm start` läuft. Seine Adresse tragen dann alle ein. So ein Server ist noch nicht eingerichtet.
+Im selben Netzwerk geht das sofort. **Über das Internet** muss der PC des Gastgebers erreichbar sein: im Router TCP-Port 3000 auf diesen PC weiterleiten und den Freunden die öffentliche IP-Adresse geben. Bequemer ist ein kleiner Server, auf dem `npm ci --omit=dev && npm start` läuft. Seine Adresse tragen dann alle ein. So ein Server ist noch nicht eingerichtet. Der Gastgeber braucht je Mitspieler etwa 0,3 Mbit/s Upload, bei 24 Spielern also rund 7 Mbit/s.
 
 **Gegen Schummeln:** Der Server rechnet das Rennen selbst. Die Spieler schicken nur Lenkung und Tasten, die er prüft und in der Menge begrenzt. Position, Tempo, Items, Treffer und Runden kann niemand von außen setzen. Ein Programm, das für jemanden lenkt, erkennt er nicht. Wer selbst Gastgeber ist, hat den Server auf seinem PC und muss vertrauenswürdig sein.
 
@@ -47,8 +49,10 @@ npm run exe     # Windows-ZIP bauen (auf Windows)
 | Datei | Inhalt |
 |---|---|
 | `public/js/name.js` | Name und Version |
-| `public/js/track.js` | Streckenform, Hindernisse und die vier Cups mit allen 16 Ländern |
-| `public/js/world.js` | Landschaft und Wahrzeichen je Bundesland |
+| `public/js/track.js` | Streckenform, Hindernisse und die 16 Länder-Cups |
+| `public/js/world.js`, `hamburg.js`, `lands2.js` | Landschaft und Wahrzeichen je Strecke |
+| `public/js/wege.js` | Tunnel, Wasser und Bahnübergänge |
+| `public/js/gfx.js`, `post.js` | Material, Licht und Bildeffekte |
 | `public/js/sim.js` | Fahrphysik, Items, CPU-Fahrer, Fahrer- und Kartliste |
 | `public/js/models.js` | Aussehen von Fahrern, Karts und Items |
 | `public/js/room.js`, `net.js` | Online-Raum auf dem Server und Gegenstück im Spiel |

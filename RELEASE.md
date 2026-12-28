@@ -1,11 +1,15 @@
-**GermanKart 1.1.0** mit Hamburg, Berlin, Bayern und Nordrhein-Westfalen.
+**GermanKart 1.2.0** mit dem ersten kompletten Länder-Cup: Hamburg.
 
 Neu:
-- Viel mehr Details: Straßen mit Pflaster, Rissen und Gullydeckeln, Häuser mit Balkonen und Blumenkästen, Zuschauer, Wimpel, Autos und Züge am Streckenrand
-- Figuren und Karts feiner gebaut, mit eigenem Kennzeichen für jeden Beruf
-- Neue Musik: eigene Melodie für den Titel und jede Strecke, in der letzten Runde schneller und höher
-- Neue Item-Kisten: bunte Glaskästen mit Fragezeichen, die schweben, sich drehen und beim Durchfahren mit eigenem Klang zerspringen
-- Vier Grafikstufen mit klarem Unterschied, damit auch schwächere PCs flüssig bleiben
+- Hamburg-Cup mit drei langen Strecken: Hafen und Speicherstadt, Landungsbrücken mit Altem Elbtunnel, Reeperbahn bei Nacht
+- Fahren unter der Erde, auf dem Wasser und unter Wasser. Auf dem Wasser klappt ein Schwimmring mit Schraube aus
+- Klassen 50cc, 100cc und 150cc. 100cc ist das Tempo von bisher
+- Volles Feld: allein gegen 16 Gegner, online 24 Karts. Freie Plätze füllen CPU-Fahrer
+- Neue Grafik mit echtem Licht, Spiegelungen, Schatten, dichtem Laub und Figuren mit Mimik
+- Ein Marienkäfer bringt dich nach einem Sturz zurück auf die Strecke
+- Eigene Musik für die neuen Strecken
+
+Bekannt: Es gibt erst 12 Berufe und 4 Karts, bei vollem Feld fahren deshalb noch Doppelte mit.
 
 Starten:
 1. `GermanKart-win-x64.zip` herunterladen und entpacken

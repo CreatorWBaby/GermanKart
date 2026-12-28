@@ -9,7 +9,7 @@ import { WebSocketServer } from 'ws';
 import { Room } from './public/js/room.js';
 import { TRACKS } from './public/js/track.js';
 import { DRIVERS } from './public/js/sim.js';
-import { NAME } from './public/js/name.js';
+import { NAME, VERSION } from './public/js/name.js';
 
 const PORT = +process.env.PORT || 3000;
 const PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
@@ -47,7 +47,7 @@ wss.on('connection', ws => {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'ping') return send({ t: 'pong', at: m.at });
     if (m.t === 'create' || m.t === 'join') {
-      leave();
+      leave(); if (m.v !== VERSION) return send({ t: 'err', x: `Dieser Raum läuft mit Version ${VERSION}, dein Spiel hat ${/^[\d.]{1,12}$/.test(m.v) ? 'Version ' + m.v : 'eine ältere Version'}. Bitte nehmt alle die neueste.` });
       if (m.t === 'create') {
         if (rooms.size >= MAX_ROOMS) return send({ t: 'err', x: 'Der Server ist gerade voll.' });
         const code = newCode(); room = new Room(code, { tracks: TRACKS.length, drivers: DRIVERS.length, onEmpty: () => rooms.delete(code) }); rooms.set(code, room);

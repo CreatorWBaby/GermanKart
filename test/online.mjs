@@ -3,7 +3,8 @@ import { spawn } from 'node:child_process';
 import { WebSocket } from 'ws';
 import { Net, NetRace } from '../public/js/net.js';
 import { HZ } from '../public/js/sim.js';
-const PORT = 3987, DELAY = +process.env.DELAY || 40, TRACK = +process.env.TRACK || 0;   // ms je Richtung
+import { VERSION } from '../public/js/name.js';
+const PORT = 3987, DELAY = +process.env.DELAY || 40, TRACK = +process.env.TRACK || 0, LEVEL = +(process.env.LEVEL ?? 1);   // ms je Richtung
 const srv = spawn(process.execPath, ['server.mjs'], { env: { ...process.env, PORT }, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise(r => srv.stdout.once('data', r));
 class LagWS {                                 // verzögert beide Richtungen
@@ -20,16 +21,17 @@ function client(name, driver) {
     if (m.t === 'go') { c.nr.go(); let last = performance.now(), acc = 0; c.loop = setInterval(() => { const n = performance.now(); acc += (n - last) * c.nr.rate; last = n; while (acc > 1000 / HZ) { acc -= 1000 / HZ; const k = c.nr.me; c.nr.step(c.nr.race.think(k)); } }, 5); }
     if (m.t === 's' && c.nr) { const k = c.nr.me, x = k.x, z = k.z; c.nr.snap(m); const e = Math.hypot(k.x - x, k.z - z); c.snaps++; c.errs.push(e); if (e > 1) c.big++; }
   }, LagWS);
-  c.join = async code => { await c.net.open(`ws://localhost:${PORT}/ws`); c.net.send(code ? { t: 'join', code, name, driver, kart: 1 } : { t: 'create', name, driver, kart: 0 }); };
+  c.join = async code => { await c.net.open(`ws://localhost:${PORT}/ws`); c.net.send(code ? { t: 'join', v: VERSION, code, name, driver, kart: 1 } : { t: 'create', v: VERSION, name, driver, kart: 0 }); };
   return c;
 }
-const a = client('Anna', 1), b = client('Ben', 2), x = client('Falsch', 3);
+const a = client('Anna', 1), b = client('Ben', 2), x = client('Falsch', 3), old = client('Alt', 4);
 await a.join(); await wait(() => a.code, 3000, 'Raum erstellen');
 await x.join('????'); await wait(() => x.error, 3000, 'Fehler bei falschem Code'); x.net.close();
+await old.net.open(`ws://localhost:${PORT}/ws`); old.net.send({ t: 'create', v: '0.9.0', name: 'Alt', driver: 0, kart: 0 }); await wait(() => /Version/.test(old.error), 3000, 'alte Version abweisen'); if (old.code) fail('Alte Version kam in einen Raum'); old.net.close();
 await b.join(a.code.toLowerCase()); await wait(() => a.lobby?.players.length === 2 && b.lobby?.players.length === 2, 3000, 'zwei Spieler in der Lobby');
 b.net.send({ t: 'start' }); await new Promise(r => setTimeout(r, 300)); if (a.nr) fail('Nur der Gastgeber darf starten');
 await new Promise(r => setTimeout(r, 1200));
-a.net.send({ t: 'set', track: TRACK, level: 1, cpus: 1, cup: 0 }); a.net.send({ t: 'start' });
+a.net.send({ t: 'set', track: TRACK, level: LEVEL, cpus: 1, cup: 0 }); a.net.send({ t: 'start' });
 await wait(() => a.result && b.result, 240000, 'Rennende');
 for (const c of [a, b]) {
   const s = c.errs.sort((p, q) => p - q); console.log(c.name, 'Korrekturen beim eigenen Kart: Median', s[s.length >> 1].toFixed(4), 'm, 99 %', s[Math.floor(s.length * .99)].toFixed(2), 'm, über 1 m:', c.big, 'von', c.snaps);

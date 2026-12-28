@@ -54,13 +54,15 @@ export const CRANE_T = 2.5, R_KART = 1.15;
 
 // Diese Felder beschreiben ein Kart vollständig und gehen so übers Netz.
 export const FIELDS = ['clock', 'x', 'y', 'z', 'yaw', 'v', 'kx', 'kz', 'vy', 's', 'd', 'prog', 'air', 'dd', 'charge', 'slip', 'st', 'boost', 'spin', 'squash', 'inv', 'shield', 'item', 'itemN', 'roul', 'rocket', 'crane', 'craneS', 'craneD', 'dead', 'safe', 'trick', 'pull', 'slow', 'emp', 'held', 'stall', 'fin', 'vf', 'prev', 'inS', 'glide', 'lift'];
+// Klassen: Die ganze Rechnung läuft im Takt der Klasse. Sprünge, Kurven und Items passen dadurch in jeder Klasse. level wählt auch die Stärke der CPU-Fahrer
+export const CLASSES = [{ name: '50cc', pace: .82, info: 'ruhig, die Gegner lassen dir Luft' }, { name: '100cc', pace: 1, info: 'das normale Tempo' }, { name: '150cc', pace: 1.2, info: 'sehr schnell, mit starken Gegnern' }];
 export const LIFT_T = 1.1, LIFT_H = 4.2;   // Marienkäfer setzt das Kart ab: Dauer und Höhe, für alle gleich
 const BASE_V = 29.5;
 
 export class Race {
   // karts: [{ name, driver, kart, cpu }], authority: Server oder Einzelspieler (entscheidet über Items und Treffer)
   constructor({ track = 0, laps = LAPS, karts, level = 1, seed = 1, authority = true }) {
-    this.T = buildTrack(track); this.track = track; this.laps = laps; this.level = level; this.authority = authority;
+    this.T = buildTrack(track); this.track = track; this.laps = laps; this.level = level; this.pace = CLASSES[level]?.pace ?? 1; this.authority = authority;
     this.tick = -COUNTDOWN; this.seed = seed >>> 0 || 1; this.shots = []; this.shotId = 1; this.over = false; this.firstFin = 0;
     this.boxT = this.T.boxes.map(() => 0);
     this.karts = karts.map((c, i) => this.makeKart(c, i));
@@ -334,7 +336,7 @@ export class Race {
 
   // Wer beim Abpfiff noch fährt, bekommt eine hochgerechnete Zeit nach seinem bisherigen Schnitt
   results() {
-    return this.order.map((k, i) => ({ id: k.id, name: k.name, driver: k.driver, twin: k.twin, cpu: k.cpu, time: k.fin ? k.fin / HZ : k.gone || k.prog < this.T.len * .5 ? null : (k.clock * this.laps * this.T.len / k.prog) / HZ, points: POINTS[i] ?? 0 }));
+    return this.order.map((k, i) => ({ id: k.id, name: k.name, driver: k.driver, twin: k.twin, cpu: k.cpu, time: k.fin ? k.fin / HZ / this.pace : k.gone || k.prog < this.T.len * .5 ? null : (k.clock * this.laps * this.T.len / k.prog) / HZ / this.pace, points: POINTS[i] ?? 0 }));
   }
 
   // CPU-Fahrer: gibt dieselbe Art Eingabe zurück wie ein Mensch

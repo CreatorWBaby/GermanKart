@@ -66,7 +66,7 @@ export class Room {
     }
   }
   loop() {
-    const want = Math.floor((performance.now() - this.t0) * HZ / 1000); let n = 0;
+    const want = Math.floor((performance.now() - this.t0) * HZ * this.race.pace / 1000); let n = 0;
     if (want - this.done > 60) this.done = want - 60;                  // nach einem Hänger nicht alles nachholen
     while (this.done < want && n++ < 8) { this.done++; this.stepAll(); if (this.state !== 'race') return; if (this.race.tick % 3 === 0) this.snapshot(); }
   }
@@ -90,7 +90,7 @@ export class Room {
       if (p.queue.length || k.clock > next - LAG_MAX + 1) p.silent = 0;
     }
     R.world();
-    if (R.over && !this.endAt) this.endAt = R.tick + 2 * HZ;
+    if (R.over && !this.endAt) this.endAt = R.tick + Math.round(2 * HZ * R.pace);
     if (this.endAt && R.tick >= this.endAt) this.finish();
   }
   snapshot() {

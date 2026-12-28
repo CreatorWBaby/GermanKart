@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { World } from './world.js';
 import { kartModel, itemModel, ladybug, swimRing } from './models.js';
-import { G, Build, toon, MAT, DETAIL, CLOCK, REAL, setFine, setStyle } from './gfx.js';
+import { G, Build, toon, MAT, FIG, DETAIL, CLOCK, REAL, setFine, setStyle } from './gfx.js';
 import { Post } from './post.js';
 import { sample, place, project, ground, surf, zone, VOID, clamp, inGap } from './track.js';
 import { DRIFT_T, ITEM, DT, HZ, DRIVERS, LIFT_T } from './sim.js';
@@ -23,6 +23,8 @@ class Particles {
   }
 }
 
+// Wirft nur den Schatten: Für fremde Karts übernimmt das die einfache Form
+const GHOST = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 export class View {
   constructor(canvas) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap;
@@ -45,9 +47,9 @@ export class View {
     const c = s.shadow.camera; c.left = c.bottom = -far; c.right = c.top = far; c.near = 1; c.far = 260; s.shadow.bias = -.0006; s.shadow.normalBias = .06; scene.add(s, s.target); this.sunDir = new THREE.Vector3(...th.sunDir).normalize().multiplyScalar(130);
   }
   clear() { if (this.scene) { this.world?.dispose(); this.scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); this.sun?.shadow.map?.dispose(); } this.world = null; this.K = []; this.garage = null; }
-  load(race, labels = []) {
+  load(race, labels = [], me = -1) {
     this.clear(); const s = this.scene = new THREE.Scene(); this.T = race.T; const q = this.opt.quality; setStyle(q); setFine([.45, .6, .8, 1][q]); this.world = new World(race.T, q); setFine([.55, .75, 1, 1][q]); s.add(this.world.root); s.fog = new THREE.Fog(this.world.th.fog, REAL ? 70 : 160, REAL ? 640 : 760); this.lights(s, this.world.th, 62); if (REAL) this.surround(s, this.world.dome, this.world.th.ground);
-    this.K = race.karts.map((k, i) => { const m = kartModel(k.driver, k.kart, k.twin); s.add(m.root); m.pitch = 0; m.spin = 0; m.was = {}; m.sq = 1; m.roll = 0; if (REAL) { this.gtex ??= (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })(); m.glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.gtex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.glow.visible = false; s.add(m.glow); } if (labels[i]) { m.tag = this.tag(labels[i]); s.add(m.tag); } return m; });
+    this.K = race.karts.map((k, i) => { const own = i === me; setFine([.45, .6, own ? 1 : .6, own ? 1 : .75][q]); const m = kartModel(k.driver, k.kart, k.twin, own); s.add(m.root); m.pitch = 0; m.spin = 0; m.was = {}; m.sq = 1; m.roll = 0; if (REAL) { this.gtex ??= (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })(); m.glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.gtex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.glow.visible = false; s.add(m.glow); } if (labels[i]) { m.tag = this.tag(labels[i]); s.add(m.tag); } return m; });
     this.lamp = null; if (race.T.tunnels.length) { this.lamp = [0, 1].map(() => { const l = new THREE.PointLight(0xffffff, 0, 46, 1.1); s.add(l); return l; }); } this.fogC = new THREE.Color(this.world.th.fog); this.gl = 0; this.wetV = 0;
     this.fx = new Particles(1800); this.fx.m.material.uniforms.h.value = this.h * this.pr; s.add(this.fx.m); this.world.boxes.onPop = (b, c) => { for (let i = 0; i < 12; i++) { const q = Math.random() * 6.28, u = 2 + Math.random() * 6; this.fx.add(b.x, b.y + 1.4, b.z, Math.cos(q) * u, 1 + Math.random() * 5, Math.sin(q) * u, .28, .5, i % 3 ? 0xffffff : c, 8); } };
     this.shots = [0, 1].map(t => Array.from({ length: 10 }, () => { const m = itemModel(t ? ITEM.FASS : ITEM.BREZEL); m.scale.setScalar(t ? 1.35 : 1.25); m.visible = false; s.add(m); return m; }));
@@ -76,7 +78,7 @@ export class View {
     this.mood(dt, f);
     CLOCK.value = real; const bo = !demo && (mk.boost > 0 || mk.rocket > 0) ? .5 : 0, U = this.sl.material.uniforms; U.a.value = lerp(U.a.value, bo, 1 - Math.exp(-dt * 9)); U.t.value = real; U.r.value = this.w / this.h; this.sl.visible = U.a.value > .02;
     if (this.world.dome) this.world.dome.position.set(this.cam.position.x, 0, this.cam.position.z);
-    if (this.post) this.post.speed = lerp(this.post.speed, demo ? 0 : bo * 2, 1 - Math.exp(-dt * 7)); this.draw(this.scene);
+    if (this.post) this.post.speed = lerp(this.post.speed, demo ? 0 : bo * 2, 1 - Math.exp(-dt * 7)); this.cam.updateMatrixWorld(); this.world.cull(this.cam); this.draw(this.scene);
   }
   // Licht und Dunst passen sich an, wenn die Kamera unter die Erde oder unter Wasser kommt
   mood(dt, f) {
@@ -98,7 +100,7 @@ export class View {
     const ouch = k.spin > 0 || k.squash > 0 || k.dead > 0 || k.stall > 0, joy = k.boost > 0 || k.rocket > 0 || k.fin || k.trick, look = clamp(-k.st * .45 - k.dd * .3, -.7, .7); m.head.rotation.y = lerp(m.head.rotation.y, ouch ? Math.sin(t * 22) * .3 : look, Math.min(1, dt * 9)); m.head.rotation.z = k.st * .07 + k.dd * .09; m.head.rotation.x = joy ? -.08 : 0; m.eyes.position.x = clamp(look * .035, -.022, .022); [!ouch && !joy, !ouch && joy, ouch].forEach((v, i) => { m.mouths[i].visible = !!v; });
     for (const w of m.W) { w.w.rotation.x += k.v * dt / .4; if (w.front) w.st.rotation.y = -k.st * .42 - k.dd * .1; }
     m.umbrella.visible = k.shield > 0 && !k.lift && (k.shield > 1.5 || Math.sin(t * 24) > 0); m.umbrella.rotation.y = t * 3; m.rocket.visible = k.rocket > 0; m.car.visible = !(k.rocket > 0); if (k.rocket > 0) m.rocket.rotation.z = t * 5;
-    const away = Math.hypot(x - this.cam.position.x, z - this.cam.position.z) > [16, 24, 34, 48][this.opt.quality] && !mine && k.rocket <= 0; m.dist.visible = away; if (away) { m.dist.rotation.copy(m.car.rotation); m.car.visible = false; } for (const w of m.W) w.st.visible = !away;
+    const away = Math.hypot(x - this.cam.position.x, z - this.cam.position.z) > [16, 24, 34, 48][this.opt.quality] && !mine && k.rocket <= 0; m.dist.visible = away || !m.own && k.rocket <= 0; m.dist.material = away ? FIG : GHOST; m.dist.rotation.copy(m.car.rotation); if (away) m.car.visible = false; for (const w of m.W) w.st.visible = !away;
     if (m.tag) { m.tag.visible = R.visible; m.tag.position.set(x, y + 3.5, z); }
     // Marienkäfer: hält das Kart an Seilen, lässt los und fliegt weg
     if (k.lift > 0 && !m.bug) { m.bug = ladybug(); this.scene.add(m.bug.root); }

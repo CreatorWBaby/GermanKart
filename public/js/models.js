@@ -112,13 +112,13 @@ const BODIES = [
 // Reifen mit Profil, Felge aus Metall und Aufschrift der erfundenen Marke
 function wheelGeo() {
   const b = new Build(), RB = 0x2d2d3a; b.add(G.lathe([[.17, -.13], [.24, -.145], [.3, -.14], [.335, -.115], [.345, -.07], [.347, 0], [.345, .07], [.335, .115], [.3, .14], [.24, .145], [.17, .13]], 36), RB, 0, 0, 0, 0, 0, PI / 2);
-  for (let i = 0; i < 20; i++) for (const s of [-1, 1]) { const a = (i + (s > 0 ? .5 : 0)) * PI / 10; b.add(G.rbox(.105, .024, .058, .008, 1), RB, s * .065, Math.cos(a) * .348, Math.sin(a) * .348, a, s * .35, 0); }
-  b.add(G.cyl(.175, .175, .24, 28), 0x565d6b, 0, 0, 0, 0, 0, PI / 2); for (const s of [-1, 1]) { b.add(G.tor(.178, .017, 8, 30), 0xaebccb, s * .135, 0, 0, 0, PI / 2); b.add(G.cyl(.065, .075, .04, 18), 0xe22b26, s * .135, 0, 0, 0, 0, PI / 2); b.add(G.ball(.03, 10, 8), 0xffc62e, s * .158, 0, 0, 0, 0, 0, .6, 1, 1); for (let i = 0; i < 5; i++) { const a = i * 1.2566; b.add(G.rbox(.035, .1, .052, .012, 2), 0xaebccb, s * .128, Math.cos(a) * .115, Math.sin(a) * .115, a); b.add(G.ball(.012, 6, 4), 0xaebccb, s * .152, Math.cos(a + .63) * .05, Math.sin(a + .63) * .05); } }
+  for (let i = 0; i < 20; i++) for (const s of [-1, 1]) { const a = (i + (s > 0 ? .5 : 0)) * PI / 10; b.add(G.box(.105, .024, .058), RB, s * .065, Math.cos(a) * .348, Math.sin(a) * .348, a, s * .35, 0); }
+  b.add(G.cyl(.175, .175, .24, 28), 0x565d6b, 0, 0, 0, 0, 0, PI / 2); for (const s of [-1, 1]) { b.add(G.tor(.178, .017, 8, 30), 0xaebccb, s * .135, 0, 0, 0, PI / 2); b.add(G.cyl(.065, .075, .04, 18), 0xe22b26, s * .135, 0, 0, 0, 0, PI / 2); b.add(G.ball(.03, 10, 8), 0xffc62e, s * .158, 0, 0, 0, 0, 0, .6, 1, 1); for (let i = 0; i < 5; i++) { const a = i * 1.2566; b.add(G.rbox(.035, .1, .052, .012, 1), 0xaebccb, s * .128, Math.cos(a) * .115, Math.sin(a) * .115, a); b.add(G.ball(.012, 6, 4), 0xaebccb, s * .152, Math.cos(a + .63) * .05, Math.sin(a + .63) * .05); } }
   return b.geo();
 }
 let sideTex; const SIDE = new THREE.RingGeometry(.2, .325, 36);
 const sideMat = () => { if (!sideTex) { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#e9e4d6'; x.font = '700 27px Barlow'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (const o of [0, PI]) [...'REIFEN RUDI'].forEach((q, i) => { x.save(); x.translate(128, 128); x.rotate(o + (i - 5) * .19); x.fillText(q, 0, -103); x.restore(); }); sideTex = new THREE.CanvasTexture(c); sideTex.colorSpace = THREE.SRGBColorSpace; } return toon({ map: sideTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); };
-let wheels;
+const wheels = {};
 const withInk = (g, w) => { const r = new THREE.Group(), m = new THREE.Mesh(g, FIG); m.castShadow = true; r.add(m); if (!REAL) r.add(new THREE.Mesh(g, ink(w))); return r; };
 
 const PLATE = new THREE.PlaneGeometry(.78, .19), plates = {}, TOWN = ['HH', 'S', 'E', 'HRO', 'M', 'B', 'K', 'N', 'KA', 'MS', 'DD', 'F'];
@@ -133,7 +133,7 @@ const farGeo = {};
 function far(driver, kart, twin, color, fit) {
   return farGeo[`${driver},${kart},${twin},${REAL}`] ??= (() => { const f = fine(); setFine(.34); const L = LOOKS[driver], b = new Build(); b.as(PAT.gloss, () => BODIES[kart](b, color)); b.at(0, .62, -.98, 0, q => L.back(q), fit); b.at(0, .02, -.12, 0, q => { body(q, L.b); L.head(q); }); for (const s of [-1, 1]) for (const z of [.78, -.72]) { b.add(G.cyl(.36, .36, .28, 14), 0x2d2d3a, s * .69, .36, z, 0, 0, PI / 2); b.add(G.cyl(.18, .18, .3, 10), STEEL, s * .69, .36, z, 0, 0, PI / 2); } setFine(f); return b.geo(); })();
 }
-export function kartModel(driver, kart, twin = false) {
+export function kartModel(driver, kart, twin = false, own = true) {
   const paint = twin ? new THREE.Color(DRIVERS[driver].color).offsetHSL(.42, .05, .04).getHex() : DRIVERS[driver].color, D = { ...DRIVERS[driver], color: paint }, L = LOOKS[driver], root = new THREE.Group(), car = new THREE.Group(), man = new THREE.Group(); root.add(car);
   // Gleiche Maße für alle: Das Gepäck passt immer in denselben Raum, und jede Figur ist gleich hoch.
   const probe = new Build(); L.back(probe); const bb = size(probe), fit = Math.min(1.05 / bb.y, 1.0 / bb.x, .8);
@@ -142,15 +142,16 @@ export function kartModel(driver, kart, twin = false) {
   // Augen, Lider und Mund bewegen sich, das Kennzeichen sitzt am Heck
   const F = face(L.b, driver), part = g => { const m = new THREE.Mesh(g, FIG); m.position.y = -NECK * sy; m.scale.y = sy; head.add(m); return m; }, eyes = part(F.eyes), lids = part(F.lids), mouths = F.mouths.map(part); lids.visible = mouths[1].visible = mouths[2].visible = false;
   const plate = new THREE.Mesh(PLATE, plateMat(driver)); plate.position.set(0, .33, -1.21); plate.rotation.y = PI; car.add(plate);
-  wheels ??= wheelGeo(); const W = []; let sides;
-  for (const [x, z, r] of [[-.68, .78, 1], [.68, .78, 1], [-.7, -.72, 1.12], [.7, -.72, 1.12]]) { const st = new THREE.Group(), w = withInk(wheels, .03); st.position.set(x, .35 * r, z); st.scale.setScalar(r); st.add(w); if (REAL) { const t = new THREE.Mesh(SIDE, sides ??= sideMat()); t.position.x = Math.sign(x) * .1465; t.rotation.y = Math.sign(x) * PI / 2; w.add(t); } root.add(st); W.push({ st, w, front: z > 0 }); }
+  const wheel = wheels[fine()] ??= wheelGeo(); const W = []; let sides;
+  for (const [x, z, r] of [[-.68, .78, 1], [.68, .78, 1], [-.7, -.72, 1.12], [.7, -.72, 1.12]]) { const st = new THREE.Group(), w = withInk(wheel, .03); st.position.set(x, .35 * r, z); st.scale.setScalar(r); st.add(w); if (REAL) { const t = new THREE.Mesh(SIDE, sides ??= sideMat()); t.position.x = Math.sign(x) * .1465; t.rotation.y = Math.sign(x) * PI / 2; w.add(t); } root.add(st); W.push({ st, w, front: z > 0 }); }
   // Regenschirm und Rakete, nur sichtbar, wenn sie an sind
   const u = new Build(); for (let i = 0; i < 8; i++) { const g = new THREE.SphereGeometry(1.45, 5, 8, i * PI / 4, PI / 4, 0, 1.25); u.add(g, i % 2 ? WHITE : 0xe5344a, 0, 0, 0, 0, 0, 0, 1, .75, 1); u.add(g, i % 2 ? 0xd5dbe4 : 0xb8283c, 0, -.03, 0, 0, 0, 0, .985, .73, .985); } u.add(G.cyl(.04, .04, 1.6, 8), DARK, 0, .4, 0); u.add(G.ball(.08), GOLD, 0, 1.15, 0);
   const um = u.mesh(MAT); um.material = MAT.clone(); um.material.side = THREE.DoubleSide; um.position.set(0, 1.75, -.1); um.visible = false; root.add(um);
   const r = new Build(); r.add(G.cyl(.62, .62, 2.3, 24), 0xe22b26, 0, .8, 0, PI / 2); r.add(G.cone(.7, 1.0, 24), 0x2166d1, 0, .8, 1.6, PI / 2); for (const z of [-.8, 0, .8]) r.add(G.cyl(.635, .635, .22, 24), GOLD, 0, .8, z, PI / 2); r.add(G.cyl(.09, .09, 4.4, 8), WOOD, .55, .3, -1.6, PI / 2); for (let i = 0; i < 5; i++) r.add(G.cone(.16, .16, 5), WHITE, Math.cos(i * 1.3) * .62, .8 + Math.sin(i * 1.3) * .62, -.4 + (i % 2) * .8);
   const rocket = r.figure(.05); rocket.visible = false; root.add(rocket);
   const dist = new THREE.Mesh(far(driver, kart, twin, D.color, fit), FIG); dist.castShadow = true; dist.visible = false; root.add(dist);
-  return { root, car, dist, man, head, eyes, mouths, lids, W, umbrella: um, rocket, color: new THREE.Color(D.color) };
+  if (!own) root.traverse(o => { if (o.isMesh && o !== dist) o.castShadow = false; }); rocket.traverse(o => { o.castShadow = o.isMesh; });
+  return { root, car, own, dist, man, head, eyes, mouths, lids, W, umbrella: um, rocket, color: new THREE.Color(D.color) };
 }
 
 // Marienkäfer: trägt ein gestürztes Kart an vier Seilen zurück auf die Strecke
