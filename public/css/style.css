@@ -169,3 +169,13 @@ kbd { font: 700 1.35rem/1 Barlow; background: var(--weiss); color: var(--schwarz
 @media (max-aspect-ratio: 1) { .board, .board.links { left: 50%; transform: translate(-50%, -50%); width: 96vw; } .orte { grid-template-columns: 1fr 1fr; } .zwei { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; transition-duration: .01s !important; } #call.zeig { animation-duration: 1.7s !important; } }
 #tick { position: fixed; left: 0; top: 0; width: 1px; height: 1px; background: #2f8fd6; pointer-events: none; }
+
+/* Deutschlandkarte */
+.kartenbox { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 1rem; } #karte { min-height: 20rem; position: relative; }
+.land3d { position: absolute; inset: 0; border-radius: 1.2rem; overflow: hidden; background: #8fd0ff; }
+.land3d canvas { display: block; width: 100%; height: 100%; }
+.land3d .schild { position: absolute; transform: translate(-50%, -100%); color: #fff; font-size: .95rem; font-weight: 600; line-height: 1.1; text-align: center; pointer-events: none; white-space: nowrap; text-shadow: 0 0 .2rem #1d2c48, 0 .1rem .3rem #1d2c48; }
+.land3d .schild.ok { pointer-events: auto; cursor: pointer; background: var(--gelb); color: var(--schwarz); text-shadow: none; font-size: 1.5rem; font-weight: 700; padding: .3rem .8rem; border-radius: .5rem; box-shadow: 0 .2rem .6rem rgb(0 0 0 / .35); }
+.land3d .schild.an { background: var(--weiss); box-shadow: 0 0 0 .3rem var(--rot); z-index: 1; }
+.land3d .stimmen { display: flex; justify-content: center; } .land3d .stimmen img { width: 2rem; }
+.orte.leiste { display: flex; flex-direction: column; gap: .7rem; min-height: 0; overflow-y: auto; padding: .3rem; } .orte.leiste .ort { min-height: 0; padding: .8rem .9rem; flex: none; } .orte.leiste .ort b { font-size: 1.6rem; } .orte.leiste .ort span:not(.stimmen) { display: none; }
