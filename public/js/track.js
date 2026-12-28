@@ -45,13 +45,59 @@ export const TRACKS = [
     stacks: [{ at: 6.6, d: -5 }],
     oil: [{ at: 3.6, d: -4 }, { at: 11.8, d: 0 }],
   },
+  {
+    id: 'sachsen', name: 'Sachsen', info: 'Dresden und Bastei', tip: 'Die Schmalspurbahn hat Vorfahrt. Blinkt das Licht, kommt gleich der Zug!', shoulder: 4,
+    pts: [[0, 0, 0, 9], [80, 0, 0, 9], [150, -14, 1, 8.5], [196, -62, 5, 8.5], [178, -122, 10, 8.5], [118, -148, 14, 8], [50, -142, 16, 8], [-20, -150, 16, 8], [-84, -178, 13, 8.5], [-146, -150, 9, 8.5], [-162, -90, 5, 8.5], [-150, -34, 1, 8.5], [-106, -3, 0, 8.5], [-55, 0, 0, 9]],
+    ramps: [{ at: 7.75, len: 9, h: 2.4 }],
+    pads: [{ at: .5, d: 3.5 }, { at: 5.6, d: 0 }, { at: 10.7, d: -3.5 }],
+    boxes: [1.2, 4.6, 7.2, 11.3],
+    trains: [{ at: 2.05, phase: 0 }, { at: 9.5, phase: 4.5 }],
+    stacks: [{ at: 3.6, d: -4 }, { at: 12.4, d: 4.5 }],
+    oil: [{ at: 8.6, d: 3 }],
+  },
+  {
+    id: 'hessen', name: 'Hessen', info: 'Frankfurt und Flughafen', tip: 'Grüne Laufbänder schieben dich an, rote bremsen dich aus. Such dir die richtige Spur!', shoulder: 4.5,
+    pts: [[0, 0, 0, 9], [90, 0, 0, 9], [165, -6, 0, 9], [214, -50, 1, 9], [204, -114, 3, 8.5], [144, -138, 4, 8.5], [84, -112, 3, 8.5], [30, -76, 1, 8.5], [-30, -82, 0, 9], [-64, -128, 0, 9], [-72, -186, 0, 9], [-124, -224, 0, 9.5], [-184, -190, 0, 9.5], [-194, -124, 0, 9.5], [-184, -56, 0, 9.5], [-144, -10, 0, 9], [-75, 0, 0, 9]],
+    ramps: [{ at: 5.75, len: 9, h: 2.4 }],
+    pads: [{ at: 3.5, d: 4 }, { at: 9.6, d: -3 }],
+    boxes: [1.4, 4.4, 8, 11.3, 15.2],
+    belts: [{ at: .45, len: 34, d: -4.5, v: 9 }, { at: .45, len: 34, d: 4.5, v: -9 }, { at: 12.35, len: 46, d: 4.7, v: 10 }, { at: 12.35, len: 46, d: -4.7, v: -9 }, { at: 13.25, len: 40, d: -4.7, v: 10 }, { at: 13.25, len: 40, d: 4.7, v: -9 }],
+    stacks: [{ at: 7.1, d: 0 }, { at: 10.5, d: 5 }],
+    oil: [{ at: 6.6, d: 3.5 }],
+  },
+  {
+    id: 'bw', name: 'Baden-Württemberg', info: 'Schwarzwald und Kuckucksuhr', tip: 'Zahnräder drehen dich mit, und die Pendel der Kuckucksuhren schwingen quer über die Straße.', shoulder: 3.5,
+    pts: [[0, 0, 0, 8.5], [80, 0, 0, 8.5], [142, -10, 2, 8], [178, -56, 5, 8], [150, -104, 8, 8], [92, -106, 10, 8], [38, -124, 12, 8], [30, -176, 15, 8], [78, -210, 17, 8], [142, -218, 18, 8], [180, -262, 18, 8], [142, -304, 16, 8], [70, -300, 14, 8], [0, -284, 12, 8], [-56, -242, 10, 8], [-72, -180, 8, 8], [-116, -134, 6, 8], [-136, -72, 3, 8], [-112, -18, 1, 8], [-55, 0, 0, 8.5]],
+    ramps: [{ at: 14.75, len: 8, h: 2.2 }],
+    pads: [{ at: .5, d: -3 }, { at: 8.6, d: 0 }, { at: 17.4, d: 3.5 }],
+    boxes: [1.35, 4.8, 8.2, 12.6, 16.5],
+    rollers: [{ at: 1.75, period: 4.6, phase: 0, look: 'uhr' }, { at: 5.45, period: 4.2, phase: 1.4, look: 'uhr' }, { at: 12.2, period: 4.4, phase: .6, look: 'uhr' }, { at: 18.4, period: 4.8, phase: 2, look: 'uhr' }],
+    gears: [{ at: 4.45, d: 3.2, r: 4.6, w: 1.2 }, { at: 9.35, d: -3.2, r: 4.8, w: -1.3 }, { at: 9.7, d: 3.4, r: 4.4, w: 1.3 }, { at: 13.4, d: 0, r: 5.2, w: 1.2 }],
+    stacks: [{ at: 15.6, d: 4 }],
+    oil: [{ at: 11.4, d: -3 }],
+  },
+  {
+    id: 'sh', name: 'Schleswig-Holstein', info: 'Wattenmeer und Holstentor', tip: 'Bei Flut ist nur die Mitte trocken. Böen drücken dich zur Seite, ein Regenschirm hält sie ab.', shoulder: 5,
+    pts: [[0, 0, 0, 9], [80, 0, 0, 9], [154, 14, 1, 9], [202, 66, 2, 9], [190, 132, 2, 8.5], [130, 160, 1, 8.5], [64, 144, 0, 9], [2, 152, 0, 9], [-44, 196, 0, 9], [-108, 208, 1, 9], [-160, 166, 2, 9], [-156, 102, 2, 9], [-178, 48, 1, 9], [-140, 4, 0, 9], [-70, 0, 0, 9]],
+    ramps: [{ at: 11.3, len: 9, h: 2.5 }],
+    pads: [{ at: .4, d: 0 }, { at: 5.4, d: 0 }, { at: 13.5, d: -4 }],
+    boxes: [1.2, 4.7, 7.8, 10.6, 13.2],
+    tides: [{ at: 5.9, len: 72, phase: 0 }, { at: 8.4, len: 50, phase: 6 }],
+    winds: [{ at: 2.2, len: 90, side: -1, phase: 0 }, { at: 9.6, len: 80, side: 1, phase: 2 }],
+    stacks: [{ at: 1.8, d: 5 }, { at: 12.5, d: -4.5 }],
+    oil: [{ at: 4.2, d: -4 }],
+  },
 ];
+// Fahrplan der Bahnübergänge, Gezeiten und Böen. Alles hängt nur an der Rennzeit, deshalb ist es überall gleich.
+export const TRAIN = { period: 9, warn: 2.4, speed: 24, len: 17, from: -31, half: 1.7 };
+export const TIDE = { period: 12, rise: 5.6, high: 7.2, fall: 10.6, dry: 11.8, safe: 3.4 };
+export const WIND = { period: 7, force: 8.5 };
 // Alle 16 Bundesländer. Fahrbar ist, was es oben als Strecke gibt.
 export const CUPS = [
   { name: 'Adler-Cup', lands: ['hamburg', 'berlin', 'bayern', 'nrw'] },
-  { name: 'Küsten-Cup', lands: ['Schleswig-Holstein', 'Mecklenburg-Vorpommern', 'Niedersachsen', 'Bremen'] },
-  { name: 'Wald-Cup', lands: ['Hessen', 'Rheinland-Pfalz', 'Saarland', 'Baden-Württemberg'] },
-  { name: 'Burgen-Cup', lands: ['Sachsen', 'Thüringen', 'Sachsen-Anhalt', 'Brandenburg'] },
+  { name: 'Eichen-Cup', lands: ['sachsen', 'hessen', 'bw', 'sh'] },
+  { name: 'Küsten-Cup', lands: ['Niedersachsen', 'Bremen', 'Mecklenburg-Vorpommern', 'Brandenburg'] },
+  { name: 'Burgen-Cup', lands: ['Rheinland-Pfalz', 'Saarland', 'Thüringen', 'Sachsen-Anhalt'] },
 ].map(c => ({ ...c, tracks: c.lands.map(l => TRACKS.findIndex(t => t.id === l)) }));
 export const cupReady = i => !!CUPS[i] && CUPS[i].tracks.every(t => t >= 0);
 
@@ -82,8 +128,13 @@ export function buildTrack(index) {
   T.pads = (def.pads || []).map(p => ({ s: at(p.at), d: p.d, len: 6, w: 2.2 }));
   T.stacks = (def.stacks || []).map(p => ({ s: at(p.at), d: p.d, r: 1.5 }));
   T.oil = (def.oil || []).map(p => ({ s: at(p.at), d: p.d, r: 1.9 }));
-  T.rollers = (def.rollers || []).map(p => ({ s: at(p.at), period: p.period, phase: p.phase, r: 1.5, amp: 8 }));
+  T.rollers = (def.rollers || []).map(p => ({ s: at(p.at), period: p.period, phase: p.phase, r: 1.5, amp: 8, look: p.look }));
   T.presses = (def.presses || []).map(p => ({ s: at(p.at), side: p.side, phase: p.phase, half: 3.2 }));
+  T.trains = (def.trains || []).map(p => ({ s: at(p.at), phase: p.phase }));
+  T.belts = (def.belts || []).map(p => ({ s: at(p.at), len: p.len, d: p.d, w: 3.4, v: p.v }));
+  T.gears = (def.gears || []).map(p => ({ s: at(p.at), d: p.d, r: p.r, w: p.w }));
+  T.tides = (def.tides || []).map(p => ({ s: at(p.at), len: p.len, phase: p.phase }));
+  T.winds = (def.winds || []).map(p => ({ s: at(p.at), len: p.len, side: p.side, phase: p.phase }));
   T.gap = null;
   if (def.gap) {
     const s0 = at(def.gap.at); T.gap = { s0, s1: s0 + def.gap.len, split: 1.5, grab: 9 };
@@ -91,7 +142,7 @@ export function buildTrack(index) {
   }
   T.boxes = [];
   for (const u of def.boxes) { const s = at(u), w = sample(T, s).hw; for (let i = 0; i < 5; i++) T.boxes.push({ s, d: (i - 2) * (w * .38) }); }
-  for (const o of [...T.pads, ...T.stacks, ...T.oil, ...T.boxes]) { const p = place(T, o.s, o.d); o.x = p.x; o.z = p.z; o.y = ground(T, o.s, o.d); }
+  for (const o of [...T.pads, ...T.stacks, ...T.oil, ...T.gears, ...T.boxes]) { const p = place(T, o.s, o.d); o.x = p.x; o.z = p.z; o.y = ground(T, o.s, o.d); }
   return T;
 }
 
@@ -133,3 +184,10 @@ export function pressDown(pr, t) {
 export const pressWarn = (pr, t) => { const c = mod(t + pr.phase, PRESS.period); return c > PRESS.warn && c < PRESS.up; };
 export const pressHits = (pr, d) => pr.side === 0 || d * pr.side > -.4;
 export const rollerD = (r, t) => { const c = mod(t + r.phase, r.period) / r.period; return r.amp * (c < .5 ? 4 * c - 1 : 3 - 4 * c); };
+// Spitze des Zuges quer zur Strecke in Metern. Der Zug fährt immer von links nach rechts
+export const trainD = (tr, t) => TRAIN.from + (mod(t + tr.phase, TRAIN.period) - TRAIN.warn) * TRAIN.speed;
+export const trainWarn = (tr, t) => trainD(tr, t) - TRAIN.len < 13;
+// Wasserstand 0 bis 1 und Stärke der Böe 0 bis 1
+export function tideAt(td, t) { const c = mod(t + td.phase, TIDE.period); return c < TIDE.rise ? 0 : c < TIDE.high ? (c - TIDE.rise) / (TIDE.high - TIDE.rise) : c < TIDE.fall ? 1 : c < TIDE.dry ? 1 - (c - TIDE.fall) / (TIDE.dry - TIDE.fall) : 0; }
+export const gust = (w, t) => clamp(Math.sin((t + w.phase) / WIND.period * 2 * Math.PI) * 1.6, 0, 1);
+export const within = (T, z, s) => mod(s - z.s, T.len) < z.len;

@@ -341,7 +341,7 @@ export class World {
   update(t, real, race) {
     for (const f of this.tick) f(real);
     const T = this.T, o = this.o ??= new THREE.Object3D();
-    this.boxes.update(real, race);
+    this.boxes.update(real, race, this.eye);
     for (const { r, g, m } of this.rollers) { const d = rollerD(r, t), p = place(T, r.s, d); g.position.set(p.x, p.y + 1.5, p.z); g.rotation.y = p.yaw; m.rotation.z = d / 1.5; }
     for (const { pr, st, lamp, mark } of this.presses) { const h = pressDown(pr, t), w = pressWarn(pr, t); st.position.y = 9.5 * (1 - h) + .05; lamp.material.color.set(w ? (Math.sin(t * 22) > 0 || h > .5 ? 0xff2d20 : 0x7a1712) : 0x35d15a); mark.material.opacity = w ? .55 : .14; }
   }

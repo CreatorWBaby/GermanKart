@@ -1,6 +1,6 @@
 // Spielregeln: Fahrphysik, Items, CPU-Fahrer, Rennen. Läuft unverändert im Browser und auf dem Server.
 // Alles rechnet in festen Schritten (60 pro Sekunde), unabhängig von der Bildrate.
-import { buildTrack, sample, place, project, ground, inGap, VOID, mod, clamp, pressDown, pressHits, rollerD, PRESS } from './track.js';
+import { buildTrack, sample, place, project, ground, inGap, VOID, mod, clamp, pressDown, pressHits, rollerD, PRESS, TRAIN, TIDE, WIND, trainD, tideAt, gust, within } from './track.js';
 
 export const HZ = 60, DT = 1 / HZ, COUNTDOWN = 4 * HZ, MAX_KARTS = 8, LAPS = 3;
 export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
@@ -96,7 +96,7 @@ export class Race {
     if (pressed & USE && k.item && !k.spin && !k.squash) this.use(k, b);
     if (k.rocket > 0) { this.stepRocket(k); return; }
 
-    const here = sample(T, k.s), off = Math.abs(k.d) > here.hw + .4 && !k.air;
+    const here = sample(T, k.s), off = !k.air && (Math.abs(k.d) > here.hw + .4 || Math.abs(k.d) > TIDE.safe && T.tides.some(w => within(T, w, k.s) && tideAt(w, k.clock * DT) > .5));
     const out = k.spin > 0;
     if (out) { st = 0; b &= ~(GAS | DRIFT); }
     k.st += clamp(st - k.st, -.14, .14);
@@ -187,6 +187,15 @@ export class Race {
     if (!k.air) for (const o of T.oil) if (near(o.s, 4) && Math.hypot(k.x - o.x, k.z - o.z) < o.r + .3) this.hit(k, .9);
     for (const r of T.rollers) if (near(r.s, 4)) {
       const p = place(T, r.s, rollerD(r, t)); if (k.y - p.y < 2.4 && Math.hypot(k.x - p.x, k.z - p.z) < r.r + R_KART) { this.bump(k, p.x, p.z, r.r + R_KART, 9); this.hit(k, .9); }
+    }
+    // Laufbänder schieben mit oder gegen, Zahnräder nehmen dich in ihrer Drehung mit, Böen drücken zur Seite
+    if (!k.air) for (const l of T.belts) if (within(T, l, k.s) && Math.abs(k.d - l.d) < l.w) { const p = sample(T, k.s); k.x += p.tx * l.v * DT; k.z += p.tz * l.v * DT; break; }
+    if (!k.air) for (const g of T.gears) if (near(g.s, g.r + 2)) { const dx = k.x - g.x, dz = k.z - g.z; if (dx * dx + dz * dz < g.r * g.r) { k.x += dz * g.w * DT; k.z -= dx * g.w * DT; k.yaw += g.w * .7 * DT; } }
+    if (!(k.shield > 0)) for (const w of T.winds) if (within(T, w, k.s)) { const p = sample(T, k.s), f = gust(w, t) * WIND.force * w.side * (k.air ? 1.3 : 1) * DT; k.x -= p.tz * f; k.z += p.tx * f; }
+    for (const tr of T.trains) if (near(tr.s, TRAIN.half + R_KART)) {
+      const f = trainD(tr, t); if (k.d > f + 1 || k.d < f - TRAIN.len - 1 || k.y - sample(T, tr.s).y > 3.4) continue;
+      const q = mod(k.s - tr.s + T.len / 2, T.len) - T.len / 2, sg = Math.sign(q) || 1, push = TRAIN.half + R_KART - Math.abs(q), p = sample(T, k.s);
+      this.hit(k, 1.1); k.x += p.tx * sg * push; k.z += p.tz * sg * push; k.kx = p.tx * sg * 11 - p.tz * 5; k.kz = p.tz * sg * 11 + p.tx * 5; if ((Math.sin(k.yaw) * p.tx + Math.cos(k.yaw) * p.tz) * k.v * sg < 0) k.v *= .1;
     }
     for (const pr of T.presses) if (near(pr.s, pr.half + 1.4) && pressHits(pr, k.d)) {
       const h = pressDown(pr, t); if (h < .55) continue;
@@ -328,6 +337,10 @@ export class Race {
     for (const o of this.shots) if (o.type === 1) { const q = project(T, o.x, o.z, o.s); avoid(q.s, q.d, 3.2, 26); }
     for (const r of T.rollers) { const q = rel(r.s); if (q > 0 && q < 40) avoid(r.s, rollerD(r, t + q / v), 4.6, 40); }
     let slow = false;
+    for (const l of T.belts) { const q = rel(l.s); if (l.v > 0 && q < 26 && q > -l.len + 4) lane = l.d; }
+    for (const g of T.gears) if (this.level > 0) avoid(g.s, g.d, g.r + 1.2, 34);
+    if (T.tides.some(w => { const q = rel(w.s); return q < 30 && q > -w.len && tideAt(w, t + .8) > .1; })) lane = clamp(lane, -1.8, 1.8);
+    for (const tr of T.trains) { const q = rel(tr.s); if (q < 3 || q > 44) continue; const a = (q - 3) / v, e = (q + 5) / v, busy = u => { const f = trainD(tr, t + u); return f > -p.hw - 5 && f - TRAIN.len < p.hw + 5; }; if (busy(a) || busy(e) || busy((a + e) / 2)) { if (q < 30) slow = true; } }
     for (const pr of T.presses) {
       const q = rel(pr.s); if (q < -pr.half || q > 42) continue;
       const shut = u => { const c = mod(t + u + pr.phase, PRESS.period); return c > PRESS.slam - .25 && c < PRESS.up + .5; };
@@ -343,7 +356,7 @@ export class Race {
       else if (!k.air && Math.abs(bend) > .023 && k.v > 19 && Math.sign(diff) === Math.sign(bend) && !slow) { b |= DRIFT; if (Math.abs(st) < .4) st = Math.sign(bend) * .4; }
     }
     if (Math.abs(diff) > .75 && k.v > 16) b = b & ~GAS | BRAKE;
-    if (slow && k.v > 9) b = b & ~GAS | BRAKE;
+    if (slow && k.v > 7) b = b & ~GAS | BRAKE;
     // Feststecken: erst zurücksetzen, dann zurück auf die Strecke
     if (k.v < 3 && !slow && !k.spin && !k.squash) A.stuck += DT; else A.stuck = Math.max(0, A.stuck - DT);
     if (A.stuck > 2.2) { A.stuck = 0; return [0, RESET]; }

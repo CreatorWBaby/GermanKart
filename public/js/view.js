@@ -57,7 +57,7 @@ export class View {
   frame(dt, race, a, me, { err, back, demo } = {}) {
     this.resize(); const real = performance.now() / 1000, T = this.T, mk = race.karts[me];
     race.karts.forEach((k, i) => this.kart(k, this.K[i], a, dt, err?.[i], race, i === me && !demo));
-    this.world.update((mk.clock - 1 + a) * DT, real, race);
+    this.world.eye = this.cam.position; this.world.update((mk.clock - 1 + a) * DT, real, race);
     const free = [[...this.shots[0]], [...this.shots[1]]]; for (const o of race.shots) { const m = free[o.type].pop(); if (!m) continue; const p = sample(T, o.s); m.visible = true; m.position.set(o.x + o.vx * DT * (a - 1), p.y + (o.type ? .75 : 1), o.z + o.vz * DT * (a - 1)); m.rotation.set(o.type ? 0 : -Math.PI / 2 + .3, o.type ? o.id : 0, o.type ? 0 : real * 14); } for (const l of free) for (const m of l) m.visible = false;
     if (this.world.grabs) this.world.grabs.forEach((g, i) => { const k = race.karts[i], m = this.K[i]; g.visible = !!k && k.crane > 0; if (g.visible) { g.position.copy(m.root.position); g.rotation.y = m.root.rotation.y; } });
     this.fx.step(dt); if (demo) this.demoCam(dt, race, me); else this.chase(dt, mk, this.K[me], back);
