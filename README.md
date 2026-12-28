@@ -59,7 +59,7 @@ npm run exe     # Windows-ZIP bauen (auf Windows)
 |---|---|
 | `public/js/name.js` | Name und Version |
 | `public/js/track.js` | Streckenform, Hindernisse und die 16 Länder-Cups |
-| `public/js/world.js`, `hamburg.js`, `lands2.js` | Landschaft und Wahrzeichen je Strecke |
+| `public/js/world.js`, `hamburg.js`, `berlin.js`, `lands2.js` | Landschaft und Wahrzeichen je Strecke |
 | `public/js/kirmes.js` | Kirmesplatz und Lebkuchenherzen für den Arena-Kampf |
 | `public/js/wege.js` | Tunnel, Wasser und Bahnübergänge |
 | `public/js/gfx.js`, `post.js` | Material, Licht und Bildeffekte |
