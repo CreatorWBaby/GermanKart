@@ -31,7 +31,7 @@ await old.net.open(`ws://localhost:${PORT}/ws`); old.net.send({ t: 'create', v: 
 await b.join(a.code.toLowerCase()); await wait(() => a.lobby?.players.length === 2 && b.lobby?.players.length === 2, 3000, 'zwei Spieler in der Lobby');
 b.net.send({ t: 'start' }); await new Promise(r => setTimeout(r, 300)); if (a.nr) fail('Nur der Gastgeber darf starten');
 await new Promise(r => setTimeout(r, 1200));
-a.net.send({ t: 'set', track: TRACK, level: LEVEL, cpus: 1, cup: 0 }); a.net.send({ t: 'start' });
+a.net.send({ t: 'set', track: TRACK, level: LEVEL, cpus: 1, art: 'one', land: 0 }); a.net.send({ t: 'start' });
 await wait(() => a.result && b.result, 240000, 'Rennende');
 for (const c of [a, b]) {
   const s = c.errs.sort((p, q) => p - q); console.log(c.name, 'Korrekturen beim eigenen Kart: Median', s[s.length >> 1].toFixed(4), 'm, 99 %', s[Math.floor(s.length * .99)].toFixed(2), 'm, über 1 m:', c.big, 'von', c.snaps);

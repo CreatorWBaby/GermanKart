@@ -4,6 +4,7 @@ import { World } from './world.js';
 import { kartModel, far, itemModel, ladybug, swimRing, runner, roadSign } from './models.js';
 import { G, Build, toon, MAT, FIG, DETAIL, CLOCK, REAL, setFine, setStyle } from './gfx.js';
 import { Post } from './post.js';
+import { podest, PLATZ } from './podest.js';
 import { sample, place, project, ground, surf, zone, VOID, clamp, inGap } from './track.js';
 import { DRIFT_T, ITEM, ITEMS, DT, HZ, DRIVERS, KARTS, LIFT_T, SIGN, CLOCK_T, TICKET } from './sim.js';
 
@@ -47,7 +48,7 @@ export class View {
     scene.add(this.hemi = new THREE.HemisphereLight(0xffffff, REAL ? 0x84868c : 0xa8b890, REAL ? .55 : 1.7)); const s = this.sun = new THREE.DirectionalLight(th.sun, (REAL ? 3.6 : 2.3) * (th.sunI ?? 1)); this.hemi.intensity *= th.hemiI ?? 1; if (th.night) this.hemi.color.set(0x8fa4e8); this.day = [this.hemi.intensity, s.intensity, .85 * (th.envI ?? 1)]; scene.environmentIntensity = this.day[2]; s.shadow.radius = 2.2; s.castShadow = this.opt.quality > 0; const q = [0, 1024, 2048, 4096][this.opt.quality]; if (q) s.shadow.mapSize.set(q, q);
     const c = s.shadow.camera; c.left = c.bottom = -far; c.right = c.top = far; c.near = 1; c.far = 260; s.shadow.bias = -.0006; s.shadow.normalBias = .06; scene.add(s, s.target); this.sunDir = new THREE.Vector3(...th.sunDir).normalize().multiplyScalar(130);
   }
-  clear() { this.seen = null; if (this.scene) { this.world?.dispose(); this.free(this.scene); this.sun?.shadow.map?.dispose(); this.scene = null; } this.world = null; this.K = []; this.garage = null; }
+  clear() { this.seen = null; if (this.scene) { this.world?.dispose(); this.free(this.scene); this.sun?.shadow.map?.dispose(); this.scene = null; } this.world = null; this.K = []; this.garage = this.podest = null; }
   // Gibt den Speicher auf der Grafikkarte frei. Gemeinsam genutzte Netze lädt Three.js beim nächsten Zeichnen von selbst neu
   free(root) { root.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); } }); }
   load(race, labels = [], me = -1, geist = null) {
@@ -223,6 +224,25 @@ export class View {
   frameGarage(dt) {
     this.resize(); const g = this.garage; g.m.lids.visible = performance.now() % 3100 < 120; g.a += dt * .55; g.pop = Math.min(1, g.pop + dt * 3.5); g.m.root.rotation.y = g.a + .5; const u = 1 - (1 - g.pop) ** 3; g.m.root.scale.setScalar(.7 + .3 * u + Math.sin(u * Math.PI) * .08); this.cam.fov = 40; this.cam.updateProjectionMatrix();
     const wide = this.w / this.h > 1.2, D = wide ? 9.4 : 11; this.cam.position.set(0, 2.7, D); this.cam.lookAt(0, 1.15, 0); if (wide) this.cam.setViewOffset(this.w, this.h, -this.w * .3, 0, this.w, this.h); this.sun.position.copy(this.sunDir); this.draw(g.s); this.cam.clearViewOffset();
+  }
+  // Siegerehrung: Podest vor dem Startbogen der gerade gefahrenen Strecke. Die ersten drei stehen mit ihren Karts darauf
+  openPodest(top, art) {
+    const s = this.scene, T = this.T, q = this.opt.quality; for (const m of this.K) for (const o of [m.root, m.tag, m.glow, m.bug?.root]) if (o) o.visible = false; for (const o of [...this.ropes, ...this.shots.flat(), this.flash, this.mk, this.sl, this.geist?.root]) if (o) o.visible = false;
+    const P = this.podest = podest(art), p = place(T, -13, 0); P.root.position.set(p.x, p.y, p.z); P.root.rotation.y = p.yaw + Math.PI; s.add(P.root); setFine([.55, .75, 1, 1][q]);
+    P.K = top.map((r, i) => { const m = kartModel(r.driver, r.kart, true), [x, y] = PLATZ[i]; m.root.position.set(x, y, 0); m.root.rotation.y = [0, .32, -.32][i]; m.mouths.forEach((e, j) => { e.visible = j === 1; }); P.root.add(m.root); return m; }); setFine(1); P.t = 0; P.next = 0; this.tidy(s); P.root.updateMatrixWorld(true);
+  }
+  framePodest(dt) {
+    this.resize(); const P = this.podest, R = P.root, t = P.t += dt, real = performance.now() / 1000, C = this.cam, at = (x, y, z) => R.localToWorld(new THREE.Vector3(x, y, z)), f = R.position;
+    // Erst der Dritte, dann der Zweite, dann der Sieger, danach alle drei. Die Fahrt dazwischen ist weich
+    const n = P.K.length, folge = [2, 1, 0].filter(i => i < n), zug = 1.7, k = Math.min(folge.length, Math.floor(t / zug)), u = clamp((t - k * zug) / .7, 0, 1), e = u * u * (3 - 2 * u), dreh = Math.sin(t * .16) * .55;
+    const blick = i => i < folge.length ? (([x, y]) => [x * .8 + (x ? Math.sign(x) * 1.2 : 1.4), y + 2.1, 7.4, x, y + .62, 0])(PLATZ[folge[i]]) : [Math.sin(dreh) * 14, 4.9, Math.cos(dreh) * 14, 0, 1.35, 0], A = blick(Math.max(0, k - 1)), B = blick(k), v = A.map((a, i) => lerp(a, B[i], k ? e : 1));
+    C.position.copy(at(v[0], v[1], v[2])); C.up.set(0, 1, 0); C.lookAt(at(v[3], v[4], v[5])); C.fov = 46; C.updateProjectionMatrix();
+    P.K.forEach((m, i) => { const w = real * (2.2 + i * .3) + i; m.car.position.y = Math.abs(Math.sin(w * 1.6)) * .07; m.man.rotation.z = Math.sin(w) * .13; m.head.rotation.y = Math.sin(w * .7) * .35; m.head.rotation.x = -.12; m.lids.visible = (real * .7 + i * .37) % 2.6 < .09; }); P.pokal.rotation.y = real * .9;
+    // Konfetti: ein Schuss für jeden Platz, danach regnet es weiter
+    const bunt = [0xe22b26, 0xffcf1f, 0x2f8fe0, 0x37b34a, 0xffffff, 0xff7ab8], rnd = Math.random, stueck = (q, vx, vy, vz, l) => this.fx.add(q.x, q.y, q.z, vx, vy, vz, .2 + rnd() * .16, l, bunt[rnd() * 6 | 0], 5.5, 0);
+    if (P.next <= folge.length && t > P.next * zug) { for (const x of [-6.6, 6.6]) for (let i = 0; i < (P.next === folge.length - 1 ? 110 : 45); i++) stueck(at(x, 1, 1.5), (rnd() - .5) * 7, 7 + rnd() * 8, (rnd() - .5) * 7, 2.6); P.next++; }
+    if (t > zug * folge.length) for (let i = 0; i < 3; i++) if (rnd() < dt * 26) stueck(at((rnd() - .5) * 20, 11, (rnd() - .5) * 9), (rnd() - .5) * 2, -.5, (rnd() - .5) * 2, 3);
+    this.fx.step(dt); this.world.eye = C.position; this.world.update(real, real, null); this.sun.target.position.copy(f); this.sun.position.copy(f).add(this.sunDir); CLOCK.value = real; this.mood(dt, f); if (this.world.dome) this.world.dome.position.set(C.position.x, 0, C.position.z); if (this.post) this.post.speed = 0; C.updateMatrixWorld(); this.world.cull(C); this.draw(this.scene);
   }
   // Kleine Bilder für Auswahl und Anzeige, einmal beim Start erzeugt
   // Bilder der Items für Anzeige und Hinweise. Fahrer und Karts liegen fertig unter bilder/ (werkzeug/bilder)

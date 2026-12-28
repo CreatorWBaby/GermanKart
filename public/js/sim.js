@@ -418,7 +418,7 @@ export class Race {
 
   // Wer beim Abpfiff noch fährt, bekommt eine hochgerechnete Zeit nach seinem bisherigen Schnitt
   results() {
-    return this.order.map((k, i) => ({ id: k.id, name: k.name, driver: k.driver, cpu: k.cpu, time: k.fin ? k.fin / HZ / this.pace : k.gone || k.prog < this.T.len * .5 ? null : (k.clock * this.laps * this.T.len / k.prog) / HZ / this.pace, points: POINTS[i] ?? 0 }));
+    return this.order.map((k, i) => ({ id: k.id, name: k.name, driver: k.driver, kart: k.kart, cpu: k.cpu, time: k.fin ? k.fin / HZ / this.pace : k.gone || k.prog < this.T.len * .5 ? null : (k.clock * this.laps * this.T.len / k.prog) / HZ / this.pace, points: POINTS[i] ?? 0 }));
   }
 
   // CPU-Fahrer: gibt dieselbe Art Eingabe zurück wie ein Mensch

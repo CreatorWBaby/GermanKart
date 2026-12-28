@@ -399,6 +399,14 @@ def motoren():
     return out
 
 
+def funkeln():
+    """Achievement: aufsteigende Glocken, danach ein heller Dreiklang mit Glitzern"""
+    teile = [(i * .075, glocke(f, 1.4, .34), .7) for i, f in enumerate((659.3, 784, 987.8, 1318.5))]
+    teile += [(.34, glocke(f, 1.9, .8), .8) for f in (784, 987.8, 1318.5, 1568)]
+    teile += [(.42 + .055 * i, glocke(f, .5, .12), .16) for i, f in enumerate((2637, 3136, 3951, 3136, 4186, 3951, 5274, 4186))]
+    return folge(teile, 2.3)
+
+
 def kurze():
     E = lambda name, x, v=.85: (name, spitze(aus(x), v), False)
     n = lambda l: int(l * SR)
@@ -407,7 +415,7 @@ def kurze():
            E('hop', huepfer(), .7), E('boost', schub(1.5)), E('box', kiste()), E('use', wurf(), .75), E('schluck', schlurf(), .7), E('schirm', schirm(), .7), E('rakete', rakete()), E('seil', seil(), .75), E('fass', fass(), .8),
            E('item', folge([(i * .06, glocke(f, .8, .25), 1) for i, f in enumerate((784, 987.8, 1174.7, 1568))], 1.1), .6),
            E('hit', treffer()), E('slam', presse()), E('flash', blitz()), E('bug', kaefer(), .6), E('splash', platsch()), E('lap', klingel(), .5), E('zwerg', kichern(), .6), E('knall', knall()), E('gib', kuckuck(), .75),
-           E('tick', holz(1500), .7), E('tack', holz(1130), .7), E('wirr', schwindel(), .6), E('zettel', papier(), .6), E('stempel', stempel()), E('rempler', rempler(), .8),
+           E('tick', holz(1500), .7), E('tack', holz(1130), .7), E('wirr', schwindel(), .6), E('zettel', papier(), .6), E('stempel', stempel()), E('erfolg', funkeln(), .62), E('rempler', rempler(), .8),
            E('up', folge([(0, schlegel(880, .3), 1), (.06, schlegel(1318.5, .4), 1)], .5), .5), E('down', folge([(0, schlegel(880, .3), 1), (.06, schlegel(659.3, .4), 1)], .5), .45)]
     out += [E(f'charge{i + 1}', zuender(i), .65) for i in range(3)]
     out += [E(f'schritt{i}', holz(560 + 130 * i, .08), .5) for i in range(3)]
@@ -420,6 +428,7 @@ def kurze():
 if __name__ == '__main__':
     ziel, liste = sys.argv[1], {}
     fanfaren = [('win', tusch('sieg', 138, "1* 1* 5:2 3* 5* 1':2 | 6* 6* 2':2 7* 2'* 4':2 | 5'^:6 - -", 'I IV,V I', True), False), ('end', tusch('schluss', 112, '5:2 3* 5* 4:2 2:2 | 3^:6 - -', 'I,V I', False), False),
+                ('ehrung', tusch('ehrung', 124, "5* 5* 1':3 3'* 2'* 1'* | 6:2 1':2 4':3 1'* | 2'* 2'* 5':2 4'* 3'* 2':2 | 1'^:6 - -", 'I IV V I', True), False),
                 ('last', tusch('letzte', 168, "5* 5* 5* 1':2 5* 1'* 3'* | 5'^:5 - - -", 'I,V I', True), False)]
     raum = [(a, pegel(umgebung(a, 9 if a == 'jubel' else 14), -24 if a not in ('jubel', 'leute') else -20), True) for a in ('hafen', 'stadt', 'nacht', 'berge', 'zeche', 'tunnel', 'tauchen', 'leute', 'jubel', 'wind')]
     for datei, klaenge, breit in (('motoren', motoren(), False), ('effekte', kurze(), False), ('umgebung', raum, True), ('fanfaren', fanfaren, True)):
