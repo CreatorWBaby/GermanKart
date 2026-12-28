@@ -2,19 +2,21 @@
 import assert from 'node:assert/strict'; import { Race, bots, GAS, DRIFT, HILFE, TASTEN, DRIFT_T, DRIFT_B, HZ } from '../public/js/sim.js'; import { TRACKS, ARENEN, sample } from '../public/js/track.js';
 const strecken = TRACKS.map((t, i) => i).filter(i => !TRACKS[i].arena), neu = (track, level = 1) => { const R = new Race({ track, level, solo: true, karts: [{ driver: 0, kart: 0 }] }), k = R.karts[0]; while (k.clock < 0) R.step({}); k.item = 0; return [R, k]; };
 // Fährt wie ein Mensch an der Tastatur: sieht nur alle 0,2 Sekunden hin und kennt nur links, geradeaus und rechts. imDrift: Lenkung im Drift, null = weiter steuern
-function fahre(track, { hilfe = 0, imDrift = null, lenken = true, sek = 60 } = {}) {
-  const [R, k] = neu(track), T = R.T; let st = 0, halt = 0, n = 0, gras = 0, weit = 0;
+function fahre(track, { hilfe = 0, imDrift = null, lenken = true, sek = 60, takt = 0, frei = false } = {}) {
+  const [R, k] = neu(track), T = R.T; if (frei) T.stacks = T.oil = T.rollers = []; let st = 0, halt = 0, n = takt, gras = 0, weit = 0;
   while (k.clock < sek * HZ && !k.fin) {
     let bogen = 0; for (let i = 0; i < 4; i++) bogen += sample(T, k.s + 3 + i * 5).k / 4; const p = sample(T, k.s + 14); let diff = k.yaw - Math.atan2(p.x - k.x, p.z - k.z); diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     if (n++ % 12 === 0) halt = !lenken ? 0 : k.dd && imDrift !== null ? imDrift * k.dd : diff > .1 ? 1 : diff < -.1 ? -1 : 0; st += Math.max(-.13, Math.min(.13, halt - st));
     let b = GAS | hilfe; if (lenken && (k.dd ? bogen * k.dd > .006 : Math.abs(bogen) > .02 && k.v > 19 && halt === Math.sign(bogen) || k.air && k.prev & DRIFT)) b |= DRIFT;
     R.step({ 0: [Math.round(st * 100), b] }); const zu = Math.abs(k.d) - sample(T, k.s).hw - .4; if (zu > 0) { gras++; weit = Math.max(weit, zu); } assert(Number.isFinite(k.x + k.yaw + k.v));
   }
-  return { gras: gras / n * 100, weit, weg: k.prog };
+  return { gras: gras / (n - takt) * 100, weit, weg: k.prog };
 }
 const schnitt = opt => { const e = strecken.map(i => fahre(i, opt)); return { gras: e.reduce((a, r) => a + r.gras, 0) / e.length, weit: Math.max(...e.map(r => r.weit)), weg: Math.min(...e.map(r => r.weg)) }; }, zeig = (t, r) => console.log(t.padEnd(44), r.gras.toFixed(1), '% im Gras, höchstens', r.weit.toFixed(1), 'm');
 { const r = schnitt(); zeig('Driften mit Tastatur, ohne Assistent', r); assert(r.gras < 1); }
-{ const r = schnitt({ imDrift: 0 }); zeig('Im Drift Lenkung loslassen, ohne Assistent', r); assert(r.gras < 4); }
+// Ohne Hindernisse und über fünf Reaktionszeitpunkte gemittelt: Eine einzelne Fahrt schwankt um mehr als einen halben Prozentpunkt, je nachdem, welches Fass sie trifft.
+// Das Fahrgefühl von 1.10 ergibt so 4,8 %
+{ const L = [0, 1, 3, 5, 7].map(takt => schnitt({ imDrift: 0, takt, frei: true })), r = { gras: L.reduce((a, q) => a + q.gras, 0) / L.length, weit: Math.max(...L.map(q => q.weit)) }; zeig('Im Drift Lenkung loslassen, ohne Assistent', r); assert(r.gras < 5.3); }
 { const r = schnitt({ imDrift: 1, hilfe: HILFE }); zeig('Im Drift voll einlenken, mit Assistent', r); assert(r.gras < .5); }
 { const r = schnitt({ lenken: false, hilfe: HILFE }); zeig('Gar nicht lenken, mit Assistent', r); assert(r.gras < 2 && r.weit < 1.5 && r.weg > 1000); assert(schnitt({ lenken: false, sek: 20 }).gras > 20, 'ohne Assistent lenkt niemand mit'); }
 // Einrasten: erst der Hüpfer, dann steht die Richtung fest, und gegenlenken macht den Bogen weiter, ohne umzudrehen

@@ -235,6 +235,8 @@ export class Race {
     if (k.air) w *= .55;
     k.wd += (w - k.wd) * (out ? 1 : k.dd ? .5 : .3); w = k.wd;
     k.yaw -= w * grip * DT;
+    // Wer sich dreht, kommt mit der Nase in Fahrtrichtung heraus und rutscht nicht von der Bahn. Wer verkehrt herum steht, bleibt so
+    if (out && !T.arena) { const da = mod(Math.atan2(here.tx + here.tz * k.d * .03, here.tz - here.tx * k.d * .03) - k.yaw + Math.PI, 2 * Math.PI) - Math.PI; if (Math.abs(da) < 1.3) k.yaw += clamp(da, -1.8 * DT, 1.8 * DT); }
     k.slip += ((k.dd || (k.air && b & DRIFT && Math.abs(st) > .25 && !k.trick ? Math.sign(st) * .5 : 0)) * DREH.quer - k.slip) * .12;
     // Auf dem Wasser rutscht das Kart der Lenkung hinterher, bergab von der Welle wird es schneller. An Land ist glide sonst immer 0
     if (afloat && !k.air) { k.glide = k.glide * .945 + w * grip * DT * .8; k.v -= (surf(T, k.s + 1.5, k.d, k.clock * DT) - surf(T, k.s, k.d, k.clock * DT)) / 1.5 * 11 * DT; }
