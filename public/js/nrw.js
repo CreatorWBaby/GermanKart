@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { G, Build, MAT, PAT, toon } from './gfx.js';
 import { sample, place, mod } from './track.js';
-import { haus, laterne, meter, neben, sanft, huegel, ballons, feuerwerk, zuschauer, reihe, turm, gipfel } from './bayern.js';
+import { haus, laterne, meter, neben, sanft, huegel, fern, ballons, feuerwerk, zuschauer, reihe, turm, gipfel } from './bayern.js';
 
 const PI = Math.PI, W = 0xffffff, DARK = 0x2a2a38, GOLD = 0xffc62e, STEEL = 0x9fb0c2, RED = 0xd93a32, BLAU = 0x2f6fd0, HOLZ = 0x8a5630, HOLZ2 = 0xc78a4e, STEIN = 0xe6dbc6, STEIN2 = 0xcdbfa2, GLAS = 0x35506b, LICHT = 0xffd98a;
 const BUNT = [RED, 0xffcf1f, BLAU, 0x37b34a, 0xff8a1f, 0xff6fa8];
