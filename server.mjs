@@ -1,0 +1,74 @@
+// Spielserver: liefert das Spiel aus und vermittelt die Online-Räume.
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { randomInt } from 'node:crypto';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { Room } from './public/js/room.js';
+import { TRACKS } from './public/js/track.js';
+import { DRIVERS } from './public/js/sim.js';
+import { NAME } from './public/js/name.js';
+
+const PORT = +process.env.PORT || 3000;
+const PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const MAX_ROOMS = 200;
+
+const server = http.createServer(async (req, res) => {
+  try {
+    if (req.url === '/adressen') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ port: PORT, ips: lan() })); return; }
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p === '/') p = '/index.html';
+    const file = path.normalize(path.join(PUB, p));
+    if (!file.startsWith(PUB + path.sep)) { res.writeHead(403).end(); return; }
+    const data = await readFile(file);
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }).end(data);
+  } catch { res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Nicht gefunden'); }
+});
+
+// Adressen dieses PCs im eigenen Netzwerk, damit die Lobby sie anzeigen kann
+const lan = () => Object.values(os.networkInterfaces()).flat().filter(n => n.family === 'IPv4' && !n.internal && !n.address.startsWith('169.254.')).map(n => n.address);
+
+const rooms = new Map();
+const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ';     // ohne I und O, die verwechselt man
+function newCode() { let c; do c = Array.from({ length: 4 }, () => ABC[randomInt(ABC.length)]).join(''); while (rooms.has(c)); return c; }
+
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 8192 });
+wss.on('connection', ws => {
+  let room = null, id = null, budget = 120, last = Date.now();
+  ws.alive = true; ws.on('pong', () => ws.alive = true); ws.on('error', () => {});
+  const send = m => { if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(JSON.stringify(m)); };
+  const leave = () => { if (room) room.remove(id); room = id = null; };
+  ws.on('message', raw => {
+    const now = Date.now(); budget = Math.min(120, budget + (now - last) * .08); last = now;
+    if (--budget < 0) return;                 // Flut-Schutz: höchstens etwa 80 Nachrichten pro Sekunde
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'ping') return send({ t: 'pong', at: m.at });
+    if (m.t === 'create' || m.t === 'join') {
+      leave();
+      if (m.t === 'create') {
+        if (rooms.size >= MAX_ROOMS) return send({ t: 'err', x: 'Der Server ist gerade voll.' });
+        const code = newCode(); room = new Room(code, { tracks: TRACKS.length, drivers: DRIVERS.length, onEmpty: () => rooms.delete(code) }); rooms.set(code, room);
+      } else {
+        room = rooms.get(String(m.code ?? '').toUpperCase().trim()) || null;
+        if (!room) return send({ t: 'err', x: 'Diesen Raum gibt es nicht. Stimmt der Code?' });
+      }
+      id = room.add(send, m.name, m.driver, m.kart);
+      if (!id) { room = null; send({ t: 'err', x: 'Der Raum ist voll (8 Spieler).' }); }
+    } else if (m.t === 'leave') leave();
+    else if (room) room.handle(id, m);
+  });
+  ws.on('close', leave);
+});
+setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 15000);
+
+server.on('error', e => {
+  console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} ist schon belegt. Laeuft ${NAME} bereits in einem anderen Fenster?` : e.message); process.exit(1);
+});
+server.listen(PORT, () => {
+  console.log(`\n  ${NAME} laeuft.\n\n  Auf diesem PC:      http://localhost:${PORT}`);
+  for (const ip of lan()) console.log(`  Im selben Netzwerk: http://${ip}:${PORT}`);
+  console.log('\n  Fenster offen lassen, solange gespielt wird.\n');
+});

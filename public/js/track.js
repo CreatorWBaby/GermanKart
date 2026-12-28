@@ -1,0 +1,135 @@
+// Strecken: geschlossene Kurven aus Stützpunkten, dazu alles, was auf der Strecke steht.
+// Koordinaten: x/z ist der Boden, y die Höhe. s = Meter entlang der Strecke, d = Meter quer dazu (rechts positiv).
+export const DS = 1.5;                       // Abstand der Abtastpunkte in Metern
+export const PRESS = { period: 4.6, warn: 1.9, slam: 2.5, down: 2.68, up: 3.7 };
+
+// Stützpunkte: [x, z, Höhe, halbe Fahrbahnbreite]. Positionen auf der Strecke ("at") zählen in Stützpunkten.
+// Eine neue Strecke braucht nur einen Eintrag hier, einen Platz in CUPS und eine Kulisse in world.js.
+export const TRACKS = [
+  {
+    id: 'hamburg', name: 'Hamburg', info: 'Hafen und Speicherstadt', tip: 'Links hebt dich der Kran über die Elbe. Rechts springst du, aber nur mit Schub.', shoulder: 4,
+    pts: [[0, 0, 0, 9], [80, 0, 0, 9], [152, -10, 3, 8.5], [208, -50, 7, 8.5], [216, -118, 11, 8.5], [168, -170, 14, 9], [96, -186, 14, 10], [16, -194, 14, 10], [-60, -196, 13, 9], [-130, -178, 10, 8.5], [-160, -122, 7, 8.5], [-138, -78, 4, 8.5], [-152, -34, 1, 8.5], [-122, 0, 0, 8.5], [-62, 0, 0, 9]],
+    ramps: [{ at: 1.4, len: 8, h: 2 }],
+    pads: [{ at: 0.6, d: -3 }, { at: 6.05, d: 5.5 }, { at: 9.4, d: 0 }],
+    boxes: [1, 3.5, 5.25, 8.3, 11],
+    gap: { at: 6.62, len: 30, ramp: { len: 10, h: 3.6 } },
+    stacks: [{ at: 4.5, d: 4 }, { at: 11.6, d: -5 }],
+    oil: [{ at: 2.6, d: 3 }, { at: 10.3, d: -4 }],
+  },
+  {
+    id: 'berlin', name: 'Berlin', info: 'Brandenburger Tor und Fernsehturm', tip: 'Breite Kurven und zwei Schanzen. Gut zum Reinkommen.', shoulder: 5,
+    pts: [[0, 0, 0, 9], [80, 0, 0, 9], [150, 10, 0, 9], [192, 62, 2, 9], [172, 125, 5, 8], [110, 136, 6, 8], [66, 96, 4, 8], [16, 84, 2, 8], [-24, 122, 0, 8], [-76, 166, 0, 9], [-140, 146, 0, 9], [-162, 80, 0, 9], [-134, 18, 0, 9], [-70, 0, 0, 9]],
+    ramps: [{ at: 1.5, len: 9, h: 2.4 }, { at: 9.55, len: 9, h: 2.8, from: -5, to: 5 }],
+    pads: [{ at: 0.3, d: 0 }, { at: 6.5, d: -3.5 }, { at: 12.6, d: 4 }],
+    boxes: [1.05, 4.5, 8.4, 11.4],
+    stacks: [{ at: 7.3, d: 5.5 }, { at: 5.6, d: -5.5 }, { at: 10.5, d: -8 }],
+    oil: [{ at: 3.5, d: 4 }, { at: 11, d: -3 }],
+  },
+  {
+    id: 'bayern', name: 'Bayern', info: 'Alpen, Schloss und Maibaum', tip: 'Enge Serpentinen. Driften lohnt sich, und Vorsicht vor den rollenden Fässern!', shoulder: 3.5,
+    pts: [[0, 0, 0, 8], [80, 0, 0, 8], [142, 1, 2, 8], [172, 36, 4, 8], [142, 71, 6, 8], [85, 72, 8, 7.5], [30, 75, 9, 7.5], [0, 110, 11, 8], [30, 145, 13, 8], [95, 146, 14, 7.5], [152, 150, 16, 8], [186, 190, 17, 8], [146, 226, 17, 8], [60, 226, 15, 8], [-30, 222, 12, 8], [-88, 196, 9, 8], [-108, 135, 6, 8], [-108, 65, 3, 8], [-94, 18, 1, 8], [-50, 0, 0, 8]],
+    ramps: [{ at: 12.7, len: 8, h: 2.2, from: -4.5, to: 4.5 }],
+    pads: [{ at: 0.5, d: 3 }, { at: 9.2, d: 0 }, { at: 16.4, d: -4 }],
+    boxes: [1.3, 5, 9.6, 14.2, 17.2],
+    stacks: [{ at: 5.5, d: 0 }, { at: 13.6, d: -4 }, { at: 13.9, d: 4 }, { at: 16.9, d: 3.5 }],
+    rollers: [{ at: 1.75, period: 5, phase: 0 }, { at: 8.6, period: 4.4, phase: 1 }, { at: 15.55, period: 4.8, phase: 2 }],
+    oil: [{ at: 10.4, d: -3.5 }],
+  },
+  {
+    id: 'nrw', name: 'Nordrhein-Westfalen', info: 'Zeche, Stahlwerk und Kölner Dom', tip: 'Die Schmiedehämmer schlagen im Takt zu. Achte auf die Lichter!', shoulder: 4,
+    pts: [[0, 0, 0, 8.5], [80, 0, 0, 8.5], [156, 0, 0, 8.5], [212, -28, 1, 8.5], [222, -92, 3, 8.5], [170, -132, 5, 8], [106, -122, 5, 8], [52, -150, 4, 8], [22, -204, 2, 8], [-42, -230, 0, 8], [-106, -206, 0, 8], [-122, -146, 0, 8], [-104, -98, 0, 8], [-134, -62, 0, 8.5], [-138, -22, 0, 8.5], [-110, 2, 0, 8.5], [-60, 0, 0, 8.5]],
+    ramps: [{ at: 7.5, len: 8, h: 2.2 }],
+    pads: [{ at: 2.35, d: 0 }, { at: 8.5, d: 0 }, { at: 11.4, d: 4 }],
+    boxes: [0.75, 4.4, 9.2, 12.3],
+    presses: [{ at: 1.3, side: -1, phase: 0 }, { at: 1.65, side: 1, phase: 2.3 }, { at: 5.45, side: 0, phase: 1.2 }, { at: 9.55, side: 1, phase: 0 }, { at: 9.85, side: -1, phase: 2.3 }],
+    stacks: [{ at: 6.6, d: -5 }],
+    oil: [{ at: 3.6, d: -4 }, { at: 11.8, d: 0 }],
+  },
+];
+// Alle 16 Bundesländer. Fahrbar ist, was es oben als Strecke gibt.
+export const CUPS = [
+  { name: 'Adler-Cup', lands: ['hamburg', 'berlin', 'bayern', 'nrw'] },
+  { name: 'Küsten-Cup', lands: ['Schleswig-Holstein', 'Mecklenburg-Vorpommern', 'Niedersachsen', 'Bremen'] },
+  { name: 'Wald-Cup', lands: ['Hessen', 'Rheinland-Pfalz', 'Saarland', 'Baden-Württemberg'] },
+  { name: 'Burgen-Cup', lands: ['Sachsen', 'Thüringen', 'Sachsen-Anhalt', 'Brandenburg'] },
+].map(c => ({ ...c, tracks: c.lands.map(l => TRACKS.findIndex(t => t.id === l)) }));
+export const cupReady = i => !!CUPS[i] && CUPS[i].tracks.every(t => t >= 0);
+
+const cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+export const mod = (a, n) => ((a % n) + n) % n;
+export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+export function buildTrack(index) {
+  const def = TRACKS[index], P = def.pts, n = P.length, SUB = 60, raw = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < SUB; j++) {
+    const q = [P[mod(i - 1, n)], P[i], P[(i + 1) % n], P[(i + 2) % n]], t = j / SUB;
+    raw.push([0, 1, 2, 3].map(c => cr(q[0][c], q[1][c], q[2][c], q[3][c], t)));
+  }
+  const acc = [0];
+  for (let i = 0; i < raw.length; i++) { const a = raw[i], b = raw[(i + 1) % raw.length]; acc.push(acc[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  const total = acc[raw.length], N = Math.round(total / DS), step = total / N;
+  const x = [], z = [], y = [], hw = [], tx = [], tz = [], k = [];
+  for (let i = 0, j = 0; i < N; i++) {
+    const s = i * step; while (acc[j + 1] < s) j++;
+    const f = (s - acc[j]) / (acc[j + 1] - acc[j]), a = raw[j], b = raw[(j + 1) % raw.length];
+    x.push(a[0] + (b[0] - a[0]) * f); z.push(a[1] + (b[1] - a[1]) * f); y.push(a[2] + (b[2] - a[2]) * f); hw.push(a[3] + (b[3] - a[3]) * f);
+  }
+  for (let i = 0; i < N; i++) { const a = mod(i - 1, N), b = (i + 1) % N, l = Math.hypot(x[b] - x[a], z[b] - z[a]); tx.push((x[b] - x[a]) / l); tz.push((z[b] - z[a]) / l); }
+  for (let i = 0; i < N; i++) { const a = mod(i - 2, N), b = (i + 2) % N; k.push(((tx[b] - tx[a]) * -tz[i] + (tz[b] - tz[a]) * tx[i]) / (4 * step)); }   // rechts positiv
+  const T = { def, index, N, step, len: total, x, y, z, hw, tx, tz, k, shoulder: def.shoulder };
+  const at = u => { const i = Math.floor(u); return mod(acc[i % n * SUB] + (acc[(i % n) * SUB + SUB] - acc[i % n * SUB]) * (u - i), total); };
+  T.ramps = (def.ramps || []).map(r => ({ s: at(r.at), len: r.len, h: r.h, from: r.from ?? -99, to: r.to ?? 99 }));
+  T.pads = (def.pads || []).map(p => ({ s: at(p.at), d: p.d, len: 6, w: 2.2 }));
+  T.stacks = (def.stacks || []).map(p => ({ s: at(p.at), d: p.d, r: 1.5 }));
+  T.oil = (def.oil || []).map(p => ({ s: at(p.at), d: p.d, r: 1.9 }));
+  T.rollers = (def.rollers || []).map(p => ({ s: at(p.at), period: p.period, phase: p.phase, r: 1.5, amp: 8 }));
+  T.presses = (def.presses || []).map(p => ({ s: at(p.at), side: p.side, phase: p.phase, half: 3.2 }));
+  T.gap = null;
+  if (def.gap) {
+    const s0 = at(def.gap.at); T.gap = { s0, s1: s0 + def.gap.len, split: 1.5, grab: 9 };
+    T.ramps.push({ s: s0 - def.gap.ramp.len, len: def.gap.ramp.len, h: def.gap.ramp.h, from: 2, to: 99 });
+  }
+  T.boxes = [];
+  for (const u of def.boxes) { const s = at(u), w = sample(T, s).hw; for (let i = 0; i < 5; i++) T.boxes.push({ s, d: (i - 2) * (w * .38) }); }
+  for (const o of [...T.pads, ...T.stacks, ...T.oil, ...T.boxes]) { const p = place(T, o.s, o.d); o.x = p.x; o.z = p.z; o.y = ground(T, o.s, o.d); }
+  return T;
+}
+
+// Punkt, Richtung und Breite an Stelle s
+export function sample(T, s) {
+  const u = mod(s, T.len) / T.step, i = Math.floor(u) % T.N, j = (i + 1) % T.N, f = u - Math.floor(u);
+  let tx = T.tx[i] + (T.tx[j] - T.tx[i]) * f, tz = T.tz[i] + (T.tz[j] - T.tz[i]) * f; const l = Math.hypot(tx, tz); tx /= l; tz /= l;
+  return { x: T.x[i] + (T.x[j] - T.x[i]) * f, y: T.y[i] + (T.y[j] - T.y[i]) * f, z: T.z[i] + (T.z[j] - T.z[i]) * f, hw: T.hw[i] + (T.hw[j] - T.hw[i]) * f, tx, tz, k: T.k[i] };
+}
+export function place(T, s, d) { const p = sample(T, s); return { x: p.x - p.tz * d, y: p.y, z: p.z + p.tx * d, yaw: Math.atan2(p.tx, p.tz) }; }
+
+// Nächste Stelle auf der Strecke, gesucht nur in der Nähe der bisherigen
+export function project(T, x, z, sOld) {
+  let i = Math.round(mod(sOld, T.len) / T.step) % T.N;
+  const D = j => (T.x[j] - x) ** 2 + (T.z[j] - z) ** 2;
+  let best = D(i);
+  for (let c = 0; c < 60; c++) {
+    const a = (i + 1) % T.N, b = (i + T.N - 1) % T.N, da = D(a), db = D(b);
+    if (da < best && da <= db) { best = da; i = a; } else if (db < best) { best = db; i = b; } else break;
+  }
+  const along = (x - T.x[i]) * T.tx[i] + (z - T.z[i]) * T.tz[i], d0 = (x - T.x[i]) * -T.tz[i] + (z - T.z[i]) * T.tx[i];
+  const s = i * T.step + clamp(along / Math.max(.3, 1 - T.k[i] * d0), -T.step * .75, T.step * .75), p = sample(T, s);
+  return { s: mod(s, T.len), d: (x - p.x) * -p.tz + (z - p.z) * p.tx, p };
+}
+export const VOID = -1000;
+export const inGap = (T, s) => !!T.gap && mod(s - T.gap.s0, T.len) < T.gap.s1 - T.gap.s0;
+export function ground(T, s, d, p = sample(T, s)) {
+  if (inGap(T, s)) return VOID;
+  let h = p.y;
+  for (const r of T.ramps) { const q = mod(s - r.s, T.len); if (q < r.len && d > r.from && d < r.to) h += r.h * (q / r.len); }
+  return h;
+}
+// 0 = Presse oben, 1 = unten
+export function pressDown(pr, t) {
+  const c = mod(t + pr.phase, PRESS.period);
+  if (c < PRESS.slam) return 0; if (c < PRESS.down) return (c - PRESS.slam) / (PRESS.down - PRESS.slam);
+  if (c < PRESS.up) return 1; return 1 - (c - PRESS.up) / (PRESS.period - PRESS.up);
+}
+export const pressWarn = (pr, t) => { const c = mod(t + pr.phase, PRESS.period); return c > PRESS.warn && c < PRESS.up; };
+export const pressHits = (pr, d) => pr.side === 0 || d * pr.side > -.4;
+export const rollerD = (r, t) => { const c = mod(t + r.phase, r.period) / r.period; return r.amp * (c < .5 ? 4 * c - 1 : 3 - 4 * c); };

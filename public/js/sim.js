@@ -1,0 +1,368 @@
+// Spielregeln: Fahrphysik, Items, CPU-Fahrer, Rennen. Läuft unverändert im Browser und auf dem Server.
+// Alles rechnet in festen Schritten (60 pro Sekunde), unabhängig von der Bildrate.
+import { buildTrack, sample, place, project, ground, inGap, VOID, mod, clamp, pressDown, pressHits, rollerD, PRESS } from './track.js';
+
+export const HZ = 60, DT = 1 / HZ, COUNTDOWN = 4 * HZ, MAX_KARTS = 8, LAPS = 3;
+export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
+
+// Fahrer unterscheiden sich nur im Aussehen, alle fahren gleich. Werte haben nur die Karts.
+// Neue Fahrer: hier eintragen und in models.js unter LOOKS anziehen.
+export const DRIVERS = [
+  { name: 'Bruno Brot', job: 'Bäcker', color: 0xf7b32b },
+  { name: 'Ronja Ruß', job: 'Schornsteinfegerin', color: 0x3b3f4c },
+  { name: 'Kalle Kohle', job: 'Bergmann', color: 0x7a5238 },
+  { name: 'Frieda Flut', job: 'Fischerin', color: 0xffd400 },
+  { name: 'Florian Funke', job: 'Feuerwehrmann', color: 0xe22b26 },
+  { name: 'Petra Blau', job: 'Polizistin', color: 0x2166d1 },
+  { name: 'Mörtel-Manni', job: 'Maurer', color: 0xff7a1a },
+  { name: 'Helga Hopfen', job: 'Brauerin', color: 0x2f9e4f },
+  { name: 'Timo Taste', job: 'IT-ler', color: 0x7b4fd6 },
+  { name: 'Hannes Heu', job: 'Bauer', color: 0x5d8f2f },
+  { name: 'Holger Hobel', job: 'Tischler', color: 0xc98a4b },
+  { name: 'Dr. Pia Puls', job: 'Ärztin', color: 0x19b5a5 },
+];
+// Werte: Tempo, Beschleunigung, Lenkung, Gewicht (0 = mittel). Alle Karts sind gleich groß und haben dieselbe Trefferfläche.
+export const KARTS = [
+  { name: 'Seifenkiste', info: 'Kann alles ein bisschen', stats: [0, 0, 0, 0] },
+  { name: 'Badewanne', info: 'Schwer und schnell', stats: [2, -1, -1, 2] },
+  { name: 'Bollerwagen', info: 'Zieht sofort los', stats: [-1, 2, 1, -2] },
+  { name: 'Rasenmäher', info: 'Beißt sich in jede Kurve', stats: [-1, 0, 2, 0] },
+];
+export const ITEM = { WURST: 1, BREZEL: 2, SEIL: 3, FASS: 4, SCHIRM: 5, BLITZER: 6, RAKETE: 7 };
+export const ITEMS = [null,
+  { name: 'Currywurst', info: 'Extra scharf: kurzer, kräftiger Schub' },
+  { name: 'Wurfbrezel', info: 'Fliegt geradeaus und prallt ab. Mit Bremse nach hinten' },
+  { name: 'Abschleppseil', info: 'Zieht dich zum Vordermann und bremst ihn' },
+  { name: 'Ölfass', info: 'Bleibt hinter dir liegen' },
+  { name: 'Regenschirm', info: 'Hält einen Treffer ab' },
+  { name: 'Blitzer', info: 'Stoppt alle in deiner Nähe' },
+  { name: 'Silvesterrakete', info: 'Reißt dich an allen vorbei nach vorn' },
+];
+// Gewichte je Item, vorne im Feld (links) bis ganz hinten (rechts)
+const ODDS = { 1: [2, 5, 8], 2: [4, 5, 2], 3: [0, 5, 5], 4: [6, 2, 0], 5: [5, 3, 1], 6: [1, 3, 3], 7: [0, 0, 4] };
+
+export const GAS = 1, BRAKE = 2, DRIFT = 4, USE = 8, RESET = 16;
+export const NEUTRAL = [0, 0];               // Eingabe: [Lenkung -100..100, Tasten]
+export const DRIFT_T = [.85, 1.9, 3.1], DRIFT_B = [.65, 1.15, 1.8];
+export const CRANE_T = 2.5, R_KART = 1.15;
+
+// Diese Felder beschreiben ein Kart vollständig und gehen so übers Netz.
+export const FIELDS = ['clock', 'x', 'y', 'z', 'yaw', 'v', 'kx', 'kz', 'vy', 's', 'd', 'prog', 'air', 'dd', 'charge', 'slip', 'st', 'boost', 'spin', 'squash', 'inv', 'shield', 'item', 'itemN', 'roul', 'rocket', 'crane', 'craneS', 'craneD', 'dead', 'safe', 'trick', 'pull', 'slow', 'emp', 'held', 'stall', 'fin', 'vf', 'prev', 'inS'];
+const BASE_V = 29.5;
+
+export class Race {
+  // karts: [{ name, driver, kart, cpu }], authority: Server oder Einzelspieler (entscheidet über Items und Treffer)
+  constructor({ track = 0, laps = LAPS, karts, level = 1, seed = 1, authority = true }) {
+    this.T = buildTrack(track); this.track = track; this.laps = laps; this.level = level; this.authority = authority;
+    this.tick = -COUNTDOWN; this.seed = seed >>> 0 || 1; this.shots = []; this.shotId = 1; this.over = false; this.firstFin = 0;
+    this.boxT = this.T.boxes.map(() => 0);
+    this.karts = karts.map((c, i) => this.makeKart(c, i));
+    this.ranks();
+  }
+  rnd() { let t = this.seed = this.seed + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, 1 | t); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+  makeKart(c, i) {
+    const k = { id: i, name: c.name, driver: c.driver, kart: c.kart, cpu: !!c.cpu };
+    for (const f of FIELDS) k[f] = 0;
+    const back = 7 + i * 4.2, d = i % 2 ? 3.4 : -3.4, p = place(this.T, -back, d);
+    Object.assign(k, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, s: this.T.len - back, d, prog: -back, safe: this.T.len - back, vf: 1, clock: -COUNTDOWN });
+    const q = [0, 1, 2, 3].map(j => 1.5 * KARTS[c.kart].stats[j]);
+    k.vmax = BASE_V * (1 + q[0] * .009); k.acc = 17 * (1 + q[1] * .06); k.turn = 1.5 * (1 + q[2] * .035); k.mass = 1 + q[3] * .12;
+    k.ai = { lane: ((i * 37) % 7 - 3) * .9, stuck: 0, wait: 0, back: 0 };
+    this.keep(k); return k;
+  }
+  keep(k) { k.px = k.x; k.py = k.y; k.pz = k.z; k.pyaw = k.yaw; k.pslip = k.slip; }
+
+  // Ein Schritt für ein einzelnes Kart. Muss für gleiche Eingaben überall das Gleiche ergeben.
+  stepKart(k, input) {
+    const T = this.T; this.keep(k); k.clock++;
+    let st = clamp(input[0] / 100, -1, 1), b = input[1]; k.inS = input[0];
+    const pressed = b & ~k.prev; k.prev = b;
+    for (const f of ['boost', 'spin', 'squash', 'inv', 'shield', 'rocket', 'pull', 'slow', 'emp', 'stall', 'roul']) if (k[f] > 0) k[f] = Math.max(0, k[f] - DT);
+
+    // Countdown: Gas zum richtigen Zeitpunkt gibt einen Startschub
+    if (k.clock <= 0) {
+      if (b & GAS) k.held += DT; else k.held = 0;
+      if (k.clock === 0) { if (k.held > .25 && k.held < 1.05) k.boost = 1.1; else if (k.held > 2.1) k.stall = .8; k.held = 0; }
+      return;
+    }
+    if (k.dead > 0) {
+      k.dead -= DT;
+      if (k.dead <= 0) this.respawn(k);
+      return;
+    }
+    if (pressed & RESET && !k.crane && !k.rocket) { this.die(k, .5); return; }
+    if (k.crane > 0) { this.stepCrane(k); return; }
+
+    if (pressed & USE && k.item && !k.spin && !k.squash) this.use(k, b);
+    if (k.rocket > 0) { this.stepRocket(k); return; }
+
+    const here = sample(T, k.s), off = Math.abs(k.d) > here.hw + .4 && !k.air;
+    const out = k.spin > 0;
+    if (out) { st = 0; b &= ~(GAS | DRIFT); }
+    k.st += clamp(st - k.st, -.14, .14);
+
+    // Driften: Sprungtaste mit Lenkung einrasten lassen, halten lädt auf, loslassen gibt Schub
+    if (pressed & DRIFT && !out && !k.squash) {
+      if (k.air) { if (!k.trick && k.y - ground(T, k.s, k.d, here) > .5) k.trick = 1; }
+      else { k.vy = 3.2; k.air = 1; k.y += .02; }
+    }
+    if (k.dd) {
+      const lost = k.v < 11 || out || k.squash > 0 || off && !k.boost;
+      if (!(b & DRIFT) || lost) {
+        if (!lost) for (let i = 2; i >= 0; i--) if (k.charge >= DRIFT_T[i]) { k.boost = Math.max(k.boost, DRIFT_B[i]); break; }
+        k.dd = 0; k.charge = 0;
+      } else if (!k.air) k.charge += DT * (1 + .45 * k.st * k.dd);
+    } else if (b & DRIFT && Math.abs(st) > .3 && k.v > 15 && !out && !k.squash && k.clock > 6) k.dd = Math.sign(st);
+
+    // Tempo
+    let vmax = k.vmax * k.vf, a = k.acc;
+    if (k.squash > 0) vmax *= .55;
+    if (k.slow > 0) vmax *= .78;
+    if (k.pull > 0) { vmax *= 1.22; a *= 1.6; }
+    if (k.boost > 0) { vmax *= 1.36; a = 62; } else if (off) vmax *= .5;
+    if (!k.dd) vmax *= 1 - .07 * Math.abs(k.st);
+    if (k.stall > 0) { k.v *= .97; }
+    else if (b & GAS || k.boost > 0) { if (k.v < vmax) k.v = Math.min(vmax, k.v + a * DT * (1 - .75 * Math.max(0, k.v / vmax) ** 2)); }
+    else if (!(b & BRAKE)) k.v -= Math.sign(k.v) * Math.min(Math.abs(k.v), 7 * DT);
+    if (b & BRAKE && !(k.boost > 0)) k.v = k.v > .5 ? k.v - 34 * DT : Math.max(-9, k.v - 12 * DT);
+    if (k.v > vmax) k.v = Math.max(vmax, k.v - (off ? 45 : 17) * DT);
+    if (out) k.v *= .965;
+
+    // Lenken
+    const grip = clamp(Math.abs(k.v) / 9, 0, 1) * (k.v < 0 ? -1 : 1);
+    let w = k.dd ? k.turn * (k.dd * .86 + k.st * .52) : k.turn * k.st * (off ? .85 : 1);
+    if (k.air) w *= .55;
+    k.yaw -= w * grip * DT;
+    k.slip += (k.dd * .42 - k.slip) * .12;
+
+    // Bewegen
+    const dir = k.yaw + k.dd * .07;
+    k.kx *= .92; k.kz *= .92;
+    k.x += (Math.sin(dir) * k.v + k.kx) * DT; k.z += (Math.cos(dir) * k.v + k.kz) * DT;
+    this.track1(k);
+    this.contacts(k);
+  }
+  // Stelle auf der Strecke nachführen, Wände, Höhe
+  track1(k) {
+    const T = this.T, old = k.s, q = project(T, k.x, k.z, k.s), p = q.p; let ds = q.s - old;
+    if (ds > T.len / 2) ds -= T.len; if (ds < -T.len / 2) ds += T.len;
+    k.prog += ds; k.s = q.s; k.d = q.d;
+    const lim = p.hw + T.shoulder - R_KART;
+    if (Math.abs(k.d) > lim) {
+      const side = Math.sign(k.d), over = Math.abs(k.d) - lim, nx = -p.tz * side, nz = p.tx * side;     // zeigt nach außen
+      k.x -= nx * over; k.z -= nz * over; k.d = side * lim;
+      const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw), hit = (fx * nx + fz * nz) * Math.sign(k.v || 1);
+      if (hit > 0) {
+        k.v *= 1 - clamp(hit * .5, .008, .45);
+        const along = Math.atan2(p.tx, p.tz) + (fx * p.tx + fz * p.tz < 0 ? Math.PI : 0); let da = mod(along - k.yaw + Math.PI, 2 * Math.PI) - Math.PI;
+        k.yaw += da * .09;
+        if (hit > .35) { k.kx = -nx * 7; k.kz = -nz * 7; if (hit > .6) { k.dd = 0; k.charge = 0; } }
+      }
+    }
+    // Ein Hammer, der unten ist, ist eine Wand, siehe contacts()
+    const g = ground(T, k.s, k.d, p);
+    if (g === VOID && k.air === 0) { k.air = 1; }
+    if (!k.air) {
+      const vy = (g - k.y) / DT;
+      if (g < k.y - .35) { k.air = 1; k.vy = clamp(k.vy, 0, 16); }        // Kante: Kart hebt ab
+      else { k.vy = vy; k.y = g; }
+    }
+    if (k.air) {
+      k.vy -= 27 * DT; k.y += k.vy * DT;
+      if (g !== VOID && k.y <= g) {
+        if (k.y < g - 2.5) this.die(k, 1.1);                             // gegen die Schluchtwand
+        else { k.y = g; k.air = 0; k.vy = 0; if (k.trick) { k.boost = Math.max(k.boost, .8); k.trick = 0; } }
+      } else if (g === VOID && k.y < p.y - 16) this.die(k, 1.1);
+    } else if (Math.abs(k.d) < p.hw && !(T.gap && mod(k.s - T.gap.s0 + 30, T.len) < T.gap.s1 - T.gap.s0 + 34)) k.safe = k.s;
+  }
+  contacts(k) {
+    const T = this.T, t = k.clock * DT, near = (s, r) => { const q = mod(s - k.s + T.len / 2, T.len) - T.len / 2; return Math.abs(q) < r; };
+    // Hafenkran
+    if (T.gap && !k.air) {
+      const q = mod(T.gap.s0 - k.s, T.len);
+      if (q < T.gap.grab && k.d < T.gap.split) { k.crane = DT; k.craneS = k.s; k.craneD = k.d; k.dd = 0; k.charge = 0; k.spin = 0; return; }
+    }
+    if (!k.air) for (const p of T.pads) if (near(p.s, p.len / 2) && Math.abs(k.d - p.d) < p.w) k.boost = Math.max(k.boost, 1);
+    for (const o of T.stacks) if (near(o.s, 4) && k.y - o.y < 2) this.bump(k, o.x, o.z, o.r + R_KART, 9);
+    if (!k.air) for (const o of T.oil) if (near(o.s, 4) && Math.hypot(k.x - o.x, k.z - o.z) < o.r + .3) this.hit(k, .9);
+    for (const r of T.rollers) if (near(r.s, 4)) {
+      const p = place(T, r.s, rollerD(r, t)); if (k.y - p.y < 2.4 && Math.hypot(k.x - p.x, k.z - p.z) < r.r + R_KART) { this.bump(k, p.x, p.z, r.r + R_KART, 9); this.hit(k, .9); }
+    }
+    for (const pr of T.presses) if (near(pr.s, pr.half + 1.4) && pressHits(pr, k.d)) {
+      const h = pressDown(pr, t); if (h < .55) continue;
+      const q = mod(k.s - pr.s + T.len / 2, T.len) - T.len / 2, c = mod(t + pr.phase, PRESS.period), inside = Math.abs(q) < pr.half - .2;
+      if (inside && c < PRESS.down + .12) { if (!k.squash && !k.inv) { if (k.shield > 0) { k.shield = 0; k.inv = 1.5; } else { k.squash = 2.6; k.inv = 3.6; k.v *= .15; k.boost = 0; k.dd = 0; k.charge = 0; } } }
+      else if (!inside && !(k.squash > 0) && !(k.inv > 0)) {                // zu: der Stempel ist eine Wand
+        const sg = Math.sign(q) || 1, push = pr.half + 1.4 - Math.abs(q), p = sample(T, k.s);
+        k.x += p.tx * sg * push; k.z += p.tz * sg * push; const f = Math.sin(k.yaw) * p.tx + Math.cos(k.yaw) * p.tz;
+        if (f * k.v * sg < 0) { k.v *= -.25; k.boost = 0; k.dd = 0; k.charge = 0; }
+        const r = project(T, k.x, k.z, k.s); k.prog += mod(r.s - k.s + T.len / 2, T.len) - T.len / 2; k.s = r.s; k.d = r.d;
+      }
+    }
+  }
+  bump(k, x, z, r, power) {
+    const dx = k.x - x, dz = k.z - z, l = Math.hypot(dx, dz); if (l >= r || l < 1e-6) return;
+    const nx = dx / l, nz = dz / l, into = -(Math.sin(k.yaw) * nx + Math.cos(k.yaw) * nz) * Math.sign(k.v || 1);
+    k.x += nx * (r - l); k.z += nz * (r - l); k.kx = nx * power; k.kz = nz * power;
+    if (into > 0) k.v *= 1 - .6 * into;
+  }
+  hit(k, time = 1.1) {
+    if (k.inv > 0 || k.rocket > 0 || k.crane || k.dead > 0) return false;
+    if (k.shield > 0) { k.shield = 0; k.inv = 1.2; return false; }
+    k.spin = time; k.inv = time + 1.4; k.dd = 0; k.charge = 0; k.boost = 0; k.v *= .6; k.pull = 0; return true;
+  }
+  die(k, time) { k.dead = time; k.v = 0; k.boost = 0; k.dd = 0; k.charge = 0; k.spin = 0; k.trick = 0; k.rocket = 0; k.pull = 0; }
+  respawn(k) {
+    const T = this.T, p = place(T, k.safe, 0); let ds = k.safe - k.s; if (ds > T.len / 2) ds -= T.len; if (ds < -T.len / 2) ds += T.len;
+    k.prog += ds; Object.assign(k, { dead: 0, s: k.safe, d: 0, x: p.x, z: p.z, y: p.y + 2.5, yaw: p.yaw, v: 0, vy: 0, kx: 0, kz: 0, air: 1, inv: 2, slip: 0, st: 0 });
+  }
+  setOnTrack(k, s, d, y) {
+    const T = this.T, p = place(T, s, d); let ds = mod(s, T.len) - k.s; if (ds > T.len / 2) ds -= T.len; if (ds < -T.len / 2) ds += T.len;
+    k.prog += ds; k.s = mod(s, T.len); k.d = d; k.x = p.x; k.z = p.z; k.y = y ?? p.y;
+    k.yaw += (mod(p.yaw - k.yaw + Math.PI, 2 * Math.PI) - Math.PI) * .2; k.slip *= .85; k.st *= .85; k.kx = k.kz = 0;
+  }
+  stepCrane(k) {
+    const g = this.T.gap; k.crane += DT; const u = Math.min(1, k.crane / CRANE_T), e = u * u * (3 - 2 * u);
+    const s = k.craneS + (g.s1 + 7 - mod(k.craneS - g.s0 + 50, this.T.len) + 50 - g.s0) * e;
+    this.setOnTrack(k, s, k.craneD, sample(this.T, s).y + Math.sin(Math.PI * u) * 7.5);
+    if (u >= 1) { k.crane = 0; k.v = 23; k.vy = 0; k.air = 0; k.inv = Math.max(k.inv, .8); }
+  }
+  stepRocket(k) {
+    k.v = Math.min(52, k.v + 60 * DT); k.boost = .3; k.dd = 0; k.charge = 0; k.spin = 0; k.squash = 0; k.air = 0; k.vy = 0; k.trick = 0;
+    const ahead = sample(this.T, k.s + 6), base = sample(this.T, k.s).y, to = clamp(ahead.k * 60, -3, 3);
+    this.setOnTrack(k, k.s + k.v * DT, k.d + (to - k.d) * .03, Math.max(base, k.y + (base + 1.2 - k.y) * .15));
+    if (k.rocket < DT * 1.5) { if (inGap(this.T, k.s)) k.rocket = DT * 2; else { k.rocket = 0; k.inv = 1; k.air = 1; k.v = 38; } }
+  }
+  use(k, b) {
+    const it = k.item, one = () => { if (--k.itemN <= 0) { k.item = 0; k.itemN = 0; } };
+    if (it === ITEM.RAKETE && k.air && inGap(this.T, k.s)) return;
+    one();
+    if (it === ITEM.WURST) k.boost = Math.max(k.boost, 1.35);
+    else if (it === ITEM.SCHIRM) k.shield = 9;
+    else if (it === ITEM.RAKETE) k.rocket = 4.2;
+    else if (it === ITEM.BLITZER) k.emp = .7;
+    if (!this.authority) return;
+    if (it === ITEM.BREZEL) { const back = b & BRAKE ? -1 : 1, fx = Math.sin(k.yaw) * back, fz = Math.cos(k.yaw) * back, v = back > 0 ? Math.max(50, k.v + 18) : 34; this.shots.push({ id: this.shotId++, type: 0, own: k.id, x: k.x + fx * 2.6, z: k.z + fz * 2.6, s: k.s, vx: fx * v, vz: fz * v, life: 4.5, n: 0 }); }
+    if (it === ITEM.FASS) this.shots.push({ id: this.shotId++, type: 1, own: k.id, x: k.x - Math.sin(k.yaw) * 3.4, z: k.z - Math.cos(k.yaw) * 3.4, s: k.s, vx: 0, vz: 0, life: 40, n: 0 });
+    if (it === ITEM.BLITZER) for (const o of this.karts) if (o !== k && Math.hypot(o.x - k.x, o.z - k.z) < 24) this.hit(o);
+    if (it === ITEM.SEIL) {
+      let best = null; for (const o of this.karts) { const g = o.prog - k.prog; if (o !== k && g > 0 && g < 90 && !o.fin && (!best || o.prog < best.prog)) best = o; }
+      k.pull = 2.6; if (best) { if (best.shield > 0) best.shield = 0; else if (!best.inv && !best.rocket) best.slow = 2.6; }
+    }
+  }
+  // Alles, was mehrere Karts betrifft: einmal pro Schritt
+  world() {
+    const T = this.T, K = this.karts; this.tick++;
+    if (this.tick > 0) for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) {
+      const a = K[i], b = K[j]; if (a.dead > 0 || b.dead > 0 || a.crane || b.crane || Math.abs(a.y - b.y) > 1.8) continue;
+      let dx = b.x - a.x, dz = b.z - a.z; const l = Math.hypot(dx, dz), R = 2 * R_KART; if (l >= R || l < 1e-6) continue; dx /= l; dz /= l;
+      if (a.rocket > 0 !== b.rocket > 0) { const o = a.rocket > 0 ? b : a; if (this.authority) this.hit(o); continue; }
+      const ma = b.mass / (a.mass + b.mass), mb = 1 - ma, p = R - l;
+      const va = Math.sin(a.yaw) * a.v * dx + Math.cos(a.yaw) * a.v * dz, vb = Math.sin(b.yaw) * b.v * dx + Math.cos(b.yaw) * b.v * dz, rel = Math.max(0, va - vb) * .55 + 2.5;
+      a.x -= dx * p * ma; a.z -= dz * p * ma; b.x += dx * p * mb; b.z += dz * p * mb;
+      a.kx -= dx * rel * ma; a.kz -= dz * rel * ma; b.kx += dx * rel * mb; b.kz += dz * rel * mb;
+    }
+    for (const o of this.shots) {
+      o.life -= DT; if (o.type === 1) continue;
+      o.x += o.vx * DT; o.z += o.vz * DT; const q = project(T, o.x, o.z, o.s); o.s = q.s;
+      const lim = q.p.hw + T.shoulder - .5;
+      if (Math.abs(q.d) > lim) {
+        const sg = Math.sign(q.d), nx = -q.p.tz * sg, nz = q.p.tx * sg, vn = o.vx * nx + o.vz * nz;
+        if (vn > 0) { o.vx -= 2 * vn * nx; o.vz -= 2 * vn * nz; if (++o.n > 5) o.life = 0; } o.x -= nx * (Math.abs(q.d) - lim); o.z -= nz * (Math.abs(q.d) - lim);
+      }
+      if (inGap(T, o.s)) o.life = 0;
+    }
+    if (this.authority) {
+      for (const o of this.shots) for (const k of K) {
+        if (o.life <= 0 || k.dead > 0 || k.crane || o.own === k.id && (o.type ? 39.4 : 4.1) < o.life) continue;
+        if (Math.hypot(o.x - k.x, o.z - k.z) < 1.9 && k.y - sample(T, o.s).y < 2.2) { this.hit(k); o.life = 0; }
+      }
+      for (let i = 0; i < this.boxT.length; i++) {
+        if (this.boxT[i] > 0) { this.boxT[i] = Math.max(0, this.boxT[i] - DT); continue; }
+        const o = T.boxes[i];
+        for (const k of K) if (!k.dead && Math.abs(k.x - o.x) < 1.9 && Math.abs(k.z - o.z) < 1.9 && k.y - o.y < 3) {
+          this.boxT[i] = 3.5; if (!k.item && !k.roul && !k.fin) { k.roul = 1.1; k.wants = 1; } break;
+        }
+      }
+      for (const k of K) if (k.wants && !k.roul) { k.wants = 0; this.give(k); }
+      for (const k of K) if (!k.fin && k.prog >= this.laps * T.len) { k.fin = k.clock - (k.prog - this.laps * T.len) / Math.max(5, k.v) * HZ; if (!this.firstFin) this.firstFin = this.tick; }
+      const humans = K.filter(k => !k.cpu), lead = Math.max(...(humans.length ? humans : K).map(k => k.prog));
+      if (this.tick % 15 === 0) for (const k of K) if (k.cpu) k.vf = [.87, .935, .985][this.level] * (1 - clamp((k.prog - lead) / 90, -1, 1) * (this.level === 2 ? .035 : .06)) + (k.id % 4) * .006;
+      if (!this.over && (humans.length ? humans : K).every(k => k.fin || k.gone)) this.over = true;
+      if (!this.over && this.firstFin && K.some(k => k.fin && !k.cpu) && this.tick - Math.max(this.firstFin, Math.min(...humans.filter(k => k.fin).map(k => k.fin))) > 45 * HZ) this.over = true;
+    }
+    this.shots = this.shots.filter(o => o.life > 0);
+    this.ranks();
+  }
+  give(k) {
+    const u = this.karts.length > 1 ? (k.rank - 1) / (this.karts.length - 1) : .5; let sum = 0; const w = [];
+    for (let i = 1; i <= 7; i++) { const o = ODDS[i], v = u < .5 ? o[0] + (o[1] - o[0]) * u * 2 : o[1] + (o[2] - o[1]) * (u - .5) * 2; w.push(v); sum += v; }
+    let r = this.rnd() * sum, i = 0; while (i < 6 && (r -= w[i]) > 0) i++;
+    k.item = i + 1; k.itemN = k.item === ITEM.WURST && u > .6 ? 3 : 1;
+  }
+  ranks() {
+    this.order = [...this.karts].sort((a, b) => (a.fin || 1e9) - (b.fin || 1e9) || b.prog - a.prog || a.id - b.id);
+    this.order.forEach((k, i) => k.rank = i + 1);
+  }
+  // Einzelspieler und Tests: alle Karts einen Schritt weiter. inputs[id] nur für Menschen.
+  step(inputs) { for (const k of this.karts) this.stepKart(k, k.cpu || k.fin || k.gone ? this.think(k) : inputs[k.id] || NEUTRAL); this.world(); }
+
+  results() {
+    return this.order.map((k, i) => ({ id: k.id, name: k.name, driver: k.driver, cpu: k.cpu, time: k.fin ? k.fin / HZ : null, points: POINTS[i] ?? 0 }));
+  }
+
+  // CPU-Fahrer: gibt dieselbe Art Eingabe zurück wie ein Mensch
+  think(k) {
+    const T = this.T, A = k.ai, t = k.clock * DT; let b = GAS;
+    if (k.clock <= 0) return [0, k.clock > -(30 + (k.id * 13) % 50) ? GAS : 0];
+    if (k.dead > 0 || k.crane) return [0, GAS];
+    const v = Math.max(6, k.v), look = 7 + v * .42, p = sample(T, k.s + look), far = sample(T, k.s + look + 14);
+    const rel = s => mod(s - k.s + T.len / 2, T.len) - T.len / 2, lim = p.hw - 1.2;
+    let lane = clamp(A.lane + clamp((p.k + far.k) * 55, -4, 4), -lim, lim);
+    if (T.gap) { const q = rel(T.gap.s0); if (q > -5 && q < 70) lane = k.item === ITEM.WURST && q > 25 ? lane : -4; }
+    if (!k.item && !k.roul) for (let i = 0; i < T.boxes.length; i++) { const o = T.boxes[i], q = rel(o.s); if (q > 6 && q < 40 && !this.boxT[i] && Math.abs(o.d - A.lane) < 3) lane = o.d; }
+    const avoid = (s, d, r, reach) => { const q = rel(s); if (q > -1 && q < reach && Math.abs(lane - d) < r) lane = d + (lane >= d ? 1 : -1) * r; if (Math.abs(lane) > p.hw + 1) lane = d - Math.sign(lane) * r; };
+    for (const o of T.stacks) avoid(o.s, o.d, 4.2, 38);
+    for (const o of T.oil) avoid(o.s, o.d, 3.8, 34);
+    for (const o of this.shots) if (o.type === 1) { const q = project(T, o.x, o.z, o.s); avoid(q.s, q.d, 3.2, 26); }
+    for (const r of T.rollers) { const q = rel(r.s); if (q > 0 && q < 40) avoid(r.s, rollerD(r, t + q / v), 4.6, 40); }
+    let slow = false;
+    for (const pr of T.presses) {
+      const q = rel(pr.s); if (q < -pr.half || q > 42) continue;
+      const shut = u => { const c = mod(t + u + pr.phase, PRESS.period); return c > PRESS.slam - .25 && c < PRESS.up + .5; };
+      const a = Math.max(0, q - pr.half - 2) / v, e = (q + pr.half + 2) / v; if (!shut(a) && !shut(e) && !shut((a + e) / 2)) continue;
+      if (pr.side) lane = -pr.side * (p.hw * .55); else if (q > pr.half && q < 24) slow = true;
+    }
+    const tx = p.x - p.tz * lane, tz = p.z + p.tx * lane, want = Math.atan2(tx - k.x, tz - k.z), diff = -(mod(want - k.yaw + Math.PI, 2 * Math.PI) - Math.PI);   // rechts positiv
+    let st;
+    if (k.dd) { const w = diff * 3.2; st = (w / k.turn - k.dd * .86) / .52; } else st = diff * 2.9;
+    let bend = 0; for (let i = 1; i <= 5; i++) bend += sample(T, k.s + 4 + i * 6).k / 5;
+    if (this.level > 0 || k.fin) {
+      if (k.dd) { if (bend * k.dd > .009 && !slow) b |= DRIFT; }
+      else if (!k.air && Math.abs(bend) > .023 && k.v > 19 && Math.sign(diff) === Math.sign(bend) && !slow) { b |= DRIFT; if (Math.abs(st) < .4) st = Math.sign(bend) * .4; }
+    }
+    if (Math.abs(diff) > .75 && k.v > 16) b = b & ~GAS | BRAKE;
+    if (slow && k.v > 9) b = b & ~GAS | BRAKE;
+    // Feststecken: erst zurücksetzen, dann zurück auf die Strecke
+    if (k.v < 3 && !slow && !k.spin && !k.squash) A.stuck += DT; else A.stuck = Math.max(0, A.stuck - DT);
+    if (A.stuck > 2.2) { A.stuck = 0; return [0, RESET]; }
+    // Items
+    if (k.item && !k.fin) {
+      if ((A.wait -= DT) < -8) A.wait = 1 + (k.id * 7 + (k.clock >> 5)) % 4;
+      if (A.wait <= 0 && !(k.prev & USE)) {
+        const ahead = this.karts.some(o => o !== k && !o.dead && o.prog - k.prog > 4 && o.prog - k.prog < 35 && Math.abs(o.d - k.d) < 3), behind = this.karts.some(o => k.prog - o.prog > 3 && k.prog - o.prog < 25);
+        const near = this.karts.some(o => o !== k && Math.hypot(o.x - k.x, o.z - k.z) < 16), straight = Math.abs(bend) < .008;
+        const go = [0, straight, ahead && straight || behind && A.wait < -5, k.rank > 1, behind || A.wait < -5, behind || A.wait < -4, near, 1][k.item];
+        if (go) { b |= USE; A.wait = 1.5 + (k.id % 3); if (k.item === ITEM.BREZEL && !ahead) b |= BRAKE; }
+      }
+    }
+    return [Math.round(clamp(st, -1, 1) * 100), b];
+  }
+
+  // Zustand fürs Netz
+  pack() { return { tick: this.tick, k: this.karts.map(k => FIELDS.map(f => Math.round(k[f] * 1e4) / 1e4)), b: this.boxT.map(v => Math.ceil(v * 10) / 10), o: this.shots.map(o => [o.id, o.type, o.own, o.x, o.z, o.s, o.vx, o.vz, o.life, o.n].map(v => Math.round(v * 100) / 100)) }; }
+  unpack(m) {
+    this.tick = m.tick; m.k.forEach((a, i) => { const k = this.karts[i]; if (k) FIELDS.forEach((f, j) => k[f] = a[j]); });
+    this.boxT = m.b; this.shots = m.o.map(([id, type, own, x, z, s, vx, vz, life, n]) => ({ id, type, own, x, z, s, vx, vz, life, n })); this.ranks();
+  }
+}

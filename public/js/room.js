@@ -1,0 +1,108 @@
+// Ein Online-Raum. Läuft auf dem Server, der über Positionen, Treffer und Items entscheidet.
+import { CUPS, cupReady } from './track.js';
+import { Race, FIELDS, HZ, COUNTDOWN, MAX_KARTS, KARTS, NEUTRAL, GAS, POINTS } from './sim.js';
+
+const int = (v, max, def = 0) => Number.isInteger(v) && v >= 0 && v < max ? v : def;
+const shuffled = n => { const a = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const cleanName = v => String(v ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]/g, '').trim().slice(0, 14) || 'Fahrer';
+const LAG_MAX = 40, AHEAD_MAX = 6;           // in Schritten: wie weit ein Kart der Serverzeit nach- oder vorlaufen darf
+const LOAD_MAX = 15000;                      // so lange wartet der Start höchstens auf langsame Rechner
+
+export class Room {
+  constructor(code, { tracks, drivers, onEmpty }) {
+    Object.assign(this, { code, tracks, drivers, onEmpty, players: new Map(), nextId: 1, host: null, state: 'lobby', track: 0, level: 1, cpus: 1, cup: 0, points: {}, race: null, timer: null });
+  }
+  all(m) { for (const p of this.players.values()) p.send(m); }
+  add(send, name, driver, kart) {
+    if (this.players.size >= MAX_KARTS) return null;
+    const id = this.nextId++;
+    this.players.set(id, { id, send, name: cleanName(name), driver: int(driver, this.drivers), kart: int(kart, KARTS.length), ready: false, slot: -1, queue: [], last: NEUTRAL, seen: 0 });
+    this.host ??= id; send({ t: 'joined', code: this.code, id }); this.lobby();
+    return id;
+  }
+  remove(id) {
+    const p = this.players.get(id); if (!p) return;
+    this.players.delete(id);
+    if (this.race && p.slot >= 0) { const k = this.race.karts[p.slot]; k.gone = true; k.cpu = true; k.vf = 1; }
+    if (this.host === id) this.host = this.players.keys().next().value ?? null;
+    if (!this.players.size) { this.stop(); this.onEmpty(); return; }
+    this.lobby(); if (this.state === 'load') this.tryGo();
+  }
+  lobby() {
+    this.all({ t: 'lobby', code: this.code, host: this.host, state: this.state, track: this.track, level: this.level, cpus: this.cpus, cup: this.cup, players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, driver: p.driver, kart: p.kart, playing: p.slot >= 0 })) });
+  }
+  handle(id, m) {
+    const p = this.players.get(id); if (!p) return; const host = id === this.host;
+    if (m.t === 'in') return this.input(p, m);
+    if (m.t === 'me') { p.name = cleanName(m.name); p.driver = int(m.driver, this.drivers, p.driver); p.kart = int(m.kart, KARTS.length, p.kart); this.lobby(); }
+    else if (m.t === 'set' && host && this.state === 'lobby') { this.track = int(m.track, this.tracks, this.track); this.level = int(m.level, 3, this.level); this.cpus = m.cpus ? 1 : 0; this.cup = cupReady(m.cup - 1) ? m.cup : 0; this.lobby(); }
+    else if (m.t === 'start' && host && (this.state === 'lobby' || this.state === 'result')) this.start();
+    else if (m.t === 'loaded' && this.state === 'load') { p.ready = true; this.tryGo(); }
+    else if (m.t === 'back' && host && this.state !== 'lobby') { this.stop(); this.lobby(); }
+  }
+  start() {
+    clearInterval(this.timer); clearTimeout(this.wait);
+    if (this.state === 'lobby') { this.points = {}; this.cupRace = 0; if (this.cup) this.track = CUPS[this.cup - 1].tracks[0]; }
+    else if (this.cup) { this.cupRace++; if (this.cupRace >= CUPS[this.cup - 1].tracks.length) { this.stop(); this.lobby(); return; } this.track = CUPS[this.cup - 1].tracks[this.cupRace]; }
+    const ps = [...this.players.values()], karts = ps.map((p, i) => { p.slot = i; p.queue = []; p.last = NEUTRAL; p.ready = false; p.seen = -COUNTDOWN; return { name: p.name, driver: p.driver, kart: p.kart, key: 'p' + p.id }; });
+    const used = new Set(ps.map(p => p.driver));
+    if (this.cpus) for (const d of shuffled(this.drivers)) if (!used.has(d) && karts.length < MAX_KARTS) karts.push({ name: null, driver: d, kart: (d * 3 + 1) % KARTS.length, cpu: true, key: 'c' + d });
+    this.karts = karts; this.state = 'load'; this.race = null;
+    const seed = Math.random() * 2 ** 31 | 0; this.seed = seed;
+    for (const p of ps) p.send({ t: 'load', track: this.track, level: this.level, karts: karts.map(k => ({ name: k.name, driver: k.driver, kart: k.kart, cpu: k.cpu })), you: p.slot, cup: this.cup, cupRace: this.cupRace });
+    this.lobby(); this.wait = setTimeout(() => this.go(), LOAD_MAX);
+  }
+  tryGo() { if ([...this.players.values()].every(p => p.ready || p.slot < 0)) this.go(); }
+  go() {
+    if (this.state !== 'load') return; clearTimeout(this.wait); this.state = 'race';
+    this.race = new Race({ track: this.track, level: this.level, seed: this.seed, karts: this.karts });
+    this.karts.forEach((k, i) => { if (!k.cpu && ![...this.players.values()].some(p => p.slot === i)) { this.race.karts[i].cpu = this.race.karts[i].gone = true; } });
+    this.all({ t: 'go' }); this.t0 = performance.now(); this.done = 0; this.endAt = 0;
+    this.timer = setInterval(() => this.loop(), 1000 / HZ); this.lobby();
+  }
+  input(p, m) {
+    if (this.state !== 'race' || p.slot < 0 || !Array.isArray(m.i) || m.i.length > 12) return;
+    for (const e of m.i) {
+      if (!Array.isArray(e) || !Number.isInteger(e[0]) || !Number.isFinite(e[1]) || !Number.isInteger(e[2])) continue;
+      if (e[0] > p.seen && e[0] < this.race.tick + 240 && p.queue.length < 60) { p.seen = e[0]; p.queue.push([e[0], [Math.max(-100, Math.min(100, Math.round(e[1]))), e[2] & 31]]); }
+    }
+  }
+  loop() {
+    const want = Math.floor((performance.now() - this.t0) * HZ / 1000); let n = 0;
+    if (want - this.done > 60) this.done = want - 60;                  // nach einem Hänger nicht alles nachholen
+    while (this.done < want && n++ < 8) { this.done++; this.stepAll(); if (this.state !== 'race') return; if (this.race.tick % 3 === 0) this.snapshot(); }
+  }
+  stepAll() {
+    const R = this.race, next = R.tick + 1, bySlot = new Map([...this.players.values()].filter(p => p.slot >= 0).map(p => [p.slot, p]));
+    for (const k of R.karts) {
+      const p = bySlot.get(k.id);
+      if (k.cpu || k.fin || !p) { R.stepKart(k, R.think(k)); continue; }
+      // Jede Eingabe gehört zu genau einem Schritt des Karts. So rechnet der Client mit denselben Werten wie der Server.
+      let c = 0;
+      while (c++ < 12 && p.queue.length && !k.fin) {
+        const [at, inp] = p.queue[0];
+        if (at <= k.clock) { p.queue.shift(); continue; }
+        if (at > next + AHEAD_MAX) break;
+        if (at > k.clock + 1) { R.stepKart(k, p.last); continue; }
+        p.queue.shift(); p.last = inp; R.stepKart(k, inp);
+      }
+      while (k.clock < next - LAG_MAX) {                                // Verbindung stockt: Gas weg, nach zwei Sekunden übernimmt die CPU
+        p.silent = (p.silent || 0) + 1; R.stepKart(k, p.silent > 120 ? R.think(k) : [p.last[0], p.last[1] & GAS]);
+      }
+      if (p.queue.length || k.clock > next - LAG_MAX + 1) p.silent = 0;
+    }
+    R.world();
+    if (R.over && !this.endAt) this.endAt = R.tick + 2 * HZ;
+    if (this.endAt && R.tick >= this.endAt) this.finish();
+  }
+  snapshot() {
+    const m = this.race.pack(); m.t = 's';
+    for (const p of this.players.values()) if (p.slot >= 0) p.send(m);
+  }
+  finish() {
+    clearInterval(this.timer); this.snapshot(); this.state = 'result';
+    const res = this.race.results().map(r => { const key = this.karts[r.id].key; this.points[key] = (this.points[key] || 0) + r.points; return { ...r, total: this.points[key] }; });
+    this.all({ t: 'result', res, cup: this.cup, last: !this.cup || this.cupRace >= CUPS[this.cup - 1].tracks.length - 1, cupRace: this.cupRace }); this.race = null; this.lobby();
+  }
+  stop() { clearInterval(this.timer); clearTimeout(this.wait); this.race = null; this.state = 'lobby'; for (const p of this.players.values()) { p.slot = -1; p.queue = []; } }
+}
