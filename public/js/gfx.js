@@ -9,7 +9,7 @@ export const toon = (o = {}) => new THREE.MeshToonMaterial({ gradientMap: gradie
 export const MAT = toon({ vertexColors: true }), GLOW = new THREE.MeshBasicMaterial({ vertexColors: true });
 export const GLASS = toon({ vertexColors: true, transparent: true, opacity: .55 });
 
-const INK = (w) => { const m = new THREE.MeshBasicMaterial({ color: 0x1b1a2b, side: THREE.BackSide }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normal * ${w.toFixed(3)};`); }; m.customProgramCacheKey = () => 'ink' + w; return m; };
+const INK = (w) => { const m = new THREE.MeshBasicMaterial({ color: 0x1b1a2b, side: THREE.BackSide }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normal * ${w.toFixed(3)} * edge;`).replace('void main() {', 'attribute float edge;\nvoid main() {'); }; m.customProgramCacheKey = () => 'ink' + w; return m; };
 const inks = {}; export const ink = (w = .035) => inks[w] ??= INK(w);
 
 const cache = {}; const geo = (key, make) => cache[key] ??= make();
@@ -27,23 +27,25 @@ export const G = {
 };
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), N3 = new THREE.Matrix3();
 export class Build {
-  constructor() { this.p = []; this.n = []; this.c = []; this.i = []; this.stack = [new THREE.Matrix4()]; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.i = []; this.e = []; this.edge = 1; this.stack = [new THREE.Matrix4()]; }
   get top() { return this.stack[this.stack.length - 1]; }
   // Alles, was fn zeichnet, wird verschoben, um y gedreht und skaliert
   at(x, y, z, ry, fn, s = 1) { this.stack.push(this.top.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(s, s, s)))); fn(this); this.stack.pop(); return this; }
   add(g, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
     M.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S.set(sx, sy, sz)).premultiply(this.top); N3.getNormalMatrix(M); C.set(color);
     const base = this.p.length / 3, P = g.attributes.position, N = g.attributes.normal;
-    for (let i = 0; i < P.count; i++) { V.fromBufferAttribute(P, i).applyMatrix4(M); this.p.push(V.x, V.y, V.z); V.fromBufferAttribute(N, i).applyMatrix3(N3).normalize(); this.n.push(V.x, V.y, V.z); this.c.push(C.r, C.g, C.b); }
+    for (let i = 0; i < P.count; i++) { V.fromBufferAttribute(P, i).applyMatrix4(M); this.p.push(V.x, V.y, V.z); V.fromBufferAttribute(N, i).applyMatrix3(N3).normalize(); this.n.push(V.x, V.y, V.z); this.c.push(C.r, C.g, C.b); this.e.push(this.edge); }
     if (g.index) for (let i = 0; i < g.index.count; i++) this.i.push(base + g.index.getX(i)); else for (let i = 0; i < P.count; i++) this.i.push(base + i);
     return this;
   }
   tri(a, b, c, color) {                       // einzelne Fläche, Normale aus der Reihenfolge
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = V.set(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]).normalize(), base = this.p.length / 3; C.set(color);
-    for (const q of [a, b, c]) { this.p.push(...q); this.n.push(n.x, n.y, n.z); this.c.push(C.r, C.g, C.b); } this.i.push(base, base + 1, base + 2); return this;
+    for (const q of [a, b, c]) { this.p.push(...q); this.n.push(n.x, n.y, n.z); this.c.push(C.r, C.g, C.b); this.e.push(1); } this.i.push(base, base + 1, base + 2); return this;
   }
   quad(a, b, c, d, color) { return this.tri(a, b, c, color).tri(a, c, d, color); }
-  geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setIndex(this.i); return g; }
+  // Teile ohne Umrisslinie, zum Beispiel dünne Bügel
+  plain(fn) { this.edge = 0; fn(this); this.edge = 1; return this; }
+  geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('edge', new THREE.Float32BufferAttribute(this.e, 1)); g.setIndex(this.i); return g; }
   mesh(mat = MAT, { cast = true, get = true } = {}) { const m = new THREE.Mesh(this.geo(), mat); m.castShadow = cast; m.receiveShadow = get; return m; }
   // Figur mit Umrisslinie
   figure(w = .035) { const g = this.geo(), m = new THREE.Mesh(g, MAT), o = new THREE.Mesh(g, ink(w)), r = new THREE.Group(); m.castShadow = true; r.add(m, o); return r; }

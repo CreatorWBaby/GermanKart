@@ -1,0 +1,192 @@
+// Ablauf des Spiels: Menüs, Einzelspieler, Online-Räume, Anzeige und Hauptschleife.
+import { NAME, VERSION } from './name.js';
+import { TRACKS, CUPS, cupReady, pressDown, mod, sample } from './track.js';
+import { Race, DRIVERS, KARTS, ITEMS, HZ, DT, COUNTDOWN, POINTS, DRIFT_T, LAPS, MAX_KARTS, BRAKE } from './sim.js';
+import { View } from './view.js';
+import { Input, ACTIONS, DEFAULTS, keyName } from './input.js';
+import { Sound } from './audio.js';
+import { Net, NetRace, wsUrl } from './net.js';
+
+const $ = s => document.querySelector(s), ui = $('#ui'), hud = $('#hud'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const LEVELS = ['Gemütlich', 'Normal', 'Schwer'], BASE = { name: 'Fahrer', driver: 0, kart: 0, level: 1, fps: 400, showFps: false, quality: 2, scale: 1, free: false, camSpeed: 1, invX: false, invY: false, shake: true, dead: .15, steer: 1, rumble: true, sfx: .8, music: .5, addr: '' };
+const clone = o => JSON.parse(JSON.stringify(o)); let saved = {}; try { saved = JSON.parse(localStorage.getItem('germankart') || '{}'); } catch { /* neu anfangen */ }
+const cfg = { ...BASE, ...saved, keys: { ...clone(DEFAULTS.keys), ...saved.keys }, pad: { ...clone(DEFAULTS.pad), ...saved.pad } }; cfg.driver = DRIVERS[cfg.driver] ? cfg.driver : 0; cfg.kart = KARTS[cfg.kart] ? cfg.kart : 0;
+const save = () => localStorage.setItem('germankart', JSON.stringify(cfg));
+document.title = NAME; const app = navigator.userAgent.includes('Electron');
+
+const view = new View($('#view')), input = new Input(cfg), snd = new Sound(cfg); let pics, game = null, screen = '', lobby = null, myId = null, back = null;
+const applyView = () => view.options({ quality: cfg.quality, scale: cfg.scale, free: cfg.free, shake: cfg.shake });
+const labelOf = k => k.name || DRIVERS[k.driver].name;
+const time = s => s === null || s === undefined ? 'nicht im Ziel' : `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
+let toastT; function toast(x) { const t = $('#toast'); t.textContent = x; t.classList.add('zeig'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('zeig'), 4200); }
+const busy = fn => { $('#load').classList.add('zeig'); return new Promise(ok => setTimeout(() => { try { ok(fn()); } finally { $('#load').classList.remove('zeig'); } }, 40)); };
+
+/* ---------- Menüs ---------- */
+function show(name, html, onBack) { const same = screen === name, at = same ? [...ui.querySelectorAll('button,input')].indexOf(document.activeElement) : -1, sc = same ? ui.querySelector('.scroll')?.scrollTop : 0; screen = name; back = onBack; ui.innerHTML = html; if (sc) ui.querySelector('.scroll').scrollTop = sc; const all = [...ui.querySelectorAll('button:not([disabled]),input')]; (at >= 0 && [...ui.querySelectorAll('button,input')][at] || ui.querySelector('[data-first]') || all[0])?.focus({ preventScroll: true }); }
+const on = (sel, fn, ev = 'click') => ui.querySelectorAll(sel).forEach(e => e.addEventListener(ev, () => { if (ev === 'click') snd.play('ok'); fn(e.dataset.v, e); }));
+const choice = (id, list, val) => `<div class="wahl">${list.map(([v, t]) => `<button data-c="${id}" data-v="${v}" aria-pressed="${String(v) === String(val)}">${t}</button>`).join('')}</div>`;
+
+async function home() {
+  leave(); if (game?.kind !== 'demo') await demo(); snd.song('menu');
+  show('home', `<div class="home"><h1 class="logo">${NAME}</h1><button class="weg" data-first id="solo">Allein fahren</button><button class="weg" id="net">Mit Freunden</button><button class="weg" id="gar">Fahrer und Kart</button><button class="weg klein" id="set">Einstellungen</button>${app ? '<button class="weg klein" id="quit">Beenden</button>' : ''}</div>`, null);
+  on('#solo', solo); on('#net', online); on('#gar', () => garage(home)); on('#set', () => settings(home)); on('#quit', () => window.close());
+}
+async function demo() {
+  const order = [1, 0, 2, 3], track = order[(demo.n = (demo.n ?? -1) + 1) % 4], ds = DRIVERS.map((_, i) => i).sort(() => Math.random() - .5).slice(0, 8);
+  await busy(() => { const race = new Race({ track, level: 1, laps: 99, seed: Date.now(), karts: ds.map(d => ({ driver: d, kart: d % 4, cpu: true })) }); race.quiet = true; for (let i = 0; i < 1100; i++) race.step({}); view.load(race); game = { kind: 'demo', race, me: race.order[3].id, acc: 0 }; });
+}
+let pick = { mode: 'cup', cup: 0, track: 0 };
+function solo() {
+  const cups = CUPS.map((c, i) => { const ok = cupReady(i); return `<h2>${c.name}${ok ? '' : ', kommt noch'}</h2><div class="orte">${c.lands.map((l, j) => { const t = TRACKS[c.tracks[j]]; return t ? `<button class="ort" data-t="${c.tracks[j]}" data-cup="${i}" aria-pressed="${pick.mode === 'cup' ? pick.cup === i : pick.track === c.tracks[j]}"><b>${t.name.replace('-', '-&#8203;')}</b><span>${t.info}</span></button>` : `<div class="ort zu"><b>${l.replace('-', '-&#8203;')}</b></div>`; }).join('')}</div>`; }).join('');
+  show('solo', `<div class="board"><h1>Allein fahren</h1><div class="zwei" style="margin-bottom:.6rem"><div>${choice('mode', [['cup', 'Ganzer Cup'], ['one', 'Ein Rennen']], pick.mode)}</div><div>${choice('level', LEVELS.map((l, i) => [i, l]), cfg.level)}</div></div><div class="scroll">${cups}</div><p class="tipp">${pick.mode === 'cup' ? `${CUPS[pick.cup].tracks.length} Rennen, wer am Ende die meisten Punkte hat, gewinnt.` : TRACKS[pick.track].tip}</p><div class="fuss"><button class="btn still" id="b">Zurück</button><span class="mitte"></span><button class="btn" id="g">Fahrer und Kart</button><button class="btn los" id="go" data-first>Losfahren</button></div></div>`, home);
+  on('[data-c=mode]', v => { pick.mode = v; solo(); }); on('[data-c=level]', v => { cfg.level = +v; save(); solo(); }); on('.ort[data-t]', (_, e) => { pick.track = +e.dataset.t; pick.cup = +e.dataset.cup; solo(); });
+  on('#b', home); on('#g', () => garage(solo)); on('#go', () => startSolo());
+}
+function garage(ret) {
+  if (game?.kind === 'demo') game = null; view.openGarage(cfg.driver, cfg.kart); const D = DRIVERS[cfg.driver], bar = v => `<i style="--w:${50 + v * 16}%"></i>`, q = KARTS[cfg.kart].stats;
+  show('garage', `<div class="board links"><h1>${D.name}, ${D.job}</h1><div class="scroll"><label class="zeile"><span>Dein Name</span><input type="text" id="n" maxlength="14" value="${esc(cfg.name)}"></label><h2>Fahrer, alle fahren gleich gut</h2><div class="fahrer">${DRIVERS.map((d, i) => `<button data-d="${i}" aria-pressed="${i === cfg.driver}" ${i === cfg.driver ? 'data-first' : ''}><img src="${pics.drivers[i]}" alt="${d.job}"></button>`).join('')}</div><h2>Kart</h2><div class="karts">${KARTS.map((k, i) => `<button data-k="${i}" aria-pressed="${i === cfg.kart}"><b>${k.name}</b><small>${k.info}</small></button>`).join('')}</div><div class="werte">Tempo${bar(q[0])}Beschleunigung${bar(q[1])}Lenkung${bar(q[2])}Gewicht${bar(q[3])}</div></div><div class="fuss"><button class="btn los" id="b">Fertig</button></div></div>`, done);
+  function done() { save(); if (lobby) net.send({ t: 'me', name: cfg.name, driver: cfg.driver, kart: cfg.kart }); ret(); }
+  on('[data-d]', (_, e) => { cfg.driver = +e.dataset.d; garage(ret); }); on('[data-k]', (_, e) => { cfg.kart = +e.dataset.k; garage(ret); }); on('#n', (_, e) => { cfg.name = e.value.trim().slice(0, 14) || 'Fahrer'; }, 'input'); on('#b', done);
+}
+let tab = 'bild';
+function settings(ret) {
+  const range = (id, a, b, st, f = v => v) => `<div class="regler"><input type="range" data-r="${id}" min="${a}" max="${b}" step="${st}" value="${cfg[id]}"><span>${f(cfg[id])}</span></div>`, row = (t, h) => `<div class="zeile"><span>${t}</span>${h}</div>`, yes = [[true, 'An'], [false, 'Aus']], pct = v => Math.round(v * 100) + ' %';
+  const F = { fps: v => v > 1000 ? 'ohne' : v, scale: pct, camSpeed: pct, dead: pct, steer: pct, sfx: pct, music: pct };
+  const pages = {
+    bild: row('FPS-Limit', choice('fps', [[60, 60], [120, 120], [144, 144], [240, 240], [400, 400], [9999, 'Ohne']], cfg.fps)) + (app ? '' : '<p>Im Browser begrenzt dein Monitor die Bildrate. Die Windows-Version läuft ohne diese Grenze.</p>') + row('FPS anzeigen', choice('showFps', yes, cfg.showFps)) + row('Grafik', choice('quality', [[0, 'Niedrig'], [1, 'Mittel'], [2, 'Hoch'], [3, 'Sehr hoch']], cfg.quality)) + row('Bildschärfe', range('scale', .5, 1.5, .05, pct)) + row('Vollbild', '<div class="wahl"><button id="full">Umschalten</button></div>') + row('Kamera wackelt', choice('shake', yes, cfg.shake)),
+    kamera: row('Kamera', choice('free', [[false, 'Fährt mit'], [true, 'Frei umschauen']], cfg.free)) + `<p>Fährt mit: Die Kamera schwenkt in Kurven mit dem Kart. Frei umschauen: Du drehst sie mit der Maus oder dem rechten Stick, danach kommt sie von selbst zurück.</p>` + row('Empfindlichkeit', range('camSpeed', .3, 2.5, .1, pct)) + row('Links und rechts tauschen', choice('invX', yes, cfg.invX)) + row('Oben und unten tauschen', choice('invY', yes, cfg.invY)),
+    tasten: `<div class="tasten"><span></span><span class="kopf">Tastatur und Maus</span><span class="kopf">Controller</span>${ACTIONS.map(([a, t]) => `<span>${t}</span>${['keys', 'pad'].map(d => `<button data-b="${a}" data-dev="${d}">${cfg[d][a].map(keyName).join(' oder ')}</button>`).join('')}`).join('')}</div>` + row('Lenkung', range('steer', .5, 2, .1, pct)) + row('Totzone am Stick', range('dead', .02, .5, .01, pct)) + row('Vibration', choice('rumble', yes, cfg.rumble)) + '<div class="wahl"><button id="std">Alle Tasten zurücksetzen</button></div>',
+    ton: row('Effekte', range('sfx', 0, 1, .05, pct)) + row('Musik', range('music', 0, 1, .05, pct)),
+  };
+  show('settings', `<div class="board"><h1>Einstellungen</h1>${choice('tab', [['bild', 'Bild'], ['kamera', 'Kamera'], ['tasten', 'Steuerung'], ['ton', 'Ton']], tab)}<div class="scroll" style="margin-top:1rem;height:50vh">${pages[tab]}</div><div class="fuss"><button class="btn los" id="b">Fertig</button><span class="mitte"></span><small>Version ${VERSION}</small></div></div>`, done);
+  function done() { save(); ret(); } const again = () => { save(); applyView(); $('#fps').hidden = !cfg.showFps; settings(ret); };
+  on('[data-c]', (v, e) => { const id = e.dataset.c; if (id === 'tab') { tab = v; return settings(ret); } cfg[id] = v === 'true' ? true : v === 'false' ? false : +v; again(); });
+  on('[data-r]', (_, e) => { const id = e.dataset.r; cfg[id] = +e.value; e.nextElementSibling.textContent = F[id](cfg[id]); snd.volumes(); if (id === 'scale') { clearTimeout(settings.t); settings.t = setTimeout(applyView, 150); } save(); }, 'input');
+  on('#full', full); on('#std', () => { cfg.keys = clone(DEFAULTS.keys); cfg.pad = clone(DEFAULTS.pad); again(); }); on('#b', done);
+  on('[data-b]', (_, e) => { const { b: a, dev } = e.dataset; e.textContent = dev === 'pad' ? 'Knopf drücken' : 'Taste drücken'; e.classList.add('wartet'); setTimeout(() => input.capture = { type: dev, done: c => { if (c !== 'Escape' || a === 'pause') { for (const [o] of ACTIONS) if (o !== a) cfg[dev][o] = cfg[dev][o].filter(x => x !== c); cfg[dev][a] = [c, ...cfg[dev][a].filter(x => x !== c)].slice(0, 2); } again(); } }, 60); });
+}
+const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+
+/* ---------- Online ---------- */
+const net = new Net(m => handle(m));
+function online() {
+  const code = new URLSearchParams(location.search).get('raum') || '';
+  show('online', `<div class="board schmal"><h1>Mit Freunden fahren</h1><div class="scroll"><h2 style="margin-top:0">Eigenen Raum öffnen</h2><p>Du bekommst einen Code aus vier Buchstaben. Den gibst du deinen Freunden.</p><div class="fuss" style="margin-top:.8rem"><button class="btn los" id="new" ${code ? '' : 'data-first'}>Raum öffnen</button></div><h2>In einen Raum</h2><div class="fuss" style="margin-top:0"><input type="text" class="code" id="code" maxlength="4" value="${esc(code)}" placeholder="CODE" aria-label="Raumcode" autocomplete="off" spellcheck="false"><button class="btn" id="join" ${code ? 'data-first' : ''}>Beitreten</button></div><h2>Server</h2><input type="text" id="addr" value="${esc(cfg.addr)}" placeholder="${app ? 'leer = dieser PC' : 'leer = ' + esc(location.host)}" aria-label="Server-Adresse" autocomplete="off" spellcheck="false"><p class="tipp">Wer den Raum öffnet, lässt das Feld leer. Alle anderen tragen hier die Adresse ein, die der Gastgeber sieht.</p></div><div class="fuss"><button class="btn still" id="b">Zurück</button><span class="mitte"></span><button class="btn" id="g">Fahrer und Kart</button></div></div>`, home);
+  const go = async msg => { cfg.addr = $('#addr').value.trim(); save(); try { await net.open(wsUrl(cfg.addr)); net.send({ ...msg, name: cfg.name, driver: cfg.driver, kart: cfg.kart }); } catch { toast(cfg.addr ? `Keine Verbindung zu ${cfg.addr}. Läuft das Spiel dort, und stimmt die Adresse?` : 'Der Server antwortet nicht. Starte das Spiel neu.'); } };
+  on('#new', () => go({ t: 'create' })); on('#join', () => { const c = $('#code').value.trim(); c.length === 4 ? go({ t: 'join', code: c }) : toast('Der Raumcode hat vier Buchstaben.'); }); on('#b', home); on('#g', () => garage(online)); $('#code').addEventListener('keydown', e => { if (e.key === 'Enter') { e.stopPropagation(); $('#join').click(); } });
+}
+let ips = null;
+function room() {
+  const L = lobby, host = L.host === myId, dis = host ? '' : 'disabled', links = !cfg.addr && ips?.ips.length ? ips.ips.map(i => `${i}:${ips.port}`) : cfg.addr ? [cfg.addr] : app ? [] : [location.host];
+  show('room', `<div class="board"><h1>Raum</h1><div class="zwei voll"><div class="scroll"><div class="raumcode">${L.code}</div>${links.length ? `<p>Adresse für deine Freunde: <span class="adr">${links.map(esc).join(' oder ')}</span></p>` : ''}<ul class="liste" style="margin-top:1rem">${L.players.map(p => `<li><img src="${pics.drivers[p.driver]}" alt="">${esc(p.name)}<small>${p.id === L.host ? 'Gastgeber' : KARTS[p.kart].name}</small></li>`).join('')}</ul></div><div class="scroll"><h2 style="margin-top:0">Was wird gefahren?</h2><div class="wahl">${CUPS.map((c, i) => cupReady(i) ? `<button ${dis} data-s="cup" data-v="${i + 1}" aria-pressed="${L.cup === i + 1}">${c.name}, ${c.tracks.length} Rennen</button>` : '').join('')}${TRACKS.map((t, i) => `<button ${dis} data-s="track" data-v="${i}" aria-pressed="${!L.cup && L.track === i}">${t.name}</button>`).join('')}</div><h2>CPU-Gegner</h2><div class="wahl"><button ${dis} data-s="cpus" data-v="1" aria-pressed="${!!L.cpus}">Auffüllen bis acht</button><button ${dis} data-s="cpus" data-v="0" aria-pressed="${!L.cpus}">Nur wir</button></div><h2>Stärke</h2><div class="wahl">${LEVELS.map((l, i) => `<button ${dis} data-s="level" data-v="${i}" aria-pressed="${L.level === i}">${l}</button>`).join('')}</div></div></div><div class="fuss"><button class="btn still" id="b">Raum verlassen</button><span class="mitte"></span><button class="btn" id="g">Fahrer und Kart</button>${host ? '<button class="btn los" id="go" data-first>Rennen starten</button>' : `<span>${L.state === 'lobby' ? 'Der Gastgeber startet das Rennen' : 'Rennen läuft, gleich geht es für dich weiter'}</span>`}</div></div>`, quitRoom);
+  on('[data-s]', (v, e) => { const s = { track: L.track, level: L.level, cpus: L.cpus, cup: L.cup, [e.dataset.s]: +v }; if (e.dataset.s === 'track') s.cup = 0; net.send({ t: 'set', ...s }); }); on('#go', () => net.send({ t: 'start' })); on('#g', () => garage(async () => { await demo(); room(); })); on('#b', quitRoom);
+}
+function quitRoom() { net.send({ t: 'leave' }); lobby = null; net.close(); home(); }
+async function handle(m) {
+  if (m.t === 'err') { toast(m.x); if (!lobby) net.close(); }
+  else if (m.t === 'closed') { if (lobby) { lobby = null; toast('Die Verbindung zum Raum ist weg.'); home(); } }
+  else if (m.t === 'joined') { myId = m.id; if (!cfg.addr) fetch('/adressen').then(r => r.json()).then(j => { ips = j; if (screen === 'room') room(); }).catch(() => {}); }
+  else if (m.t === 'lobby') { lobby = m; if (m.state === 'lobby' && game?.kind === 'net') { await demo(); room(); } else if (screen === 'room' || screen === 'online') room(); }
+  else if (m.t === 'load') { await busy(() => { const nr = new NetRace(net, m); begin('net', nr.race, m.you, { nr, cupRace: m.cupRace, cup: m.cup, total: m.cup ? CUPS[m.cup - 1].tracks.length : 1 }); }); net.send({ t: 'loaded' }); }
+  else if (m.t === 'go') { game?.nr?.go(); }
+  else if (m.t === 's') game?.nr?.snap(m);
+  else if (m.t === 'result' && game?.kind === 'net') results(m.res, m.cup, m.last);
+}
+
+/* ---------- Rennen ---------- */
+let cup = null;
+async function startSolo() { cup = pick.mode === 'cup' ? { list: CUPS[pick.cup].tracks, i: 0, pts: {}, name: CUPS[pick.cup].name } : null; const rest = DRIVERS.map((_, i) => i).filter(i => i !== cfg.driver).sort(() => Math.random() - .5).slice(0, MAX_KARTS - 1); startSolo.field = rest.map((d, i) => ({ driver: d, kart: (d + i) % KARTS.length, cpu: true })); await soloRace(); }
+async function soloRace() {
+  const f = startSolo.field, me = cup && cup.i ? 0 : f.length, karts = [...f]; karts.splice(cup && cup.i ? 3 : f.length, 0, { name: cfg.name, driver: cfg.driver, kart: cfg.kart }); const id = karts.findIndex(k => !k.cpu);
+  await busy(() => begin('solo', new Race({ track: cup ? cup.list[cup.i] : pick.track, level: cfg.level, seed: Date.now() & 0x7fffffff, karts }), id, { cup: !!cup, cupRace: cup?.i, total: cup?.list.length }));
+}
+function begin(kind, race, me, extra) {
+  view.load(race, kind === 'net' ? race.karts.map((k, i) => i !== me && !k.cpu ? labelOf(k) : null) : []); game = { kind, race, me, acc: 0, was: {}, ...extra }; screen = 'race'; ui.innerHTML = ''; back = null; hud.hidden = false; mapBase(race.T); $('#lights').style.opacity = 1; $('#lights').className = ''; $('#lights').querySelectorAll('i').forEach(i => i.className = '');
+  const t = TRACKS[race.track]; call(extra.cup ? `${t.name}, Rennen ${extra.cupRace + 1} von ${extra.total}` : t.name); snd.song(t.id); hint(); lock(); document.activeElement?.blur();
+}
+function hint() { const L = (a, t) => `<span><kbd>${esc(input.label(a))}</kbd>${t}</span>`; $('#hint').innerHTML = L('gas', 'Gas') + L('drift', 'Driften') + L('item', 'Item') + L('cam', 'Kamera') + L('pause', 'Pause'); $('#hint').style.opacity = 1; $('#slot kbd').textContent = input.label('item'); hint.dev = input.device; }
+const lock = () => { if (cfg.free && screen === 'race') $('#view').requestPointerLock?.()?.catch?.(() => {}); };
+let lockLost = 0; document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && cfg.free && screen === 'race') { lockLost = performance.now(); pause(); } }); $('#view').addEventListener('click', lock);
+function leave() { hud.hidden = true; snd.engine(0, 0, 0, false); if (document.pointerLockElement) document.exitPointerLock(); if (game?.kind !== 'demo') { game = null; } }
+function call(x) { const c = $('#call'); c.textContent = x; c.classList.remove('zeig'); void c.offsetWidth; c.classList.add('zeig'); }
+function pause() {
+  if (!game || game.kind === 'demo') return; if (document.pointerLockElement) { screen = 'pause'; document.exitPointerLock(); } snd.engine(0, 0, 0, false); const net_ = game.kind === 'net';
+  show('pause', `<div class="board schmal"><h1>${net_ ? 'Menü, das Rennen läuft weiter' : 'Pause'}</h1><div style="display:grid;gap:1rem"><button class="btn los" id="w" data-first>Weiterfahren</button>${net_ ? '' : '<button class="btn" id="n">Rennen neu starten</button>'}<button class="btn" id="s">Einstellungen</button><button class="btn still" id="x">${net_ ? 'Raum verlassen' : 'Zum Hauptmenü'}</button></div></div>`, resume);
+  on('#w', resume); on('#n', soloRace); on('#s', () => settings(pause)); on('#x', () => net_ ? quitRoom() : home());
+}
+function resume() { screen = 'race'; ui.innerHTML = ''; back = null; input.hit.clear(); document.activeElement?.blur(); lock(); hint(); }
+function results(res, isCup, last) {
+  if (screen === 'results') return; const rows = res.map((r, i) => `<tr class="${r.id === game.me ? 'ich' : ''}"><td>${i + 1}</td><td style="width:6rem"><img src="${pics.drivers[r.driver]}" alt=""></td><td>${esc(labelOf(r))}</td><td class="r">${time(r.time)}</td><td class="r">+${r.points}</td>${isCup ? `<td class="r">${r.total}</td>` : ''}</tr>`).join(''), place = res.findIndex(r => r.id === game.me) + 1, net_ = game.kind === 'net', host = !net_ || lobby?.host === myId;
+  let end = ''; if (isCup && last) { const o = [...res].sort((a, b) => b.total - a.total); end = `<h2 style="margin-top:0">Gesamtwertung: ${o.slice(0, 3).map((r, i) => `${i + 1}. ${esc(labelOf(r))} (${r.total})`).join(', ')}</h2>`; }
+  if (document.pointerLockElement) { screen = 'results'; document.exitPointerLock(); }
+  show('results', `<div class="board"><h1>${place === 1 ? 'Gewonnen' : `Platz ${place}`}${isCup ? ` in Rennen ${game.cupRace + 1} von ${game.total}` : ''}</h1><div class="scroll">${end}<table>${rows}</table></div><div class="fuss"><button class="btn still" id="x">${net_ ? 'Raum verlassen' : 'Zum Hauptmenü'}</button><span class="mitte"></span>${host ? `${net_ ? '<button class="btn" id="l">Zurück in den Raum</button>' : ''}<button class="btn los" id="n" data-first>${isCup && !last ? 'Nächstes Rennen' : 'Noch einmal'}</button>` : '<span>Der Gastgeber macht weiter</span>'}</div></div>`, () => net_ ? quitRoom() : home());
+  hud.hidden = true; snd.engine(0, 0, 0, false); snd.song('menu'); on('#x', back); on('#l', () => net.send({ t: 'back' }));
+  on('#n', () => { if (net_) { if (isCup && last) { net.send({ t: 'back' }); } else net.send({ t: 'start' }); } else if (cup && !last) { cup.i++; soloRace(); } else startSolo(); });
+}
+function soloOver() {
+  const res = game.race.results(); if (cup) { for (const r of res) { const key = r.cpu ? 'c' + r.driver : 'me'; cup.pts[key] = (cup.pts[key] || 0) + r.points; r.total = cup.pts[key]; } } results(res, !!cup, !cup || cup.i >= cup.list.length - 1);
+}
+
+/* ---------- Anzeige ---------- */
+let base, mapF; const mc = $('#map').getContext('2d');
+function mapBase(T) { const x0 = Math.min(...T.x), x1 = Math.max(...T.x), z0 = Math.min(...T.z), z1 = Math.max(...T.z), k = 300 / Math.max(x1 - x0, z1 - z0); mapF = (x, z) => [180 - (x - (x0 + x1) / 2) * -k, 180 + (z - (z0 + z1) / 2) * k]; base = document.createElement('canvas'); base.width = base.height = 360; const c = base.getContext('2d'); c.lineJoin = 'round'; for (const [w, s] of [[24, '#1d1d1b'], [15, '#fff']]) { c.lineWidth = w; c.strokeStyle = s; c.beginPath(); for (let i = 0; i < T.N; i += 3) c.lineTo(...mapF(T.x[i], T.z[i])); c.closePath(); c.stroke(); } const a = mapF(T.x[0] - T.tz[0] * 10, T.z[0] + T.tx[0] * 10), b = mapF(T.x[0] + T.tz[0] * 10, T.z[0] - T.tx[0] * 10); c.strokeStyle = '#d8232a'; c.lineWidth = 7; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); }
+const put = (el, v) => { if (el.__v !== v) { el.__v = v; el.textContent = v; } }; const E = { pos: $('#pos b'), posn: $('#pos span'), lap: $('#laps b'), time: $('#laps span'), spd: $('#speed b'), img: $('#slot img'), n: $('#slot i') }; let hudT = 0;
+function drawHud(now) {
+  if (now - hudT < 32) return; hudT = now; const { race, me } = game, k = race.karts[me], L = Math.min(race.laps, Math.max(1, Math.floor(k.prog / race.T.len) + 1));
+  put(E.pos, k.rank); put(E.posn, '.'); const p = $('#pos'); if (p.__r !== k.rank) { p.className = `p${k.rank}`; void p.offsetWidth; p.classList.add('pop'); p.__r = k.rank; }
+  put(E.lap, `Runde ${L}/${race.laps}`); put(E.time, time(Math.max(0, (k.fin || k.clock) / HZ))); put(E.spd, Math.round(Math.abs(k.v) * 3.1));
+  const it = k.roul > 0 ? 1 + Math.floor(now / 80) % 7 : k.item; if (E.img.__v !== it) { E.img.__v = it; E.img.hidden = !it; if (it) E.img.src = pics.items[it]; } put(E.n, k.itemN > 1 ? '×' + k.itemN : '');
+  mc.clearRect(0, 0, 360, 360); mc.drawImage(base, 0, 0); for (const o of [...race.order].reverse()) { if (o.dead > 0) continue; const [x, z] = mapF(o.x, o.z), mine = o === k; mc.beginPath(); mc.arc(x, z, mine ? 15 : 10, 0, 7); mc.fillStyle = mine ? '#ffcf1f' : '#' + DRIVERS[o.driver].color.toString(16).padStart(6, '0'); mc.fill(); mc.lineWidth = mine ? 5 : 3.5; mc.strokeStyle = mine ? '#d8232a' : '#1d1d1b'; mc.stroke(); }
+  if (hint.dev !== input.device && screen === 'race') hint(); if (k.clock > 5 * HZ) $('#hint').style.opacity = 0;
+}
+// Töne und Einblendungen aus dem Vergleich mit dem letzten Schritt
+function react() {
+  const { race, me, was: W } = game, k = race.karts[me], up = (f, m = .05) => k[f] > (W[f] || 0) + m;
+  if (k.clock <= 0) { const n = Math.ceil(-k.clock / HZ), l = $('#lights'); if (n <= 3 && n > 0 && W.n !== n) { l.children[3 - n].classList.add('an'); snd.play('count'); } W.n = n; } else if (!W.go) { W.go = 1; if (k.clock < 90) { $('#lights').className = 'gruen'; snd.play('go'); call('Los!'); } setTimeout(() => $('#lights').style.opacity = 0, 900); }
+  if (up('boost', .3)) { snd.play('boost'); input.rumble(.5, 180); } if (up('spin', .2)) { snd.play('hit'); input.rumble(1, 350); } if (up('squash', .2)) { snd.play('slam'); input.rumble(1, 500); } if (up('roul', .2)) snd.play('box'); if (k.item && !W.item) snd.play('item'); if (k.item !== W.item && !k.item && W.item || k.itemN < W.itemN) snd.play('use'); if (k.roul > 0 && k.clock % 5 === 0) snd.play('roul');
+  const lv = k.dd ? DRIFT_T.filter(q => k.charge >= q).length : 0; if (lv > (W.lv || 0)) snd.play('charge', lv); if (k.dd && !W.dd) snd.play('hop'); if (k.dead > 0 && !(W.dead > 0) && k.y < sample(race.T, k.s).y - 8) snd.play('splash'); if (k.crane && !W.crane) call('Festhalten!'); if (k.trick && !W.trick) snd.play('charge', 2);
+  if (k.slow > (W.slow || 0) + .2) call('Du hängst am Seil!'); const lap = Math.floor(k.prog / race.T.len); if (lap > (W.lap ?? 0) && lap > 0 && !k.fin && k.clock > 0) { if (lap === race.laps - 1) { call('Letzte Runde!'); snd.play('last'); snd.song(TRACKS[race.track].id, true); } else snd.play('lap'); } W.lap = Math.max(W.lap ?? 0, lap);
+  if (W.rank && k.rank !== W.rank && k.clock > 60 && !k.fin) snd.play(k.rank < W.rank ? 'up' : 'down'); if (k.fin && !W.fin) { call(k.rank === 1 ? 'Sieg!' : `${k.rank}. Platz`); snd.song(null); snd.play(k.rank <= 3 ? 'win' : 'end'); game.endAt = performance.now() + 3200; }
+  for (const o of race.karts) { if (o === k) continue; const d = Math.hypot(o.x - k.x, o.z - k.z), w = o.__w ??= {}; if (d < 45) { const v = 1 - d / 45; if (o.spin > (w.spin || 0) + .2) snd.play('hit', v * .6); if (o.squash > (w.squash || 0) + .2) snd.play('slam', v); if (o.emp > (w.emp || 0) + .2) snd.play('flash', v); } w.spin = o.spin; w.squash = o.squash; w.emp = o.emp; } if (up('emp', .2)) snd.play('flash');
+  race.T.presses.forEach((p, i) => { const h = pressDown(p, k.clock * DT), q = Math.abs(mod(p.s - k.s + race.T.len / 2, race.T.len) - race.T.len / 2); if (h >= 1 && !(W['p' + i] >= 1) && q < 55) snd.play('slam', .7 * (1 - q / 55)); W['p' + i] = h; });
+  for (const f of ['boost', 'spin', 'squash', 'roul', 'item', 'itemN', 'dd', 'dead', 'crane', 'slow', 'rank', 'fin', 'emp', 'trick']) W[f] = k[f]; W.lv = lv; snd.engine(Math.abs(k.v), k.boost > 0, k.dd && !k.air, !k.fin && !hud.hidden);
+  const dx = Math.sin(k.yaw), p = sample(race.T, k.s); if (dx * p.tx + Math.cos(k.yaw) * p.tz < -.4 && k.v > 5 && !k.spin && !k.fin) { if ((W.wrong = (W.wrong || 0) + 1) % 120 === 50) call('Falsche Richtung!'); } else W.wrong = 0;
+}
+
+/* ---------- Bedienung der Menüs mit Tastatur und Controller ---------- */
+const focusables = r => [...r.querySelectorAll('button:not([disabled]),input:not([disabled])')];
+function move(dx, dy) {
+  const root = $('#keys').hidden ? ui : $('#keys'), cur = document.activeElement, all = focusables(root); if (!all.includes(cur)) { all[0]?.focus(); return; }
+  if (cur.type === 'range' && dx) { cur[dx > 0 ? 'stepUp' : 'stepDown'](2); cur.dispatchEvent(new Event('input')); return; }
+  const a = cur.getBoundingClientRect(), ax = (a.left + a.right) / 2, ay = (a.top + a.bottom) / 2; let best, bs = 1e9; for (const e of all) { if (e === cur) continue; const b = e.getBoundingClientRect(), x = (b.left + b.right) / 2 - ax, y = (b.top + b.bottom) / 2 - ay, f = x * dx + y * dy, gapv = dx ? Math.max(0, b.top - a.bottom, a.top - b.bottom) : Math.max(0, b.left - a.right, a.left - b.right), side = Math.abs(dx ? y : x); if (f <= 4 || dx && gapv > 0) continue; const s = f + side * .5 + gapv * 2; if (s < bs) { bs = s; best = e; } }
+  if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); snd.play('move'); }
+}
+function board(inp) { // Bildschirmtastatur für den Controller
+  const K = $('#keys'); let v = inp.value; const chars = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜß0123456789.:-']; K.hidden = false; K.innerHTML = `<div><p></p><section>${chars.map(c => `<button>${c}</button>`).join('')}<button class="breit" data-x="del">Löschen</button><button class="breit" data-x="ok">Fertig</button></section></div>`; const p = K.querySelector('p'), up = () => p.textContent = v; up();
+  const close = board.close = () => { inp.value = v; inp.dispatchEvent(new Event('input')); K.hidden = true; inp.focus(); board.close = null; }; K.querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.x === 'ok') return close(); v = b.dataset.x ? v.slice(0, -1) : (v + (inp.id === 'n' && v ? b.textContent.toLowerCase() : b.textContent)).slice(0, inp.maxLength > 0 ? inp.maxLength : 80); up(); }); K.querySelector('button').focus();
+}
+input.onlook = (x, y) => view.mouse(x, y);
+input.onpress = (c, dev, e) => {
+  snd.start(); if (c === 'F11' && !app) { e?.preventDefault(); return full(); } const act = a => cfg[dev][a].includes(c);
+  if (screen === 'race') { if (act('pause') && performance.now() - lockLost > 300) { input.hit.clear(); pause(); } else if (act('cam')) { cfg.free = !cfg.free; save(); applyView(); toast(cfg.free ? 'Kamera: frei umschauen' : 'Kamera: fährt mit'); if (cfg.free) lock(); else document.exitPointerLock?.(); } return; }
+  const text = document.activeElement?.type === 'text';
+  if (dev === 'pad') { const d = { B12: [0, -1], B13: [0, 1], B14: [-1, 0], B15: [1, 0], 'A1-': [0, -1], 'A1+': [0, 1], 'A0-': [-1, 0], 'A0+': [1, 0] }[c]; if (d) return move(...d); if (c === 'B0') { if (text) return board(document.activeElement); document.activeElement?.click(); } if (c === 'B1') { if (board.close) return board.close(); snd.play('back'); back?.(); } if (c === 'B9' && screen === 'pause') resume(); }
+  else if (dev === 'keys' && e?.type === 'keydown') { const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[c]; if (d && !(text && d[0])) { e.preventDefault(); move(...d); } if (c === 'Escape' && performance.now() - lockLost > 300) { snd.play('back'); back?.(); } }
+};
+addEventListener('pointerdown', () => snd.start());
+
+/* ---------- Hauptschleife ---------- */
+// Chromium hebt die 60-FPS-Grenze nur auf, wenn sich auch neben der 3D-Fläche etwas ändert. Dafür flackert ein unsichtbarer Punkt.
+const tick = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'tick' })); let odd = false;
+let lastT = performance.now(), next = 0, fc = 0, ft = 0; const stats = globalThis.__gk = { cfg, view, input, get game() { return game; }, get screen() { return screen; }, get lobby() { return lobby; }, go: { home, solo, startSolo, garage, settings, online, results, demo }, pick, frames: 0 };
+function frame(now) {
+  requestAnimationFrame(frame); if (app) tick.style.opacity = (odd = !odd) ? '.99' : '1'; if (stats.halt) return; const gap = 1000 / cfg.fps; if (now < next - .15) return; next = Math.max(next + gap, now - gap); const real = Math.min(.25, (now - lastT) / 1000); lastT = now; stats.frames++;
+  if (++fc && now - ft > 500) { if (cfg.showFps) $('#fps').textContent = Math.round(fc * 1000 / (now - ft)) + ' FPS'; fc = 0; ft = now; }
+  input.active = screen === 'race'; input.poll(real); if (screen === 'garage') return view.frameGarage(real); if (!game) return;
+  const g = game, still = g.kind === 'solo' && (screen === 'pause' || screen === 'settings'), demo_ = g.kind === 'demo'; if (still) return;
+  g.acc += real * (g.nr?.rate ?? 1); while (g.acc >= DT) { g.acc -= DT; if (demo_) { g.race.step({}); continue; } const i = screen === 'race' ? (stats.auto && g.race.karts[g.me].clock > -80 ? (input.step(), g.race.think(g.race.karts[g.me])) : input.step()) : [0, 0]; if (g.nr) g.nr.step(i); else g.race.step({ [g.me]: i }); if (!g.nr || g.nr.live) react(); }
+  view.frame(real, g.race, g.acc / DT, g.me, { err: g.nr?.err, back: !demo_ && screen === 'race' && input.is('look'), demo: demo_ }); if (!demo_ && !hud.hidden) drawHud(now);
+  if (g.kind === 'solo' && g.endAt && screen === 'race' && (g.race.over && now > g.endAt)) { g.endAt = 0; soloOver(); }
+}
+addEventListener('resize', () => view.resize());
+(async () => { await Promise.all(['64px Titan', '700 40px Barlow', '500 40px Barlow'].map(f => document.fonts.load(f))); applyView(); $('#fps').hidden = !cfg.showFps; pics = view.pictures(); stats.pics = pics; await home(); if (new URLSearchParams(location.search).get('raum')) online(); requestAnimationFrame(frame); stats.ready = true; })();

@@ -1,3 +1,59 @@
 # GermanKart
 
-Eigener Kart-Racer für den PC. Version 1 kommt per Pull-Request.
+Eigener Kart-Racer für den PC. Die Strecken zeigen deutsche Bundesländer, am Steuer sitzen Berufe aus Deutschland.
+
+## Spielen
+
+1. Unter [Releases](https://github.com/CreatorWBaby/GermanKart/releases) `GermanKart-win-x64.zip` herunterladen
+2. ZIP entpacken und `GermanKart.exe` starten
+
+Das Programm ist nicht signiert. Warnt Windows deshalb, hilft „Weitere Informationen“ und dann „Trotzdem ausführen“. Zum Alleinspielen brauchst du kein Internet.
+
+| | Tastatur und Maus | Controller |
+|---|---|---|
+| Gas, Bremse | W, S oder Pfeile | RT, LT |
+| Lenken | A, D oder Pfeile | linker Stick |
+| Springen und driften | Leertaste oder rechte Maustaste | RB |
+| Item | Umschalt links oder linke Maustaste | X |
+| Nach hinten schauen | Q | Y |
+| Kamera umschalten | C | R3 |
+| Zurück auf die Strecke | R | Ansicht |
+| Pause | Esc | Menü |
+| Vollbild | F11 | |
+
+Alles außer F11 lässt sich in den Einstellungen umbelegen.
+
+**Driften:** beim Lenken die Drifttaste drücken und halten. Die Funken werden hellblau, orange und pink. Je später du loslässt, desto länger der Schub. **Startschub:** Gas genau beim dritten roten Licht drücken und halten. **Sprünge:** in der Luft noch einmal die Drifttaste drücken, das gibt Schub bei der Landung.
+
+## Mit Freunden
+
+1. Einer öffnet „Mit Freunden“ und dann „Raum öffnen“. Das Spiel zeigt einen Code und eine Adresse. Fragt die Windows-Firewall, den Zugriff erlauben.
+2. Die anderen tragen unter „Mit Freunden“ die Adresse und den Code ein.
+
+Im selben Netzwerk geht das sofort. **Über das Internet** muss der PC des Gastgebers erreichbar sein: im Router TCP-Port 3000 auf diesen PC weiterleiten und den Freunden die öffentliche IP-Adresse geben. Bequemer ist ein kleiner Server, auf dem `npm ci --omit=dev && npm start` läuft. Seine Adresse tragen dann alle ein. So ein Server ist noch nicht eingerichtet.
+
+**Gegen Schummeln:** Der Server rechnet das Rennen selbst. Die Spieler schicken nur Lenkung und Tasten, die er prüft und in der Menge begrenzt. Position, Tempo, Items, Treffer und Runden kann niemand von außen setzen. Ein Programm, das für jemanden lenkt, erkennt er nicht. Wer selbst Gastgeber ist, hat den Server auf seinem PC und muss vertrauenswürdig sein.
+
+## Entwickeln
+
+```
+npm ci
+npm start       # Spiel im Browser: http://localhost:3000
+npm run play    # als Programm
+npm test        # Strecken, Fairness, Anti-Cheat, ganze Rennen, Online-Rennen
+npm run exe     # Windows-ZIP bauen (auf Windows)
+```
+
+| Datei | Inhalt |
+|---|---|
+| `public/js/name.js` | Name und Version |
+| `public/js/track.js` | Streckenform, Hindernisse und die vier Cups mit allen 16 Ländern |
+| `public/js/world.js` | Landschaft und Wahrzeichen je Bundesland |
+| `public/js/sim.js` | Fahrphysik, Items, CPU-Fahrer, Fahrer- und Kartliste |
+| `public/js/models.js` | Aussehen von Fahrern, Karts und Items |
+| `public/js/room.js`, `net.js` | Online-Raum auf dem Server und Gegenstück im Spiel |
+| `desktop/main.cjs` | Windows-Programm |
+
+Eine neue Version erscheint, wenn `package.json` auf `main` eine neue Versionsnummer bekommt (dazu `public/js/name.js` und `RELEASE.md` anpassen). GitHub baut die EXE dann selbst und legt das Release an.
+
+Fremde Bestandteile stehen in [LIZENZEN.md](LIZENZEN.md).

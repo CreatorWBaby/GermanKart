@@ -1,0 +1,54 @@
+# Baut GermanKart.exe auf Windows, startet sie einmal zur Probe und stellt sie bereit.
+# Auf main entsteht daraus ein Release, sobald in package.json eine neue Version steht.
+name: Windows-Programm
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
+      - run: npm test
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run exe
+      - name: Probe entpacken und starten
+        shell: pwsh
+        run: |
+          Expand-Archive dist/GermanKart-win-x64.zip probe
+          $env:GK_TEST = "$pwd\probe.png"
+          $p = Start-Process -FilePath (Get-ChildItem probe -Recurse -Filter GermanKart.exe | Select-Object -First 1).FullName -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "GermanKart.exe reagiert nicht" }
+          Get-Content probe.png.json
+          if (-not (Get-Content probe.png.json | ConvertFrom-Json).ok) { throw "Selbsttest fehlgeschlagen" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: Selbsttest, path: "probe.png*" }
+      - uses: actions/upload-artifact@v4
+        with: { name: GermanKart-win-x64, path: dist/GermanKart-win-x64.zip, compression-level: 0 }
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [test, windows]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: GermanKart-win-x64 }
+      - name: Release anlegen, wenn die Version neu ist
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          v="v$(node -p "require('./package.json').version")"
+          if gh release view "$v" >/dev/null 2>&1; then echo "$v gibt es schon"; else gh release create "$v" GermanKart-win-x64.zip --target "$GITHUB_SHA" --title "GermanKart $v" --notes-file RELEASE.md; fi

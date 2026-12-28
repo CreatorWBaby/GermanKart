@@ -307,8 +307,9 @@ export class Race {
   // Einzelspieler und Tests: alle Karts einen Schritt weiter. inputs[id] nur für Menschen.
   step(inputs) { for (const k of this.karts) this.stepKart(k, k.cpu || k.fin || k.gone ? this.think(k) : inputs[k.id] || NEUTRAL); this.world(); }
 
+  // Wer beim Abpfiff noch fährt, bekommt eine hochgerechnete Zeit nach seinem bisherigen Schnitt
   results() {
-    return this.order.map((k, i) => ({ id: k.id, name: k.name, driver: k.driver, cpu: k.cpu, time: k.fin ? k.fin / HZ : null, points: POINTS[i] ?? 0 }));
+    return this.order.map((k, i) => ({ id: k.id, name: k.name, driver: k.driver, cpu: k.cpu, time: k.fin ? k.fin / HZ : k.gone || k.prog < this.T.len * .5 ? null : (k.clock * this.laps * this.T.len / k.prog) / HZ, points: POINTS[i] ?? 0 }));
   }
 
   // CPU-Fahrer: gibt dieselbe Art Eingabe zurück wie ein Mensch

@@ -6,10 +6,42 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "play": "node start.mjs",
-    "test": "node test/karte.mjs && node test/rennen.mjs && node test/online.mjs"
+    "play": "electron .",
+    "test": "node test/karte.mjs && node test/fair.mjs && node test/anticheat.mjs && node test/rennen.mjs && node test/online.mjs",
+    "exe": "electron-builder --win zip --x64 --publish never"
   },
-  "engines": { "node": ">=20" },
-  "dependencies": { "ws": "^8.23.4" },
-  "devDependencies": { "three": "^0.188.0" }
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "three": "^0.188.0"
+  },
+  "main": "desktop/main.cjs",
+  "author": "Erik",
+  "build": {
+    "appId": "de.germankart.spiel",
+    "productName": "GermanKart",
+    "files": [
+      "desktop/**",
+      "public/**",
+      "server.mjs",
+      "LIZENZEN.md"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "electronLanguages": [
+      "de",
+      "en-US"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "artifactName": "GermanKart-win-x64.zip"
+    }
+  }
 }

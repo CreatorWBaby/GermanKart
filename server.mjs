@@ -16,16 +16,16 @@ const PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const MAX_ROOMS = 200;
 
-const server = http.createServer(async (req, res) => {
+const answer = async (req, res) => {
   try {
-    if (req.url === '/adressen') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ port: PORT, ips: lan() })); return; }
+    if (req.url === '/adressen') { await openLan?.(); res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ port: PORT, ips: lan() })); return; }
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p === '/') p = '/index.html';
     const file = path.normalize(path.join(PUB, p));
     if (!file.startsWith(PUB + path.sep)) { res.writeHead(403).end(); return; }
     const data = await readFile(file);
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }).end(data);
   } catch { res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Nicht gefunden'); }
-});
+};
 
 // Adressen dieses PCs im eigenen Netzwerk, damit die Lobby sie anzeigen kann
 const lan = () => Object.values(os.networkInterfaces()).flat().filter(n => n.family === 'IPv4' && !n.internal && !n.address.startsWith('169.254.')).map(n => n.address);
@@ -34,7 +34,7 @@ const rooms = new Map();
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ';     // ohne I und O, die verwechselt man
 function newCode() { let c; do c = Array.from({ length: 4 }, () => ABC[randomInt(ABC.length)]).join(''); while (rooms.has(c)); return c; }
 
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 8192 });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 8192 });
 wss.on('connection', ws => {
   let room = null, id = null, budget = 120, last = Date.now();
   ws.alive = true; ws.on('pong', () => ws.alive = true); ws.on('error', () => {});
@@ -64,11 +64,22 @@ wss.on('connection', ws => {
 });
 setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 15000);
 
-server.on('error', e => {
-  console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} ist schon belegt. Laeuft ${NAME} bereits in einem anderen Fenster?` : e.message); process.exit(1);
+let openLan = null;
+const listen = (port, host) => new Promise((ok, no) => {
+  const server = http.createServer(answer); server.on('error', no);
+  server.on('upgrade', (req, socket, head) => { if (new URL(req.url, 'http://x').pathname === '/ws') wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req)); else socket.destroy(); });
+  server.listen(port, host, () => ok(server));
 });
-server.listen(PORT, () => {
-  console.log(`\n  ${NAME} laeuft.\n\n  Auf diesem PC:      http://localhost:${PORT}`);
-  for (const ip of lan()) console.log(`  Im selben Netzwerk: http://${ip}:${PORT}`);
-  console.log('\n  Fenster offen lassen, solange gespielt wird.\n');
-});
+// Für das Windows-Programm: zuerst nur auf diesem PC erreichbar. Erst wer einen Raum öffnet, macht den Server im Netzwerk auf.
+export async function startLocal(port = 3010) {
+  for (let i = 0; ; i++) try { await listen(port + i, '127.0.0.1'); port += i; break; } catch (e) { if (e.code !== 'EADDRINUSE' || i > 20) throw e; }
+  let open = null; openLan = () => open ??= listen(PORT).catch(e => { open = null; throw e; });
+  return `http://127.0.0.1:${port}`;
+}
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  listen(PORT).then(() => {
+    console.log(`\n  ${NAME} laeuft.\n\n  Auf diesem PC:      http://localhost:${PORT}`);
+    for (const ip of lan()) console.log(`  Im selben Netzwerk: http://${ip}:${PORT}`);
+    console.log('\n  Fenster offen lassen, solange gespielt wird.\n');
+  }, e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} ist schon belegt. Laeuft ${NAME} bereits in einem anderen Fenster?` : e.message); process.exit(1); });
+}

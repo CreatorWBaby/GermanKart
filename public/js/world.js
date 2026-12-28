@@ -118,7 +118,7 @@ export class World {
   props() {
     const T = this.T, R = this.root;
     // Pakete mit Items
-    const bx = new Build(); bx.add(G.rbox(1.5, 1.5, 1.5, .22, 4), 0xffb347); for (const [i, c] of [[-1, DARK], [0, 0xe22b26], [1, GOLD]]) { bx.add(G.box(1.52, .16, 1.53), c, 0, i * .17, 0); } bx.add(G.box(.42, .5, 1.55), W, .32, .48, 0); this.boxGeo = bx.geo();
+    const bx = new Build(); bx.add(G.rbox(1.5, 1.5, 1.5, .22, 2), 0xffb347); for (const [i, c] of [[-1, DARK], [0, 0xe22b26], [1, GOLD]]) { bx.add(G.box(1.52, .16, 1.53), c, 0, i * .17, 0); } bx.add(G.box(.42, .5, 1.55), W, .32, .48, 0); this.boxGeo = bx.geo();
     this.boxes = new THREE.InstancedMesh(this.boxGeo, MAT, T.boxes.length); this.boxInk = new THREE.InstancedMesh(this.boxGeo, ink(.06), T.boxes.length); for (const m of [this.boxes, this.boxInk]) { m.frustumCulled = false; R.add(m); } this.boxes.castShadow = true; this.boxScale = T.boxes.map(() => 1);
     // Rollende Fässer
     this.rollers = T.rollers.map(r => { const b = new Build(); b.add(G.lathe([[0, -1.3], [1.15, -1.3], [1.45, -.5], [1.5, 0], [1.45, .5], [1.15, 1.3], [0, 1.3]]), 0xc78a4e, 0, 0, 0, PI / 2); for (const z of [-1, -.45, .45, 1]) b.add(G.tor(Math.abs(z) > .9 ? 1.3 : 1.47, .07, 8, 28), 0x4f5766, 0, 0, z); b.add(G.cyl(.4, .4, 2.7, 6), GOLD, 0, 0, 0, PI / 2); const g = new THREE.Group(), m = b.figure(.06); g.add(m); R.add(g); return { r, g, m }; });
@@ -157,6 +157,10 @@ export class World {
   }
   block(x, z, r) { this.solid.push([x, z, r]); }
   free(x, z, r, gap = 3) { return this.near(x, z).e > r + gap && this.solid.every(q => Math.hypot(q[0] - x, q[1] - z) > q[2] + r); }
+
+  // Wahrzeichen sollen von der Strecke aus zu sehen sein: keine Bäume direkt davor
+  big() { return this.solid.filter(q => q[2] >= 14 && q[2] < 40); }
+  between(x, z, q) { return Math.hypot(x - q[0], z - q[1]) < q[2] + 13; }
 
   // Häuser. style: gable | flat | step
   house(x, z, ry, w, d, floors, wall, { roof = 0xc4452f, style = 'gable', trim = W, fh = 3.3, win = null, y = null, shop = false } = {}) {
@@ -269,11 +273,11 @@ export class World {
   }
   nature() {
     const T = this.T, r = this.rnd, id = T.def.id, fir = new Build(), oak = new Build();
-    fir.add(G.cyl(.35, .5, 2, 8), 0x8a5630, 0, 1, 0); for (let i = 0; i < 3; i++) fir.add(G.cone(2.5 - i * .6, 3.6, 12), [0x2c8a4a, 0x33994f, 0x3daa58][i], 0, 3.2 + i * 1.9, 0);
-    oak.add(G.cyl(.38, .55, 3, 8), 0x9a6236, 0, 1.4, 0); for (const [x, y, z, s, c] of [[0, 4.6, 0, 2.2, 0x4dbb45], [1.4, 4, .5, 1.5, 0x44ab3f], [-1.3, 4.1, -.4, 1.6, 0x56c64c], [.2, 5.9, -.3, 1.5, 0x62d056]]) oak.add(G.ball(s, 14, 10), c, x, y, z);
+    fir.add(G.cyl(.35, .5, 2, 8), 0x8a5630, 0, 1, 0); for (let i = 0; i < 3; i++) fir.add(G.cone(2.5 - i * .6, 3.6, 9), [0x2c8a4a, 0x33994f, 0x3daa58][i], 0, 3.2 + i * 1.9, 0);
+    oak.add(G.cyl(.38, .55, 3, 8), 0x9a6236, 0, 1.4, 0); for (const [x, y, z, s, c] of [[0, 4.6, 0, 2.2, 0x4dbb45], [1.4, 4, .5, 1.5, 0x44ab3f], [-1.3, 4.1, -.4, 1.6, 0x56c64c], [.2, 5.9, -.3, 1.5, 0x62d056]]) oak.add(G.ball(s, 10, 7), c, x, y, z);
     const N = this.q > 1 ? 420 : 220, list = [[], []], share = { bayern: .75, hamburg: .1, berlin: .1, nrw: .25 }[id];
     for (let i = 0; i < 6000 && list[0].length + list[1].length < N; i++) {
-      const s = r() * T.len, e = r() < .5 ? -1 : 1, d = 14 + r() ** 1.6 * 120, p = place(T, s, e * d), x = p.x, z = p.z; if (!this.free(x, z, 2.4, 1.2)) continue; const y = this.height(x, z); if (y < -.6 || y > 40) continue;
+      const s = r() * T.len, e = r() < .5 ? -1 : 1, d = 14 + r() ** 1.3 * 130, p = place(T, s, e * d), x = p.x, z = p.z; if (!this.free(x, z, 2.4, 4)) continue; if (this.big().some(q => this.between(x, z, q))) continue; const y = this.height(x, z); if (y < -.6 || y > 40) continue;
       const k = .8 + r() * .7; list[r() < share ? 0 : 1].push([x, y - .2, z, k, r() * 6]); this.block(x, z, 1.4);
     }
     const o = new THREE.Object3D(); [fir, oak].forEach((b, i) => { if (!list[i].length) return; const m = new THREE.InstancedMesh(b.geo(), MAT, list[i].length); list[i].forEach(([x, y, z, k, a], j) => { o.position.set(x, y, z); o.rotation.y = a; o.scale.set(k, k, k); o.updateMatrix(); m.setMatrixAt(j, o.matrix); }); m.castShadow = true; m.frustumCulled = false; this.root.add(m); });
