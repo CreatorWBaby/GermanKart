@@ -1,7 +1,7 @@
 // Ein Online-Raum. Läuft auf dem Server, der über Positionen, Treffer und Items entscheidet.
 import { TRACKS, ARENEN } from './track.js';
 import { Serie, ARTEN, EINZELN, WAHL_T, geht } from './serie.js';
-import { Race, FIELDS, HZ, COUNTDOWN, MAX_KARTS, KARTS, NEUTRAL, GAS, bots, TASTEN } from './sim.js';
+import { Race, FIELDS, HZ, COUNTDOWN, MAX_KARTS, KARTS, NEUTRAL, GAS, bots, TASTEN, REIFEN, LACKE } from './sim.js';
 
 const int = (v, max, def = 0) => Number.isInteger(v) && v >= 0 && v < max ? v : def;
 const cleanName = v => String(v ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]/g, '').trim().slice(0, 14) || 'Fahrer';
@@ -13,10 +13,10 @@ export class Room {
     Object.assign(this, { code, tracks, drivers, onEmpty, players: new Map(), nextId: 1, host: null, state: 'lobby', track: 0, level: 1, cpus: 1, art: 'one', land: 0, serie: null, race: null, timer: null });
   }
   all(m) { for (const p of this.players.values()) p.send(m); }
-  add(send, name, driver, kart) {
+  add(send, name, driver, kart, reifen, lack) {
     if (this.players.size >= MAX_KARTS) return null;
     const id = this.nextId++, d = this.free('driver', int(driver, this.drivers), this.drivers), k = this.free('kart', int(kart, KARTS.length), KARTS.length), n = this.jeTeam();
-    this.players.set(id, { id, team: +(n[1] < n[0]), send, name: cleanName(name), driver: d, kart: k, wish: 0, ready: false, slot: -1, queue: [], last: NEUTRAL, seen: 0 });
+    this.players.set(id, { id, team: +(n[1] < n[0]), send, name: cleanName(name), driver: d, kart: k, reifen: int(reifen, REIFEN.length), lack: int(lack, LACKE.length), wish: 0, ready: false, slot: -1, queue: [], last: NEUTRAL, seen: 0 });
     this.host ??= id; send({ t: 'joined', code: this.code, id }); this.lobby(); if (this.state === 'wahl') send(this.wahlStand());
     return id;
   }
@@ -33,12 +33,12 @@ export class Room {
     this.lobby(); if (this.state === 'load') this.tryGo(); else if (this.state === 'wahl') { this.stimmen.delete(id); this.abgestimmt(); }
   }
   lobby() {
-    this.all({ t: 'lobby', code: this.code, host: this.host, state: this.state, track: this.track, level: this.level, cpus: this.cpus, art: this.art, land: this.land, players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, driver: p.driver, kart: p.kart, team: p.team, w: p.wish, playing: p.slot >= 0 })) });
+    this.all({ t: 'lobby', code: this.code, host: this.host, state: this.state, track: this.track, level: this.level, cpus: this.cpus, art: this.art, land: this.land, players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, driver: p.driver, kart: p.kart, reifen: p.reifen, lack: p.lack, team: p.team, w: p.wish, playing: p.slot >= 0 })) });
   }
   handle(id, m) {
     const p = this.players.get(id); if (!p) return; const host = id === this.host;
     if (m.t === 'in') return this.input(p, m);
-    if (m.t === 'me') { p.name = cleanName(m.name); const d = int(m.driver, this.drivers, p.driver), k = int(m.kart, KARTS.length, p.kart); if (!this.taken('driver', d, p)) p.driver = d; if (!this.taken('kart', k, p)) p.kart = k; p.wish = int(m.w, 1e6, p.wish); this.lobby(); }
+    if (m.t === 'me') { p.name = cleanName(m.name); const d = int(m.driver, this.drivers, p.driver), k = int(m.kart, KARTS.length, p.kart); if (!this.taken('driver', d, p)) p.driver = d; if (!this.taken('kart', k, p)) p.kart = k; p.reifen = int(m.reifen, REIFEN.length, p.reifen); p.lack = int(m.lack, LACKE.length, p.lack); p.wish = int(m.w, 1e6, p.wish); this.lobby(); }
     else if (m.t === 'team' && this.state === 'lobby' && (m.team === 0 || m.team === 1) && m.team !== p.team && this.jeTeam()[m.team] < MAX_KARTS / 2) { p.team = m.team; this.lobby(); }
     else if (m.t === 'set' && host && this.state === 'lobby') this.set(m);
     else if (m.t === 'start' && host && (this.state === 'lobby' || this.state === 'result')) this.start();
@@ -69,12 +69,12 @@ export class Room {
   // Wie viele Karts starten? Auch ohne CPU-Fahrer sind Teams gleich groß, und beim K.-o. ist niemand allein
   plaetze(n) { const t = this.jeTeam(); return this.cpus ? MAX_KARTS : this.regel === 'team' ? 2 * Math.max(...t) : this.regel ? Math.max(2, n) : n; }
   laden() {
-    const ps = [...this.players.values()], karts = ps.map((p, i) => { p.slot = i; p.queue = []; p.last = NEUTRAL; p.ready = false; p.seen = -COUNTDOWN; return { name: p.name, driver: p.driver, kart: p.kart, team: p.team, key: 'p' + p.id }; });
+    const ps = [...this.players.values()], karts = ps.map((p, i) => { p.slot = i; p.queue = []; p.last = NEUTRAL; p.ready = false; p.seen = -COUNTDOWN; return { name: p.name, driver: p.driver, kart: p.kart, reifen: p.reifen, lack: p.lack, team: p.team, key: 'p' + p.id }; });
     // Bots nehmen, was übrig ist. In einer Serie bleiben sie dieselben, außer jemand hat ihren Fahrer oder ihr Kart gewählt
     const soll = this.plaetze(ps.length); if (soll > ps.length) { const mine = ps.map(p => [p.driver, p.kart]), stay = (this.serie && !this.serie.erstes && this.field || []).filter(c => !mine.some(([d, k]) => d === c.driver || k === c.kart)).slice(0, soll - ps.length); this.field = [...stay, ...bots(soll - ps.length - stay.length, [...mine, ...stay.map(c => [c.driver, c.kart])])]; const n = this.jeTeam(); for (const c of this.field) { const team = +(n[1] < n[0]); n[team]++; karts.push({ ...c, team, key: 'c' + c.name }); } }
     this.karts = karts; this.state = 'load'; this.race = null;
     const seed = Math.random() * 2 ** 31 | 0; this.seed = seed;
-    for (const p of ps) p.send({ t: 'load', track: this.strecke, level: this.level, regel: this.regel, karts: karts.map(k => ({ name: k.name, driver: k.driver, kart: k.kart, cpu: k.cpu, team: k.team })), you: p.slot, serie: this.serie?.info() });
+    for (const p of ps) p.send({ t: 'load', track: this.strecke, level: this.level, regel: this.regel, karts: karts.map(k => ({ name: k.name, driver: k.driver, kart: k.kart, reifen: k.reifen, lack: k.lack, cpu: k.cpu, team: k.team })), you: p.slot, serie: this.serie?.info() });
     this.lobby(); this.wait = setTimeout(() => this.go(), LOAD_MAX);
   }
   tryGo() { if ([...this.players.values()].every(p => p.ready || p.slot < 0)) this.go(); }

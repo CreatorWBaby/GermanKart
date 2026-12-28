@@ -55,7 +55,7 @@ export class View {
   free(root) { root.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); } }); }
   load(race, labels = [], me = -1, geist = null) {
     this.clear(); const s = this.scene = new THREE.Scene(); this.T = race.T; const q = this.opt.quality; setStyle(q); setFine([.45, .6, .8, 1][q]); this.world = new World(race.T, q); setFine([.55, .75, 1, 1][q]); s.add(this.world.root); s.fog = new THREE.Fog(this.world.th.fog, REAL ? 70 : 160, REAL ? 640 : 760); this.lights(s, this.world.th, 62); if (REAL) this.surround(s, this.world.dome, this.world.th.ground);
-    this.K = race.karts.map((k, i) => { const own = i === me; setFine([.45, .6, own ? 1 : .6, own ? 1 : .75][q]); const m = kartModel(k.driver, k.kart, own); s.add(m.root); m.pitch = 0; m.spin = 0; m.was = {}; m.sq = 1; m.roll = 0; if (REAL) { this.gtex ??= (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.3, 'rgba(255,255,255,.45)'); g.addColorStop(.6, 'rgba(255,255,255,.12)'); g.addColorStop(.82, 'rgba(255,255,255,.025)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })(); m.glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.gtex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.glow.visible = false; s.add(m.glow); } if (labels[i]) { m.tag = this.tag(labels[i], race.regel === 'team' ? TEAMS[k.team].css : undefined); s.add(m.tag); } return m; });
+    this.K = race.karts.map((k, i) => { const own = i === me; setFine([.45, .6, own ? 1 : .6, own ? 1 : .75][q]); const m = kartModel(k.driver, k.kart, own, false, k.reifen, k.lack); s.add(m.root); m.pitch = 0; m.spin = 0; m.was = {}; m.sq = 1; m.roll = 0; if (REAL) { this.gtex ??= (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.3, 'rgba(255,255,255,.45)'); g.addColorStop(.6, 'rgba(255,255,255,.12)'); g.addColorStop(.82, 'rgba(255,255,255,.025)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })(); m.glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.gtex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.glow.visible = false; s.add(m.glow); } if (labels[i]) { m.tag = this.tag(labels[i], race.regel === 'team' ? TEAMS[k.team].css : undefined); s.add(m.tag); } return m; });
     if (race.regel === 'team') this.K.forEach((m, i) => { m.wimpel = flagge(race.karts[i].team); m.wimpel.root.position.set(.56, .5, -1.02); m.root.add(m.wimpel.root); });
     if (race.regel === 'ko') { this.kehr = { ...kehrmaschine(), s: null, d: 0, holt: null, t: 0 }; s.add(this.kehr.root); }
     this.geist = geist && this.spuk(s, geist); if (race.solo) this.world.boxes.weg();
@@ -87,7 +87,7 @@ export class View {
   }
   // Der Geist im Zeitrennen: erst nur die Tiefe, dann die Farbe. So sieht man durch ihn hindurch, aber nicht in ihn hinein
   spuk(s, ist) {
-    const g = far(ist.driver, ist.kart), root = new THREE.Group(), stoff = c => { const t = FIG.clone(); t.onBeforeCompile = FIG.onBeforeCompile; if (Object.hasOwn(FIG, 'customProgramCacheKey')) t.customProgramCacheKey = FIG.customProgramCacheKey; t.transparent = true; t.colorWrite = c; t.color.set(0xd6ecff); t.emissive?.set(0x4f9dff); t.emissiveIntensity = .75; return t; }, farbe = stoff(true);
+    const g = far(ist.driver, ist.kart, ist.reifen, ist.lack), root = new THREE.Group(), stoff = c => { const t = FIG.clone(); t.onBeforeCompile = FIG.onBeforeCompile; if (Object.hasOwn(FIG, 'customProgramCacheKey')) t.customProgramCacheKey = FIG.customProgramCacheKey; t.transparent = true; t.colorWrite = c; t.color.set(0xd6ecff); t.emissive?.set(0x4f9dff); t.emissiveIntensity = .75; return t; }, farbe = stoff(true);
     [stoff(false), farbe].forEach((t, i) => { const q = new THREE.Mesh(g, t); q.renderOrder = 4 + i; root.add(q); }); farbe.depthWrite = false; root.visible = false; s.add(root); return { root, farbe, ist, o: {} };
   }
   // Reifenspuren: ein Ringpuffer aus kurzen Streifen
@@ -179,12 +179,14 @@ export class View {
     R.visible = !(k.dead > 0) || k.dead > 1.0; R.position.set(x, y, z); R.rotation.set(0, yaw - slip, 0, 'YXZ');
     if (k.raus) { const u = m.weg = (m.weg || 0) + dt, e = clamp((u - .42) / .45, 0, 1); if (e > 0 && !m.staub) { m.staub = 1; this.puff(x, y + .8, z, [0xcfc4ae, 0xe9e2d2, 0xffffff], 34, 9, .8); } R.visible = u < 5 && e < 1; R.position.y += Math.sin(e * Math.PI) * 1.3; m.eng = 1 - e; } else m.weg = m.staub = 0;
     const wt = k.clock * DT, p0 = sample(this.T, k.s), wet = this.T.waters.length, g = ground(this.T, k.s, k.d, p0) + (wet ? surf(this.T, k.s, k.d, wt) : 0), ga = ground(this.T, k.s + 1.4, k.d) + (wet ? surf(this.T, k.s + 1.4, k.d, wt) : 0), pit = k.air ? clamp(-k.vy * .02, -.3, .3) : g > -900 && ga > -900 ? -Math.atan2(ga - g, 1.4) * Math.cos(yaw - Math.atan2(p0.tx, p0.tz)) : 0; m.pitch += (pit - m.pitch) * Math.min(1, dt * 12); R.rotation.x = m.pitch;
-    if (k.spin > 0) m.spin += dt * 15; else m.spin += -wrap(m.spin) * Math.min(1, dt * 12); if (k.trick) m.flip = (m.flip || 0) + dt * 13; else m.flip = 0;
+    if (k.spin > 0) m.spin += dt * 12.5; else m.spin += -wrap(m.spin) * Math.min(1, dt * 9); if (k.trick) m.flip = Math.min(1, (m.flip || 0) + dt * 2.2); else m.flip = 0;
+    // Beim Kreiseln und beim Sprung-Trick drehen sich die Räder sichtbar durch. Die Lenkung wird für das Bild geglättet, sonst ruckt sie im Takt der Rechenschritte
+    const rund = (m.flip || 0) * m.flip * (3 - 2 * m.flip) * Math.PI * 2, wirbel = k.spin > 0 || m.flip > 0 && m.flip < 1; m.st = lerp(m.st || 0, k.st, 1 - Math.exp(-dt * 14)); m.dd = lerp(m.dd || 0, k.dd, 1 - Math.exp(-dt * 11)); m.slip = slip;
     m.sq += ((k.squash > 0 ? .28 : 1) - m.sq) * Math.min(1, dt * 14); R.scale.set(1 + (1 - m.sq) * .35, m.sq, 1 + (1 - m.sq) * .35); if (k.raus) { R.scale.multiplyScalar(Math.max(.02, m.eng)); R.rotation.y += (1 - m.eng) * 9; }
-    const spd = Math.abs(k.v), t = performance.now() / 1000; m.car.rotation.y = m.spin; m.car.rotation.z = lerp(m.car.rotation.z, k.st * .07 + k.dd * .1, Math.min(1, dt * 10)); m.car.position.y = spd > 1 && !k.air ? Math.abs(Math.sin(t * 21 + k.id)) * .025 : Math.sin(t * 34 + k.id) * .008;
-    m.man.rotation.z = -k.st * .12 - k.dd * .14; m.man.rotation.y = m.flip ? m.flip : -k.st * .18; m.man.position.y = m.flip ? .35 : .02;
-    const ouch = k.spin > 0 || k.squash > 0 || k.dead > 0 || k.stall > 0, joy = k.boost > 0 || k.rocket > 0 || k.fin || k.trick, look = clamp(-k.st * .45 - k.dd * .3, -.7, .7); m.head.rotation.y = lerp(m.head.rotation.y, ouch ? Math.sin(t * 22) * .3 : look, Math.min(1, dt * 9)); m.head.rotation.z = k.st * .07 + k.dd * .09; m.head.rotation.x = joy ? -.08 : 0; m.eyes.position.x = clamp(look * .035, -.022, .022); [!ouch && !joy, !ouch && joy, ouch].forEach((v, i) => { m.mouths[i].visible = !!v; });
-    for (const w of m.W) { w.w.rotation.x += k.v * dt / .4; if (w.front) w.st.rotation.y = -k.st * .42 - k.dd * .1; }
+    const spd = Math.abs(k.v), t = performance.now() / 1000; m.car.rotation.y = m.spin + rund; m.car.rotation.z = lerp(m.car.rotation.z, m.st * .07 + m.dd * .1, Math.min(1, dt * 10)); m.car.position.y = spd > 1 && !k.air ? Math.abs(Math.sin(t * 21 + k.id)) * .025 : Math.sin(t * 34 + k.id) * .008;
+    m.man.rotation.z = -m.st * .12 - m.dd * .14; m.man.rotation.y = -m.st * .18; m.man.position.y = m.flip ? .35 : .02;
+    const ouch = k.spin > 0 || k.squash > 0 || k.dead > 0 || k.stall > 0, joy = k.boost > 0 || k.rocket > 0 || k.fin || k.trick, look = clamp(-m.st * .45 - m.dd * .3, -.7, .7); m.head.rotation.y = lerp(m.head.rotation.y, ouch ? Math.sin(t * 22) * .3 : look, Math.min(1, dt * 9)); m.head.rotation.z = m.st * .07 + m.dd * .09; m.head.rotation.x = joy ? -.08 : 0; m.eyes.position.x = clamp(look * .035, -.022, .022); [!ouch && !joy, !ouch && joy, ouch].forEach((v, i) => { m.mouths[i].visible = !!v; });
+    for (const w of m.W) { w.w.rotation.x += (wirbel ? Math.max(16, k.v) : k.v) * dt / .4; if (w.front) w.st.rotation.y = wirbel ? Math.sin(t * 14) * .5 : -m.st * .42 - m.dd * .1; }
     m.umbrella.visible = k.shield > 0 && !k.lift && (k.shield > 1.5 || Math.sin(t * 24) > 0); m.umbrella.rotation.y = t * 3; m.rocket.visible = k.rocket > 0; m.car.visible = !(k.rocket > 0); if (k.rocket > 0) m.rocket.rotation.z = t * 5;
     this.extras(k, m, x, y, z, yaw, dt, t, W, mine);
     const away = Math.hypot(x - this.cam.position.x, z - this.cam.position.z) > [16, 24, 34, 48][this.opt.quality] && !mine && k.rocket <= 0; m.dist.visible = away || !m.own && k.rocket <= 0; m.dist.material = away ? FIG : GHOST; m.dist.rotation.copy(m.car.rotation); if (away) m.car.visible = false; for (const w of m.W) w.st.visible = !away;
@@ -221,7 +223,7 @@ export class View {
   }
   // Automatisch: schwenkt mit dem Kart mit. Frei: Maus oder rechter Stick drehen, danach kehrt sie zurück.
   chase(dt, k, m, back) {
-    const p = m.root.position, L = this.look, yaw = (k.raus ? k.yaw : m.root.rotation.y) + k.slip * .55, snap = this.snapCam; this.snapCam = false;
+    const p = m.root.position, L = this.look, yaw = (k.raus ? k.yaw : m.root.rotation.y) + (m.slip ?? k.slip) * .55, snap = this.snapCam; this.snapCam = false;
     this.cy += wrap(yaw - this.cy) * (snap ? 1 : 1 - Math.exp(-dt * (k.dd ? 4.2 : 7))); L.idle += dt; if (!this.opt.free || L.idle > 1.1) { const q = Math.exp(-dt * 3.4); L.x *= q; L.y *= q; }
     const boost = k.boost > 0 || k.rocket > 0, D = this.dist = lerp(this.dist ?? 7, k.raus ? 13 : k.crane ? 10 : boost ? 7.9 : 7, 1 - Math.exp(-dt * 5)), a = this.cy + (back ? Math.PI : 0) + L.x, H = this.hoch = snap && !k.raus ? 0 : lerp(this.hoch || 0, k.raus ? 1 : 0, 1 - Math.exp(-dt * 4)), el = clamp(.33 + L.y + H * .4, .06, 1.1);
     this.ty = snap ? p.y : lerp(this.ty, p.y, 1 - Math.exp(-dt * 11)); const c = this.cam.position; c.set(p.x - Math.sin(a) * D * Math.cos(el), this.ty + 1.35 + D * Math.sin(el), p.z - Math.cos(a) * D * Math.cos(el));
@@ -239,22 +241,22 @@ export class View {
   mouse(dx, dy) { if (!this.opt.free) return; this.look.x = clamp(this.look.x - dx, -Math.PI, Math.PI); this.look.y = clamp(this.look.y + dy, -.3, .8); this.look.idle = 0; }
 
   // Werkstatt: Fahrer und Kart auf der Drehscheibe
-  openGarage(driver, kart) {
+  openGarage(driver, kart, reifen = 0, lack = 0) {
     if (!this.garage) {
       this.clear(); const s = this.scene = new THREE.Scene(); s.background = new THREE.Color(0x2f8fd6); this.lights(s, { sun: 0xfff3d6, sunDir: [.45, .8, .6] }, 8); if (REAL) this.surround(s, null, 0x9fb0c2); const b = new Build();
       b.add(G.cyl(30, 30, .2, 40), 0x1f78bd, 0, -.62, 0); b.add(G.cyl(3, 3.2, .5, 48), 0xffffff, 0, -.27, 0); b.add(G.cyl(3.02, 3.02, .16, 48), 0xe22b26, 0, -.2, 0); b.add(G.cyl(2.8, 2.8, .1, 48), 0xffcf1f, 0, -.03, 0); s.add(b.mesh()); this.garage = { s, a: 0 };
     }
-    const g = this.garage; if (g.d === driver && g.k === kart) return; if (g.m) { g.s.remove(g.m.root); this.free(g.m.root); } g.m = kartModel(driver, kart); g.s.add(g.m.root); g.d = driver; g.k = kart; g.pop = 0;
+    const g = this.garage; if (g.d === driver && g.k === kart && g.r === reifen && g.l === lack) return; if (g.m) { g.s.remove(g.m.root); this.free(g.m.root); } g.m = kartModel(driver, kart, true, false, reifen, lack); g.s.add(g.m.root); g.d = driver; g.k = kart; g.r = reifen; g.l = lack; g.pop = 0;
   }
   frameGarage(dt) {
-    this.resize(); const g = this.garage; g.m.lids.visible = performance.now() % 3100 < 120; g.a += dt * .55; g.pop = Math.min(1, g.pop + dt * 3.5); g.m.root.rotation.y = g.a + .5; const u = 1 - (1 - g.pop) ** 3; g.m.root.scale.setScalar(.7 + .3 * u + Math.sin(u * Math.PI) * .08); this.cam.fov = 40; this.cam.updateProjectionMatrix();
+    CLOCK.value = performance.now() / 1000; this.resize(); const g = this.garage; g.m.lids.visible = performance.now() % 3100 < 120; g.a += dt * .55; g.pop = Math.min(1, g.pop + dt * 3.5); g.m.root.rotation.y = g.a + .5; const u = 1 - (1 - g.pop) ** 3; g.m.root.scale.setScalar(.7 + .3 * u + Math.sin(u * Math.PI) * .08); this.cam.fov = 40; this.cam.updateProjectionMatrix();
     const wide = this.w / this.h > 1.2, D = wide ? 9.4 : 11; this.cam.position.set(0, 2.7, D); this.cam.lookAt(0, 1.15, 0); if (wide) this.cam.setViewOffset(this.w, this.h, -this.w * .3, 0, this.w, this.h); this.sun.position.copy(this.sunDir); this.draw(g.s); this.cam.clearViewOffset();
   }
   // Siegerehrung: Podest vor dem Startbogen der gerade gefahrenen Strecke. Die ersten drei stehen mit ihren Karts darauf
   openPodest(top, art) {
     const s = this.scene, T = this.T, q = this.opt.quality; for (const m of this.K) for (const o of [m.root, m.tag, m.glow, m.bug?.root]) if (o) o.visible = false; for (const o of [...this.ropes, ...this.shots.flat(), this.flash, this.mk, this.sl, this.geist?.root, this.krone]) if (o) o.visible = false;
     const P = this.podest = podest(art), p = place(T, -13, 0); P.root.position.set(p.x, p.y, p.z); P.root.rotation.y = p.yaw + Math.PI; s.add(P.root); setFine([.55, .75, 1, 1][q]);
-    P.K = top.map((r, i) => { const m = kartModel(r.driver, r.kart, true), [x, y] = PLATZ[i]; m.root.position.set(x, y, 0); m.root.rotation.y = [0, .32, -.32][i]; m.mouths.forEach((e, j) => { e.visible = j === 1; }); P.root.add(m.root); return m; }); setFine(1); P.t = 0; P.next = 0; this.tidy(s); P.root.updateMatrixWorld(true);
+    P.K = top.map((r, i) => { const m = kartModel(r.driver, r.kart, true, false, r.reifen, r.lack), [x, y] = PLATZ[i]; m.root.position.set(x, y, 0); m.root.rotation.y = [0, .32, -.32][i]; m.mouths.forEach((e, j) => { e.visible = j === 1; }); P.root.add(m.root); return m; }); setFine(1); P.t = 0; P.next = 0; this.tidy(s); P.root.updateMatrixWorld(true);
   }
   framePodest(dt) {
     this.resize(); const P = this.podest, R = P.root, t = P.t += dt, real = performance.now() / 1000, C = this.cam, at = (x, y, z) => R.localToWorld(new THREE.Vector3(x, y, z)), f = R.position;

@@ -1,6 +1,6 @@
 {
   "name": "germankart",
-  "version": "1.8.0",
+  "version": "1.10.0",
   "private": true,
   "description": "Eigener Kart-Racer für den PC mit Online-Räumen",
   "type": "module",
@@ -42,6 +42,11 @@
     "win": {
       "icon": "build/icon.png",
       "artifactName": "GermanKart-win-x64.zip"
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.racing-games",
+      "identity": null
     }
   }
 }

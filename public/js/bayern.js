@@ -443,4 +443,29 @@ const zugspitze = {
   },
 };
 
+/* ---------- Mehr Leben für die Strecken in Hamburg und Berlin ---------- */
+// Stadtbesucher: Jacke, Hose, Mütze oder Haare, manche mit Rucksack
+function staedter(i) {
+  const k = new Build(), haut = HAUT[i % 4], haar = HAAR[i % 5], c = [RED, 0x2f8a5a, BLAU, 0x8a3a8a, 0xe0932a, 0x27505f][i % 6], hose = [0x2a3548, 0x4a5568, 0x6a5a3a][i % 3];
+  for (const e of [-1, 1]) { k.add(G.caps(.1, .5, 7), hose, e * .12, .44, 0); k.add(G.rbox(.17, .12, .3, .04, 1), i % 2 ? W : DARK, e * .12, .06, .04); k.add(G.caps(.09, .34, 7), c, e * .33, 1.18, 0, 0, 0, e * -.3); k.add(G.ball(.075, 6, 5), haut, e * .41, .93, 0); k.add(G.ball(.03, 5, 4), 0x1c1c28, e * .09, 1.67, .235); }
+  k.add(G.caps(.24, .36, 10), c, 0, 1.1, 0); k.add(G.box(.04, .5, .03), STEEL, 0, 1.12, .24); k.add(G.tor(.19, .06, 5, 14), W, 0, 1.4, 0, PI / 2);
+  k.add(G.ball(.25, 14, 11), haut, 0, 1.64, 0); k.add(G.ball(.05, 6, 5), haut, 0, 1.6, .25); k.add(G.tor(.07, .016, 4, 10, PI), 0x8a2a2a, 0, 1.55, .22, 0, 0, PI);
+  if (i % 3 === 0) { k.add(G.dome(.28, 14), c, 0, 1.69, -.02, -.2); k.add(G.ball(.09, 7, 5), W, 0, 1.98, -.05); } else { k.add(G.dome(.27, 14), haar, 0, 1.68, -.03, -.3); if (i % 3 === 1) k.add(G.caps(.13, .24, 8), haar, 0, 1.52, -.2); }
+  if (i % 4 === 1) k.add(G.rbox(.34, .42, .18, .07, 2), BUNT[(i + 2) % 6], 0, 1.15, -.28);
+  return k.geo();
+}
+export function schmuck(w) {
+  const T = w.T, r = w.rnd, fein = w.q; if (!fein) return;
+  const trocken = (x, z, y) => w.th.water === undefined || y > w.th.water + .3;
+  // Blumenkübel und Zuschauergruppen am Rand
+  const kue = []; for (let s = 14, i = 0; s < T.len; s += 9.5, i++) { const e = i % 2 ? 1 : -1; if (!w.open(s) || T.oben?.[s / T.step % T.N | 0]) continue; const p = place(T, s, e * (sample(T, s).hw + T.shoulder + 1.5)); if (!w.free(p.x, p.z, .5, .7) || w.near(p.x, p.z).e < .7) continue; const y = w.height(p.x, p.z); if (Math.abs(y - p.y) > 1 || !trocken(p.x, p.z, y)) continue; kue.push([p.x, y, p.z, 1, p.yaw + PI / 2]); }
+  const einfach = new Build(); einfach.add(G.box(1.9, .55, .6), HOLZ2, 0, .28, 0); for (let i = 0; i < 4; i++) einfach.add(G.ball(.2, 5, 4), BLUETEN[(i * 5 + 1) % 6], -.6 + i * .4, .75, 0);
+  w.scatter(pflanzkuebel(fein > 2 ? 7 : 4), MAT, kue, fein > 2, einfach.geo());
+  zuschauer(w, [0, 90, 220, 340][fein], staedter);
+  const xs = T.x, zs = T.z, cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2, p = place(T, 26, 0);
+  if (!w.th.night) ballons(w, [[cx - 230, cz - 90], [cx + 240, cz + 60], [cx + 40, cz - 270]], 80);
+  // Letzte Runde: Feuerwerk über der Strecke
+  feuerwerk(w, p.x, p.y + 48, p.z); feuerwerk(w, cx, 75, cz, 130);
+}
+
 export const LANDS = { bayern: schloss, bayern2: fest, bayern3: zugspitze };
