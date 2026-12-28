@@ -186,7 +186,10 @@ export class View {
     const spd = Math.abs(k.v), t = performance.now() / 1000; m.car.rotation.y = m.spin + rund; m.car.rotation.z = lerp(m.car.rotation.z, m.st * .07 + m.dd * .1, Math.min(1, dt * 10)); m.car.position.y = spd > 1 && !k.air ? Math.abs(Math.sin(t * 21 + k.id)) * .025 : Math.sin(t * 34 + k.id) * .008;
     m.man.rotation.z = -m.st * .12 - m.dd * .14; m.man.rotation.y = -m.st * .18; m.man.position.y = m.flip ? .35 : .02;
     const ouch = k.spin > 0 || k.squash > 0 || k.dead > 0 || k.stall > 0, joy = k.boost > 0 || k.rocket > 0 || k.fin || k.trick, look = clamp(-m.st * .45 - m.dd * .3, -.7, .7); m.head.rotation.y = lerp(m.head.rotation.y, ouch ? Math.sin(t * 22) * .3 : look, Math.min(1, dt * 9)); m.head.rotation.z = m.st * .07 + m.dd * .09; m.head.rotation.x = joy ? -.08 : 0; m.eyes.position.x = clamp(look * .035, -.022, .022); [!ouch && !joy, !ouch && joy, ouch].forEach((v, i) => { m.mouths[i].visible = !!v; });
-    for (const w of m.W) { w.w.rotation.x += (wirbel ? Math.max(16, k.v) : k.v) * dt / .4; if (w.front) w.st.rotation.y = wirbel ? Math.sin(t * 14) * .5 : -m.st * .42 - m.dd * .1; }
+    m.rad.rotation.y = m.car.rotation.y; m.rad.visible = !(k.rocket > 0);
+    // Sichtbar rollen: schneller als 15 rad/s wirkt ein Rad bei 60 Bildern wie stehend. In der Luft, beim Schleudern und unter der Presse drehen sie frei weiter
+    const frei = wirbel || k.air || k.squash > 0, roll = frei ? 13 : clamp(k.v / .4, -15, 15);
+    for (const w of m.W) { w.w.rotation.x += roll * dt; if (w.front) w.st.rotation.y = wirbel ? Math.sin(t * 14) * .5 : -m.st * .42 - m.dd * .1; }
     m.umbrella.visible = k.shield > 0 && !k.lift && (k.shield > 1.5 || Math.sin(t * 24) > 0); m.umbrella.rotation.y = t * 3; m.rocket.visible = k.rocket > 0; m.car.visible = !(k.rocket > 0); if (k.rocket > 0) m.rocket.rotation.z = t * 5;
     this.extras(k, m, x, y, z, yaw, dt, t, W, mine);
     const away = Math.hypot(x - this.cam.position.x, z - this.cam.position.z) > [16, 24, 34, 48][this.opt.quality] && !mine && k.rocket <= 0; m.dist.visible = away || !m.own && k.rocket <= 0; m.dist.material = away ? FIG : GHOST; m.dist.rotation.copy(m.car.rotation); if (away) m.car.visible = false; for (const w of m.W) w.st.visible = !away;
@@ -208,6 +211,10 @@ export class View {
     if (wz && !wz.under && !k.air && spd > 5 && !away) for (const e2 of [-1, 1]) { if (some(26)) fx.add(...at(e2 * 1.0, .15, .7), c * e2 * (2 + spd * .08) + (rnd() - .5) * 2, 2.5 + rnd() * spd * .12, -s * e2 * (2 + spd * .08) + (rnd() - .5) * 2, .32, .5, rnd() < .5 ? 0xffffff : 0xcfeeff, 12); if (some(16)) fx.add(...at(e2 * .55, .08, -1.7), (rnd() - .5), .3, (rnd() - .5), .5, .8, 0xe9f7ff, .5, .9); }
     if (wz && wz.under && !away && some(14)) fx.add(...at((rnd() - .5) * .8, 1.6, -.4), (rnd() - .5) * .8, 2.4 + rnd() * 1.6, (rnd() - .5) * .8, .12 + rnd() * .16, 1.4, 0xd8f6ff, -1);
     if (k.stall > 0 && some(30)) fx.add(...at(0, 1, .4), (rnd() - .5) * 2, 3, (rnd() - .5) * 2, .6, .7, 0x4a4a58, 0, 1.4);
+    // Schleudern und Unfälle: dicke Rauchwolken von den Reifen
+    const rauch = (e2, u, gross) => fx.add(...at(e2 * .8 + (rnd() - .5) * .4, .2, u), (rnd() - .5) * 2.4, .6 + rnd() * 1.8, (rnd() - .5) * 2.4, gross * (.7 + rnd() * .6), .9 + rnd() * .5, rnd() < .5 ? 0xf1f2f4 : 0xb9bdc6, -.4, 2.2);
+    if ((k.spin > 0 || k.squash > 2.1) && !k.dead && !away) for (const e2 of [-1, 1]) { if (some(34)) rauch(e2, -.75, .6); if (some(12)) rauch(e2, .75, .45); }
+    if (k.spin > (W.spin || 0) + .1 || k.squash > (W.squash || 0) + .1) for (let i = 0; i < 16; i++) rauch(i % 2 ? 1 : -1, (rnd() - .5) * 2, .9);
     if (k.spin > 0 && some(26)) { const q = t * 7 + rnd(); fx.add(x + Math.cos(q) * .7, y + 2.5, z + Math.sin(q) * .7, 0, .6, 0, .38, .35, 0xffe45c); }
     const burst = (n, cols, v, size) => { for (let i = 0; i < n; i++) { const q = rnd() * 6.28, u = rnd() * v; fx.add(x, y + 1, z, Math.cos(q) * u, 2 + rnd() * v * .8, Math.sin(q) * u, size * (.6 + rnd() * .7), .7, cols[rnd() * cols.length | 0], 14); } };
     if (k.spin > (W.spin || 0) + .1) { burst(22, [0xffe45c, 0xff8a1f, 0xffffff], 9, .5); if (mine) this.shake = .5; }

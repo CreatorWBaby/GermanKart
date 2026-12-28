@@ -15,17 +15,20 @@ const LACK = `
 uniform float uClock;vec3 lGlow=vec3(0.);
 vec3 lackFarbe(float k,vec3 p,vec3 n){
   float t=uClock;n=normalize(n);
-  if(k<20.5){vec2 u=vec2(p.x+p.z*.7,p.y+p.z*.3);float a=vn(u*2.3+vec2(t*.12,-t*.08)),b=vn(u*4.7-vec2(t*.2,t*.1));
-    vec3 c=mix(vec3(.012,.008,.07),vec3(.2,.02,.36),smoothstep(.35,.75,a));c=mix(c,vec3(.0,.2,.45),smoothstep(.45,.85,b));
-    vec2 q=u*17.+vec2(t*.5,0.);vec2 i=floor(q),f=fract(q)-.5;float s=step(.86,h21(i))*smoothstep(.3,.04,length(f));s*=.55+.45*sin(t*3.+h21(i+7.)*6.3);
-    lGlow=vec3(.9,.95,1.)*s*1.6+c*.5;return c+s;}
-  if(k<21.5){float h=n.y*.6+n.x*.25+.45*sin(p.y*13.+n.x*4.+n.z*2.)+.15*vn(p.xz*3.);vec3 c=mix(vec3(.015,.02,.035),vec3(.26,.36,.55),smoothstep(-.4,.2,h));c=mix(c,vec3(.95,.97,1.),smoothstep(.45,.8,h));
-    float g=smoothstep(.93,1.,sin((p.z+p.y*.6)*4.-t*2.2));lGlow=vec3(g*.5);return c+g*.35;}
-  if(k<22.5){float h=n.y*.6+n.x*.3+.35*sin(p.y*12.+n.x*4.+n.z*2.)+.15*vn(p.xz*3.);vec3 c=mix(vec3(.16,.06,.0),vec3(.82,.42,.015),smoothstep(-.4,.25,h));c=mix(c,vec3(1.,.82,.25),smoothstep(.5,.95,h));
-    float g=smoothstep(.95,1.,sin((p.z+p.x)*5.-t*2.6));lGlow=vec3(1.,.8,.3)*g*.6;return c+g*.3;}
-  if(k<23.5){float h=fract((p.z+p.y*.8+p.x*.4)*.42-t*.22);vec3 c=clamp(abs(fract(h+vec3(0.,.666,.333))*6.-3.)-1.,0.,1.);c=c*.8+.05;lGlow=c*.18;return c;}
-  vec2 u=vec2(p.x+p.y*.5,p.z+p.y*.8);float a=vn(u*4.+vec2(0.,t*.45)),b=vn(u*9.-vec2(t*.3,0.));float r=1.-abs(a*.65+b*.35-.5)*2.;float g=smoothstep(.84,.99,r);
-  lGlow=vec3(1.3,.4,.02)*g*(.85+.15*sin(t*4.));return mix(vec3(.05,.012,.008),vec3(1.,.3,.01),g)+vec3(1.,.75,.1)*smoothstep(.93,1.,r);
+  // Galaxie: Nebel strömt nach hinten, die Farbe wandert, drei Lagen Sterne ziehen verschieden schnell, dazu eine Sternschnuppe
+  if(k<20.5){vec2 u=vec2(p.x*.8+p.y*.5,p.z+p.y*.35);vec2 w=vec2(vn(u*1.6+vec2(0.,t*.55)),vn(u*1.6+vec2(7.3,t*.45)))-.5;
+    float a=vn(u*2.2+w*1.8+vec2(t*.15,t*.95)),b=vn(u*4.3-w*1.5+vec2(-t*.3,t*1.35)),m=.5+.5*sin(t*1.1+u.y*1.7);
+    vec3 c=mix(vec3(.012,.008,.09),mix(vec3(.42,.03,.6),vec3(.75,.04,.38),m),smoothstep(.38,.78,a));c=mix(c,mix(vec3(.0,.42,.75),vec3(.1,.16,.85),m),smoothstep(.5,.85,b));
+    float s=0.;for(int j=0;j<3;j++){float e=float(j);vec2 q=u*(11.+e*6.)+vec2(e*3.7,t*(2.6-e*.7));vec2 i=floor(q),f=fract(q)-.5;float h=h21(i+e*17.);s+=step(.84,h)*smoothstep(.34-e*.05,.03,length(f))*(.35+.65*abs(sin(t*3.2+h*40.)));}
+    float z=fract(u.y*.28+t*.62),d=smoothstep(.86,.995,z)*step(z,.995)*smoothstep(.09,.0,abs(u.x-.35*sin(floor(u.y*.28+t*.62)*2.4)));
+    s=min(1.4,s+d*1.3);lGlow=vec3(.85,.93,1.)*s*1.5+c*.35;return c+s;}
+  if(k<21.5){float h=n.y*.6+n.x*.25+.45*sin(p.y*13.+n.x*4.+n.z*2.+p.z*2.+t*2.4)+.15*vn(p.xz*3.);vec3 c=mix(vec3(.015,.02,.035),vec3(.26,.36,.55),smoothstep(-.4,.2,h));c=mix(c,vec3(.95,.97,1.),smoothstep(.45,.8,h));
+    float g=smoothstep(.86,1.,sin((p.z+p.y*.6)*3.+t*3.6));lGlow=vec3(g*.8);return c+g*.5;}
+  if(k<22.5){float h=n.y*.6+n.x*.3+.35*sin(p.y*12.+n.x*4.+n.z*2.+p.z*2.+t*2.)+.15*vn(p.xz*3.);vec3 c=mix(vec3(.16,.06,.0),vec3(.82,.42,.015),smoothstep(-.4,.25,h));c=mix(c,vec3(1.,.82,.25),smoothstep(.5,.95,h));
+    float g=smoothstep(.88,1.,sin((p.z+p.x*.6)*3.4+t*3.8));lGlow=vec3(1.,.8,.3)*g*.9;return c+g*.45;}
+  if(k<23.5){float h=fract((p.z+p.y*.8+p.x*.4)*.42+t*.45);vec3 c=clamp(abs(fract(h+vec3(0.,.666,.333))*6.-3.)-1.,0.,1.);c=c*.8+.05;lGlow=c*.18;return c;}
+  vec2 u=vec2(p.x+p.y*.5,p.z+p.y*.8);float a=vn(u*4.+vec2(0.,t*1.1)),b=vn(u*9.+vec2(t*.4,t*.9));float r=1.-abs(a*.65+b*.35-.5)*2.;float g=smoothstep(.84,.99,r);
+  lGlow=vec3(1.3,.4,.02)*g*(.75+.4*sin(t*3.+p.z*3.));return mix(vec3(.05,.012,.008),vec3(1.,.3,.01),g)+vec3(1.,.75,.1)*smoothstep(.93,1.,r);
 }`;
 export const PAT = { brick: 1, tiles: 2, wood: 3, stone: 4, leaf: 5, grass: 6, plaster: 7, metal: 8, gloss: 9, rubber: 10, skin: 11, cloth: 12, glow: 13, hair: 14 };
 const PATTERN = `

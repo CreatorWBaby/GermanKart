@@ -109,6 +109,8 @@ export const ASSI = { zeit: .6, rand: 1.6, weich: 1.8, max: 1.3 };
 export const GLATT = { halt: .95, zug: .55 };
 export const DRIFT_T = [.85, 1.9, 3.1], DRIFT_B = [.65, 1.15, 1.8];
 export const CRANE_T = 2.5, R_KART = 1.15;
+// Ab welcher Wucht (Meter pro Sekunde senkrecht auf das Hindernis) ein Kart ins Schleudern gerät, und wie lange
+export const UNFALL = { wand: 23, hindernis: 23, kart: 13, frontal: 7, zeit: .8 };
 
 // Diese Felder beschreiben ein Kart vollständig und gehen so übers Netz.
 export const FIELDS = ['clock', 'x', 'y', 'z', 'yaw', 'v', 'kx', 'kz', 'vy', 's', 'd', 'prog', 'air', 'dd', 'charge', 'slip', 'st', 'boost', 'spin', 'squash', 'inv', 'shield', 'item', 'itemN', 'roul', 'rocket', 'crane', 'craneS', 'craneD', 'dead', 'safe', 'trick', 'pull', 'slow', 'emp', 'held', 'stall', 'fin', 'vf', 'prev', 'inS', 'glide', 'lift', 'wirr', 'uhr', 'uhrS', 'zettel', 'zettelS', 'raus', 'herz', 'herzS', 'wd', 'flug', 'flugN', 'flugS', 'fx', 'fy', 'fz'];
@@ -279,6 +281,7 @@ export class Race {
       k.x -= nx * over; k.z -= nz * over; k.d = side * lim;
       const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw), hit = (fx * nx + fz * nz) * Math.sign(k.v || 1);
       if (hit > 0) {
+        if (hit * Math.abs(k.v) > UNFALL.wand) this.schleudern(k, UNFALL.zeit);
         k.v *= 1 - clamp(hit * .5, .008, .45);
         const along = Math.atan2(p.tx, p.tz) + (fx * p.tx + fz * p.tz < 0 ? Math.PI : 0); let da = mod(along - k.yaw + Math.PI, 2 * Math.PI) - Math.PI;
         k.yaw += da * .09;
@@ -340,7 +343,12 @@ export class Race {
     const dx = k.x - x, dz = k.z - z, l = Math.hypot(dx, dz); if (l >= r || l < 1e-6) return;
     const nx = dx / l, nz = dz / l, into = -(Math.sin(k.yaw) * nx + Math.cos(k.yaw) * nz) * Math.sign(k.v || 1);
     k.x += nx * (r - l); k.z += nz * (r - l); k.kx = nx * power; k.kz = nz * power;
-    if (into > 0) k.v *= 1 - .6 * into;
+    if (into > 0) { if (into * Math.abs(k.v) > UNFALL.hindernis) this.schleudern(k, UNFALL.zeit); k.v *= 1 - .6 * into; }
+  }
+  // Unfall ohne Gegner-Item: Das Kart dreht sich, verliert aber keine Herzen und behält einen Schirm
+  schleudern(k, time) {
+    if (k.spin > 0 || k.inv > 0 || k.shield > 0 || k.rocket > 0 || k.crane || k.flug || k.dead > 0) return;
+    k.spin = time; k.inv = time + .6; k.dd = 0; k.charge = 0; k.boost = 0; k.v *= .55;
   }
   hit(k, time = 1.1) {
     if (k.inv > 0 || k.rocket > 0 || k.crane || k.flug || k.dead > 0) return false;
@@ -417,7 +425,9 @@ export class Race {
     if (it === ITEM.SCHILD) { this.shots.push(b & BRAKE ? { ...drop, type: 3, life: SIGN.life } : { ...drop, type: 3, x: k.x + fx0 * 2, z: k.z + fz0 * 2, life: SIGN.life + SIGN.fly, n: k.v + SIGN.v, ...(T.arena ? { vx: fx0 * (k.v + 24), vz: fz0 * (k.v + 24) } : {}) }); this.shotId++; }
     if (it === ITEM.ZETTEL) { const o = this.order.find(o => this.gegen(o, k) && !o.fin && !o.raus && !o.zettelS); if (o) { o.zettel = TICKET.all; o.zettelS = TICKET.safe; } }
     if (it === ITEM.BREZEL) { const back = b & BRAKE ? -1 : 1, fx = Math.sin(k.yaw) * back, fz = Math.cos(k.yaw) * back, v = back > 0 ? Math.max(50, k.v + 18) : 34; this.shots.push({ id: this.shotId++, type: 0, own: k.id, x: k.x + fx * 2.6, z: k.z + fz * 2.6, s: k.s, vx: fx * v, vz: fz * v, life: 4.5, n: 0 }); }
-    if (it === ITEM.FASS) this.shots.push({ id: this.shotId++, type: 1, own: k.id, x: k.x - Math.sin(k.yaw) * 3.4, z: k.z - Math.cos(k.yaw) * 3.4, s: k.s, vx: 0, vz: 0, life: 40, n: 0 });
+    // Abgelegte Fässer stauen sich nicht: auf 45 Metern höchstens zwei, in Kurven nur eins. Das älteste verschwindet
+    if (it === ITEM.FASS && !this.T.arena) { const T = this.T, kurve = Math.abs(sample(T, k.s).k) > .014, da = this.shots.filter(o => o.type === 1 && o.life > 0 && Math.abs(mod(o.s - k.s + T.len / 2, T.len) - T.len / 2) < 45); while (da.length > (kurve ? 0 : 1)) da.shift().life = 0; }
+    if (it === ITEM.FASS) this.shots.push({ id: this.shotId++, type: 1, own: k.id, x: k.x - Math.sin(k.yaw) * 3.4, z: k.z - Math.cos(k.yaw) * 3.4, s: k.s, vx: 0, vz: 0, life: this.T.arena ? 40 : 25, n: 0 });
     if (it === ITEM.BLITZER) for (const o of this.karts) if (this.gegen(o, k) && Math.hypot(o.x - k.x, o.z - k.z) < 24) this.hit(o);
     if (it === ITEM.SEIL) {
       const best = this.ahead(k, 90);
@@ -454,6 +464,8 @@ export class Race {
       if (this.authority && !a.uhr !== !b.uhr && this.gegen(a, b)) { const [u, o] = a.uhr ? [a, b] : [b, a]; if (!u.uhrS && !o.uhrS && !o.fin && !o.rocket) { o.uhr = Math.max(u.uhr, 1.5); u.uhr = 0; u.uhrS = o.uhrS = .9; } }
       const ma = b.mass / (a.mass + b.mass), mb = 1 - ma, p = R - l;
       const va = Math.sin(a.yaw) * a.v * dx + Math.cos(a.yaw) * a.v * dz, vb = Math.sin(b.yaw) * b.v * dx + Math.cos(b.yaw) * b.v * dz, rel = Math.max(0, va - vb) * .55 + 2.5;
+      // Nur ein heftiger Aufprall bringt ins Schleudern: den Gerammten, frontal beide. Kleine Rempler nicht
+      if (this.authority && va - vb > UNFALL.kart) { if (va > UNFALL.frontal && vb < -UNFALL.frontal) { this.schleudern(a, UNFALL.zeit); this.schleudern(b, UNFALL.zeit); } else this.schleudern(Math.abs(va) < Math.abs(vb) ? a : b, UNFALL.zeit); }
       a.x -= dx * p * ma; a.z -= dz * p * ma; b.x += dx * p * mb; b.z += dz * p * mb;
       a.kx -= dx * rel * ma; a.kz -= dz * rel * ma; b.kx += dx * rel * mb; b.kz += dz * rel * mb;
     }
@@ -475,7 +487,7 @@ export class Race {
     }
     if (this.authority) {
       for (const o of this.shots) if (o.type !== 4) for (const k of K) {
-        if (o.life <= 0 || k.dead > 0 || k.lift || k.crane || k.flug || o.own === k.id && [4.1, 39.4, 0, SIGN.life - .6][o.type] < o.life || o.type === 3 && o.life > SIGN.life || o.own !== k.id && this.karts[o.own] && !this.gegen(this.karts[o.own], k)) continue;
+        if (o.life <= 0 || k.dead > 0 || k.lift || k.crane || k.flug || o.own === k.id && [4.1, (this.T.arena ? 40 : 25) - .6, 0, SIGN.life - .6][o.type] < o.life || o.type === 3 && o.life > SIGN.life || o.own !== k.id && this.karts[o.own] && !this.gegen(this.karts[o.own], k)) continue;
         if (Math.hypot(o.x - k.x, o.z - k.z) < 1.9 && Math.abs(k.y - sample(T, o.s).y) < 2.2) { if (o.type === 3) this.divert(k); else this.hit(k); o.life = 0; }
       }
       for (const o of this.shots) if (o.type === 2) for (const q of this.shots) if (q.type < 3 && q !== o && q.life > 0 && o.life > 0 && q.own !== o.own && Math.hypot(o.x - q.x, o.z - q.z) < 1.6) o.life = q.life = 0;   // Fass oder Brezel stoppen den Zwerg

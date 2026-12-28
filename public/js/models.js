@@ -18,6 +18,8 @@ function wheelGeo(typ = 0) {
   if (typ === 2) for (let i = 0; i < 12; i++) for (const s of [-1, 1]) { const a = (i + (s > 0 ? .5 : 0)) * PI / 6; b.add(G.rbox(.13, .07, .1, .016, 1), RB, s * .08, Math.cos(a) * .352, Math.sin(a) * .352, a, s * .2, 0); }
   else if (typ === 1) for (const s of [-1, 1]) b.add(G.tor(.3, .014, 6, 36), 0xe22b26, s * .141, 0, 0, 0, PI / 2);
   else for (let i = 0; i < 20; i++) for (const s of [-1, 1]) { const a = (i + (s > 0 ? .5 : 0)) * PI / 10; b.add(G.box(.105, .024, .058), RB, s * .065, Math.cos(a) * .348, Math.sin(a) * .348, a, typ === 3 ? 0 : s * .35, 0); }
+  // Drei Farbstreifen quer über die Lauffläche: Daran sieht man auch von hinten, dass sich das Rad dreht
+  for (let i = 0; i < 3; i++) { const a = i * PI * 2 / 3; b.add(G.rbox(.27, .016, .085, .006, 1), kappe, 0, Math.cos(a) * (typ === 2 ? .39 : .357), Math.sin(a) * (typ === 2 ? .39 : .357), a); for (const s of [-1, 1]) b.add(G.rbox(.012, .12, .07, .004, 1), kappe, s * .146, Math.cos(a) * .265, Math.sin(a) * .265, a); }
   if (typ === 5) for (const s of [-1, 1]) { b.add(G.tor(.232, .034, 8, 36), 0xfdfbf4, s * .132, 0, 0, 0, PI / 2); }
   b.add(G.cyl(.175, .175, .24, 28), 0x565d6b, 0, 0, 0, 0, 0, PI / 2); for (const s of [-1, 1]) { b.add(G.tor(.178, .017, 8, 30), felge, s * .135, 0, 0, 0, PI / 2); b.add(G.cyl(.065, .075, .04, 18), kappe, s * .135, 0, 0, 0, 0, PI / 2); b.add(G.ball(.03, 10, 8), 0xffc62e, s * .158, 0, 0, 0, 0, 0, .6, 1, 1); for (let i = 0; i < 5; i++) { const a = i * 1.2566; b.add(G.rbox(.035, .1, .052, .012, 1), felge, s * .128, Math.cos(a) * .115, Math.sin(a) * .115, a); b.add(G.ball(.012, 6, 4), 0xaebccb, s * .152, Math.cos(a + .63) * .05, Math.sin(a + .63) * .05); } }
   return b.geo();
@@ -83,13 +85,13 @@ export function kartModel(driver, kart, own = true, leer = false, reifen = 0, la
   // Augen, Lider und Mund bewegen sich, das Kennzeichen sitzt am Heck
   const part = g => { const m = new THREE.Mesh(g, FIG); m.position.y = -NECK; head.add(m); return m; }, eyes = part(N.eyes), lids = part(N.lids), mouths = N.mouths.map(part); lids.visible = mouths[1].visible = mouths[2].visible = false;
   const plate = new THREE.Mesh(PLATE, plateMat(driver)); plate.position.set(0, .33, -1.21); plate.rotation.y = PI; car.add(plate);
-  const wheel = wheels[`${fine()},${reifen}`] ??= wheelGeo(reifen); const W = []; let sides;
-  for (const [x, z, r] of [[-.68, .78, 1], [.68, .78, 1], [-.7, -.72, 1.12], [.7, -.72, 1.12]]) { const st = new THREE.Group(), w = withInk(wheel, .03); st.position.set(x, .35 * r, z); st.scale.setScalar(r); w.scale.x = RAD[reifen].w; st.add(w); if (REAL) { const t = new THREE.Mesh(SIDE, sides ??= sideMat()); t.position.x = Math.sign(x) * .1465; t.rotation.y = Math.sign(x) * PI / 2; w.add(t); } root.add(st); W.push({ st, w, front: z > 0 }); }
+  const wheel = wheels[`${fine()},${reifen}`] ??= wheelGeo(reifen); const W = [], rad = new THREE.Group(); root.add(rad); let sides;   // rad dreht sich beim Schleudern und beim 360 mit dem Aufbau
+  for (const [x, z, r] of [[-.68, .78, 1], [.68, .78, 1], [-.7, -.72, 1.12], [.7, -.72, 1.12]]) { const st = new THREE.Group(), w = withInk(wheel, .03); st.position.set(x, .35 * r, z); st.scale.setScalar(r); w.scale.x = RAD[reifen].w; st.add(w); if (REAL) { const t = new THREE.Mesh(SIDE, sides ??= sideMat()); t.position.x = Math.sign(x) * .1465; t.rotation.y = Math.sign(x) * PI / 2; w.add(t); } rad.add(st); W.push({ st, w, front: z > 0 }); }
   // Regenschirm und Rakete, nur sichtbar, wenn sie an sind
   const extra = extras(), um = extra.um, rocket = extra.rocket; root.add(extra.root);
   const dist = new THREE.Mesh(far(driver, kart, reifen, lack), FIG); dist.castShadow = true; dist.visible = false; root.add(dist);
   if (!own) root.traverse(o => { if (o.isMesh && o !== dist) o.castShadow = false; }); rocket.traverse(o => { o.castShadow = o.isMesh; });
-  return { root, car, own, dist, man, head, eyes, mouths, lids, W, umbrella: um, rocket, uhr: extra.uhr, sign: extra.sign, ticket: extra.tk, color: new THREE.Color(color) };
+  return { root, car, own, dist, man, head, eyes, mouths, lids, W, rad, umbrella: um, rocket, uhr: extra.uhr, sign: extra.sign, ticket: extra.tk, color: new THREE.Color(color) };
 }
 
 // Marienkäfer: trägt ein gestürztes Kart an vier Seilen zurück auf die Strecke
