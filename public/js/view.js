@@ -41,21 +41,42 @@ export class View {
     b.add(G.cyl(300, 300, 1, 24), new THREE.Color(ground).lerp(new THREE.Color(0x9a9ca4), .7).getHex(), 0, -8, 0); for (let i = 0; i < 7; i++) b.add(G.ball(1, 12, 8), 0xffffff, Math.cos(i * .9) * 170, 60 + (i % 3) * 30, Math.sin(i * .9) * 170, 0, 0, 0, 40, 11, 26); e.add(new THREE.Mesh(b.geo(), new THREE.MeshBasicMaterial({ vertexColors: true })));
     this.pm ??= new THREE.PMREMGenerator(this.r); this.env?.dispose(); this.env = this.pm.fromScene(e, .02, .1, 1200); scene.environment = this.env.texture;
   }
-  draw(scene) { this.r.toneMapping = REAL ? THREE.NeutralToneMapping : THREE.NoToneMapping; if (this.opt.quality > 1) { if (this.post?.q !== this.opt.quality) { this.post?.dispose(); this.post = new Post(this.r, this.opt.quality); } this.post.size(this.w * this.pr, this.h * this.pr); this.post.render(scene, this.cam); } else { if (this.post) { this.post.dispose(); this.post = null; } this.r.setRenderTarget(null); this.r.render(scene, this.cam); } }
+  target() { this.r.toneMapping = REAL ? THREE.NeutralToneMapping : THREE.NoToneMapping; if (this.opt.quality < 2) { this.post?.dispose(); this.post = null; return; } if (this.post?.q !== this.opt.quality) { this.post?.dispose(); this.post = new Post(this.r, this.opt.quality); } this.post.size(this.w * this.pr, this.h * this.pr); }
+  draw(scene) { this.target(); if (this.post) this.post.render(scene, this.cam); else { this.r.setRenderTarget(null); this.r.render(scene, this.cam); } }
   lights(scene, th, far) {
     scene.add(this.hemi = new THREE.HemisphereLight(0xffffff, REAL ? 0x84868c : 0xa8b890, REAL ? .55 : 1.7)); const s = this.sun = new THREE.DirectionalLight(th.sun, (REAL ? 3.6 : 2.3) * (th.sunI ?? 1)); this.hemi.intensity *= th.hemiI ?? 1; if (th.night) this.hemi.color.set(0x8fa4e8); this.day = [this.hemi.intensity, s.intensity, .85 * (th.envI ?? 1)]; scene.environmentIntensity = this.day[2]; s.shadow.radius = 2.2; s.castShadow = this.opt.quality > 0; const q = [0, 1024, 2048, 4096][this.opt.quality]; if (q) s.shadow.mapSize.set(q, q);
     const c = s.shadow.camera; c.left = c.bottom = -far; c.right = c.top = far; c.near = 1; c.far = 260; s.shadow.bias = -.0006; s.shadow.normalBias = .06; scene.add(s, s.target); this.sunDir = new THREE.Vector3(...th.sunDir).normalize().multiplyScalar(130);
   }
-  clear() { if (this.scene) { this.world?.dispose(); this.scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); this.sun?.shadow.map?.dispose(); } this.world = null; this.K = []; this.garage = null; }
+  clear() { if (this.scene) { this.world?.dispose(); this.free(this.scene); this.sun?.shadow.map?.dispose(); this.scene = null; } this.world = null; this.K = []; this.garage = null; }
+  // Gibt den Speicher auf der Grafikkarte frei. Gemeinsam genutzte Netze lädt Three.js beim nächsten Zeichnen von selbst neu
+  free(root) { root.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); } }); }
   load(race, labels = [], me = -1) {
     this.clear(); const s = this.scene = new THREE.Scene(); this.T = race.T; const q = this.opt.quality; setStyle(q); setFine([.45, .6, .8, 1][q]); this.world = new World(race.T, q); setFine([.55, .75, 1, 1][q]); s.add(this.world.root); s.fog = new THREE.Fog(this.world.th.fog, REAL ? 70 : 160, REAL ? 640 : 760); this.lights(s, this.world.th, 62); if (REAL) this.surround(s, this.world.dome, this.world.th.ground);
     this.K = race.karts.map((k, i) => { const own = i === me; setFine([.45, .6, own ? 1 : .6, own ? 1 : .75][q]); const m = kartModel(k.driver, k.kart, k.twin, own); s.add(m.root); m.pitch = 0; m.spin = 0; m.was = {}; m.sq = 1; m.roll = 0; if (REAL) { this.gtex ??= (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })(); m.glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.gtex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.glow.visible = false; s.add(m.glow); } if (labels[i]) { m.tag = this.tag(labels[i]); s.add(m.tag); } return m; });
     this.lamp = null; if (race.T.tunnels.length) { this.lamp = [0, 1].map(() => { const l = new THREE.PointLight(0xffffff, 0, 46, 1.1); s.add(l); return l; }); } this.fogC = new THREE.Color(this.world.th.fog); this.gl = 0; this.wetV = 0;
     this.fx = new Particles(1800); this.fx.m.material.uniforms.h.value = this.h * this.pr; s.add(this.fx.m); this.world.boxes.onPop = (b, c) => { for (let i = 0; i < 12; i++) { const q = Math.random() * 6.28, u = 2 + Math.random() * 6; this.fx.add(b.x, b.y + 1.4, b.z, Math.cos(q) * u, 1 + Math.random() * 5, Math.sin(q) * u, .28, .5, i % 3 ? 0xffffff : c, 8); } };
-    this.shots = [0, 1].map(t => Array.from({ length: 10 }, () => { const m = itemModel(t ? ITEM.FASS : ITEM.BREZEL); m.scale.setScalar(t ? 1.35 : 1.25); m.visible = false; s.add(m); return m; }));
+    const proto = []; this.shots = [0, 1].map(t => Array.from({ length: 10 }, () => { const m = (proto[t] ??= itemModel(t ? ITEM.FASS : ITEM.BREZEL)).clone(); m.scale.setScalar(t ? 1.35 : 1.25); m.visible = false; s.add(m); return m; }));
     this.ropes = race.karts.map(() => { const m = new THREE.Mesh(G.cyl(.07, .07, 1, 6), toon({ color: 0xffb02e })); m.visible = false; s.add(m); return m; });
     this.flash = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 48), new THREE.MeshBasicMaterial({ color: 0xfff6a8, transparent: true, side: THREE.DoubleSide, depthWrite: false })); this.flash.rotation.x = -Math.PI / 2; this.flash.visible = false; s.add(this.flash);
-    setFine(1); this.marks(s); this.lines(s); this.snapCam = true; this.r.compile(s, this.cam);
+    setFine(1); this.marks(s); this.lines(s); this.snapCam = true;
+    // Marienkäfer und Schwimmringe stehen von Anfang an bereit, damit im Rennen nichts mehr gebaut wird
+    for (const m of this.K) { m.bug = ladybug(); m.bug.away = 9; m.bug.root.visible = false; s.add(m.bug.root); if (race.T.waters.length) { m.ring = swimRing(); m.ring.sc = .01; m.ring.root.visible = false; m.root.add(m.ring.root); } }
+    this.tidy(s);
+  }
+  // Three.js prüft ein Material jedes Mal komplett neu, wenn es zwischen einzelnen und vervielfachten Netzen wechselt oder doppelseitig durchsichtig ist.
+  // Das kostet pro Bild viel Zeit und Speicher. Deshalb bekommen vervielfachte Netze eigene Fassungen.
+  tidy(s) {
+    const own = this.twins ??= new Map(), solo = new Set(); s.traverse(o => { const m = o.material; if (!m || Array.isArray(m)) return; if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true; if (!o.isInstancedMesh) solo.add(m); });
+    s.traverse(o => { const m = o.material; if (o.isInstancedMesh && o.castShadow) o.customDepthMaterial ??= this.depthI ??= new THREE.MeshDepthMaterial(); if (!o.isInstancedMesh || m.isShaderMaterial) return; const k = m.uuid + (o.instanceColor ? 'c' : ''); let t = own.get(k); if (!t) { if (!solo.has(m) && !own.has(m.uuid + (o.instanceColor ? '' : 'c'))) { own.set(k, m); return; } t = m.clone(); t.onBeforeCompile = m.onBeforeCompile; if (Object.hasOwn(m, 'customProgramCacheKey')) t.customProgramCacheKey = m.customProgramCacheKey; own.set(k, t); } o.material = t; });
+  }
+  // Zeichnet noch im Ladebildschirm alles einmal, was im Rennen vorkommen kann. Sonst lädt die Grafikkarte es erst, wenn es ins Bild kommt, und das ruckelt.
+  async warm() {
+    const s = this.scene, r = this.r, keep = [], dist = this.K.map(m => m.dist.material), n = this.fx.g.drawRange.count; if (!s) return;
+    this.resize(); this.target(); this.cam.updateMatrixWorld(); r.setRenderTarget(this.post?.main ?? null); if (r.extensions.has('KHR_parallel_shader_compile')) await r.compileAsync(s, this.cam); if (this.scene !== s) return;
+    s.traverse(o => { keep.push([o, o.visible, o.frustumCulled, o.count]); if (o.isLight) return; o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; }); this.fx.g.setDrawRange(0, 1);
+    for (const mat of [FIG, GHOST]) { for (const m of this.K) m.dist.material = mat; this.draw(s); }
+    keep.forEach(([o, v, f, c]) => { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = c; }); this.K.forEach((m, i) => { m.dist.material = dist[i]; }); this.fx.g.setDrawRange(0, n); if (this.world.was) this.world.was = null;
+    const gl = r.getContext(); r.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // wartet, bis die Grafikkarte wirklich fertig ist
   }
   // Reifenspuren: ein Ringpuffer aus kurzen Streifen
   marks(s) { const n = this.mn = this.opt.quality ? 900 : 1, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 18), 3).setUsage(THREE.DynamicDrawUsage)); this.mk = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x14141f, transparent: true, opacity: .34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })); this.mk.frustumCulled = false; this.mi = 0; s.add(this.mk); }
@@ -94,7 +115,7 @@ export class View {
     const R = m.root, fx = this.fx, x = lerp(k.px, k.x, a) + (e?.x || 0), y = lerp(k.py, k.y, a) + (e?.y || 0), z = lerp(k.pz, k.z, a) + (e?.z || 0), yaw = k.pyaw + wrap(k.yaw - k.pyaw) * a + (e?.yaw || 0), slip = lerp(k.pslip ?? k.slip, k.slip, a), W = m.was, rnd = Math.random;
     if (W.x !== undefined && Math.hypot(x - W.x, z - W.z) > 12) W.x = undefined;
     R.visible = !(k.dead > 0) || k.dead > 1.0; R.position.set(x, y, z); R.rotation.set(0, yaw - slip, 0, 'YXZ');
-    const wt = k.clock * DT, g = ground(this.T, k.s, k.d) + surf(this.T, k.s, k.d, wt), ga = ground(this.T, k.s + 1.4, k.d) + surf(this.T, k.s + 1.4, k.d, wt), pit = k.air ? clamp(-k.vy * .02, -.3, .3) : g > -900 && ga > -900 ? -Math.atan2(ga - g, 1.4) * Math.cos(yaw - sample(this.T, k.s).tx * 0 - Math.atan2(sample(this.T, k.s).tx, sample(this.T, k.s).tz)) : 0; m.pitch += (pit - m.pitch) * Math.min(1, dt * 12); R.rotation.x = m.pitch;
+    const wt = k.clock * DT, p0 = sample(this.T, k.s), wet = this.T.waters.length, g = ground(this.T, k.s, k.d, p0) + (wet ? surf(this.T, k.s, k.d, wt) : 0), ga = ground(this.T, k.s + 1.4, k.d) + (wet ? surf(this.T, k.s + 1.4, k.d, wt) : 0), pit = k.air ? clamp(-k.vy * .02, -.3, .3) : g > -900 && ga > -900 ? -Math.atan2(ga - g, 1.4) * Math.cos(yaw - Math.atan2(p0.tx, p0.tz)) : 0; m.pitch += (pit - m.pitch) * Math.min(1, dt * 12); R.rotation.x = m.pitch;
     if (k.spin > 0) m.spin += dt * 15; else m.spin += -wrap(m.spin) * Math.min(1, dt * 12); if (k.trick) m.flip = (m.flip || 0) + dt * 13; else m.flip = 0;
     m.sq += ((k.squash > 0 ? .28 : 1) - m.sq) * Math.min(1, dt * 14); R.scale.set(1 + (1 - m.sq) * .35, m.sq, 1 + (1 - m.sq) * .35);
     const spd = Math.abs(k.v), t = performance.now() / 1000; m.car.rotation.y = m.spin; m.car.rotation.z = lerp(m.car.rotation.z, k.st * .07 + k.dd * .1, Math.min(1, dt * 10)); m.car.position.y = spd > 1 && !k.air ? Math.abs(Math.sin(t * 21 + k.id)) * .025 : Math.sin(t * 34 + k.id) * .008;
@@ -105,10 +126,9 @@ export class View {
     const away = Math.hypot(x - this.cam.position.x, z - this.cam.position.z) > [16, 24, 34, 48][this.opt.quality] && !mine && k.rocket <= 0; m.dist.visible = away || !m.own && k.rocket <= 0; m.dist.material = away ? FIG : GHOST; m.dist.rotation.copy(m.car.rotation); if (away) m.car.visible = false; for (const w of m.W) w.st.visible = !away;
     if (m.tag) { m.tag.visible = R.visible; m.tag.position.set(x, y + 3.5, z); }
     // Marienkäfer: hält das Kart an Seilen, lässt los und fliegt weg
-    if (k.lift > 0 && !m.bug) { m.bug = ladybug(); this.scene.add(m.bug.root); }
     if (m.bug) { const B = m.bug; if (k.lift > 0) { B.away = 0; B.root.position.set(x, y + 3.15 + Math.sin(t * 9) * .06, z); B.root.rotation.set(0, yaw, Math.sin(t * 5) * .06); } else B.away += dt; B.root.visible = B.away < 1.3; B.ropes.visible = B.away === 0; if (B.away > 0) { B.root.position.y += dt * (3 + B.away * 14); B.root.position.x += Math.sin(yaw) * dt * 5; B.root.position.z += Math.cos(yaw) * dt * 5; B.root.rotation.x = -.35; B.root.rotation.y += dt * 2; } for (const [w, s] of B.wing) w.rotation.z = s * (.45 + Math.sin(t * 95) * .55); }
     // Wasserfahrt: Schwimmring, Gischt und Kielwasser, unter Wasser Luftblasen
-    const wz = this.T.waters.length && !k.dead ? zone(this.T.waters, this.T, k.s) : null, swim = !!wz && !wz.under && !away && k.rocket <= 0; if (swim && !m.ring) { m.ring = swimRing(); m.ring.sc = .01; R.add(m.ring.root); }
+    const wz = this.T.waters.length && !k.dead ? zone(this.T.waters, this.T, k.s) : null, swim = !!wz && !wz.under && !away && k.rocket <= 0; 
     if (m.ring) { m.ring.sc = lerp(m.ring.sc, swim ? 1 : 0, Math.min(1, dt * 9)); m.ring.root.visible = m.ring.sc > .04; m.ring.root.scale.setScalar(Math.max(.01, m.ring.sc)); m.ring.root.position.y = .42; m.ring.prop.rotation.z += dt * (6 + spd * 2); }
     // Effekte
     const s = Math.sin(yaw - slip), c = Math.cos(yaw - slip), at = (lx, ly, lz) => [x + c * lx + s * lz, y + ly, z - s * lx + c * lz], some = n => rnd() < n * dt;
@@ -116,7 +136,7 @@ export class View {
     if (k.dd && !k.air) { const lv = DRIFT_T.filter(q => k.charge >= q).length; for (const e2 of [-1, 1]) { if (some(38)) { const p = at(e2 * .75, .12, -.85); fx.add(...p, (rnd() - .5) * 2, 1.5 + rnd() * 1.5, (rnd() - .5) * 2, .3, .35, 0xf3f6fa, 0, 1.1); } if (lv && some(75)) { const p = at(e2 * .75, .15, -.85); fx.add(...p, -s * 4 + (rnd() - .5) * 6, 2 + rnd() * 4, -c * 4 + (rnd() - .5) * 6, .2 + lv * .05, .34, SPARK[lv - 1], 16, 0, 3.2); } } }
     const slide = !k.air && !k.dead && !k.rocket && (k.dd || k.spin > 0 || k.clock > 0 && k.clock < 40); [[-.7, 0], [.7, 1]].forEach(([w, i]) => slide ? this.mark(m, i, at(w - .11, .05, -.72), at(w + .11, .05, -.72)) : this.mark(m, i, null)); m.lids.visible = (t * .7 + k.id * .37) % 2.6 < .09 || k.spin > 0 && Math.sin(t * 30) > 0;
     if (k.boost > 0 || k.rocket > 0) for (const e2 of [-1, 1]) if (some(k.rocket ? 90 : 60)) { const p = at(e2 * .3, .58, k.rocket ? -2 : -1.4); fx.add(...p, -s * 7 + (rnd() - .5) * 2, rnd() * 1.4, -c * 7 + (rnd() - .5) * 2, .5 + rnd() * .3, .28, [0xffe45c, 0xff8a1f, 0xff4a2e][rnd() * 3 | 0], 0, -1, 2.6); }
-    const p0 = sample(this.T, k.s), off = Math.abs(k.d) > p0.hw + .9; if (off && !k.air && spd > 6 && some(30)) fx.add(...at((rnd() - .5) * 1.4, .1, -.9), (rnd() - .5) * 2, 2 + rnd() * 2, (rnd() - .5) * 2, .4, .5, this.world.th.verge, 6, .8);
+    const off = Math.abs(k.d) > p0.hw + .9; if (off && !k.air && spd > 6 && some(30)) fx.add(...at((rnd() - .5) * 1.4, .1, -.9), (rnd() - .5) * 2, 2 + rnd() * 2, (rnd() - .5) * 2, .4, .5, this.world.th.verge, 6, .8);
     if (k.clock < 0 && k.prev & 1 && some(24)) fx.add(...at(rnd() < .5 ? -.3 : .3, .55, -1.4), (rnd() - .5), 1.2, (rnd() - .5), .4, .6, 0xe8edf3, 0, 1);
     if (wz && !wz.under && !k.air && spd > 5 && !away) for (const e2 of [-1, 1]) { if (some(26)) fx.add(...at(e2 * 1.0, .15, .7), c * e2 * (2 + spd * .08) + (rnd() - .5) * 2, 2.5 + rnd() * spd * .12, -s * e2 * (2 + spd * .08) + (rnd() - .5) * 2, .32, .5, rnd() < .5 ? 0xffffff : 0xcfeeff, 12); if (some(16)) fx.add(...at(e2 * .55, .08, -1.7), (rnd() - .5), .3, (rnd() - .5), .5, .8, 0xe9f7ff, .5, .9); }
     if (wz && wz.under && !away && some(14)) fx.add(...at((rnd() - .5) * .8, 1.6, -.4), (rnd() - .5) * .8, 2.4 + rnd() * 1.6, (rnd() - .5) * .8, .12 + rnd() * .16, 1.4, 0xd8f6ff, -1);
@@ -156,7 +176,7 @@ export class View {
       this.clear(); const s = this.scene = new THREE.Scene(); s.background = new THREE.Color(0x2f8fd6); this.lights(s, { sun: 0xfff3d6, sunDir: [.45, .8, .6] }, 8); if (REAL) this.surround(s, null, 0x9fb0c2); const b = new Build();
       b.add(G.cyl(30, 30, .2, 40), 0x1f78bd, 0, -.62, 0); b.add(G.cyl(3, 3.2, .5, 48), 0xffffff, 0, -.27, 0); b.add(G.cyl(3.02, 3.02, .16, 48), 0xe22b26, 0, -.2, 0); b.add(G.cyl(2.8, 2.8, .1, 48), 0xffcf1f, 0, -.03, 0); s.add(b.mesh()); this.garage = { s, a: 0 };
     }
-    const g = this.garage; if (g.d === driver && g.k === kart) return; if (g.m) g.s.remove(g.m.root); g.m = kartModel(driver, kart); g.s.add(g.m.root); g.d = driver; g.k = kart; g.pop = 0;
+    const g = this.garage; if (g.d === driver && g.k === kart) return; if (g.m) { g.s.remove(g.m.root); this.free(g.m.root); } g.m = kartModel(driver, kart); g.s.add(g.m.root); g.d = driver; g.k = kart; g.pop = 0;
   }
   frameGarage(dt) {
     this.resize(); const g = this.garage; g.m.lids.visible = performance.now() % 3100 < 120; g.a += dt * .55; g.pop = Math.min(1, g.pop + dt * 3.5); g.m.root.rotation.y = g.a + .5; const u = 1 - (1 - g.pop) ** 3; g.m.root.scale.setScalar(.7 + .3 * u + Math.sin(u * Math.PI) * .08); this.cam.fov = 40; this.cam.updateProjectionMatrix();

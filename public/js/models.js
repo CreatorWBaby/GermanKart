@@ -134,6 +134,20 @@ const farGeo = {};
 function far(driver, kart, twin, color, fit) {
   return farGeo[`${driver},${kart},${twin},${REAL}`] ??= (() => { const f = fine(); setFine(.34); const L = LOOKS[driver], b = new Build(); b.as(PAT.gloss, () => BODIES[kart](b, color)); b.at(0, .62, -.98, 0, q => L.back(q), fit); if (hasFigure(driver)) { const F = figure(driver, 5.5); b.at(0, .02, -.12, 0, q => { for (const k of ['head', 'torso', 'eyes']) q.geo2(F.g[k]); q.geo2(F.g.mouths[0]); }); } else b.at(0, .02, -.12, 0, q => { body(q, L.b); L.head(q); }); for (const s of [-1, 1]) for (const z of [.78, -.72]) { b.add(G.cyl(.36, .36, .28, 14), 0x2d2d3a, s * .69, .36, z, 0, 0, PI / 2); b.add(G.cyl(.18, .18, .3, 10), STEEL, s * .69, .36, z, 0, 0, PI / 2); } setFine(f); return b.geo(); })();
 }
+// Baut ein Modell nur einmal. Jede weitere Fassung teilt sich mit der ersten das Netz auf der Grafikkarte
+function shared(make) {
+  const kept = new Map(); return (...a) => {
+    const key = a.join() + '|' + fine() + REAL; let p = kept.get(key); if (!p) kept.set(key, p = make(...a)); const root = p.root.clone(), twin = new Map(), from = [], to = []; p.root.traverse(o => from.push(o)); root.traverse(o => to.push(o)); from.forEach((o, i) => twin.set(o, to[i]));
+    const same = v => v?.isObject3D ? twin.get(v) ?? v : Array.isArray(v) ? v.map(same) : v; return Object.fromEntries(Object.entries(p).map(([k, v]) => [k, same(v)]));
+  };
+}
+const extras = shared(() => {
+  const root = new THREE.Group(), u = new Build(); for (let i = 0; i < 8; i++) { const g = new THREE.SphereGeometry(1.45, 5, 8, i * PI / 4, PI / 4, 0, 1.25); u.add(g, i % 2 ? WHITE : 0xe5344a, 0, 0, 0, 0, 0, 0, 1, .75, 1); u.add(g, i % 2 ? 0xd5dbe4 : 0xb8283c, 0, -.03, 0, 0, 0, 0, .985, .73, .985); } u.add(G.cyl(.04, .04, 1.6, 8), DARK, 0, .4, 0); u.add(G.ball(.08), GOLD, 0, 1.15, 0);
+  const um = u.mesh(MAT); um.material = MAT.clone(); um.material.side = THREE.DoubleSide; um.position.set(0, 1.75, -.1); um.visible = false; root.add(um);
+  const r = new Build(); r.add(G.cyl(.62, .62, 2.3, 24), 0xe22b26, 0, .8, 0, PI / 2); r.add(G.cone(.7, 1.0, 24), 0x2166d1, 0, .8, 1.6, PI / 2); for (const z of [-.8, 0, .8]) r.add(G.cyl(.635, .635, .22, 24), GOLD, 0, .8, z, PI / 2); r.add(G.cyl(.09, .09, 4.4, 8), WOOD, .55, .3, -1.6, PI / 2); for (let i = 0; i < 5; i++) r.add(G.cone(.16, .16, 5), WHITE, Math.cos(i * 1.3) * .62, .8 + Math.sin(i * 1.3) * .62, -.4 + (i % 2) * .8);
+  const rocket = r.figure(.05); rocket.visible = false; root.add(rocket);
+  return { root, um, rocket };
+});
 export function kartModel(driver, kart, twin = false, own = true) {
   const paint = twin ? new THREE.Color(DRIVERS[driver].color).offsetHSL(.42, .05, .04).getHex() : DRIVERS[driver].color, D = { ...DRIVERS[driver], color: paint }, L = LOOKS[driver], root = new THREE.Group(), car = new THREE.Group(), man = new THREE.Group(); root.add(car);
   // Gleiche Maße für alle: Das Gepäck passt immer in denselben Raum, und jede Figur ist gleich hoch.
@@ -147,17 +161,14 @@ export function kartModel(driver, kart, twin = false, own = true) {
   const wheel = wheels[fine()] ??= wheelGeo(); const W = []; let sides;
   for (const [x, z, r] of [[-.68, .78, 1], [.68, .78, 1], [-.7, -.72, 1.12], [.7, -.72, 1.12]]) { const st = new THREE.Group(), w = withInk(wheel, .03); st.position.set(x, .35 * r, z); st.scale.setScalar(r); st.add(w); if (REAL) { const t = new THREE.Mesh(SIDE, sides ??= sideMat()); t.position.x = Math.sign(x) * .1465; t.rotation.y = Math.sign(x) * PI / 2; w.add(t); } root.add(st); W.push({ st, w, front: z > 0 }); }
   // Regenschirm und Rakete, nur sichtbar, wenn sie an sind
-  const u = new Build(); for (let i = 0; i < 8; i++) { const g = new THREE.SphereGeometry(1.45, 5, 8, i * PI / 4, PI / 4, 0, 1.25); u.add(g, i % 2 ? WHITE : 0xe5344a, 0, 0, 0, 0, 0, 0, 1, .75, 1); u.add(g, i % 2 ? 0xd5dbe4 : 0xb8283c, 0, -.03, 0, 0, 0, 0, .985, .73, .985); } u.add(G.cyl(.04, .04, 1.6, 8), DARK, 0, .4, 0); u.add(G.ball(.08), GOLD, 0, 1.15, 0);
-  const um = u.mesh(MAT); um.material = MAT.clone(); um.material.side = THREE.DoubleSide; um.position.set(0, 1.75, -.1); um.visible = false; root.add(um);
-  const r = new Build(); r.add(G.cyl(.62, .62, 2.3, 24), 0xe22b26, 0, .8, 0, PI / 2); r.add(G.cone(.7, 1.0, 24), 0x2166d1, 0, .8, 1.6, PI / 2); for (const z of [-.8, 0, .8]) r.add(G.cyl(.635, .635, .22, 24), GOLD, 0, .8, z, PI / 2); r.add(G.cyl(.09, .09, 4.4, 8), WOOD, .55, .3, -1.6, PI / 2); for (let i = 0; i < 5; i++) r.add(G.cone(.16, .16, 5), WHITE, Math.cos(i * 1.3) * .62, .8 + Math.sin(i * 1.3) * .62, -.4 + (i % 2) * .8);
-  const rocket = r.figure(.05); rocket.visible = false; root.add(rocket);
+  const extra = extras(), um = extra.um, rocket = extra.rocket; root.add(extra.root);
   const dist = new THREE.Mesh(far(driver, kart, twin, D.color, fit), FIG); dist.castShadow = true; dist.visible = false; root.add(dist);
   if (!own) root.traverse(o => { if (o.isMesh && o !== dist) o.castShadow = false; }); rocket.traverse(o => { o.castShadow = o.isMesh; });
   return { root, car, own, dist, man, head, eyes, mouths, lids, W, umbrella: um, rocket, color: new THREE.Color(D.color) };
 }
 
 // Marienkäfer: trägt ein gestürztes Kart an vier Seilen zurück auf die Strecke
-export function ladybug() {
+export const ladybug = shared(() => {
   const root = new THREE.Group(), b = new Build(), RED = 0xe0281e, INK = 0x23222e, wing = [];
   b.as(PAT.gloss, () => {
     b.add(G.ball(.62, 26, 18), INK, 0, 0, -.12, 0, 0, 0, 1, .72, 1.12);
@@ -176,15 +187,15 @@ export function ladybug() {
   }
   const L = new Build(); for (const [x, z] of [[-.62, .8], [.62, .8], [-.62, -.9], [.62, -.9]]) { const A = new THREE.Vector3(x, -2.5, z), B = new THREE.Vector3(x * .7, -.7, z * .5), d = B.clone().sub(A), q = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())), m = A.lerp(B, .5); L.add(G.cyl(.028, .028, d.length(), 6), 0xe9c98e, m.x, m.y, m.z, q.x, q.y, q.z); L.add(G.tor(.07, .025, 6, 12), 0x9fb0c2, x, -2.5, z); }
   const ropes = L.mesh(MAT); root.add(ropes); return { root, wing, ropes };
-}
+});
 // Schwimmring mit Schraube, klappt bei jeder Wasserfahrt aus
-export function swimRing() {
+export const swimRing = shared(() => {
   const root = new THREE.Group(), b = new Build(), R = .92, N = 12, prop = new THREE.Group(), p = new Build();
   b.as(PAT.gloss, () => { for (let i = 0; i < N; i++) b.add(new THREE.TorusGeometry(R, .24, 12, 6, PI * 2 / N), i % 2 ? WHITE : 0xff6a2a, 0, 0, 0, PI / 2, 0, i * PI * 2 / N, 1, 1.42, 1); });
   for (const s of [-1, 1]) b.add(G.rbox(.1, .05, .22, .02), 0x9fb0c2, s * R, .25, .3); b.add(G.cyl(.05, .05, .5, 8), 0x9fb0c2, 0, -.05, -1.5, PI / 2); root.add(b.figure(.02));
   for (let i = 0; i < 3; i++) p.add(G.ball(.16, 12, 8), GOLD, Math.cos(i * 2.094) * .17, Math.sin(i * 2.094) * .17, 0, .5, 0, i * 2.094, 1.2, .55, .2); p.add(G.ball(.08, 10, 8), 0xe22b26, 0, 0, -.03); prop.add(p.mesh(MAT)); prop.position.set(0, -.05, -1.78); root.add(prop);
   return { root, prop };
-}
+});
 
 // Items: fürs Rennen und als Bild in der Anzeige
 const ITEM_BUILD = {

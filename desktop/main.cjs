@@ -6,6 +6,7 @@ const TEST = process.env.GK_TEST;                                   // Selbsttes
 app.commandLine.appendSwitch('disable-frame-rate-limit');            // Das Limit setzt das Spiel selbst (Standard 400)
 app.commandLine.appendSwitch('disable-gpu-vsync');
 app.commandLine.appendSwitch('force_high_performance_gpu');
+app.commandLine.appendSwitch('js-flags', '--min-semi-space-size=32 --max-semi-space-size=64'); // seltener Speicher aufräumen, das vermeidet kurze Hänger
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (TEST) { app.commandLine.appendSwitch('enable-unsafe-swiftshader'); app.commandLine.appendSwitch('ignore-gpu-blocklist'); }
 
@@ -18,6 +19,8 @@ else app.whenReady().then(async () => {
   win.webContents.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && (i.key === 'F11' || i.alt && i.key === 'Enter')) { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); } });
   win.webContents.on('will-navigate', (e, to) => { if (!to.startsWith(url)) e.preventDefault(); });
   win.webContents.setWindowOpenHandler(({ url: u }) => { if (/^https:/.test(u)) shell.openExternal(u); return { action: 'deny' }; });
+  // Das Ruckler-Protokoll landet ohne Nachfrage in den Dokumenten und wird im Explorer gezeigt
+  win.webContents.session.on('will-download', (e, item) => { const name = path.basename(item.getFilename()); if (!/^GermanKart-Ruckler-[\d-]+\.txt$/.test(name)) return e.preventDefault(); const dir = path.join(app.getPath('documents'), 'GermanKart'); fs.mkdirSync(dir, { recursive: true }); const to = path.join(dir, name); item.setSavePath(to); item.once('done', (_, how) => { if (how === 'completed' && !TEST) shell.showItemInFolder(to); }); });
   if (!TEST) win.maximize();
   await win.loadURL(url); if (TEST) await selfTest(win);
 }).catch(e => { console.error(e); if (TEST) app.exit(1); else { require('electron').dialog.showErrorBox('GermanKart startet nicht', String(e.message || e)); app.quit(); } });

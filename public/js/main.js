@@ -6,6 +6,7 @@ import { View } from './view.js';
 import { Input, ACTIONS, DEFAULTS, keyName } from './input.js';
 import { Sound } from './audio.js';
 import { Net, NetRace, wsUrl } from './net.js';
+import { Ruckler } from './ruckler.js';
 
 const $ = s => document.querySelector(s), ui = $('#ui'), hud = $('#hud'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const LEVELS = CLASSES.map(c => c.name), BASE = { name: 'Fahrer', driver: 0, kart: 0, level: 1, fps: 400, showFps: false, quality: 2, scale: 1, free: false, camSpeed: 1, invX: false, invY: false, shake: true, dead: .15, steer: 1, rumble: true, sfx: .8, music: .5, addr: '' };
@@ -14,12 +15,13 @@ const cfg = { ...BASE, ...saved, keys: { ...clone(DEFAULTS.keys), ...saved.keys 
 const save = () => localStorage.setItem('germankart', JSON.stringify(cfg));
 document.title = NAME; const app = navigator.userAgent.includes('Electron');
 
-const view = new View($('#view')), input = new Input(cfg), snd = new Sound(cfg); let pics, game = null, screen = '', lobby = null, myId = null, back = null;
+const view = new View($('#view')), input = new Input(cfg), snd = new Sound(cfg), log = new Ruckler(view.r); { const p = snd.play.bind(snd); snd.play = (n, v) => { log.note(NOTES[n] ?? n); p(n, v); }; } let pics, game = null, screen = '', lobby = null, myId = null, back = null;
+const NOTES = { box: 'Kiste', boost: 'Schub', hit: 'Treffer', slam: 'Aufprall', flash: 'Blitzer', bug: 'Marienkäfer', splash: 'Sturz ins Wasser', lap: 'neue Runde', last: 'letzte Runde', charge: 'Driftstufe', hop: 'Driftsprung', use: 'Item benutzt', item: 'Item bekommen', roul: 'Item wird ausgelost', up: 'überholt', down: 'überholt worden', count: 'Start', go: 'Start', win: 'Ziel', end: 'Ziel' };
 const applyView = () => view.options({ quality: cfg.quality, scale: cfg.scale, free: cfg.free, shake: cfg.shake });
 const labelOf = k => k.name || DRIVERS[k.driver].name;
 const time = s => s === null || s === undefined ? 'nicht im Ziel' : `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
 let toastT; function toast(x) { const t = $('#toast'); t.textContent = x; t.classList.add('zeig'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('zeig'), 4200); }
-const busy = fn => { $('#load').classList.add('zeig'); return new Promise(ok => setTimeout(() => { try { ok(fn()); } finally { $('#load').classList.remove('zeig'); } }, 40)); };
+const busy = fn => { $('#load').classList.add('zeig'); return new Promise(ok => setTimeout(async () => { try { ok(await fn()); } finally { $('#load').classList.remove('zeig'); } }, 40)); };
 
 /* ---------- Menüs ---------- */
 function show(name, html, onBack) { const same = screen === name, at = same ? [...ui.querySelectorAll('button,input')].indexOf(document.activeElement) : -1, sc = same ? ui.querySelector('.scroll')?.scrollTop : 0; screen = name; back = onBack; ui.innerHTML = html; if (sc) ui.querySelector('.scroll').scrollTop = sc; const all = [...ui.querySelectorAll('button:not([disabled]),input')]; (at >= 0 && [...ui.querySelectorAll('button,input')][at] || ui.querySelector('[data-first]') || all[0])?.focus({ preventScroll: true }); }
@@ -33,7 +35,7 @@ async function home() {
 }
 async function demo() {
   const order = [1, 0, 2, 3], track = order[(demo.n = (demo.n ?? -1) + 1) % 4], ds = DRIVERS.map((_, i) => i).sort(() => Math.random() - .5).slice(0, 8);
-  await busy(() => { const race = new Race({ track, level: 1, laps: 99, seed: Date.now(), karts: ds.map(d => ({ driver: d, kart: d % 4, cpu: true })) }); race.quiet = true; for (let i = 0; i < 1100; i++) race.step({}); view.load(race); game = { kind: 'demo', race, me: race.order[3].id, acc: 0 }; });
+  await busy(async () => { game = null; const race = new Race({ track, level: 1, laps: 99, seed: Date.now(), karts: ds.map(d => ({ driver: d, kart: d % 4, cpu: true })) }); race.quiet = true; for (let i = 0; i < 1100; i++) race.step({}); view.load(race); await view.warm(); game = { kind: 'demo', race, me: race.order[3].id, acc: 0 }; });
 }
 let pick = { mode: 'cup', cup: 0, track: 0 };
 function solo() {
@@ -53,7 +55,7 @@ function settings(ret) {
   const range = (id, a, b, st, f = v => v) => `<div class="regler"><input type="range" data-r="${id}" min="${a}" max="${b}" step="${st}" value="${cfg[id]}"><span>${f(cfg[id])}</span></div>`, row = (t, h) => `<div class="zeile"><span>${t}</span>${h}</div>`, yes = [[true, 'An'], [false, 'Aus']], pct = v => Math.round(v * 100) + ' %';
   const F = { fps: v => v > 1000 ? 'ohne' : v, scale: pct, camSpeed: pct, dead: pct, steer: pct, sfx: pct, music: pct };
   const pages = {
-    bild: row('FPS-Limit', choice('fps', [[60, 60], [120, 120], [144, 144], [240, 240], [400, 400], [9999, 'Ohne']], cfg.fps)) + (app ? '' : '<p>Im Browser begrenzt dein Monitor die Bildrate. Die Windows-Version läuft ohne diese Grenze.</p>') + row('FPS anzeigen', choice('showFps', yes, cfg.showFps)) + row('Grafik', choice('quality', [[0, 'Niedrig'], [1, 'Mittel'], [2, 'Hoch'], [3, 'Sehr hoch']], cfg.quality)) + row('Bildschärfe', range('scale', .5, 1.5, .05, pct)) + row('Vollbild', '<div class="wahl"><button id="full">Umschalten</button></div>') + row('Kamera wackelt', choice('shake', yes, cfg.shake)),
+    bild: row('FPS-Limit', choice('fps', [[60, 60], [120, 120], [144, 144], [240, 240], [400, 400], [9999, 'Ohne']], cfg.fps)) + (app ? '' : '<p>Im Browser begrenzt dein Monitor die Bildrate. Die Windows-Version läuft ohne diese Grenze.</p>') + row('FPS anzeigen', choice('showFps', yes, cfg.showFps)) + row('Grafik', choice('quality', [[0, 'Niedrig'], [1, 'Mittel'], [2, 'Hoch'], [3, 'Sehr hoch']], cfg.quality)) + row('Bildschärfe', range('scale', .5, 1.5, .05, pct)) + row('Vollbild', '<div class="wahl"><button id="full">Umschalten</button></div>') + row('Kamera wackelt', choice('shake', yes, cfg.shake)) + row('Ruckler-Protokoll', '<div class="wahl"><button id="prot">Speichern</button></div>') + '<p>Das Spiel merkt sich beim Fahren jeden Ruckler. Fahr ein Rennen und speichere danach das Protokoll. Es enthält keine Namen und wird nirgendwohin geschickt.</p>',
     kamera: row('Kamera', choice('free', [[false, 'Fährt mit'], [true, 'Frei umschauen']], cfg.free)) + `<p>Fährt mit: Die Kamera schwenkt in Kurven mit dem Kart. Frei umschauen: Du drehst sie mit der Maus oder dem rechten Stick, danach kommt sie von selbst zurück.</p>` + row('Empfindlichkeit', range('camSpeed', .3, 2.5, .1, pct)) + row('Links und rechts tauschen', choice('invX', yes, cfg.invX)) + row('Oben und unten tauschen', choice('invY', yes, cfg.invY)),
     tasten: `<div class="tasten"><span></span><span class="kopf">Tastatur und Maus</span><span class="kopf">Controller</span>${ACTIONS.map(([a, t]) => `<span>${t}</span>${['keys', 'pad'].map(d => `<button data-b="${a}" data-dev="${d}">${cfg[d][a].map(keyName).join(' oder ')}</button>`).join('')}`).join('')}</div>` + row('Lenkung', range('steer', .5, 2, .1, pct)) + row('Totzone am Stick', range('dead', .02, .5, .01, pct)) + row('Vibration', choice('rumble', yes, cfg.rumble)) + '<div class="wahl"><button id="std">Alle Tasten zurücksetzen</button></div>',
     ton: row('Effekte', range('sfx', 0, 1, .05, pct)) + row('Musik', range('music', 0, 1, .05, pct)),
@@ -62,7 +64,7 @@ function settings(ret) {
   function done() { save(); ret(); } const again = () => { save(); applyView(); $('#fps').hidden = !cfg.showFps; settings(ret); };
   on('[data-c]', (v, e) => { const id = e.dataset.c; if (id === 'tab') { tab = v; return settings(ret); } cfg[id] = v === 'true' ? true : v === 'false' ? false : +v; again(); });
   on('[data-r]', (_, e) => { const id = e.dataset.r; cfg[id] = +e.value; e.nextElementSibling.textContent = F[id](cfg[id]); snd.volumes(); if (id === 'scale') { clearTimeout(settings.t); settings.t = setTimeout(applyView, 150); } save(); }, 'input');
-  on('#full', full); on('#std', () => { cfg.keys = clone(DEFAULTS.keys); cfg.pad = clone(DEFAULTS.pad); again(); }); on('#b', done);
+  on('#full', full); on('#prot', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + log.text(VERSION)], { type: 'text/plain' })); a.download = `GermanKart-Ruckler-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast(app ? 'Gespeichert unter Dokumente, Ordner GermanKart' : 'Protokoll heruntergeladen'); }); on('#std', () => { cfg.keys = clone(DEFAULTS.keys); cfg.pad = clone(DEFAULTS.pad); again(); }); on('#b', done);
   on('[data-b]', (_, e) => { const { b: a, dev } = e.dataset; e.textContent = dev === 'pad' ? 'Knopf drücken' : 'Taste drücken'; e.classList.add('wartet'); setTimeout(() => input.capture = { type: dev, done: c => { if (c !== 'Escape' || a === 'pause') { for (const [o] of ACTIONS) if (o !== a) cfg[dev][o] = cfg[dev][o].filter(x => x !== c); cfg[dev][a] = [c, ...cfg[dev][a].filter(x => x !== c)].slice(0, 2); } again(); } }, 60); });
 }
 const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
@@ -87,7 +89,7 @@ async function handle(m) {
   else if (m.t === 'closed') { if (lobby) { lobby = null; toast('Die Verbindung zum Raum ist weg.'); home(); } }
   else if (m.t === 'joined') { myId = m.id; if (!cfg.addr) fetch('/adressen').then(r => r.json()).then(j => { ips = j; if (screen === 'room') room(); }).catch(() => {}); }
   else if (m.t === 'lobby') { lobby = m; if (m.state === 'lobby' && game?.kind === 'net') { await demo(); room(); } else if (screen === 'room' || screen === 'online') room(); }
-  else if (m.t === 'load') { await busy(() => { const nr = new NetRace(net, m); begin('net', nr.race, m.you, { nr, cupRace: m.cupRace, cup: m.cup, total: m.cup ? CUPS[m.cup - 1].tracks.length : 1 }); }); net.send({ t: 'loaded' }); }
+  else if (m.t === 'load') { await busy(async () => { const nr = new NetRace(net, m); await begin('net', nr.race, m.you, { nr, cupRace: m.cupRace, cup: m.cup, total: m.cup ? CUPS[m.cup - 1].tracks.length : 1 }); }); net.send({ t: 'loaded' }); }
   else if (m.t === 'go') { game?.nr?.go(); }
   else if (m.t === 's') game?.nr?.snap(m);
   else if (m.t === 'result' && game?.kind === 'net') results(m.res, m.cup, m.last);
@@ -100,8 +102,8 @@ async function soloRace() {
   const f = startSolo.field, me = cup && cup.i ? 0 : f.length, karts = [...f]; karts.splice(cup && cup.i ? 3 : f.length, 0, { name: cfg.name, driver: cfg.driver, kart: cfg.kart }); const id = karts.findIndex(k => !k.cpu);
   await busy(() => begin('solo', new Race({ track: cup ? cup.list[cup.i] : pick.track, level: cfg.level, seed: Date.now() & 0x7fffffff, karts }), id, { cup: !!cup, cupRace: cup?.i, total: cup?.list.length }));
 }
-function begin(kind, race, me, extra) {
-  view.load(race, kind === 'net' ? race.karts.map((k, i) => i !== me && !k.cpu ? labelOf(k) : null) : [], me); game = { kind, race, me, acc: 0, was: {}, ...extra }; screen = 'race'; ui.innerHTML = ''; back = null; hud.hidden = false; mapBase(race.T); $('#lights').style.opacity = 1; $('#lights').className = ''; $('#lights').querySelectorAll('i').forEach(i => i.className = '');
+async function begin(kind, race, me, extra) {
+  game = null; view.load(race, kind === 'net' ? race.karts.map((k, i) => i !== me && !k.cpu ? labelOf(k) : null) : [], me); await view.warm(); log.begin(`${TRACKS[race.track].ort}, ${LEVELS[race.level] ?? ''}, ${kind === 'net' ? 'online' : 'allein'}, ${race.karts.length} Karts, Grafik ${['niedrig', 'mittel', 'hoch', 'sehr hoch'][cfg.quality]}, Bild ${view.r.domElement.width} x ${view.r.domElement.height}, Limit ${cfg.fps > 1000 ? 'ohne' : cfg.fps}`); game = { kind, race, me, acc: 0, was: {}, ...extra }; screen = 'race'; ui.innerHTML = ''; back = null; hud.hidden = false; mapBase(race.T); $('#lights').style.opacity = 1; $('#lights').className = ''; $('#lights').querySelectorAll('i').forEach(i => i.className = '');
   const t = TRACKS[race.track]; call(extra.cup ? `${t.ort}, Rennen ${extra.cupRace + 1} von ${extra.total}` : t.ort); snd.song(t.id); hint(); lock(); document.activeElement?.blur();
 }
 function hint() { const L = (a, t) => `<span><kbd>${esc(input.label(a))}</kbd>${t}</span>`; $('#hint').innerHTML = L('gas', 'Gas') + L('drift', 'Driften') + L('item', 'Item') + L('cam', 'Kamera') + L('pause', 'Pause'); $('#hint').style.opacity = 1; $('#slot kbd').textContent = input.label('item'); hint.dev = input.device; }
@@ -131,12 +133,12 @@ function soloOver() {
 /* ---------- Anzeige ---------- */
 let base, mapF; const mc = $('#map').getContext('2d');
 function mapBase(T) { const x0 = Math.min(...T.x), x1 = Math.max(...T.x), z0 = Math.min(...T.z), z1 = Math.max(...T.z), k = 300 / Math.max(x1 - x0, z1 - z0); mapF = (x, z) => [180 - (x - (x0 + x1) / 2) * -k, 180 + (z - (z0 + z1) / 2) * k]; base = document.createElement('canvas'); base.width = base.height = 360; const c = base.getContext('2d'); c.lineJoin = 'round'; for (const [w, s] of [[24, '#1d1d1b'], [15, '#fff']]) { c.lineWidth = w; c.strokeStyle = s; c.beginPath(); for (let i = 0; i < T.N; i += 3) c.lineTo(...mapF(T.x[i], T.z[i])); c.closePath(); c.stroke(); } const a = mapF(T.x[0] - T.tz[0] * 10, T.z[0] + T.tx[0] * 10), b = mapF(T.x[0] + T.tz[0] * 10, T.z[0] - T.tx[0] * 10); c.strokeStyle = '#d8232a'; c.lineWidth = 7; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); }
-const put = (el, v) => { if (el.__v !== v) { el.__v = v; el.textContent = v; } }; const E = { pos: $('#pos b'), posn: $('#pos span'), lap: $('#laps b'), time: $('#laps span'), spd: $('#speed b'), img: $('#slot img'), n: $('#slot i') }; let hudT = 0;
+const put = (el, v) => { if (el.__v !== v) { el.__v = v; el.textContent = v; } }; const E = { pos: $('#pos b'), posn: $('#pos span'), lap: $('#laps b'), time: $('#laps span'), spd: $('#speed b'), imgs: [], n: $('#slot i') }; let hudT = 0;
 function drawHud(now) {
   if (now - hudT < 32) return; hudT = now; const { race, me } = game, k = race.karts[me], L = Math.min(race.laps, Math.max(1, Math.floor(k.prog / race.T.len) + 1));
   put(E.pos, k.rank); put(E.posn, '.'); const p = $('#pos'); if (p.__r !== k.rank) { p.className = `p${k.rank}`; void p.offsetWidth; p.classList.add('pop'); p.__r = k.rank; }
   put(E.lap, `Runde ${L}/${race.laps}`); put(E.time, time(Math.max(0, (k.fin || k.clock) / HZ / race.pace))); put(E.spd, Math.round(Math.abs(k.v) * 3.1 * race.pace));
-  const it = k.roul > 0 ? 1 + Math.floor(now / 80) % 7 : k.item; if (E.img.__v !== it) { E.img.__v = it; E.img.hidden = !it; if (it) E.img.src = pics.items[it]; } put(E.n, k.itemN > 1 ? '×' + k.itemN : '');
+  const it = k.roul > 0 ? 1 + Math.floor(now / 80) % 7 : k.item; if (E.v !== it) { if (E.v) E.imgs[E.v].hidden = true; if (it) E.imgs[it].hidden = false; E.v = it; } put(E.n, k.itemN > 1 ? '×' + k.itemN : '');
   mc.clearRect(0, 0, 360, 360); mc.drawImage(base, 0, 0); for (const o of [...race.order].reverse()) { if (o.dead > 0) continue; const [x, z] = mapF(o.x, o.z), mine = o === k; mc.beginPath(); mc.arc(x, z, mine ? 15 : 8, 0, 7); mc.fillStyle = mine ? '#ffcf1f' : '#' + DRIVERS[o.driver].color.toString(16).padStart(6, '0'); mc.fill(); mc.lineWidth = mine ? 5 : 2.5; mc.strokeStyle = mine ? '#d8232a' : '#1d1d1b'; mc.stroke(); }
   if (hint.dev !== input.device && screen === 'race') hint(); if (k.clock > 5 * HZ) $('#hint').style.opacity = 0;
 }
@@ -181,13 +183,13 @@ addEventListener('pointerdown', () => snd.start());
 const tick = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'tick' })); let odd = false;
 let lastT = performance.now(), next = 0, fc = 0, ft = 0; const stats = globalThis.__gk = { cfg, view, input, get game() { return game; }, get screen() { return screen; }, get lobby() { return lobby; }, go: { home, solo, startSolo, garage, settings, online, results, demo }, pick, frames: 0 };
 function frame(now) {
-  requestAnimationFrame(frame); if (app) tick.style.opacity = (odd = !odd) ? '.99' : '1'; if (stats.halt) return; const gap = 1000 / cfg.fps; if (now < next - .15) return; next = Math.max(next + gap, now - gap); const real = Math.min(.25, (now - lastT) / 1000); lastT = now; stats.frames++;
+  requestAnimationFrame(frame); if (app) tick.style.opacity = (odd = !odd) ? '.99' : '1'; if (stats.halt) return; const gap = 1000 / cfg.fps; if (now < next - .15) return; next = Math.max(next + gap, now - gap); const span = now - lastT, real = Math.min(.25, span / 1000); lastT = now; stats.frames++;
   if (++fc && now - ft > 500) { if (cfg.showFps) $('#fps').textContent = Math.round(fc * 1000 / (now - ft)) + ' FPS'; fc = 0; ft = now; }
   input.active = screen === 'race'; input.poll(real); if (screen === 'garage') return view.frameGarage(real); if (!game) return;
-  const g = game, still = g.kind === 'solo' && (screen === 'pause' || screen === 'settings'), demo_ = g.kind === 'demo'; if (still) return;
+  const t0 = performance.now(), g = game, still = g.kind === 'solo' && (screen === 'pause' || screen === 'settings'), demo_ = g.kind === 'demo'; if (still) return;
   g.acc += real * (g.nr?.rate ?? g.race.pace); while (g.acc >= DT) { g.acc -= DT; if (demo_) { g.race.step({}); continue; } const i = screen === 'race' ? (stats.auto && g.race.karts[g.me].clock > -80 ? (input.step(), g.race.think(g.race.karts[g.me])) : input.step()) : [0, 0]; if (g.nr) g.nr.step(i); else g.race.step({ [g.me]: i }); if (!g.nr || g.nr.live) react(); }
-  view.frame(real, g.race, g.acc / DT, g.me, { err: g.nr?.err, back: !demo_ && screen === 'race' && input.is('look'), demo: demo_ }); if (!demo_ && !hud.hidden) drawHud(now);
+  const t1 = performance.now(), rec = !demo_ && screen === 'race' && !document.hidden; if (rec) log.gpuStart(); view.frame(real, g.race, g.acc / DT, g.me, { err: g.nr?.err, back: !demo_ && screen === 'race' && input.is('look'), demo: demo_ }); log.gpuEnd(); if (!demo_ && !hud.hidden) drawHud(now); if (rec) log.frame(span, t1 - t0, performance.now() - t1, () => { const k = g.race.karts[g.me]; return `Runde ${Math.max(1, Math.floor(k.prog / g.race.T.len) + 1)} bei ${Math.round(k.s / g.race.T.len * 100)} % der Strecke`; }); else if (log.run) log.run.skip = 5;
   if (g.kind === 'solo' && g.endAt && screen === 'race' && (g.race.over && now > g.endAt)) { g.endAt = 0; soloOver(); }
 }
 addEventListener('resize', () => view.resize());
-(async () => { await Promise.all(['64px Titan', '700 40px Barlow', '500 40px Barlow'].map(f => document.fonts.load(f))); applyView(); $('#fps').hidden = !cfg.showFps; pics = view.pictures(); stats.pics = pics; await home(); if (new URLSearchParams(location.search).get('raum')) online(); requestAnimationFrame(frame); stats.ready = true; })();
+(async () => { await Promise.all(['64px Titan', '700 40px Barlow', '500 40px Barlow'].map(f => document.fonts.load(f))); applyView(); $('#fps').hidden = !cfg.showFps; pics = view.pictures(); stats.pics = pics; E.imgs = pics.items.map(u => { if (!u) return null; const i = new Image(); i.src = u; i.alt = ''; i.hidden = true; $('#slot').prepend(i); return i; }); await Promise.all(E.imgs.map(i => i?.decode().catch(() => {}))); await home(); if (new URLSearchParams(location.search).get('raum')) online(); requestAnimationFrame(frame); stats.ready = true; })();

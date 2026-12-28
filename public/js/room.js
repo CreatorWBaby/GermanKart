@@ -5,7 +5,7 @@ import { Race, FIELDS, HZ, COUNTDOWN, MAX_KARTS, KARTS, NEUTRAL, GAS, bots } fro
 const int = (v, max, def = 0) => Number.isInteger(v) && v >= 0 && v < max ? v : def;
 const cleanName = v => String(v ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]/g, '').trim().slice(0, 14) || 'Fahrer';
 const LAG_MAX = 40, AHEAD_MAX = 6;           // in Schritten: wie weit ein Kart der Serverzeit nach- oder vorlaufen darf
-const LOAD_MAX = 15000;                      // so lange wartet der Start höchstens auf langsame Rechner
+const LOAD_MAX = 40000;                      // so lange wartet der Start höchstens auf langsame Rechner
 
 export class Room {
   constructor(code, { tracks, drivers, onEmpty }) {

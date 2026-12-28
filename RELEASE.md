@@ -1,6 +1,11 @@
-**GermanKart 1.2.0** mit dem ersten kompletten Länder-Cup: Hamburg.
+**GermanKart 1.2.1** mit dem ersten kompletten Länder-Cup: Hamburg.
 
-Neu:
+Neu in 1.2.1:
+- Ruckler behoben: Alles, was im Rennen vorkommt, wird schon im Ladebildschirm vorbereitet. Das Laden dauert dafür etwas länger, beim ersten Start am längsten
+- Ruckler-Protokoll in den Einstellungen unter „Bild“, falls es doch noch ruckelt
+- Bäcker, Schornsteinfegerin und Tischler im neuen, menschlicheren Aussehen
+
+Neu in 1.2:
 - Hamburg-Cup mit drei langen Strecken: Hafen und Speicherstadt, Landungsbrücken mit Altem Elbtunnel, Reeperbahn bei Nacht
 - Fahren unter der Erde, auf dem Wasser und unter Wasser. Auf dem Wasser klappt ein Schwimmring mit Schraube aus
 - Klassen 50cc, 100cc und 150cc. 100cc ist das Tempo von bisher
