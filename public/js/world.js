@@ -9,7 +9,8 @@ import { LANDS as EICHEN } from './lands2.js';
 import { LANDS as HAMBURG } from './hamburg.js';
 import { LANDS as BERLIN } from './berlin.js';
 import { LANDS as KIRMES } from './kirmes.js';
-const LANDS = { ...EICHEN, ...HAMBURG, ...BERLIN, ...KIRMES };
+import { LANDS as BAYERN } from './bayern.js';
+const LANDS = { ...EICHEN, ...HAMBURG, ...BERLIN, ...BAYERN, ...KIRMES };
 import { NAME } from './name.js';
 
 const PI = Math.PI, W = 0xffffff, DARK = 0x2a2a38, GOLD = 0xffc62e, STEEL = 0x9fb0c2, WIN = 0x4b86b4, LIT = 0xffe08a;
@@ -29,7 +30,7 @@ const THEMES = {
   nrw: { sky: ['#f2894a', '#ffe3a8'], fog: 0xffd9a6, sun: 0xffdf9e, sunDir: [-.7, .55, .3], ground: 0x8fc05a, ground2: 0x7aa84e, verge: 0xb9a58c, road: '#585b66', wall: [0xf2c230, 0x2a2a38], hills: 9, grass: true, fir: .25, lamps: true, cars: true, mills: [[-60, 150], [10, 175], [290, 60]] },
 };
 for (const id in LANDS) { THEMES[id] = LANDS[id].th; for (const k in LANDS[id].pats || {}) pat(k, ...LANDS[id].pats[k]); }
-function canvasTex(w, h, draw, rep = false) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+function canvasTex(w, h, draw, rep = false) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
 
 export class World {
   constructor(T, quality = 2) {
@@ -68,7 +69,8 @@ export class World {
       for (const [q, k] of [[m, a], [f, b]]) if (q) { q.count = k; q.visible = k > 0; if (k) { q.instanceMatrix.clearUpdateRanges(); q.instanceMatrix.addUpdateRange(0, k * 16); q.instanceMatrix.needsUpdate = true; if (col) { q.instanceColor.clearUpdateRanges(); q.instanceColor.addUpdateRange(0, k * 3); q.instanceColor.needsUpdate = true; } } }
     }
   }
-  near(x, z) { const T = this.T; let best = 1e9, bi = 0; for (let i = 0; i < T.N; i += 4) { const d = (T.x[i] - x) ** 2 + (T.z[i] - z) ** 2; if (d < best) { best = d; bi = i; } } return { d: (x - T.x[bi]) * -T.tz[bi] + (z - T.z[bi]) * T.tx[bi], e: Math.sqrt(best) - T.hw[bi] - T.shoulder, y: T.y[bi], i: bi, s: bi * T.step }; }
+  // Nächster Streckenpunkt am Boden. Brücken zählen fürs Gelände nicht, aber frei sagt, wie weit auch sie weg sind
+  near(x, z) { const T = this.T, oben = T.oben; let best = 1e9, bi = 0, hoch = 1e9; for (let i = 0; i < T.N; i += 4) { const d = (T.x[i] - x) ** 2 + (T.z[i] - z) ** 2; if (oben && oben[i]) { if (d < hoch) hoch = d; } else if (d < best) { best = d; bi = i; } } const e = Math.sqrt(best) - T.hw[bi] - T.shoulder; return { d: (x - T.x[bi]) * -T.tz[bi] + (z - T.z[bi]) * T.tx[bi], e, frei: oben ? Math.min(e, Math.sqrt(hoch) - T.hw[bi] - T.shoulder) : e, y: T.y[bi], i: bi, s: bi * T.step }; }
   height(x, z, n = this.near(x, z)) {
     const land = this.land(x, z, n), q = this.special(x, z, n, land); return q ?? land;
   }
@@ -133,15 +135,22 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
   }
   road() {
     const T = this.T, th = this.th, sh = T.shoulder;
-    const cobble = th.cobble, N = this.q > 1 ? 1024 : 512;
+    const cobble = th.cobble, N = th.pflaster ? [512, 1024, 2048, 2048][this.q] : this.q > 1 ? 1024 : 512;
     const tex = canvasTex(N, 2 * N, (c, w0, h0) => {
       const w = 1024, h = 2048, r = rng(3); c.scale(w0 / w, h0 / h); c.fillStyle = th.road; c.fillRect(0, 0, w, h);
       for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(${r() < .5 ? '255,255,255' : '0,0,0'},${.03 + r() * .05})`; c.beginPath(); c.arc(r() * w, r() * h, 1.5 + r() * 5, 0, 7); c.fill(); }
-      if (cobble) for (let y = 0; y < 64; y++) for (let x = -1; x < 24; x++) { const px = x * 43 + (y % 2) * 21, py = y * 32; c.fillStyle = `rgba(${r() < .5 ? '255,255,255' : '0,0,0'},${r() * .1})`; c.beginPath(); c.roundRect(px + 2, py + 2, 39, 28, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,.16)'; c.lineWidth = 2.5; c.stroke(); }
+      if (th.pflaster) {                                                     // warmes Pflaster: jeder Stein mit eigener Farbe, Kante und Abnutzung
+        c.fillStyle = '#6b5444'; c.fillRect(0, 0, w, h);
+        const F = ['#b08a6c', '#a37c60', '#bd9878', '#97725a', '#c4a284', '#a98468', '#b7805f'], bw = 1024 / 46, bh = 2048 / 164;
+        for (let y = 0; y < 164; y++) for (let x = -1; x < 47; x++) { const px = x * bw + (y % 2) * bw / 2, py = y * bh; c.fillStyle = F[r() * F.length | 0]; c.beginPath(); c.roundRect(px + 1.4, py + 1.4, bw - 2.6, bh - 2.6, 3); c.fill(); c.fillStyle = 'rgba(255,236,210,.3)'; c.fillRect(px + 3, py + 2.2, bw - 7, 1.6); c.fillStyle = 'rgba(40,20,10,.28)'; c.fillRect(px + 3, py + bh - 3.6, bw - 7, 1.8); if (r() < .5) for (let k = 0; k < 5; k++) { c.fillStyle = `rgba(${r() < .5 ? '255,240,220' : '50,30,20'},${.12 + r() * .2})`; c.fillRect(px + 3 + r() * (bw - 8), py + 3 + r() * (bh - 7), 1 + r() * 3, 1 + r() * 2); } }
+        for (let i = 0; i < 40; i++) { const x = r() * w, y = r() * 1900, R = 30 + r() * 90, g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, `rgba(${r() < .6 ? '50,30,20' : '255,235,200'},.16)`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - R, y - R, 2 * R, 2 * R); }
+      }
+      else if (cobble) for (let y = 0; y < 64; y++) for (let x = -1; x < 24; x++) { const px = x * 43 + (y % 2) * 21, py = y * 32; c.fillStyle = `rgba(${r() < .5 ? '255,255,255' : '0,0,0'},${r() * .1})`; c.beginPath(); c.roundRect(px + 2, py + 2, 39, 28, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,.16)'; c.lineWidth = 2.5; c.stroke(); }
       else { for (let i = 0; i < 5; i++) { const x = 90 + r() * 700, y = r() * 1700, a = 100 + r() * 170, b = 120 + r() * 260; c.fillStyle = 'rgba(0,0,0,.13)'; c.beginPath(); c.roundRect(x, y, a, b, 12); c.fill(); c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 6; c.stroke(); } c.strokeStyle = 'rgba(12,12,20,.42)'; c.lineWidth = 5; c.lineJoin = 'round'; for (let i = 0; i < 9; i++) { let x = r() * w, y = r() * 1700; c.beginPath(); c.moveTo(x, y); for (let j = 0; j < 7; j++) c.lineTo(x += (r() - .5) * 95, y += 18 + r() * 42); c.stroke(); } }
       if (T.arena) return;                                                   // Auf dem Platz gibt es keine Spuren und keine Linien
       for (const x of [.27, .37, .63, .73]) { const g = c.createLinearGradient(w * x - 42, 0, w * x + 42, 0); g.addColorStop(0, 'rgba(15,15,25,0)'); g.addColorStop(.5, 'rgba(15,15,25,.17)'); g.addColorStop(1, 'rgba(15,15,25,0)'); c.fillStyle = g; c.fillRect(w * x - 42, 0, 84, h); }
       for (const [x, y] of [[.31, .3], [.7, .82]]) { c.fillStyle = '#3b3e48'; c.beginPath(); c.arc(w * x, h * y, 46, 0, 7); c.fill(); c.strokeStyle = '#8a8f9c'; c.lineWidth = 7; c.stroke(); c.lineWidth = 5; for (let i = -2; i < 3; i++) { c.beginPath(); c.moveTo(w * x - 28, h * y + i * 14); c.lineTo(w * x + 28, h * y + i * 14); c.stroke(); } }
+      if (th.pflaster) { c.fillStyle = '#e9ddc6'; for (let y = 0; y < h; y += 64) for (const x of [w * .03, w * .97 - 22]) { c.beginPath(); c.roundRect(x, y + 3, 22, 58, 4); c.fill(); } return; }
       c.fillStyle = '#fff'; c.fillRect(w * .035, 0, 18, h); c.fillRect(w * .965 - 18, 0, 18, h); for (let i = 0; i < 4; i++) c.fillRect(w / 2 - 12, i * 512 + 80, 24, 280);
       c.fillStyle = th.road; for (let i = 0; i < 420; i++) { c.globalAlpha = .55; const q = [w * .035 + 9, w * .965 - 9, w / 2][i % 3]; c.beginPath(); c.arc(q + (r() - .5) * 26, r() * h, 1 + r() * 4, 0, 7); c.fill(); } c.globalAlpha = 1;
     }, true);
@@ -158,6 +167,13 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
       if (!REAL) {
       this.edge(cr(p => [[e * (w(p) - .05), 0], [e * (w(p) - .05), .95], [e * (w(p) + .12), 1.1], [e * (w(p) + .4), 1.1], [e * (w(p) + .55), .95], [e * (w(p) + .55), -3.2]]), { color: (s, j) => j === 4 ? th.verge : pan(s) }).castShadow = true;
       this.edge(cr(p => [[e * (w(p) - .07), .22], [e * (w(p) - .07), .4]]), { color: () => W });
+      } else if (th.pflaster) {
+        this.edge(cr(p => [[-.12, 0], [-.1, .2], [.02, .26], [.5, .26], [.55, .1]].map(([d, y]) => [e * (w(p) + d), y])), { color: () => 0xe6dbc6, kind: PAT.stone }).castShadow = true;
+        this.edge(cr(p => [[e * (w(p) + .55), .1], [e * (w(p) + .55), -3.2]]), { color: () => th.verge, kind: PAT.stone });
+        for (const [y0, y1] of [[.56, .72], [.96, 1.12]]) this.edge(cr(p => [[.2, y0], [.14, y0], [.14, y1], [.2, y1], [.2, y0]].map(([d, y]) => [e * (w(p) + d), y])), { color: () => 0xa8683a, kind: PAT.wood }).castShadow = true;
+        const post = new Build(); post.add(G.rbox(.18, 1.05, .18, .04, 2), 0x8a5630, 0, .75, 0); post.add(G.cone(.15, .16, 4), 0xc78a4e, 0, 1.36, 0, 0, Math.PI / 4); const P = [];
+        for (let s = 0; s < T.len; s += 2.4) { if (wet(s) || inGap(T, s)) continue; const k = sample(T, s), a = place(T, s, e * (w(k) + .24)); P.push([a.x, a.y, a.z, 1, Math.atan2(k.x - a.x, k.z - a.z)]); }
+        this.scatter(post.geo(), MAT, P, true);
       } else {
         // Sockel aus lackiertem Beton, darüber eine gewellte Leitplanke aus Stahl auf Pfosten
         this.edge(cr(p => [[-.12, 0], [-.08, .3], [.0, .4], [.12, .44], [.42, .44], [.55, .36], [.58, .1]].map(([d, y]) => [e * (w(p) + d), y])), { color: pan, kind: PAT.gloss, smooth: true }).castShadow = true;
@@ -175,6 +191,7 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
       for (let s = 0; s < T.len; s += 26) { const p = sample(T, s); if (p.y < 3.4 || inGap(T, s + 4) || inGap(T, s - 4)) continue; const a = Math.atan2(p.tx, p.tz); this.b.at(p.x, 0, p.z, a, b => { for (const e of [-1, 1]) b.add(G.rbox(2.2, p.y + 9, 2.2, .3), 0xb9c4d2, e * 8, (p.y - 10) / 2, 0); b.add(G.rbox(22, 1.5, 2.6, .3), 0xb9c4d2, 0, p.y - 2, 0); }); }
       for (const s of [T.gap.s0 - 26, T.gap.s1 + 26]) { const p = place(T, s, 0); this.b.at(p.x, p.y, p.z, p.yaw, b => { for (const e of [-1, 1]) { b.add(G.rbox(1.6, 34, 1.9, .3), 0x2f9ad0, e * 18.6, 16, 0, 0, 0, e * .06); for (let i = 1; i < 6; i++) for (const q of [-1, 1]) { const L = Math.hypot(i * 7, 30 - i * 2); b.add(G.cyl(.09, .09, L, 6), W, e * 17.8, (32 - i * 2) / 2, q * i * 3.5, q * -Math.atan2(i * 7, 32 - i * 2)); } } b.add(G.rbox(37, 1.6, 1.6, .3), 0x2f9ad0, 0, 27, 0); }); }
     }
+    this.bridges();
     // Schanzen
     for (const r of T.ramps) {
       const p = sample(T, r.s), a = Math.max(-p.hw - sh + .4, r.from), z = Math.min(p.hw + sh - .4, r.to), y = s => r.h * clamp((s - r.s) / r.len, 0, 1) + .04, o = { from: r.s, to: r.s + r.len - .002, step: r.len / 8 };
@@ -191,6 +208,26 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
     // Richtungstafeln an engen Kurven
     let last = -99; const chev = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#e22b26'; for (let i = 0; i < 3; i++) { const x = i * 85 + 8; c.beginPath(); c.moveTo(x, 8); c.lineTo(x + 34, 8); c.lineTo(x + 72, 64); c.lineTo(x + 34, 120); c.lineTo(x, 120); c.lineTo(x + 38, 64); c.fill(); } }), cm = toon({ map: chev }), cg = new THREE.PlaneGeometry(4.4, 2.2);
     for (let i = 0; i < T.N; i++) { const s = i * T.step; if (Math.abs(T.k[i]) < .03 || s - last < 13 || !this.open(s)) continue; last = s; const e = -Math.sign(T.k[i]), p = place(T, s, e * (T.hw[i] + sh + 1.4)); const m = new THREE.Mesh(cg, cm); m.position.set(p.x, p.y + 2.5, p.z); m.rotation.y = p.yaw + (e > 0 ? PI + .7 : PI - .7); if (e > 0) m.scale.x = -1; m.material = e > 0 ? (this.cm2 ??= Object.assign(cm.clone(), { side: THREE.BackSide })) : cm; this.root.add(m); this.b.at(p.x, p.y, p.z, m.rotation.y, b => { for (const q of [-1.5, 1.5]) b.add(G.cyl(.09, .09, 5, 8), STEEL, q, .6, -.12); b.add(G.rbox(4.6, 2.4, .1, .04, 2), DARK, 0, 2.5, -.08); }); }
+  }
+  // Brücken über die eigene Strecke: Deck von unten, Seitenwangen und Joche. Wo unten gefahren wird, bleibt die Durchfahrt frei
+  bridges() {
+    const T = this.T, sh = T.shoulder;
+    for (const z of T.bruecken) {
+      const holz = z.look !== 'stein', deck = holz ? 0x8a5630 : 0xd9cdb8, hell = holz ? 0xc78a4e : 0xe6dbc6, o = { from: z.s, to: z.s + z.len, step: 1.5 }, b = this.b;
+      this.strip(p => [[p.hw + sh + .75, -1.3], [-(p.hw + sh + .75), -1.3]], { ...o, color: () => deck, kind: holz ? PAT.wood : PAT.stone }).castShadow = true;
+      for (const e of [-1, 1]) this.strip(p => { const d = e * (p.hw + sh + .75); return e > 0 ? [[d, .1], [d, -1.3]] : [[d, -1.3], [d, .1]]; }, { ...o, color: s => Math.floor(s / 3) % 2 ? deck : hell, kind: holz ? PAT.wood : PAT.stone });
+      let n = 0;
+      for (let s = z.s + 3; s < z.s + z.len - 2; s += 8, n++) {
+        const p = sample(T, s), w = p.hw + sh + .2, a = Math.atan2(p.tx, p.tz), fuss = [-1, 1].map(e => { const q = place(T, s, e * w); return { q, g: this.height(q.x, q.z), e, ok: this.near(q.x, q.z).e > 1.4 }; });
+        b.at(p.x, p.y, p.z, a, k => { k.add(G.box(2 * w + 1.2, .55, .7), hell, 0, -1.55, 0); });
+        for (const f of fuss) {
+          if (!f.ok || p.y - f.g < 2.6) continue; const h = p.y - 1.6 - f.g;
+          b.at(f.q.x, f.g, f.q.z, a, k => { k.add(holz ? G.box(.7, 1, .7) : G.box(1.8, 1, 1.8), deck, 0, h / 2, 0, 0, 0, 0, 1, h, 1); k.add(G.box(1.5, .7, 1.5), 0x8d8496, 0, .2, 0); });
+          // Kreuzstreben zum nächsten Joch
+          const s2 = s + 8; if (holz && s2 < z.s + z.len - 2) { const q2 = place(T, s2, f.e * (sample(T, s2).hw + sh + .2)), dx = q2.x - f.q.x, dz = q2.z - f.q.z, l = Math.hypot(dx, dz), g2 = this.height(q2.x, q2.z); if (this.near(q2.x, q2.z).e > 1.4 && this.near(f.q.x + dx / 2, f.q.z + dz / 2).e > 1.4) { const lo = Math.max(f.g, g2) + .5, hi = Math.min(p.y, sample(T, s2).y) - 2; if (hi - lo > 1.5) { const d = Math.hypot(l, hi - lo), steil = Math.atan2(hi - lo, l), ay = Math.atan2(dx, dz); for (const v of [-1, 1]) b.at(f.q.x + dx / 2, (lo + hi) / 2, f.q.z + dz / 2, ay, k => k.add(G.box(.24, .24, 1), hell, 0, 0, 0, v * steil, 0, 0, 1, 1, d)); b.at(f.q.x + dx / 2, (lo + hi) / 2, f.q.z + dz / 2, ay, k => k.add(G.box(.3, .3, 1), deck, 0, 0, 0, 0, 0, 0, 1, 1, l)); } } }
+        }
+      }
+    }
   }
   props() {
     const T = this.T, R = this.root;
@@ -234,7 +271,7 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
     const r = this.rnd; for (const [s, e] of [[14, -1], [-26, 1]]) { const k = place(T, s, e * (q.hw + T.shoulder + 7)); this.block(k.x, k.z, 13); this.b.at(k.x, k.y, k.z, k.yaw - e * PI / 2, b => { for (let i = 0; i < 4; i++) { b.add(G.rbox(22, 1.1, 2, .12), i % 2 ? 0xe9eef5 : 0x2f7fd0, 0, .3 + i * 1.05, -i * 1.9); for (let j = 0; j < 15; j++) { const x = -9.8 + j * 1.4 + r() * .4, c = [0xe22b26, 0xffcf1f, 0x2f8fe0, 0x37b34a, 0xff8a1f, 0xffffff, 0xb04fd0][r() * 7 | 0], y = 1.3 + i * 1.05, z = -i * 1.9; b.add(G.caps(.32, .5, 8), c, x, y + .15, z); b.add(G.ball(.3, 10, 8), [0xffc9a0, 0xf2b184, 0xc98457][r() * 3 | 0], x, y + .95, z); b.add(G.dome(.32, 10), [0x5a3018, 0x2c1c14, 0xf3c64f, 0xe22b26][r() * 4 | 0], x, y + .98, z); } } b.add(G.rbox(23, .4, 9, .15), 0xe22b26, 0, 8.4, -3); for (const x of [-10.8, 10.8]) for (const z of [.6, -7]) b.add(G.cyl(.18, .18, 9, 8), W, x, 4, z); }); }
   }
   block(x, z, r) { this.solid.push([x, z, r]); }
-  free(x, z, r, gap = 3) { return this.near(x, z).e > r + gap && this.solid.every(q => Math.hypot(q[0] - x, q[1] - z) > q[2] + r); }
+  free(x, z, r, gap = 3) { return this.near(x, z).frei > r + gap && this.solid.every(q => Math.hypot(q[0] - x, q[1] - z) > q[2] + r); }
 
   // Wahrzeichen sollen von der Strecke aus zu sehen sein: keine Bäume direkt davor
   big() { return this.solid.filter(q => q[2] >= 14 && q[2] < 40); }

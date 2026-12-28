@@ -452,14 +452,14 @@ export class Race {
     if (this.authority) {
       for (const o of this.shots) if (o.type !== 4) for (const k of K) {
         if (o.life <= 0 || k.dead > 0 || k.lift || k.crane || o.own === k.id && [4.1, 39.4, 0, SIGN.life - .6][o.type] < o.life || o.type === 3 && o.life > SIGN.life || o.own !== k.id && this.karts[o.own] && !this.gegen(this.karts[o.own], k)) continue;
-        if (Math.hypot(o.x - k.x, o.z - k.z) < 1.9 && k.y - sample(T, o.s).y < 2.2) { if (o.type === 3) this.divert(k); else this.hit(k); o.life = 0; }
+        if (Math.hypot(o.x - k.x, o.z - k.z) < 1.9 && Math.abs(k.y - sample(T, o.s).y) < 2.2) { if (o.type === 3) this.divert(k); else this.hit(k); o.life = 0; }
       }
       for (const o of this.shots) if (o.type === 2) for (const q of this.shots) if (q.type < 3 && q !== o && q.life > 0 && o.life > 0 && q.own !== o.own && Math.hypot(o.x - q.x, o.z - q.z) < 1.6) o.life = q.life = 0;   // Fass oder Brezel stoppen den Zwerg
       for (const k of K) if (k.uhr > 0) { if (k.fin) k.uhr = 0; else if (k.uhr <= DT) this.boom(k); }
       if (!this.solo) for (let i = 0; i < this.boxT.length; i++) {
         if (this.boxT[i] > 0) { this.boxT[i] = Math.max(0, this.boxT[i] - DT); continue; }
         const o = T.boxes[i];
-        for (const k of K) if (!k.dead && !k.lift && Math.abs(k.x - o.x) < 1.9 && Math.abs(k.z - o.z) < 1.9 && k.y - o.y < 3) {
+        for (const k of K) if (!k.dead && !k.lift && Math.abs(k.x - o.x) < 1.9 && Math.abs(k.z - o.z) < 1.9 && Math.abs(k.y - o.y) < 3) {
           this.boxT[i] = 2.2; if (!k.item && !k.roul && !k.fin) { k.roul = 1.1; k.wants = 1; } break;
         }
       }
