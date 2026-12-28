@@ -40,7 +40,7 @@ jobs:
         with: { name: GermanKart-win-x64, path: dist/GermanKart-win-x64.zip, compression-level: 0 }
   # Testfassung für Apple-Chips, ohne Apple-Entwicklerkonto: nur selbst signiert, noch nicht Teil der Releases
   mac:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

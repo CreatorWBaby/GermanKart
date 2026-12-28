@@ -1,4 +1,11 @@
-**GermanKart 1.8.0** mit dem Bayern-Cup: drei lange Strecken in neuer Grafik.
+**GermanKart 1.9.0**: ruhigeres Fahrgefühl und eine Deutschlandkarte.
+
+Neu in 1.9:
+- Lenken und Driften sind weicher, besonders bei hohem Tempo
+- Weniger Chaos bei den Items: Blitzer, Kuckucksuhr und Strafzettel sind selten, Schub und Schirm häufiger
+- Beim Kreiseln und beim Sprung-Trick drehen sich die Räder mit, der Trick ist eine ganze Drehung
+- Länder wählst du auf einer 3D-Deutschlandkarte
+- Hamburg und Berlin: Blumenkübel, mehr Zuschauer, Ballons und Feuerwerk in der letzten Runde
 
 Neu in 1.8:
 - Schloss Neuschwanstein: Bergdorf, Alpsee mit Schwänen, Wasserfall, eine Fahrt durch den Sängersaal des Schlosses und über die Marienbrücke
