@@ -122,13 +122,13 @@ void AKartFigur::Verfolgen(float Dt)
 {
 	const FKart& k = Kart; const FVector P = GetActorLocation(); const float Ziel = GetActorRotation().Yaw + FMath::RadiansToDegrees(k.Quer) * -.62f; const bool Zurueck = [&] { const APlayerController* C = Cast<APlayerController>(GetController()); return C && (C->IsInputKeyDown(EKeys::Q) || C->IsInputKeyDown(EKeys::Gamepad_FaceButton_Top)); }();
 	if (bKamNeu) { KamGier = Ziel; KamHoehe = P.Z; bKamNeu = false; } KamGier += FMath::FindDeltaAngleDegrees(KamGier, Ziel) * Weich(Dt, k.Drift ? 4.4f : 6.5f); KamHoehe = FMath::Lerp(KamHoehe, (float)P.Z, Weich(Dt, 11));
-	const bool Schnell = k.Schub > 0; KamWeite = FMath::Lerp(KamWeite, Schnell ? 640.f : 560.f, Weich(Dt, 5)); KamFeld = FMath::Lerp(KamFeld, Schnell ? 106.f : 91.5f, Weich(Dt, Schnell ? 7 : 3.5f)); Ruck = FMath::Max(0.f, Ruck - Dt * 1.8f);
-	const FRotator R(0, KamGier + (Zurueck ? 180 : 0), 0); FVector O = FVector(P.X, P.Y, KamHoehe) - R.Vector() * KamWeite + FVector(0, 0, 235);
+	const bool Schnell = k.Schub > 0; KamWeite = FMath::Lerp(KamWeite, Schnell ? 820.f : 740.f, Weich(Dt, 5)); KamFeld = FMath::Lerp(KamFeld, Schnell ? 106.f : 91.5f, Weich(Dt, Schnell ? 7 : 3.5f)); Ruck = FMath::Max(0.f, Ruck - Dt * 1.8f);
+	const FRotator R(0, KamGier + (Zurueck ? 180 : 0), 0); FVector O = FVector(P.X, P.Y, KamHoehe) - R.Vector() * KamWeite + FVector(0, 0, 320);
 	// Nicht durch Leitplanke, Boden oder Tunneldecke schauen
 	double s, d; FPunkt q; Strecke.Suche(O.X / 100, O.Y / 100, k.s, s, d, q); const double Rand = q.hw + Strecke.Rand - .5; if (FMath::Abs(d) > Rand) { const double w = FMath::Abs(d) - Rand, e = d > 0 ? 1 : -1; O.X += q.tz * e * w * 100; O.Y -= q.tx * e * w * 100; }
 	O.Z = FMath::Max(O.Z, (Strecke.Boden(s, d) + .9) * 100); if (const FAbschnitt* T = Strecke.Finde(Strecke.Tunnel, s)) O.Z = FMath::Min(O.Z, (FMath::Min(q.y, P.Z / 100) + T->h - 1.6) * 100);
 	const double t = GetWorld()->GetTimeSeconds(); O += FVector(FMath::Sin(t * 71), FMath::Sin(t * 83 + 1), FMath::Sin(t * 97 + 2)) * Ruck * Ruck * 9;
-	Kamera->SetWorldLocationAndRotation(O, FRotator(-10.5f, R.Yaw, LenkWeich * .7f + DriftWeich * .9f)); Kamera->SetFieldOfView(KamFeld);
+	Kamera->SetWorldLocationAndRotation(O, FRotator(-8.2f, R.Yaw, LenkWeich * .7f + DriftWeich * .9f)); Kamera->SetFieldOfView(KamFeld);
 	TempoWeich = FMath::Lerp(TempoWeich, Schnell ? 1.f : 0.f, Weich(Dt, Schnell ? 10 : 4)); if (Tempo) Tempo->SetScalarParameterValue(TEXT("Staerke"), TempoWeich);
 }
 
