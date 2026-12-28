@@ -1,0 +1,71 @@
+# Stellt die Karte /Game/Strecken/Reeperbahn/Reeperbahn zusammen: Netze, viele gleiche Dinge, Licht, Himmel, Nebel.
+import unreal, os, sys, json, time, math
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import import_netze as N, materialien as MA
+log = N.log; E = unreal.EditorAssetLibrary; L = MA.L; AT = MA.AT; NAME = 'Reeperbahn'; ORD = '/Game/Strecken/' + NAME; t0 = time.time()
+D = json.load(open(os.path.join(N.QUELLE, NAME + '.json'), encoding='utf8')); V = unreal.Vector
+def himmel():
+    b = MA.Bau('M_Nachthimmel', shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True); lp = b.n('LocalPosition'); zeit = b.n('Time')
+    a = b.farbe('Oben', (.0030, .0052, .030)); h = b.farbe('Unten', (.085, .040, .22)); m = b.farbe('Mond', (-.52, -.52, .68))
+    c = b.code('''float3 n=normalize(P);float3 c=lerp(UNTEN,OBEN,smoothstep(-.02,.5,n.z));c+=float3(.35,.12,.18)*.22*pow(saturate(1-abs(n.z)*3.2),3);
+float2 s=n.xy/(abs(n.z)+.25);float wo=g.fb(s*1.7+T*.004),d=smoothstep(.45,.8,wo);c=lerp(c,UNTEN*.75+float3(.05,.03,.06),d*.7*smoothstep(.02,.2,n.z));
+float3 q=n*170;float3 i=floor(q),f=frac(q)-.5;float r=frac(sin(dot(i,float3(12.9,78.2,37.7)))*43758.5);c+=step(.9968,r)*smoothstep(.3,0,length(f))*(1.6+1.2*sin(T*2+r*900))*smoothstep(.05,.3,n.z)*(1-d);
+float3 M=normalize(MOND);float x=dot(n,M);float3 mo=float3(9,8.6,7.6)*(.75+.35*g.fb(n.xy*70));c=lerp(c,mo,smoothstep(.99935,.99955,x));c+=float3(.30,.36,.55)*(.25*smoothstep(.96,1,x)+.5*smoothstep(.995,1,x));return c;''', [('P', lp), ('T', zeit), ('OBEN', a), ('UNTEN', h), ('MOND', m)], MA.F3); b.aus(c, 'return', MA.P.MP_EMISSIVE_COLOR); return b.fertig()
+H = himmel()
+les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem); eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem); sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+KARTE = ORD + '/' + NAME
+if E.does_asset_exist(KARTE): les.load_level(KARTE); [eas.destroy_actor(a) for a in eas.get_all_level_actors() if not isinstance(a, (unreal.WorldSettings, unreal.Brush))]
+else: les.new_level(KARTE)
+def setz(o, **k):
+    for n, v in k.items():
+        try: o.set_editor_property(n, v)
+        except Exception as e: log('fehlt', type(o).__name__, n, str(e)[:100])
+def neu(kl, ort=V(0, 0, 0), dreh=unreal.Rotator(0, 0, 0), name=None):
+    a = eas.spawn_actor_from_class(kl, ort, dreh); a.set_actor_label(name or kl.__name__); return a
+def dazu(akt, kl, name):
+    h = sds.k2_gather_subobject_data_for_instance(akt)[0]; q, grund = sds.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=h, new_class=kl)); sds.rename_subobject(q, unreal.Text(name))
+    return unreal.SubobjectDataBlueprintFunctionLibrary.get_associated_object(sds.k2_find_subobject_data_from_handle(q))
+# Welt
+for z in D['zellen']:
+    m = unreal.load_asset(f'{ORD}/Welt/{z}')
+    if not m: log('Netz fehlt', z); continue
+    a = neu(unreal.StaticMeshActor, name=z); c = a.static_mesh_component; c.set_static_mesh(m); setz(c, mobility=unreal.ComponentMobility.STATIC); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    if z.startswith('W_'): setz(c, cast_shadow=False)
+traeger = neu(unreal.Actor, name='Dinge'); zahl = 0
+for i in D['instanzen']:
+    m = unreal.load_asset(f"{ORD}/Dinge/{i['netz']}")
+    if not m: log('Ding fehlt', i['netz']); continue
+    c = dazu(traeger, unreal.InstancedStaticMeshComponent, i['netz']); c.set_static_mesh(m); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); T = i['t']; L_ = []
+    for j in range(0, len(T), 10): q = unreal.Quat(*T[j + 3:j + 7]); L_.append(unreal.Transform(V(*T[j:j + 3]), q.rotator(), V(*T[j + 7:j + 10])))
+    if i['f']: setz(c, num_custom_data_floats=3)
+    c.add_instances(L_, False, True)
+    for j, f in enumerate(i['f']): c.set_custom_data_value(j // 3, j % 3, f, False)
+    if len(L_) > 5000: setz(c, cast_shadow=False)
+    zahl += len(L_)
+log('Dinge', zahl, round(time.time() - t0))
+# Licht
+sonne = neu(unreal.DirectionalLight, name='Mond'); s = sonne.light_component; setz(s, mobility=unreal.ComponentMobility.MOVABLE, intensity=1.1, light_color=unreal.Color(r=150, g=175, b=255, a=255), volumetric_scattering_intensity=.6, atmosphere_sun_light=False); md = V(-.45, -.45, .7); sonne.set_actor_rotation(unreal.MathLibrary.find_look_at_rotation(md, V(0, 0, 0)), False)
+x = D['strecke']; cx, cy = sum(x['x']) / x['n'] * 100, sum(x['z']) / x['n'] * 100
+dom = neu(unreal.StaticMeshActor, V(cx, cy, 0), name='Himmel'); c = dom.static_mesh_component; c.set_static_mesh(unreal.load_asset('/Engine/EngineSky/SM_SkySphere')); c.set_material(0, H); setz(c, mobility=unreal.ComponentMobility.MOVABLE, cast_shadow=False); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); dom.set_actor_scale3d(V(400, 400, 400)); log('Kuppel', c.static_mesh.get_bounding_box().max.x if c.static_mesh else 'fehlt')
+sk = neu(unreal.SkyLight, name='Himmelslicht'); setz(sk.light_component, mobility=unreal.ComponentMobility.MOVABLE, real_time_capture=True, intensity=3.4)
+nb = neu(unreal.ExponentialHeightFog, V(cx, cy, -300), name='Dunst'); setz(nb.component, fog_density=.012, fog_height_falloff=.08, start_distance=1500.0, enable_volumetric_fog=True, volumetric_fog_scattering_distribution=.35, volumetric_fog_extinction_scale=1.2, volumetric_fog_distance=9000.0)
+for prop in ('fog_inscattering_luminance', 'fog_inscattering_color'):
+    try: nb.component.set_editor_property(prop, unreal.LinearColor(.030, .018, .075, 1)); break
+    except Exception: pass
+for i, p in enumerate(D['lichter']):
+    f = p['farbe']; o = p['ort']; a = neu(unreal.PointLight, V(o[0], o[1], o[2] + 480), name=f'Licht_{i}'); c = a.point_light_component; mx = max(f) or 1
+    setz(c, mobility=unreal.ComponentMobility.STATIONARY if False else unreal.ComponentMobility.MOVABLE, intensity_units=unreal.LightUnits.CANDELAS, intensity=42.0 * (p['radius'] / 20) ** 1.2, attenuation_radius=p['radius'] * 130.0, source_radius=60.0, light_color=unreal.LinearColor(f[0] / mx, f[1] / mx, f[2] / mx, 1).to_rgbe() if False else unreal.Color(r=int(255 * (f[0] / mx) ** (1 / 2.2)), g=int(255 * (f[1] / mx) ** (1 / 2.2)), b=int(255 * (f[2] / mx) ** (1 / 2.2)), a=255), volumetric_scattering_intensity=1.6, cast_shadows=True)
+pp = neu(unreal.PostProcessVolume, name='Bild'); pp.set_editor_property('unbound', True); st = pp.get_editor_property('settings')
+def bild(**k):
+    for n, v in k.items():
+        try: st.set_editor_property('override_' + n, True); st.set_editor_property(n, v)
+        except Exception as e: log('Bild fehlt', n, str(e)[:90])
+bild(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=1.1, bloom_intensity=.75, bloom_threshold=-1.0, motion_blur_amount=.28, motion_blur_max=3.0, vignette_intensity=.28, lumen_scene_lighting_quality=1.0, lumen_final_gather_quality=1.0, lumen_max_trace_distance=20000.0, color_saturation=unreal.Vector4(1.08, 1.08, 1.08, 1), color_contrast=unreal.Vector4(1.05, 1.05, 1.05, 1), film_grain_intensity=0.0, scene_fringe_intensity=0.0)
+pp.set_editor_property('settings', st)
+def punkt(sm, d=0):
+    i = int(round(sm / x['step'])) % x['n']; return V((x['x'][i] - x['tz'][i] * d) * 100, (x['z'][i] + x['tx'][i] * d) * 100, x['y'][i] * 100), math.degrees(math.atan2(x['tz'][i], x['tx'][i]))
+o, w = punkt(x['len'] - 8); neu(unreal.PlayerStart, V(o.x, o.y, o.z + 100), unreal.Rotator(roll=0, pitch=0, yaw=w), 'Start')
+# Kameras für Probebilder
+for i, sm in enumerate([x['len'] - 6, 60, 330, 640, 830, 1190]):
+    o, w = punkt(sm); k = neu(unreal.CameraActor, V(o.x, o.y, o.z + 330), unreal.Rotator(roll=0, pitch=-7, yaw=w), f'Probe{i}'); setz(k.camera_component, field_of_view=88.0, constrain_aspect_ratio=False)
+les.save_current_level(); E.save_directory(ORD, only_if_is_dirty=True); log('Akteure', len(eas.get_all_level_actors()), round(time.time() - t0)); log('FERTIG')

@@ -1,0 +1,184 @@
+#include "KartFigur.h"
+#include "Camera/CameraComponent.h"
+#include "Components/AudioComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "HAL/FileManager.h"
+#include "InputKeyEventArgs.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Sound/SoundWave.h"
+#include "UObject/ConstructorHelpers.h"
+#include "UnrealClient.h"
+
+using namespace GK;
+static FVector U(double x, double y, double z) { return FVector(x * 100, z * 100, y * 100); }              // Spielmaße in Unreal-Maße
+static FVector Innen(double x, double y, double z) { return FVector(z * 100, -x * 100, y * 100); }           // Punkt am Kart: x links, y oben, z vorn
+static const FLinearColor STUFE[3] = { FLinearColor(.02f, .30f, 1.f), FLinearColor(1.f, .20f, .004f), FLinearColor(1.f, .015f, .42f) };
+static float Zufall(double a, double b) { return FMath::FRandRange((float)a, (float)b); }
+static float Weich(float Dt, float R) { return 1 - FMath::Exp(-Dt * R); }
+
+AKartFigur::AKartFigur()
+{
+	PrimaryActorTick.bCanEverTick = true; AutoPossessPlayer = EAutoReceiveInput::Disabled;
+	RootComponent = Wurzel = CreateDefaultSubobject<USceneComponent>(TEXT("Wurzel"));
+	auto Punkt = [&](const TCHAR* N, USceneComponent* An, FVector O) { USceneComponent* c = CreateDefaultSubobject<USceneComponent>(N); c->SetupAttachment(An); c->SetRelativeLocation(O); return c; };
+	auto Netz = [&](const TCHAR* N, USceneComponent* An, const TCHAR* Pfad, float Dreh = -90) { UStaticMeshComponent* c = CreateDefaultSubobject<UStaticMeshComponent>(N); c->SetupAttachment(An); c->SetRelativeRotation(FRotator(0, Dreh, 0)); ConstructorHelpers::FObjectFinder<UStaticMesh> f(Pfad); if (f.Succeeded()) c->SetStaticMesh(f.Object); c->SetCollisionEnabled(ECollisionEnabled::NoCollision); Netze.Add(c); return c; };
+	Wippe = Punkt(TEXT("Wippe"), Wurzel, FVector::ZeroVector); Mann = Punkt(TEXT("Mann"), Wippe, Innen(0, .02, -.12)); Hals = Punkt(TEXT("Hals"), Mann, Innen(0, 1.3, 0));
+	Netz(TEXT("Aufbau"), Wippe, TEXT("/Game/Karts/Bruno/KartBruno_Aufbau")); Netz(TEXT("Koerper"), Mann, TEXT("/Game/Karts/Bruno/KartBruno_Koerper")); Netz(TEXT("Kopf"), Hals, TEXT("/Game/Karts/Bruno/KartBruno_Kopf"));
+	const double RX[4] = { -.68, .68, -.7, .7 }, RZ[4] = { .78, .78, -.72, -.72 }; const float RS[4] = { 1, 1, 1.12f, 1.12f };
+	for (int32 i = 0; i < 4; i++)
+	{
+		USceneComponent* L = Punkt(*FString::Printf(TEXT("Lenkachse%d"), i), Wippe, Innen(RX[i], .35 * RS[i], RZ[i])); L->SetRelativeScale3D(FVector(RS[i] / (i > 1 ? 1.12f : 1.f))); USceneComponent* R = Punkt(*FString::Printf(TEXT("Rolle%d"), i), L, FVector::ZeroVector);
+		Netz(*FString::Printf(TEXT("Rad%d"), i), R, TEXT("/Game/Karts/Bruno/KartBruno_Rad"), RX[i] > 0 ? -90 : 90)->SetRelativeScale3D(FVector(RS[i])); Lenkachse.Add(L); Rolle.Add(R);
+	}
+	Kamera = CreateDefaultSubobject<UCameraComponent>(TEXT("Kamera")); Kamera->SetupAttachment(Wurzel); Kamera->SetUsingAbsoluteLocation(true); Kamera->SetUsingAbsoluteRotation(true); Kamera->bOverrideAspectRatioAxisConstraint = true; Kamera->SetAspectRatioAxisConstraint(EAspectRatioAxisConstraint::AspectRatio_MaintainYFOV); Kamera->bConstrainAspectRatio = false;
+	Schein = CreateDefaultSubobject<UPointLightComponent>(TEXT("Schein")); Schein->SetupAttachment(Wurzel); Schein->SetRelativeLocation(Innen(0, .35, -1.9)); Schein->SetIntensityUnits(ELightUnits::Candelas); Schein->SetIntensity(0); Schein->SetAttenuationRadius(900); Schein->SetSourceRadius(20); Schein->SetCastShadows(false);
+	Vorne = CreateDefaultSubobject<USpotLightComponent>(TEXT("Vorne")); Vorne->SetupAttachment(Wippe); Vorne->SetRelativeLocation(Innen(0, .75, 1.35)); Vorne->SetRelativeRotation(FRotator(-7, 0, 0)); Vorne->SetIntensityUnits(ELightUnits::Candelas); Vorne->SetIntensity(130); Vorne->SetLightColor(FLinearColor(1, .86f, .66f)); Vorne->SetAttenuationRadius(4200); Vorne->SetInnerConeAngle(14); Vorne->SetOuterConeAngle(38);
+	Bild = CreateDefaultSubobject<UPostProcessComponent>(TEXT("Bild")); Bild->SetupAttachment(Wurzel); Bild->bUnbound = true; Bild->Priority = 5;
+	auto Menge = [&](const TCHAR* N, const TCHAR* Netzpfad, const TCHAR* Stoff) { UInstancedStaticMeshComponent* c = CreateDefaultSubobject<UInstancedStaticMeshComponent>(N); c->SetupAttachment(Wurzel); c->SetUsingAbsoluteLocation(true); c->SetUsingAbsoluteRotation(true); c->SetUsingAbsoluteScale(true); ConstructorHelpers::FObjectFinder<UStaticMesh> f(Netzpfad); if (f.Succeeded()) c->SetStaticMesh(f.Object); ConstructorHelpers::FObjectFinder<UMaterialInterface> m(Stoff); if (m.Succeeded()) c->SetMaterial(0, m.Object); c->SetCollisionEnabled(ECollisionEnabled::NoCollision); c->SetCastShadow(false); c->NumCustomDataFloats = 4; c->SetMobility(EComponentMobility::Movable); return c; };
+	Funken = Menge(TEXT("Funken"), TEXT("/Engine/BasicShapes/Sphere"), TEXT("/Game/Materialien/M_Funke")); Rauch = Menge(TEXT("Rauch"), TEXT("/Engine/BasicShapes/Sphere"), TEXT("/Game/Materialien/M_Rauch")); Spuren = Menge(TEXT("Spuren"), TEXT("/Engine/BasicShapes/Plane"), TEXT("/Game/Materialien/M_Spur"));
+	auto Laut = [&](const TCHAR* N) { UAudioComponent* c = CreateDefaultSubobject<UAudioComponent>(N); c->SetupAttachment(Wurzel); c->bAutoActivate = false; c->bAllowSpatialization = false; return c; };
+	for (int32 i = 0; i < 5; i++) Motor.Add(Laut(*FString::Printf(TEXT("Motor%d"), i))); Reifen = Laut(TEXT("Reifen")); Funkeln = Laut(TEXT("Funkeln")); Belag = Laut(TEXT("Belag")); Musik = Laut(TEXT("Musik"));
+	for (const TCHAR* n : { TEXT("Motor0a"), TEXT("Motor1a"), TEXT("Motor2a"), TEXT("Motor3a"), TEXT("Motor4a"), TEXT("count"), TEXT("go"), TEXT("hop"), TEXT("boost"), TEXT("lap"), TEXT("splash"), TEXT("rempler"), TEXT("drift"), TEXT("funken1"), TEXT("funken2"), TEXT("funken3"), TEXT("charge1"), TEXT("charge2"), TEXT("charge3"), TEXT("asphalt"), TEXT("gras"), TEXT("wasser"), TEXT("hit"), TEXT("Musik_Reeperbahn") })
+	{ ConstructorHelpers::FObjectFinder<USoundBase> f(*(FString(TEXT("/Game/Klang/S_")) + n)); if (f.Succeeded()) Klaenge.Add(n, f.Object); }
+	WF.Teile.SetNum(420); WR.Teile.SetNum(260);
+}
+
+void AKartFigur::BeginPlay()
+{
+	Super::BeginPlay(); bBereit = Strecke.Laden(FPaths::ProjectContentDir() / TEXT("Daten/Reeperbahn.json")); if (!bBereit) { UE_LOG(LogTemp, Error, TEXT("GK Streckendaten fehlen")); return; }
+	bSelbst = FParse::Param(FCommandLine::Get(), TEXT("GKSelbst")); bTasten = FParse::Param(FCommandLine::Get(), TEXT("GKTasten"));
+	for (auto [C, W] : { TPair<UInstancedStaticMeshComponent*, FWolke*>(Funken, &WF), TPair<UInstancedStaticMeshComponent*, FWolke*>(Rauch, &WR) }) { TArray<FTransform> L; L.Init(FTransform(FQuat::Identity, FVector(0, 0, -99999), FVector(.001)), W->Teile.Num()); C->AddInstances(L, false, true); }
+	{ TArray<FTransform> L; L.Init(FTransform(FQuat::Identity, FVector(0, 0, -99999), FVector(.001)), 900); Spuren->AddInstances(L, false, true); }
+	if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materialien/M_Tempo"))) { Tempo = UMaterialInstanceDynamic::Create(M, this); Bild->Settings.AddBlendable(Tempo, 1); }
+	auto Start = [&](UAudioComponent* C, FName N, float V) { if (TObjectPtr<USoundBase>* k = Klaenge.Find(N)) { if (USoundWave* w = Cast<USoundWave>(k->Get())) w->bLooping = true; C->SetSound(*k); C->SetVolumeMultiplier(V); C->Play(); } };
+	for (int32 i = 0; i < 5; i++) Start(Motor[i], *FString::Printf(TEXT("Motor%da"), i), .001f); Start(Reifen, TEXT("drift"), .001f); Start(Funkeln, TEXT("funken1"), .001f); Start(Belag, TEXT("asphalt"), .001f); Start(Musik, TEXT("Musik_Reeperbahn"), .42f);
+	Neustart();
+}
+void AKartFigur::Neustart() { Aufstellen(Kart, Strecke, 8, -2.4); Davor = Kart; Rest = 0; bKamNeu = true; WellenZeit = GetWorld()->GetTimeSeconds(); LosAnzeige = RundenAnzeige = 0; bSpur = false; TastenLenkung = 0; }
+
+// Test: der Selbstfahrer drückt echte Tasten, damit auch der Weg über die Tastatur geprüft ist
+void AKartFigur::Druecken(APlayerController& P)
+{
+	const FEingabe S = Selbstfahrer(Kart, Strecke, Werte); const TPair<FKey, bool> L[] = { { EKeys::W, Kart.Uhr > -50 }, { EKeys::A, S.Lenkung < -.35 }, { EKeys::D, S.Lenkung > .35 }, { EKeys::SpaceBar, (S.Tasten & GK::DRIFT) != 0 } };
+	for (const auto& [k, An] : L) if (P.IsInputKeyDown(k) != An) P.InputKey(FInputKeyEventArgs::CreateSimulated(k, An ? IE_Pressed : IE_Released, An ? 1.f : 0.f));
+}
+FEingabe AKartFigur::Lesen()
+{
+	if (bSelbst && !bTasten) return Selbstfahrer(Kart, Strecke, Werte);
+	FEingabe E; APlayerController* P = Cast<APlayerController>(GetController()); if (!P) return E; if (bTasten) Druecken(*P); auto T = [&](std::initializer_list<FKey> L) { for (const FKey& k : L) if (P->IsInputKeyDown(k)) return true; return false; };
+	const float X = P->GetInputAnalogKeyState(EKeys::Gamepad_LeftX), A = FMath::Abs(X); const int32 Soll = (T({ EKeys::D, EKeys::Right, EKeys::Gamepad_DPad_Right }) ? 1 : 0) - (T({ EKeys::A, EKeys::Left, EKeys::Gamepad_DPad_Left }) ? 1 : 0);
+	// Tasten lenken weich an, damit sie sich wie ein Stick anfühlen
+	if (A > .14f) TastenLenkung = FMath::Sign(X) * FMath::Pow((A - .14f) / .86f, 1.45f); else { const float v = Soll ? .08f : .13f; TastenLenkung += FMath::Clamp(Soll - TastenLenkung, -v, v); if (Soll * TastenLenkung < 0) TastenLenkung *= .55f; }
+	E.Lenkung = TastenLenkung;
+	if (T({ EKeys::W, EKeys::Up, EKeys::Gamepad_FaceButton_Bottom }) || P->GetInputAnalogKeyState(EKeys::Gamepad_RightTriggerAxis) > .3f) E.Tasten |= GAS;
+	if (T({ EKeys::S, EKeys::Down, EKeys::Gamepad_FaceButton_Right }) || P->GetInputAnalogKeyState(EKeys::Gamepad_LeftTriggerAxis) > .3f) E.Tasten |= BREMSE;
+	if (T({ EKeys::SpaceBar, EKeys::RightMouseButton, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_LeftShoulder })) E.Tasten |= GK::DRIFT; if (T({ EKeys::R, EKeys::Gamepad_Special_Left })) E.Tasten |= ZURUECK; return E;
+}
+void AKartFigur::Ton(FName N, float V, float H) { if (TObjectPtr<USoundBase>* k = Klaenge.Find(N)) UGameplayStatics::PlaySound2D(this, *k, V, H); }
+void AKartFigur::Ereignis(uint32 E)
+{
+	if (E & E_ZAEHL) Ton(TEXT("count"), .5f); if (E & E_START) { Ton(TEXT("go"), .6f); LosAnzeige = 1.2f; } if (E & E_HUEPF) Ton(TEXT("hop"), .45f); if (E & E_SCHUB) { Ton(TEXT("boost"), .75f); Ruck = FMath::Max(Ruck, .35f); }
+	if (E & E_WAND) { Ton(TEXT("rempler"), .6f); Ruck = FMath::Max(Ruck, .6f); } if (E & E_DREHER) { Ton(TEXT("hit"), .6f); Ruck = 1; } if (E & E_LANDUNG) { Hub = -7; Ruck = FMath::Max(Ruck, .16f); } if (E & E_PLATSCH) Ton(TEXT("splash"), .6f);
+	if (E & E_RUNDE) { Ton(TEXT("lap"), .5f); RundenAnzeige = 3; } if (E & E_STUFE) Ton(*FString::Printf(TEXT("charge%d"), Kart.StufeJetzt(Werte)), .5f);
+}
+
+void AKartFigur::Tick(float Dt)
+{
+	Super::Tick(Dt); if (!bBereit) return; Dt = FMath::Min(Dt, .1f); Rest += Dt; int32 n = 0;
+	while (Rest >= DT && n++ < 8) { Rest -= DT; Davor = Kart; Schritt(Kart, Strecke, Werte, Lesen(), GetWorld()->GetTimeSeconds() - Rest); if (Kart.Ereignisse) Ereignis(Kart.Ereignisse); ProbeDrift += Kart.Drift ? DT : 0; ProbeRand += Kart.ImGras ? DT : 0; }
+	if (n >= 8) Rest = 0;
+	LosAnzeige -= Dt; RundenAnzeige -= Dt; Aussehen(Dt, Rest / DT); Verfolgen(Dt); Effekte(Dt); Klang(Dt); Probe(Dt);
+}
+
+void AKartFigur::Aussehen(float Dt, double a)
+{
+	const FKart &k = Kart, &p = Davor; const bool Sprung = FMath::Square(k.x - p.x) + FMath::Square(k.z - p.z) > 60; if (Sprung) a = 1; const double t = GetWorld()->GetTimeSeconds();
+	const double x = FMath::Lerp(p.x, k.x, a), y = FMath::Lerp(p.y, k.y, a), z = FMath::Lerp(p.z, k.z, a), g = p.Gier + FMath::UnwindRadians(k.Gier - p.Gier) * a, q = FMath::Lerp(p.Quer, k.Quer, a);
+	const FPunkt S = Strecke.Punkt(k.s); const double Vor = FMath::Cos(g - FMath::Atan2(S.tx, S.tz)), h0 = Strecke.Boden(k.s, k.d) + Strecke.Welle(k.s, k.d, t), h1 = Strecke.Boden(k.s + 1.4, k.d) + Strecke.Welle(k.s + 1.4, k.d, t);
+	Neigung = FMath::Lerp(Neigung, k.Luft ? FMath::Clamp((float)k.vy * 1.15f, -17.f, 17.f) : (float)FMath::RadiansToDegrees(FMath::Atan2(h1 - h0, 1.4) * Vor), Weich(Dt, 12));
+	LenkWeich = FMath::Lerp(LenkWeich, (float)k.Lenk, Weich(Dt, 14)); DriftWeich = FMath::Lerp(DriftWeich, (float)k.Drift, Weich(Dt, 9)); Hub = FMath::Lerp(Hub, 0.f, Weich(Dt, 9));
+	Kreisel = k.Dreher > 0 ? Kreisel + Dt * 716 : FMath::Lerp(FMath::UnwindDegrees(Kreisel), 0.f, Weich(Dt, 9)); Ueberschlag = k.Trick ? FMath::Min(1.f, Ueberschlag + Dt * 2.2f) : 0; const float Dreh = 360 * FMath::SmoothStep(0.f, 1.f, Ueberschlag);
+	SetActorLocationAndRotation(U(x, y, z), FRotator(Neigung, 90 - FMath::RadiansToDegrees(g - q), 0)); Wurzel->SetVisibility(true); const bool Da = !(k.Weg0 > 0 && k.Weg0 < .4); for (UStaticMeshComponent* c : Netze) c->SetVisibility(Da);
+	const float Beben = FMath::Abs(k.v) > 1 && !k.Luft ? FMath::Abs(FMath::Sin(t * 21)) * 1.6f : FMath::Sin(t * 34) * .6f; Wippe->SetRelativeLocation(FVector(0, 0, Beben + Hub)); Wippe->SetRelativeRotation(FRotator(0, Kreisel + Dreh, 0));
+	Netze[0]->SetRelativeRotation((FRotator(FMath::Clamp(-Hub * .3f, 0.f, 3.f), 0, LenkWeich * 4 + DriftWeich * 5).Quaternion() * FRotator(0, -90, 0).Quaternion()).Rotator());
+	Mann->SetRelativeRotation(FRotator(0, LenkWeich * 10, -LenkWeich * 6 - DriftWeich * 7)); Hals->SetRelativeRotation(FRotator(k.Schub > 0 ? 5 : 0, k.Dreher > 0 ? FMath::Sin(t * 22) * 17 : FMath::Clamp(LenkWeich * 26 + DriftWeich * 17, -40.f, 40.f), LenkWeich * 4 + DriftWeich * 5));
+	RadWinkel += FMath::Clamp((float)k.v / .4f, -22.f, 22.f) * Dt; for (int32 i = 0; i < 4; i++) { Rolle[i]->SetRelativeRotation(FQuat(FVector::RightVector, FMath::Fmod(RadWinkel, 2 * PI))); if (i < 2) Lenkachse[i]->SetRelativeRotation(FRotator(0, LenkWeich * 24 - DriftWeich * 22, 0)); }
+}
+
+void AKartFigur::Verfolgen(float Dt)
+{
+	const FKart& k = Kart; const FVector P = GetActorLocation(); const float Ziel = GetActorRotation().Yaw + FMath::RadiansToDegrees(k.Quer) * -.62f; const bool Zurueck = [&] { const APlayerController* C = Cast<APlayerController>(GetController()); return C && (C->IsInputKeyDown(EKeys::Q) || C->IsInputKeyDown(EKeys::Gamepad_FaceButton_Top)); }();
+	if (bKamNeu) { KamGier = Ziel; KamHoehe = P.Z; bKamNeu = false; } KamGier += FMath::FindDeltaAngleDegrees(KamGier, Ziel) * Weich(Dt, k.Drift ? 4.4f : 6.5f); KamHoehe = FMath::Lerp(KamHoehe, (float)P.Z, Weich(Dt, 11));
+	const bool Schnell = k.Schub > 0; KamWeite = FMath::Lerp(KamWeite, Schnell ? 640.f : 560.f, Weich(Dt, 5)); KamFeld = FMath::Lerp(KamFeld, Schnell ? 106.f : 91.5f, Weich(Dt, Schnell ? 7 : 3.5f)); Ruck = FMath::Max(0.f, Ruck - Dt * 1.8f);
+	const FRotator R(0, KamGier + (Zurueck ? 180 : 0), 0); FVector O = FVector(P.X, P.Y, KamHoehe) - R.Vector() * KamWeite + FVector(0, 0, 235);
+	// Nicht durch Leitplanke, Boden oder Tunneldecke schauen
+	double s, d; FPunkt q; Strecke.Suche(O.X / 100, O.Y / 100, k.s, s, d, q); const double Rand = q.hw + Strecke.Rand - .5; if (FMath::Abs(d) > Rand) { const double w = FMath::Abs(d) - Rand, e = d > 0 ? 1 : -1; O.X += q.tz * e * w * 100; O.Y -= q.tx * e * w * 100; }
+	O.Z = FMath::Max(O.Z, (Strecke.Boden(s, d) + .9) * 100); if (const FAbschnitt* T = Strecke.Finde(Strecke.Tunnel, s)) O.Z = FMath::Min(O.Z, (FMath::Min(q.y, P.Z / 100) + T->h - 1.6) * 100);
+	const double t = GetWorld()->GetTimeSeconds(); O += FVector(FMath::Sin(t * 71), FMath::Sin(t * 83 + 1), FMath::Sin(t * 97 + 2)) * Ruck * Ruck * 9;
+	Kamera->SetWorldLocationAndRotation(O, FRotator(-10.5f, R.Yaw, LenkWeich * .7f + DriftWeich * .9f)); Kamera->SetFieldOfView(KamFeld);
+	TempoWeich = FMath::Lerp(TempoWeich, Schnell ? 1.f : 0.f, Weich(Dt, Schnell ? 10 : 4)); if (Tempo) Tempo->SetScalarParameterValue(TEXT("Staerke"), TempoWeich);
+}
+
+void AKartFigur::Teilchen(FWolke& W, const FVector& O, const FVector& V, FLinearColor F, float G, float D, float S, float Wa) { FTeil& t = W.Teile[W.Naechstes]; W.Naechstes = (W.Naechstes + 1) % W.Teile.Num(); t.Ort = O; t.Tempo = V; t.Farbe = F; t.Groesse = G; t.Rest = t.Dauer = D; t.Schwere = S; t.Wachs = Wa; }
+void AKartFigur::Zeichne(FWolke& W, UInstancedStaticMeshComponent* C, float Dt, bool bWeich)
+{
+	TArray<FTransform> L; L.SetNum(W.Teile.Num()); for (int32 i = 0; i < W.Teile.Num(); i++)
+	{
+		FTeil& t = W.Teile[i]; if (t.Rest <= 0) { L[i] = FTransform(FQuat::Identity, FVector(0, 0, -99999), FVector(.001)); continue; } t.Rest -= Dt; t.Tempo.Z -= t.Schwere * Dt; t.Ort += t.Tempo * Dt; t.Groesse += t.Wachs * Dt; const float u = FMath::Max(0.f, t.Rest / t.Dauer);
+		// Funken ziehen sich in Flugrichtung in die Länge
+		const float G = FMath::Max(.5f, t.Groesse) / 100; const FVector S = bWeich ? FVector(G) : FVector(G * (1 + t.Tempo.Size() * .0022f), G, G) * (.35f + .65f * u); L[i] = FTransform(bWeich ? FQuat::Identity : t.Tempo.ToOrientationQuat(), t.Ort, S);
+		C->SetCustomData(i, { t.Farbe.R, t.Farbe.G, t.Farbe.B, t.Farbe.A * (bWeich ? u : FMath::Min(1.f, u * 2)) }, false);
+	}
+	C->BatchUpdateInstancesTransforms(0, L, true, true, true);
+}
+void AKartFigur::Effekte(float Dt)
+{
+	const FKart& k = Kart; const FTransform T = GetActorTransform(); const FVector V = T.GetUnitAxis(EAxis::X), R = T.GetUnitAxis(EAxis::Y), Fahrt = FVector(FMath::Sin(k.Gier), FMath::Cos(k.Gier), 0) * k.v * 100; auto Z = [](float a) { return Zufall(-a, a); }; auto Am = [&](double x, double y, double z) { return T.TransformPosition(Innen(x, y, z)); };
+	const int32 St = k.Drift && !k.Luft ? k.StufeJetzt(Werte) : 0; const bool Feuer = k.Schub > 0, Rutscht = !k.Luft && (k.Drift || k.Dreher > 0 || (k.Uhr > 0 && k.Uhr < 40)) && !k.ImWasser; auto Zahl = [&](float& Topf, float Rate) { Topf += Rate * Dt; const int32 n = FMath::Min(12, FMath::FloorToInt32(Topf)); Topf -= FMath::FloorToFloat(Topf); return n; };
+	if (St) for (int32 i = Zahl(FunkRest, 240 + St * 90); i--; ) { const float e = FMath::RandBool() ? 1 : -1; Teilchen(WF, Am(e * .78, .1, -.88), Fahrt * .55f - V * 260 + R * -e * Zufall(20, 320) + FVector(Z(120), Z(120), Zufall(120, 520)), STUFE[St - 1] * Zufall(2.5, 8), 2.6f + St * .8f, Zufall(.16f, .42f), 1500); }
+	if (Rutscht) for (int32 i = Zahl(RauchRest, k.Dreher > 0 ? 80 : 46); i--; ) { const float e = FMath::RandBool() ? 1 : -1; Teilchen(WR, Am(e * .75, .14, -.95), Fahrt * .25f + FVector(Z(110), Z(110), Zufall(40, 150)), FLinearColor(.8f, .82f, .9f, .5f), 26, Zufall(.45f, .85f), -40, 150); }
+	if (Feuer) for (int32 i = Zahl(FeuerRest, 190); i--; ) { const float e = FMath::RandBool() ? 1 : -1; Teilchen(WF, Am(e * .3 + Z(.06f), .56, -1.38), Fahrt * .82f - V * Zufall(300, 900) + FVector(Z(60), Z(60), Z(50)), (FMath::RandRange(0, 3) ? FLinearColor(1, .24f, .015f) : FLinearColor(.12f, .3f, 1)) * Zufall(1.5, 5), 22, Zufall(.08f, .2f), 0, -70); }
+	if (k.ImWasser && !k.Luft && k.v > 5) for (int32 i = Zahl(FeuerRest, 90); i--; ) { const float e = FMath::RandBool() ? 1 : -1; Teilchen(WR, Am(e * .95, .1, .6), Fahrt * .4f + R * -e * (200 + k.v * 8) + FVector(Z(80), Z(80), Zufall(180, 420)), FLinearColor(.8f, .93f, 1, .4f), 16, Zufall(.3f, .6f), 1100, 40); }
+	if (k.ImGras && !k.Luft && k.v > 6) for (int32 i = Zahl(RauchRest, 34); i--; ) Teilchen(WR, Am(Z(.8f), .1, -.9), Fahrt * .2f + FVector(Z(160), Z(160), Zufall(120, 320)), FLinearColor(.36f, .31f, .28f, .4f), 18, .55f, 500, 80);
+	const FLinearColor F = St ? STUFE[St - 1] : FLinearColor(1, .45f, .1f); const float Soll = St ? 3 + St * 1.5f : Feuer ? 8 : 0; Schein->SetLightColor(F); Schein->SetIntensity(FMath::Lerp(Schein->Intensity, Soll * Zufall(.8f, 1.2f), Weich(Dt, 14)));
+	Zeichne(WF, Funken, Dt, false); Zeichne(WR, Rauch, Dt, true);
+	// Reifenspuren
+	if (Rutscht) for (int32 i = 0; i < 2; i++)
+	{
+		const FVector P = Am(i ? .7 : -.7, .035, -.72); if (!bSpur) { SpurAlt[i] = P; continue; } const FVector D = P - SpurAlt[i]; const float l = D.Size(); if (l < 45) continue; if (l < 400) { Spuren->UpdateInstanceTransform(SpurNr, FTransform(FRotationMatrix::MakeFromXZ(D, FVector::UpVector).ToQuat(), (P + SpurAlt[i]) / 2, FVector(l / 100 * 1.04f, .2f, 1)), true, true, true); SpurNr = (SpurNr + 1) % Spuren->GetInstanceCount(); } SpurAlt[i] = P;
+	}
+	bSpur = Rutscht;
+}
+void AKartFigur::Klang(float Dt)
+{
+	const FKart& k = Kart; const float v = FMath::Abs(k.v), G[4] = { 9, 16.5f, 24.5f, 41 }; int32 g = 0; while (g < 3 && v > G[g] * .96f) g++; const float Unten = g ? G[g - 1] * .52f : 0, Leer = 1500, Voll = 7600; const bool Gas = k.Vorher & GAS;
+	float Soll = Leer + (Voll - Leer) * FMath::Clamp((v - Unten) / (G[g] - Unten), 0.f, 1.f); if (k.Uhr <= 0) Soll = Gas ? 5200 + 300 * FMath::Sin(GetWorld()->GetTimeSeconds() * 31) : Leer; if (k.Luft && Gas) Soll *= 1.12f; Drehzahl = FMath::Lerp(Drehzahl < 1 ? Leer : Drehzahl, Soll, Weich(Dt, 9));
+	const float Lage = FMath::Loge(Drehzahl / Leer) / FMath::Loge(Voll / Leer) * 4, Laut = Gas || k.Schub > 0 ? .34f : .2f; for (int32 i = 0; i < 5; i++) { const float w = FMath::Clamp(1 - FMath::Abs(Lage - i), 0.f, 1.f); Motor[i]->SetVolumeMultiplier(FMath::Max(.0001f, FMath::Sqrt(w) * Laut)); Motor[i]->SetPitchMultiplier(FMath::Clamp(Drehzahl / (Leer * FMath::Pow(Voll / Leer, i / 4.f)), .5f, 2.f)); }
+	const int32 St = k.Drift && !k.Luft ? k.StufeJetzt(Werte) : 0; Reifen->SetVolumeMultiplier(!k.Luft && (k.Drift || k.Dreher > 0) && !k.ImWasser ? .34f : .0001f); if (St != FunkStufe) { FunkStufe = St; if (St) if (TObjectPtr<USoundBase>* q = Klaenge.Find(*FString::Printf(TEXT("funken%d"), St))) { if (USoundWave* w = Cast<USoundWave>(q->Get())) w->bLooping = true; Funkeln->SetSound(*q); Funkeln->Play(); } } Funkeln->SetVolumeMultiplier(St ? .4f : .0001f);
+	Belag->SetVolumeMultiplier(k.Luft ? .0001f : FMath::Max(.0001f, .3f * FMath::Min(1.f, v / 30)));
+}
+// Schreibt Messwerte in Saved/testfahrt.txt, das geht auch im fertigen Spiel
+static void Melde(const FString& T) { FFileHelper::SaveStringToFile(TEXT("GK ") + T.Replace(TEXT("GK "), TEXT("")) + LINE_TERMINATOR, *(FPaths::ProjectSavedDir() / TEXT("testfahrt.txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append); }
+// Testfahrt ohne Fahrer: macht Bilder, misst die Bildrate und schreibt Rundenzeiten ins Protokoll. Nur mit -GKProbe=Sekunden
+void AKartFigur::Probe(float Dt)
+{
+	static float Ende = -1, Abstand = 6; if (Ende == -1) { Ende = 0; FParse::Value(FCommandLine::Get(), TEXT("GKProbe="), Ende); FParse::Value(FCommandLine::Get(), TEXT("GKBild="), Abstand); } if (Ende <= 0) return; ProbeZeit += Dt; ProbeBilder++;
+	if (Kart.Ereignisse & E_RUNDE) Melde(FString::Printf(TEXT("GK Runde %d in %.2f s"), Kart.Runde, Kart.Letzte));
+	if (ProbeZeit > ProbeBild * Abstand + 3) { Melde(FString::Printf(TEXT("GK Bild %d: s=%.0f d=%.1f v=%.0f km/h Drift=%d Stufe=%d Schub=%.1f Drift gesamt %.1f s, neben der Strecke %.1f s, %.0f Bilder/s"), ProbeBild, Kart.s, Kart.d, Kart.v * 3.6, Kart.Drift, Kart.StufeJetzt(Werte), Kart.Schub, ProbeDrift, ProbeRand, ProbeBilder / ProbeZeit)); FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrt%02d.png"), ProbeBild++), true, false); }
+	// Je ein Bild, wenn eine Funkenstufe oder der Schub zum ersten Mal läuft
+	static uint32 Gesehen = 0; static float Warte = 0; const int32 Art = Kart.Schub > 0 ? 4 : Kart.Drift ? Kart.StufeJetzt(Werte) : 0; static int32 Alt = 0; Warte = Art && Art == Alt ? Warte + Dt : 0; Alt = Art; if (Art && !(Gesehen & 1u << Art) && Warte > .35f) { Gesehen |= 1u << Art; Melde(FString::Printf(TEXT("GK Effektbild %d bei s=%.0f, Kart %.0f Grad quer"), Art, Kart.s, FMath::RadiansToDegrees(Kart.Quer))); FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrtE%d.png"), Art), true, false); }
+	if (ProbeZeit > Ende) { Melde(FString::Printf(TEXT("GK Testfahrt fertig: %.1f Runden"), Kart.Weg / Strecke.Laenge)); FPlatformMisc::RequestExit(false); }
+}

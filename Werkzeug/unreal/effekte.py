@@ -1,0 +1,25 @@
+# Funken, Rauch, Reifenspuren, Tempostreifen, Klänge, Schrift und Datendateien.
+import unreal, os, sys, json, glob, shutil
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import materialien as MA, import_netze as N
+L, E, P, AT, log = MA.L, MA.E, MA.P, MA.AT, MA.log; F1, F3 = MA.F1, MA.F3
+def eigen(b): return b.n('PerInstanceCustomData3Vector', const_default_value=unreal.LinearColor(1, 1, 1, 1)), b.n('PerInstanceCustomData', data_index=3, const_default_value=1.0)
+AN = dict(used_with_instanced_static_meshes=True); U = unreal.MaterialShadingModel.MSM_UNLIT; B = unreal.BlendMode
+b = MA.Bau('M_Funke', blend_mode=B.BLEND_ADDITIVE, shading_model=U, **AN); c3, a = eigen(b); _, fr = MA.lichtwinkel(b)
+c = b.code('float k=saturate(1-FR);return (C*k+max(C.r,max(C.g,C.b))*.5*pow(k,6))*A;', [('C', c3), ('A', a), ('FR', fr)], F3); b.aus(c, 'return', P.MP_EMISSIVE_COLOR); b.fertig()
+b = MA.Bau('M_Rauch', blend_mode=B.BLEND_TRANSLUCENT, translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL, **AN); c3, a = eigen(b); _, fr = MA.lichtwinkel(b); wp = b.n('WorldPosition')
+c = b.code('float k=saturate(1-FR);return A*k*k*(.45+.9*g.fb(WP.xy*.03+WP.z*.021));', [('A', a), ('FR', fr), ('WP', wp)], F1); b.aus(c3, '', P.MP_BASE_COLOR); b.aus(c, 'return', P.MP_OPACITY); b.aus(b.zahl('Rau', 1), '', P.MP_ROUGHNESS); b.fertig()
+b = MA.Bau('M_Spur', blend_mode=B.BLEND_TRANSLUCENT, shading_model=U, **AN); uv = b.n('TextureCoordinate'); wp = b.n('WorldPosition')
+c = b.code('float r=1-abs(UV.y*2-1);return .5*smoothstep(0,.35,r)*(.55+.6*g.vn(WP.xy*.09));', [('UV', uv), ('WP', wp)], F1); b.aus(b.farbe('Farbe', (.003, .003, .004)), '', P.MP_EMISSIVE_COLOR); b.aus(c, 'return', P.MP_OPACITY); b.fertig()
+b = MA.Bau('M_Tempo', material_domain=unreal.MaterialDomain.MD_POST_PROCESS); sc = b.n('SceneTexture', scene_texture_id=unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0); sp = b.n('ScreenPosition'); zeit = b.n('Time'); st = b.zahl('Staerke', 0)
+c = b.code('''float2 q=(UV-float2(.5,.46))*float2(1.78,1);float r=length(q),w=atan2(q.y,q.x)*22;float i=floor(w),f=abs(frac(w)-.5)*2;float z=g.h21(float2(i+90,floor(T*14+g.h21(float2(i+90,3))*9)));
+float s=step(.62,z)*smoothstep(.55+.35*z,0,f)*smoothstep(.52+.25*g.h21(float2(i+90,7)),1.0,r);return SC.rgb+float3(.85,.92,1)*s*.42*ST;''', [('UV', (sp, 'ViewportUV')), ('SC', (sc, 'Color')), ('T', zeit), ('ST', st)], F3); b.aus(c, 'return', P.MP_EMISSIVE_COLOR); b.fertig()
+auf = []
+def hole(datei, ziel, name): t = unreal.AssetImportTask(); t.filename = datei; t.destination_path = ziel; t.destination_name = name; t.automated = True; t.replace_existing = True; t.save = True; auf.append(t)
+for f in glob.glob(os.path.join(N.QUELLE, 'S_*.wav')): hole(f, '/Game/Klang', os.path.splitext(os.path.basename(f))[0])
+hole(os.path.join(N.QUELLE, 'T_Schrift.png'), '/Game/Anzeige', 'T_Schrift'); AT.import_asset_tasks(auf); log('Klänge', len(E.list_assets('/Game/Klang')))
+t = unreal.load_asset('/Game/Anzeige/T_Schrift')
+for k, v in dict(compression_settings=unreal.TextureCompressionSettings.TC_EDITOR_ICON, lod_group=unreal.TextureGroup.TEXTUREGROUP_UI, never_stream=True, address_x=unreal.TextureAddress.TA_CLAMP, address_y=unreal.TextureAddress.TA_CLAMP).items(): t.set_editor_property(k, v)
+E.save_loaded_asset(t)
+Z = os.path.join(os.path.dirname(N.QUELLE.rstrip('/\\')), 'Content', 'Daten'); os.makedirs(Z, exist_ok=True)
+json.dump(json.load(open(os.path.join(N.QUELLE, 'Reeperbahn.json'), encoding='utf8'))['strecke'], open(os.path.join(Z, 'Reeperbahn.json'), 'w')); shutil.copy(os.path.join(N.QUELLE, 'Schrift.json'), Z); log('Daten', os.listdir(Z)); log('FERTIG')

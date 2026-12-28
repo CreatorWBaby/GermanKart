@@ -1,0 +1,154 @@
+# Baut die Grundmaterialien des Spiels und für jedes exportierte Material eine Fassung davon.
+import unreal, os, json, sys
+HIER = os.path.dirname(os.path.abspath(__file__)); L = unreal.MaterialEditingLibrary; E = unreal.EditorAssetLibrary; AT = unreal.AssetToolsHelpers.get_asset_tools()
+PFAD = '/Game/Materialien'; KOPF = open(os.path.join(HIER, 'muster.hlsl'), encoding='utf8').read()
+def log(*a): unreal.log('GK ' + ' '.join(str(x) for x in a))
+P = unreal.MaterialProperty; CO = unreal.CustomMaterialOutputType
+class Bau:
+    def __init__(s, name, **eig):
+        ziel = f'{PFAD}/{name}'
+        if E.does_asset_exist(ziel): s.m = unreal.load_asset(ziel); L.delete_all_material_expressions(s.m)
+        else: s.m = AT.create_asset(name, PFAD, unreal.Material, unreal.MaterialFactoryNew())
+        for k, v in eig.items(): s.m.set_editor_property(k, v)
+        s.y = 0
+    def n(s, art, **eig):
+        s.y += 90; e = L.create_material_expression(s.m, getattr(unreal, 'MaterialExpression' + art), -900, s.y)
+        for k, v in eig.items(): e.set_editor_property(k, v)
+        return e
+    def zahl(s, name, v): return s.n('ScalarParameter', parameter_name=name, default_value=v)
+    def farbe(s, name, v): return s.n('VectorParameter', parameter_name=name, default_value=unreal.LinearColor(*v, 1) if len(v) == 3 else unreal.LinearColor(*v))
+    def code(s, text, ein, aus, extra=()):
+        c = s.n('Custom'); c.set_editor_property('code', KOPF + text); c.set_editor_property('output_type', aus)
+        L_ = []
+        for name, _ in ein: i = unreal.CustomInput(); i.set_editor_property('input_name', name); L_.append(i)
+        c.set_editor_property('inputs', L_)
+        X = []
+        for name, t in extra: o = unreal.CustomOutput(); o.set_editor_property('output_name', name); o.set_editor_property('output_type', t); X.append(o)
+        c.set_editor_property('additional_outputs', X)
+        for name, q in ein:
+            q, pin = q if isinstance(q, tuple) else (q, '')
+            if not L.connect_material_expressions(q, pin, c, name): log('KEINE VERBINDUNG', s.m.get_name(), name, pin)
+        return c
+    def aus(s, q, pin, prop):
+        if pin == 'return' and isinstance(q, unreal.MaterialExpressionCustom) and not q.get_editor_property('additional_outputs'): pin = ''
+        if not L.connect_material_property(q, pin, prop): log('KEIN AUSGANG', s.m.get_name(), pin, prop)
+    def raum(s):
+        lp = s.n('LocalPosition', local_origin=unreal.LocalPositionOrigin.INSTANCE) if hasattr(unreal, 'LocalPositionOrigin') else s.n('LocalPosition')
+        nw = s.n('VertexNormalWS'); nl = s.n('Transform', transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_INSTANCE); L.connect_material_expressions(nw, '', nl, '')
+        return lp, nl
+    def bildtex(s):  # three.js zählt die Bildhöhe von unten, Unreal von oben
+        t = s.n('TextureSampleParameter2D', parameter_name='Bild'); c = s.code('return float2(UV.x,1-UV.y);', [('UV', s.n('TextureCoordinate'))], CO.CMOT_FLOAT2); L.connect_material_expressions(c, '', t, 'UVs'); return t
+    def fertig(s):
+        L.recompile_material(s.m); E.save_loaded_asset(s.m); st = L.get_statistics(s.m); log('Material', s.m.get_name(), 'Pixelbefehle', st.num_pixel_shader_instructions); return s.m
+F1, F2, F3, F4 = CO.CMOT_FLOAT1, CO.CMOT_FLOAT2, CO.CMOT_FLOAT3, CO.CMOT_FLOAT4
+VOR = '''
+float3 p=float3(LP.x,LP.z,LP.y)*.01;float3 n=normalize(float3(LN.x,LN.z,LN.y)+1e-5);
+float w=TIEFE*.01*.0011/max(.25,NV);
+'''
+def nutzen(m):
+    for u in ('used_with_nanite', 'used_with_instanced_static_meshes', 'used_with_static_lighting'):
+        try: m.set_editor_property(u, True)
+        except Exception as e: log(u, e)
+def lichtwinkel(b):
+    f = b.n('Fresnel', exponent=1.0, base_reflect_fraction=0.0); L.connect_material_expressions(b.n('VertexNormalWS'), '', f, 'Normal'); return b.n('PixelDepth'), f
+
+def welt(name, bewegt=0, **eig):
+    b = Bau(name, tangent_space_normal=False, **eig); nutzen(b.m); lp, nl = b.raum(); tief, fr = lichtwinkel(b)
+    vc = b.n('VertexColor'); k = b.n('TextureCoordinate', coordinate_index=1); ic = b.n('PerInstanceCustomData3Vector', const_default_value=unreal.LinearColor(1, 1, 1, 1)); inst = b.zahl('Instanzfarbe', 0)
+    fa = b.farbe('Farbe', (1, 1, 1)); gl = b.farbe('Glut', (0, 0, 0)); rau = b.zahl('Rau', .8); met = b.zahl('Metall', 0); leucht = b.zahl('Leuchtkraft', 14); nass = b.zahl('Nass', .35)
+    c = b.code('float NV=1-FR;' + VOR + '''
+float3 c=pow(max(VC,0),2.2)*FARBE*lerp(float3(1,1,1),IC,INST);float k=floor(UV1.x+.5);
+float4 m=g.muster(c,k,p,n,w);float3 t=abs(n.y)>.96?float3(1,0,0):normalize(cross(float3(0,1,0),n)),bb=cross(n,t);
+float3 nn=n;if(k<7.5&&k>.5||k>11.5&&k<12.5||k>13.5){float e=max(w,.004);float h1=g.muster(c,k,p+t*e,n,w).w,h2=g.muster(c,k,p+bb*e,n,w).w;float2 d=clamp(float2(h1-m.w,h2-m.w)/e,-1.2,1.2);nn=normalize(n-t*d.x-bb*d.y);}
+RAUH=RAU;MET=METALL;
+if(k>7.5){if(k<8.5){MET=.9;RAUH=.32+.12*g.vn(p.xz*3+p.y);}else if(k<9.5){RAUH=.16;MET=.0;}else if(k<10.5)RAUH=.62;else if(k<11.5)RAUH=.42;else if(k<13.5)RAUH=.9;else RAUH=.5;}
+else if(k>.5)RAUH=.78+.16*(g.vn(p.xz*2+p.y*2)-.5);
+float oben=smoothstep(.75,.98,n.y)*NASS*(k==6||k==5?0:1);RAUH=lerp(RAUH,.12,oben*smoothstep(.35,.65,g.fb(p.xz*.35)));
+GLUEH=GLUT*c;if(k>12.5&&k<13.5)GLUEH=c*LEUCHT;
+NORM=float3(nn.x,nn.z,nn.y);return m.xyz*(1-.35*oben);
+''', [('LP', lp), ('LN', nl), ('TIEFE', tief), ('FR', fr), ('VC', vc), ('UV1', k), ('IC', ic), ('INST', inst), ('FARBE', fa), ('GLUT', gl), ('RAU', rau), ('METALL', met), ('LEUCHT', leucht), ('NASS', nass)], F3, [('RAUH', F1), ('MET', F1), ('GLUEH', F3), ('NORM', F3)])
+    nw = b.n('Transform', transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_INSTANCE, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD); L.connect_material_expressions(c, 'NORM', nw, ''); no = b.n('Normalize'); L.connect_material_expressions(nw, '', no, '')
+    b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(c, 'RAUH', P.MP_ROUGHNESS); b.aus(c, 'MET', P.MP_METALLIC); b.aus(c, 'GLUEH', P.MP_EMISSIVE_COLOR); b.aus(no, '', P.MP_NORMAL)
+    if bewegt:
+        zeit = b.n('Time'); wp = b.n('ObjectPositionWS'); lp2 = b.n('LocalPosition')
+        bew = {1: 'float ph=O.x*.0031+O.y*.0023;return float3(sin(T*2.1+ph)*.16,cos(T*1.7+ph)*.1,0)*max(0,P.z);',
+               2: 'float ph=O.x*.073+O.y*.051;float hop=abs(sin(T*4.4+ph))*step(.35,frac(ph*.37));return float3(0,0,hop*34);',
+               3: 'float ph=O.x*.0021+O.y*.0017,ty=max(0,P.z*.01-1.6);return 100*float3((sin(T*1.1+ph)*.02+sin(T*2.7+ph*2)*.008)*ty,(cos(T*.9+ph)*.016+sin(T*3.1+ph)*.007)*ty,0);',
+               4: 'float ph=O.x*.007+O.y*.013,fx=P.x*.01,fa=T*5.4-fx*1.9+ph;return float3(0,sin(fa)*13*fx,-3*fx*fx);'}[bewegt]
+        o = b.code(bew, [('O', wp), ('P', lp2), ('T', zeit)], F3); b.aus(o, 'return', P.MP_WORLD_POSITION_OFFSET)
+    return b.fertig()
+
+def strasse():
+    b = Bau('M_Strasse', tangent_space_normal=False); nutzen(b.m); lp, nl = b.raum(); tief, fr = lichtwinkel(b); vc = b.n('VertexColor'); uv = b.n('TextureCoordinate')
+    tex = b.bildtex(); fa = b.farbe('Farbe', (1, 1, 1)); nass = b.zahl('Naesse', .75)
+    c = b.code('float NV=1-FR;' + VOR + '''
+float2 q=p.xz;float e=1-smoothstep(.006,.03,w),e2=1-smoothstep(.03,.2,w);
+float korn=g.vn(q*55.),korn2=g.vn(q*23.),gross=g.fb(q*.16),mittel=g.vn(q*1.7);
+float r=g.riss(q*.55),spalt=(1-smoothstep(.012,.035+w*.4,r))*smoothstep(.45,.62,g.vn(q*.11+4.))*(1-smoothstep(.05,.3,w));
+float pf=smoothstep(.50,.64,gross*.62+.38*g.vn(q*.42+11.))*NAESSE;pf=saturate(pf*(1.2-.5*mittel));
+float feucht=NAESSE*.55;
+float3 c=TEX*pow(max(VC,0),2.2)*FARBE;c*=float3(1.16,1.1,1.03);c*=.78+.4*gross+.14*(mittel-.5)+(korn-.5)*.34*e+(korn2-.5)*.22*e2;c*=1-.75*spalt;
+c*=lerp(1,.52,feucht)*lerp(1,.62,pf);
+RAUH=lerp(lerp(.86,.42,feucht)-.12*g.vn(q*.35)+.1*(korn2-.5)*e2,.035,smoothstep(.25,.75,pf));
+float d=.012;float h0=korn*.35+korn2*.65,hx=g.vn((q+float2(d,0))*55.)*.35+g.vn((q+float2(d,0))*23.)*.65,hy=g.vn((q+float2(0,d))*55.)*.35+g.vn((q+float2(0,d))*23.)*.65;
+float2 s=(float2(hx,hy)-h0)*.5*e*(1-smoothstep(.15,.6,pf));float3 nn=normalize(n+float3(-s.x,0,-s.y));NORM=float3(nn.x,nn.z,nn.y);
+return c;
+''', [('LP', lp), ('LN', nl), ('TIEFE', tief), ('FR', fr), ('VC', vc), ('TEX', (tex, 'RGB')), ('FARBE', fa), ('NAESSE', nass)], F3, [('RAUH', F1), ('NORM', F3)])
+    b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(c, 'RAUH', P.MP_ROUGHNESS); b.aus(c, 'NORM', P.MP_NORMAL); return b.fertig()
+
+def bild(name, leuchtet):
+    b = Bau(name, two_sided=False); nutzen(b.m); tex = b.bildtex(); vc = b.n('VertexColor'); fa = b.farbe('Farbe', (1, 1, 1)); kraft = b.zahl('Leuchtkraft', 5 if leuchtet else 0); rau = b.zahl('Rau', .35)
+    c = b.code('float3 c=TEX*pow(max(VC,0),2.2);GLUEH=c*FARBE*KRAFT*(.35+1.3*saturate(max(c.r,max(c.g,c.b))));return min(c,.9)*%s;' % ('.08' if leuchtet else '1'), [('TEX', (tex, 'RGB')), ('VC', vc), ('FARBE', fa), ('KRAFT', kraft)], F3, [('GLUEH', F3)])
+    b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(c, 'GLUEH', P.MP_EMISSIVE_COLOR); b.aus(rau, '', P.MP_ROUGHNESS); return b.fertig()
+
+def leucht():
+    b = Bau('M_Leucht'); nutzen(b.m); vc = b.n('VertexColor'); ic = b.n('PerInstanceCustomData3Vector', const_default_value=unreal.LinearColor(1, 1, 1, 1)); inst = b.zahl('Instanzfarbe', 0); fa = b.farbe('Farbe', (1, 1, 1)); kraft = b.zahl('Leuchtkraft', 12)
+    c = b.code('return pow(max(VC,0),2.2)*FARBE*lerp(float3(1,1,1),IC,INST)*KRAFT;', [('VC', vc), ('IC', ic), ('INST', inst), ('FARBE', fa), ('KRAFT', kraft)], F3); b.aus(c, 'return', P.MP_EMISSIVE_COLOR); return b.fertig()
+
+def strahl():
+    b = Bau('M_Strahl', blend_mode=unreal.BlendMode.BLEND_ADDITIVE, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True); uv = b.n('TextureCoordinate'); fa = b.farbe('Farbe', (1, 1, 1)); kraft = b.zahl('Leuchtkraft', .25)
+    c = b.code('return lerp(FARBE,1,.4)*KRAFT*pow(saturate(1-UV.y),1.6);', [('UV', uv), ('FARBE', fa), ('KRAFT', kraft)], F3); b.aus(c, 'return', P.MP_EMISSIVE_COLOR); return b.fertig()
+
+def wasser():
+    b = Bau('M_Wasser', tangent_space_normal=False, two_sided=True); wp = b.n('WorldPosition'); zeit = b.n('Time'); tief = b.n('PixelDepth'); fa = b.farbe('Farbe', (.01, .06, .08)); flach = b.farbe('Flach', (.03, .2, .24)); uv = b.n('TextureCoordinate'); welle = b.zahl('Welle', 0); lang = b.zahl('Laenge', 172); breit = b.zahl('Breite', 20)
+    c = b.code('''
+float2 q=WP.xy*.01;float t=T,na=1-smoothstep(50,260,TIEFE*.01);
+#define WV(P) (g.vn((P)*.16+float2(t*.12,t*.07))*2.4+g.vn((P)*.47-float2(t*.2,-t*.16))+g.vn((P)*1.3+float2(t*.35,-t*.3))*.34+g.vn((P)*3.1-float2(t*.6,t*.5))*.12+g.vn((P)*8.+float2(t*1.1,t*.8))*.03)
+float h=WV(q),e=.12+TIEFE*.00006;float2 d=float2(WV(q+float2(e,0))-h,WV(q+float2(0,e))-h)/e;
+NORM=normalize(float3(-d*.36*lerp(.2,1,na),1));
+float f=abs(g.vn(q*.55+float2(t*.16,0)+h*.5)-.5);float schaum=smoothstep(.035,.008,f)*smoothstep(1.7,2.5,h)*.6*na;
+RAUH=lerp(.06,.6,schaum);return lerp(lerp(FARBE,FLACH,smoothstep(1.,3.3,h)*.6),.85,schaum);
+''', [('WP', wp), ('T', zeit), ('TIEFE', tief), ('FARBE', fa), ('FLACH', flach)], F3, [('NORM', F3), ('RAUH', F1)])
+    b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(c, 'RAUH', P.MP_ROUGHNESS); b.aus(c, 'NORM', P.MP_NORMAL)
+    o = b.code('float u=UV.y,d=UV.x;return float3(0,0,WELLE*100*(.55*sin(u*.27-T*2.1+d*.09)+.22*sin(u*.61+d*.33-T*2.9))*clamp(min(u,LANG-u)/14.,0,1)*(1-smoothstep(BREIT,BREIT+13,abs(d))));', [('UV', uv), ('T', zeit), ('WELLE', welle), ('LANG', lang), ('BREIT', breit)], F3); b.aus(o, 'return', P.MP_WORLD_POSITION_OFFSET)
+    return b.fertig()
+
+def glas():
+    b = Bau('M_Glas', blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_SURFACE); vc = b.n('VertexColor'); ic = b.n('PerInstanceCustomData3Vector', const_default_value=unreal.LinearColor(1, 1, 1, 1)); inst = b.zahl('Instanzfarbe', 0); fa = b.farbe('Farbe', (1, 1, 1)); d = b.zahl('Deckkraft', .5); r = b.zahl('Rau', .08)
+    nutzen(b.m); c = b.code('return pow(max(VC,0),2.2)*FARBE*lerp(float3(1,1,1),IC,INST);', [('VC', vc), ('IC', ic), ('INST', inst), ('FARBE', fa)], F3); b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(d, '', P.MP_OPACITY); b.aus(r, '', P.MP_ROUGHNESS); return b.fertig()
+
+def alle():
+    zwei = {'two_sided': True}
+    return {'welt0': welt('M_Welt'), 'welt1': welt('M_Gras', 1, **zwei), 'welt2': welt('M_Menge', 2), 'welt3': welt('M_Baum', 3), 'welt4': welt('M_Fahne', 4, **zwei), 'weltz': welt('M_Welt2', 0, **zwei), 'strasse': strasse(), 'schild': bild('M_Schild', True), 'bild': bild('M_Bild', False), 'leucht': leucht(), 'strahl': strahl(), 'wasser': wasser(), 'glas': glas()}
+
+def fassungen(daten, ordner, M, texturen):
+    aus = {}
+    for d in daten['materialien']:
+        if d['art'] == 'auslassen': continue
+        art = d['art']
+        if art == 'welt': art = 'welt%d' % (d['bewegt'] if d['bewegt'] in (1, 2, 3, 4) else 0); art = 'weltz' if art == 'welt0' and d.get('beidseitig') else art
+        name = 'MI_' + d['name']; ziel = f'{ordner}/{name}'
+        mi = unreal.load_asset(ziel) if E.does_asset_exist(ziel) else AT.create_asset(name, ordner, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        L.set_material_instance_parent(mi, M[art]); vek = lambda n, v: L.set_material_instance_vector_parameter_value(mi, n, unreal.LinearColor(*v[:3], 1)); za = lambda n, v: L.set_material_instance_scalar_parameter_value(mi, n, v)
+        vek('Farbe', d['farbe']); za('Instanzfarbe', d['inst'])
+        if 'rau' in d and d['art'] in ('welt', 'bild'): za('Rau', d['rau'])
+        if 'metall' in d and d['art'] == 'welt': za('Metall', d['metall'])
+        if 'glut' in d: vek('Glut', d['glut'])
+        if d['art'] == 'schild' and d['tex'].startswith('T_Kart'): za('Leuchtkraft', .5)
+        if d['art'] == 'wasser': za('Welle', d['welle'])
+        if d['art'] == 'glas': za('Deckkraft', d['deckkraft'])
+        if 'tex' in d: L.set_material_instance_texture_parameter_value(mi, 'Bild', texturen[d['tex']])
+        L.update_material_instance(mi); E.save_loaded_asset(mi); aus[d['name']] = mi
+    return aus
+if __name__ == '__main__':
+    alle(); log('FERTIG')
