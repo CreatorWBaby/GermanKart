@@ -9,7 +9,7 @@ import { LANDS as EICHEN } from './lands2.js';
 import { LANDS as HAMBURG } from './hamburg.js';
 import { LANDS as BERLIN } from './berlin.js';
 import { LANDS as KIRMES } from './kirmes.js';
-import { LANDS as BAYERN } from './bayern.js';
+import { LANDS as BAYERN, schmuck } from './bayern.js';
 const LANDS = { ...EICHEN, ...HAMBURG, ...BERLIN, ...BAYERN, ...KIRMES };
 import { NAME } from './name.js';
 
@@ -400,6 +400,7 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
     // Windräder
     { for (const [x, z] of this.th.mills || []) { const y = this.height(x, z); b.at(x, y - 1, z, 0, k => { k.add(G.cyl(.7, 1.5, 42, 14), W, 0, 21, 0); k.add(G.rbox(2, 2, 4.6, .5), W, 0, 42.6, .3); }); this.mover(k => { k.add(G.cone(1, 1.8, 14), W, 0, 0, .9, PI / 2); for (let i = 0; i < 3; i++) { const a = i * PI * 2 / 3; k.add(G.caps(.55, 15, 8), i ? W : 0xf6f8fb, Math.sin(a) * 8.6, Math.cos(a) * 8.6, 0, 0, 0, -a, 1, 1, .3); k.add(G.caps(.56, 1.6, 8), 0xe22b26, Math.sin(a) * 14.6, Math.cos(a) * 14.6, 0, 0, 0, -a, 1, 1, .32); } }, (m, t) => { m.position.set(x, y + 41.6, z + 3.2); m.rotation.z = -t * .9 + x; }); } }
     LANDS[id]?.life?.(this);
+    if (/^(hamburg|berlin)/.test(id)) schmuck(this);
     if (id === 'nrw') { b.add(G.box(420, .5, 5), 0x7d756c, 40, -.1, 40); for (let i = 0; i < 100; i++) b.add(G.box(.5, .3, 3.4), 0x8a5630, -168 + i * 4.2, .25, 40); for (const e of [-1, 1]) b.add(G.box(420, .25, .18), STEEL, 40, .5, 40 + e * .85); this.mover(k => { k.add(G.rbox(9, 3.6, 2.8, .35), 0xe22b26, 22, 2.6, 0); k.add(G.box(8, 1, 2.86), 0x35506b, 22, 3.4, 0); for (let i = 0; i < 6; i++) { k.add(G.rbox(7, 2.2, 2.7, .2), i % 2 ? 0x6b5a50 : 0x59616b, 13 - i * 7.6, 1.8, 0); for (let j = 0; j < 5; j++) k.add(G.ball(.95, 7, 5), 0x2b2b35, 10.6 - i * 7.6 + j * 1.2, 2.8, 0); for (const x of [-2.4, 2.4]) for (const e of [-1, 1]) k.add(G.cyl(.45, .45, .2, 12), DARK, 13 - i * 7.6 + x, .55, e * 1, PI / 2); } }, (m, t) => m.position.set(mod(t * 13, 520) - 230, .4, 40)); }
   }
   raw(b, [p, q, r], c) { const M = b.top, f = a => new THREE.Vector3(...a).applyMatrix4(M).toArray(); b.tri(f(p), f(q), f(r), c); }
