@@ -94,3 +94,6 @@ function blatt(b, w = 1, h = 1.36) {
 }
 export function zettelBild(b) { blatt(b, 1.06, 1.44); b.add(G.caps(.06, .72, 12), 0x2166d1, .52, .1, .34, 0, 0, -.5); b.add(G.cone(.06, .16, 12), GOLD, .285, -.33, .34, 0, 0, PI - .5); b.add(G.cyl(.065, .065, .12, 14), GOLD, .68, .4, .34, 0, 0, -.5); }
 export function zettel() { const b = new Build(); blatt(b); const m = new THREE.Mesh(b.geo(), FIG); m.castShadow = true; return m; }
+
+/* ---------- Brezel ---------- */
+export function brezel(b) { const c = 0xb8641f, d = 0xd98a35; b.add(G.tor(.33, .12, 10, 22, 4.4), c, -.3, .12, 0, 0, 0, .55); b.add(G.tor(.33, .12, 10, 22, 4.4), c, .3, .12, 0, 0, 0, -1.8); b.add(G.caps(.12, .62, 12), c, -.12, -.25, .05, 0, 0, .75); b.add(G.caps(.12, .62, 12), c, .12, -.25, -.05, 0, 0, -.75); b.add(G.ball(.16, 14, 10), d, 0, -.2, .02); for (let i = 0; i < 12; i++) b.add(G.box(.06, .06, .05), WHITE, Math.cos(i * 1.7) * .32 + (i % 2 ? .3 : -.3), .12 + Math.sin(i * 1.7) * .32, .11, i, i); }

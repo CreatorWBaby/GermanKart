@@ -101,11 +101,11 @@ const seg = n => n <= 8 ? n : Math.max(8, Math.round(n * fineV / 2) * 2);
 export const G = {
   box: (w, h, d) => geo(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d)),
   rbox: (w, h, d, r = .08, n = 3, m = Math.max(1, Math.round(n * fineV))) => geo(`r${w},${h},${d},${r},${m}`, () => new RoundedBoxGeometry(w, h, d, m, r)),
-  ball: (r, a = 20, b = 14) => geo(`s${r},${seg(a)},${b}`, () => new THREE.SphereGeometry(r, seg(a), Math.max(6, Math.round(b * fineV)))),
+  ball: (r, a = 20, b = 14) => geo(`s${r},${seg(a)},${Math.max(6, Math.round(b * fineV))}`, () => new THREE.SphereGeometry(r, seg(a), Math.max(6, Math.round(b * fineV)))),
   dome: (r, a = 20) => geo(`d${r},${seg(a)}`, () => new THREE.SphereGeometry(r, seg(a), Math.max(5, Math.round(10 * fineV)), 0, Math.PI * 2, 0, Math.PI / 2)),
   cyl: (a, b, h, n = 20, open = false) => geo(`c${a},${b},${h},${seg(n)},${open}`, () => new THREE.CylinderGeometry(a, b, h, seg(n), 1, open)),
   cone: (r, h, n = 16) => geo(`k${r},${h},${n}`, () => new THREE.ConeGeometry(r, h, n)),
-  caps: (r, l, n = 14) => geo(`p${r},${l},${seg(n)}`, () => new THREE.CapsuleGeometry(r, l, fineV < .9 ? 4 : 6, seg(n))),
+  caps: (r, l, n = 14) => geo(`p${r},${l},${seg(n)},${fineV < .9}`, () => new THREE.CapsuleGeometry(r, l, fineV < .9 ? 4 : 6, seg(n))),
   tor: (R, r, a = 10, b = 24, arc = Math.PI * 2) => geo(`t${R},${r},${seg(a)},${seg(b)},${arc}`, () => new THREE.TorusGeometry(R, r, seg(a), seg(b), arc)),
   prism: (w, h, d) => geo(`g${w},${h},${d}`, () => { const s = new THREE.Shape([[-w / 2, 0], [w / 2, 0], [0, h]].map(p => new THREE.Vector2(...p))); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); return g; }),
   lathe: (pts, n = 24) => geo(`l${pts},${seg(n)}`, () => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg(n))),
@@ -113,12 +113,13 @@ export const G = {
 const COMMON = new Map([[0x9fb0c2, 8], [0xaebccb, 8], [0x8c97a8, 8], [0xffc62e, 8], [0x565d6b, 8], [0x8b94a3, 8], [0x2a2a38, 10], [0x2d2d3a, 10], [0xffc9a0, 11], [0xf2b184, 11], [0xc98457, 11], [0x8d5a3a, 11], [0xc78a4e, 3], [0x9c6433, 3]]);
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), N3 = new THREE.Matrix3();
 export class Build {
-  // kinds: Zuordnung Farbe -> Muster
-  constructor(kinds = null) { this.kinds = kinds; this.kind = 0; this.kd = []; this.p = []; this.n = []; this.c = []; this.i = []; this.e = []; this.edge = 1; this.stack = [new THREE.Matrix4()]; }
+  // kinds: Zuordnung Farbe -> Muster. min: Teile, die kleiner sind, fallen weg (für Modelle in der Ferne)
+  constructor(kinds = null, min = 0) { this.kinds = kinds; this.min = min; this.kind = 0; this.kd = []; this.p = []; this.n = []; this.c = []; this.i = []; this.e = []; this.edge = 1; this.stack = [new THREE.Matrix4()]; }
   get top() { return this.stack[this.stack.length - 1]; }
   // Alles, was fn zeichnet, wird verschoben, um y gedreht und skaliert
   at(x, y, z, ry, fn, s = 1) { this.stack.push(this.top.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(s, s, s)))); fn(this); this.stack.pop(); return this; }
   add(g, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
+    if (this.min) { if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere.radius * Math.max(sx, sy, sz) < this.min) return this; }
     M.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S.set(sx, sy, sz)).premultiply(this.top); N3.getNormalMatrix(M); C.set(color);
     const ck = COMMON.get(color), kd = ck > 7 ? ck : this.kind || this.kinds?.get(color) || ck || 0, base = this.p.length / 3, P = g.attributes.position, N = g.attributes.normal;
     for (let i = 0; i < P.count; i++) { V.fromBufferAttribute(P, i).applyMatrix4(M); this.p.push(V.x, V.y, V.z); V.fromBufferAttribute(N, i).applyMatrix3(N3).normalize(); this.n.push(V.x, V.y, V.z); this.c.push(C.r, C.g, C.b); this.e.push(this.edge); this.kd.push(kd); }

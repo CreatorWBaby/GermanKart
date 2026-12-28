@@ -6,33 +6,66 @@ export const HZ = 60, DT = 1 / HZ, COUNTDOWN = 4 * HZ, MAX_KARTS = 24, SOLO_KART
 export const POINTS = [30, 26, 23, 21, 19, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 2, 1, 1];
 
 // Fahrer unterscheiden sich nur im Aussehen, alle fahren gleich. Werte haben nur die Karts.
-// twin ist der Name des zweiten Fahrers im gleichen Beruf, damit 24 Karts zusammenkommen. Er sieht gleich aus und hat ein anders lackiertes Kart.
-// Neue Fahrer: hier eintragen und in models.js unter LOOKS anziehen.
+// 24 Berufe und 24 Karts: In einem Rennen kommt nichts doppelt vor. Fahrer: Aussehen in berufe.js, Gepäck in gepaeck.js. Karts: Aufbau in karts.js.
 export const DRIVERS = [
-  { name: 'Bruno Brot', twin: 'Berta Brösel', job: 'Bäcker', color: 0xf7b32b },
-  { name: 'Ronja Ruß', twin: 'Rudi Rauch', job: 'Schornsteinfegerin', color: 0x3b3f4c },
-  { name: 'Kalle Kohle', twin: 'Grete Grube', job: 'Bergmann', color: 0x7a5238 },
-  { name: 'Frieda Flut', twin: 'Fiete Fisch', job: 'Fischerin', color: 0xffd400 },
-  { name: 'Florian Funke', twin: 'Flora Flamme', job: 'Feuerwehrmann', color: 0xe22b26 },
-  { name: 'Petra Blau', twin: 'Peter Pfiff', job: 'Polizistin', color: 0x2166d1 },
-  { name: 'Mörtel-Manni', twin: 'Kelle-Kathi', job: 'Maurer', color: 0xff7a1a },
-  { name: 'Helga Hopfen', twin: 'Moritz Malz', job: 'Brauerin', color: 0x2f9e4f },
-  { name: 'Timo Taste', twin: 'Tina Treiber', job: 'IT-ler', color: 0x7b4fd6 },
-  { name: 'Hannes Heu', twin: 'Stine Stroh', job: 'Bauer', color: 0x5d8f2f },
-  { name: 'Holger Hobel', twin: 'Sina Säge', job: 'Tischler', color: 0xc98a4b },
-  { name: 'Dr. Pia Puls', twin: 'Dr. Paul Pflaster', job: 'Ärztin', color: 0x19b5a5 },
+  { name: 'Bruno Brot', job: 'Bäcker', color: 0xf7b32b },
+  { name: 'Ronja Ruß', job: 'Schornsteinfegerin', color: 0x3b3f4c },
+  { name: 'Kalle Kohle', job: 'Bergmann', color: 0x7a5238 },
+  { name: 'Frieda Flut', job: 'Fischerin', color: 0xffd400 },
+  { name: 'Florian Funke', job: 'Feuerwehrmann', color: 0xe22b26 },
+  { name: 'Petra Blau', job: 'Polizistin', color: 0x2166d1 },
+  { name: 'Mörtel-Manni', job: 'Maurer', color: 0xff7a1a },
+  { name: 'Helga Hopfen', job: 'Brauerin', color: 0x2f9e4f },
+  { name: 'Timo Taste', job: 'IT-ler', color: 0x7b4fd6 },
+  { name: 'Hannes Heu', job: 'Bauer', color: 0x5d8f2f },
+  { name: 'Holger Hobel', job: 'Tischler', color: 0xc98a4b },
+  { name: 'Dr. Pia Puls', job: 'Ärztin', color: 0x19b5a5 },
+  { name: 'Paula Paket', job: 'Postbotin', color: 0x5ac8ff },
+  { name: 'Wolle Wurst', job: 'Metzger', color: 0xff8f9c },
+  { name: 'Gerda Gießkanne', job: 'Gärtnerin', color: 0xa8e03a },
+  { name: 'Tonnen-Toni', job: 'Müllwerker', color: 0x98a3b3 },
+  { name: 'Lola Locke', job: 'Friseurin', color: 0xff3fa0 },
+  { name: 'Käpt’n Knut', job: 'Kapitän', color: 0x17307a },
+  { name: 'Bea Biene', job: 'Imkerin', color: 0xffe9a8 },
+  { name: 'Fritz Fichte', job: 'Förster', color: 0x1f5c3a },
+  { name: 'Stella Stern', job: 'Astronautin', color: 0xf2f5fa },
+  { name: 'Selma Schraube', job: 'Mechanikerin', color: 0x8c1f3c },
+  { name: 'Karo Klecks', job: 'Malerin', color: 0xc7a0ff },
+  { name: 'Lars Lok', job: 'Lokführer', color: 0x0a7384 },
 ];
-// Werte: Tempo, Beschleunigung, Lenkung, Gewicht (0 = mittel). Alle Karts sind gleich groß und haben dieselbe Trefferfläche.
+// Fahrwerte: Tempo, Beschleunigung, Lenkung, Gewicht (0 = mittel). Es gibt sechs Arten mit je vier Karts, damit das Aussehen frei wählbar bleibt.
+// Alle Karts sind gleich groß und haben dieselbe Trefferfläche.
+const RUND = [0, 0, 0, 0], SCHWER = [2, -1, -1, 2], FLINK = [-1, 2, 1, -2], WENDIG = [-1, 0, 2, 0], LEICHT = [1, 1, -1, -1], ZIELT = [1, -1, 1, 0];
 export const KARTS = [
-  { name: 'Seifenkiste', info: 'Kann alles ein bisschen', stats: [0, 0, 0, 0] },
-  { name: 'Badewanne', info: 'Schwer und schnell', stats: [2, -1, -1, 2] },
-  { name: 'Bollerwagen', info: 'Zieht sofort los', stats: [-1, 2, 1, -2] },
-  { name: 'Rasenmäher', info: 'Beißt sich in jede Kurve', stats: [-1, 0, 2, 0] },
+  { name: 'Seifenkiste', info: 'Kann alles ein bisschen', stats: RUND },
+  { name: 'Badewanne', info: 'Schwer und schnell', stats: SCHWER },
+  { name: 'Bollerwagen', info: 'Zieht sofort los', stats: FLINK },
+  { name: 'Rasenmäher', info: 'Beißt sich in jede Kurve', stats: WENDIG },
+  { name: 'Strandkorb', info: 'Urlaub mit vier Rädern', stats: RUND },
+  { name: 'Einkaufswagen', info: 'Leicht, laut und sofort weg', stats: FLINK },
+  { name: 'Getränkekiste', info: 'Schnell und genau, braucht Anlauf', stats: ZIELT },
+  { name: 'Spreewaldgurke', info: 'Flutscht vorne weg, mag weite Kurven', stats: LEICHT },
+  { name: 'Pommesschale', info: 'Frisch, leicht und spritzig', stats: FLINK },
+  { name: 'Schubkarre', info: 'Dreht auf dem Bierdeckel', stats: WENDIG },
+  { name: 'Kinderwagen', info: 'Klein in der Kurve, groß am Start', stats: FLINK },
+  { name: 'Wanderstiefel', info: 'Findet auf jedem Weg Halt', stats: WENDIG },
+  { name: 'Kirschtorte', info: 'Schnell und genau, braucht Anlauf', stats: ZIELT },
+  { name: 'Mülltonne', info: 'Rollt schwer und lässt sich nicht schubsen', stats: SCHWER },
+  { name: 'Briefkasten', info: 'Eilsendung: geradeaus am besten', stats: LEICHT },
+  { name: 'Gießkanne', info: 'Gießt sich durch jede Kurve', stats: WENDIG },
+  { name: 'Sofa', info: 'Bequem und ausgeglichen', stats: RUND },
+  { name: 'Schlitten', info: 'Leicht und flott, rutscht weit', stats: LEICHT },
+  { name: 'U-Boot', info: 'Läuft ruhig und trifft jede Linie', stats: ZIELT },
+  { name: 'Zeppelin', info: 'Leicht wie Luft, schnell auf der Geraden', stats: LEICHT },
+  { name: 'Dampflok', info: 'Braucht Dampf, ist dann kaum zu halten', stats: SCHWER },
+  { name: 'Konzertflügel', info: 'Gewichtig, mit viel Tempo', stats: SCHWER },
+  { name: 'Werkzeugkasten', info: 'Präzise mit gutem Endtempo', stats: ZIELT },
+  { name: 'Autoscooter', info: 'Rund in allem', stats: RUND },
 ];
-// Füllt ein Feld mit CPU-Fahrern auf. taken: schon vergebene Berufe, erst kommt jeder Beruf einmal, dann die zweiten Fahrer
+// Füllt ein Feld mit CPU-Fahrern auf. taken: schon vergebene [Fahrer, Kart], die restlichen werden gelost
 export function bots(n, taken = [], rnd = Math.random) {
-  const mix = a => a.map(v => [rnd(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]), all = DRIVERS.map((_, i) => i), used = new Set(taken), out = [...mix(all.filter(d => !used.has(d))).map(d => [d, 0]), ...mix(all).map(d => [d, 1]), ...mix(all).map(d => [d, 0])];
-  return out.slice(0, n).map(([driver, twin], i) => ({ name: DRIVERS[driver][twin ? 'twin' : 'name'], driver, twin: !!twin, kart: (driver + i) % KARTS.length, cpu: true }));
+  const rest = (list, i) => { const weg = new Set(taken.map(t => t[i])); return list.map((_, j) => j).filter(j => !weg.has(j)).map(j => [rnd(), j]).sort((p, q) => p[0] - q[0]).map(p => p[1]); }, D = rest(DRIVERS, 0), K = rest(KARTS, 1);
+  return Array.from({ length: Math.min(n, D.length, K.length) }, (_, i) => ({ name: DRIVERS[D[i]].name, driver: D[i], kart: K[i], cpu: true }));
 }
 export const ITEM = { WURST: 1, BREZEL: 2, SEIL: 3, FASS: 4, SCHIRM: 5, BLITZER: 6, RAKETE: 7, ZWERG: 8, SCHILD: 9, UHR: 10, KAFFEE: 11, ZETTEL: 12 };
 export const ITEMS = [null,
@@ -77,7 +110,7 @@ export class Race {
   }
   rnd() { let t = this.seed = this.seed + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, 1 | t); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   makeKart(c, i) {
-    const k = { id: i, name: c.name, driver: c.driver, kart: c.kart, twin: !!c.twin, cpu: !!c.cpu };
+    const k = { id: i, name: c.name, driver: c.driver, kart: c.kart, cpu: !!c.cpu };
     for (const f of FIELDS) k[f] = 0;
     const back = 6 + Math.floor(i / 4) * 6.4 + (i % 4) * 1.3, d = [-7.2, -2.4, 2.4, 7.2][i % 4], p = place(this.T, -back, d);
     Object.assign(k, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, s: this.T.len - back, d, prog: -back, safe: this.T.len - back, vf: 1, clock: -COUNTDOWN });
@@ -384,7 +417,7 @@ export class Race {
 
   // Wer beim Abpfiff noch fährt, bekommt eine hochgerechnete Zeit nach seinem bisherigen Schnitt
   results() {
-    return this.order.map((k, i) => ({ id: k.id, name: k.name, driver: k.driver, twin: k.twin, cpu: k.cpu, time: k.fin ? k.fin / HZ / this.pace : k.gone || k.prog < this.T.len * .5 ? null : (k.clock * this.laps * this.T.len / k.prog) / HZ / this.pace, points: POINTS[i] ?? 0 }));
+    return this.order.map((k, i) => ({ id: k.id, name: k.name, driver: k.driver, cpu: k.cpu, time: k.fin ? k.fin / HZ / this.pace : k.gone || k.prog < this.T.len * .5 ? null : (k.clock * this.laps * this.T.len / k.prog) / HZ / this.pace, points: POINTS[i] ?? 0 }));
   }
 
   // CPU-Fahrer: gibt dieselbe Art Eingabe zurück wie ein Mensch

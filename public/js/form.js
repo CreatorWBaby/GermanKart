@@ -7,7 +7,7 @@ let GRID = new Float32Array(1), IDX = new Int32Array(1);
 
 export class Form {
   // k = wie weich Teile ineinander übergehen, res = Kantenlänge des Netzes
-  constructor(color, { kind = 0, k = .03, res = .014 } = {}) { Object.assign(this, { color, kind, k, res, ops: [], paints: [], waves: [], cuts: [] }); }
+  constructor(color, { kind = 0, k = .03, res = .014 } = {}) { Object.assign(this, { color, kind, k, res, ops: [], paints: [], waves: [], tints: [] }); }
   op(t, c, R, p, o = {}) {
     const q = { t, x: c[0], y: c[1], z: c[2], R, p, s: o.cut ? -1 : 1, k: o.k ?? this.k, m: null };
     if (o.rot) { E.set(...o.rot); M.makeRotationFromEuler(E).transpose(); const e = M.elements; q.m = [e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10]]; }
@@ -23,9 +23,13 @@ export class Form {
   rope(pts, o) { for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]]; this.cone(a[0], a[1], a[2], b[0], b[1], b[2], a[3], b[3], o); } return this; }
   box(x, y, z, w, h, d, r = .02, o) { return this.op(2, [x, y, z], Math.hypot(w, h, d) / 2 + r, [w / 2 - r, h / 2 - r, d / 2 - r, r], o); }
   ring(x, y, z, R, r, o) { return this.op(3, [x, y, z], R + r, [R, r, o?.sx ?? 1], o); }
+  // Trommel: unten Radius a, oben b, Höhe h, runde Kanten. Für Hutbänder, Krempen und Mützen. sz streckt nach vorn
+  drum(x, y, z, a, b, h, r = .012, o) { return this.op(4, [x, y, z], Math.hypot(Math.max(a, b) * Math.max(1, o?.sz ?? 1), h / 2) + r, [a - r, b - r, Math.max(0, h / 2 - r), r, o?.sz ?? 1], o); }
   // beide Seiten
   pair(fn) { for (const s of [-1, 1]) fn(s); return this; }
   paint(x, y, z, a, b, c, color, amount = 1, soft = .5) { this.paints.push([x, y, z, a, b, c, new THREE.Color(color), amount, soft]); return this; }
+  // Stoffmuster: fn(x, y, z) liefert nichts oder [Farbe, Stärke]
+  tint(fn) { this.tints.push(fn); return this; }
   wave(fn, max = .012) { this.waves.push(fn); this.wm = Math.max(this.wm || 0, max); return this; }
 
   dist(q, X, Y, Z) {
@@ -36,6 +40,7 @@ export class Form {
       if (Math.sign(z1) * a2 * z2 > k) return Math.sqrt(x2 + z2) * il2 - rb; if (Math.sign(Y1) * a2 * y2 < k) return Math.sqrt(x2 + y2) * il2 - ra; return (Math.sqrt(x2 * a2 * il2) + Y1 * rr) * il2 - ra;
     }
     if (q.t === 2) { const a = Math.abs(x) - p[0], b = Math.abs(y) - p[1], c = Math.abs(z) - p[2]; return Math.sqrt(Math.max(a, 0) ** 2 + Math.max(b, 0) ** 2 + Math.max(c, 0) ** 2) + Math.min(Math.max(a, b, c), 0) - p[3]; }
+    if (q.t === 4) { const u = clamp(y / (p[2] || 1) * .5 + .5, 0, 1), a = Math.sqrt(x * x + (z / p[4]) ** 2) - (p[0] + (p[1] - p[0]) * u), b = Math.abs(y) - p[2]; return Math.min(Math.max(a, b), 0) + Math.hypot(Math.max(a, 0), Math.max(b, 0)) - p[3]; }
     const h = Math.sqrt((x / p[2]) ** 2 + z * z) - p[0]; return Math.sqrt(h * h + y * y) - p[1];
   }
   at(x, y, z, L = this.ops, waves = true) {
@@ -66,7 +71,7 @@ export class Form {
       const a1 = this.at(px + e, py - e, pz - e, L), a2 = this.at(px - e, py - e, pz + e, L), a3 = this.at(px - e, py + e, pz - e, L), a4 = this.at(px + e, py + e, pz + e, L); let gx = a1 - a2 - a3 + a4, gy = -a1 - a2 + a3 + a4, gz = -a1 + a2 - a3 + a4; const gl = Math.hypot(gx, gy, gz) || 1; gx /= gl; gy /= gl; gz /= gl;
       const d = clamp((a1 + a2 + a3 + a4) / 4, -h * .5, h * .5); px -= gx * d; py -= gy * d; pz -= gz * d;
       let ao = clamp(this.at(px + gx * .035, py + gy * .035, pz + gz * .035, L, false) / .035, 0, 1) * .45 + .55; if (shade) ao *= shade(px, py, pz, gx, gy, gz, this);
-      let r = col0[0], g = col0[1], bl = col0[2]; for (const q of pc) { const D = Math.hypot((px - q[0]) / q[3], (py - q[1]) / q[4], (pz - q[2]) / q[5]); if (D < 1) { const w = q[7] * clamp((1 - D) / q[8], 0, 1), f = q[6]; r += (f.r - r) * w; g += (f.g - g) * w; bl += (f.b - bl) * w; } }
+      let r = col0[0], g = col0[1], bl = col0[2]; for (const q of pc) { const D = Math.hypot((px - q[0]) / q[3], (py - q[1]) / q[4], (pz - q[2]) / q[5]); if (D < 1) { const w = q[7] * clamp((1 - D) / q[8], 0, 1), f = q[6]; r += (f.r - r) * w; g += (f.g - g) * w; bl += (f.b - bl) * w; } } for (const t of this.tints) { const q = t(px, py, pz); if (q) { const f = q[0], w = q[1]; r += (f.r - r) * w; g += (f.g - g) * w; bl += (f.b - bl) * w; } }
       IDX[n] = base + count++; b.p.push(px, py, pz); b.n.push(gx, gy, gz); b.c.push(r * ao, g * ao, bl * ao); b.e.push(1); b.kd.push(kind);
     }
     for (const [i, j, k] of cells) for (let c = 0; c < S; c++) for (let v = 0; v < S; v++) for (let u = 0; u < S; u++) {
