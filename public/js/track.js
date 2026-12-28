@@ -7,14 +7,16 @@ export const PRESS = { period: 4.6, warn: 1.9, slam: 2.5, down: 2.68, up: 3.7 };
 // Eine neue Strecke braucht nur einen Eintrag hier, einen Platz in CUPS und eine Kulisse in world.js.
 export const TRACKS = [
   {
-    id: 'hamburg', name: 'Hamburg', info: 'Hafen und Speicherstadt', tip: 'Links hebt dich der Kran über die Elbe. Rechts springst du, aber nur mit Schub.', shoulder: 4,
-    pts: [[0, 0, 0, 9], [80, 0, 0, 9], [152, -10, 3, 8.5], [208, -50, 7, 8.5], [216, -118, 11, 8.5], [168, -170, 14, 9], [96, -186, 14, 10], [16, -194, 14, 10], [-60, -196, 13, 9], [-130, -178, 10, 8.5], [-160, -122, 7, 8.5], [-138, -78, 4, 8.5], [-152, -34, 1, 8.5], [-122, 0, 0, 8.5], [-62, 0, 0, 9]],
+    id: 'hamburg', name: 'Hamburg', info: 'Hafen, Elbe und Alter Elbtunnel', tip: 'Links hebt dich der Kran über die Elbe, rechts springst du mit Schub. Danach geht es durch und über das Wasser!', shoulder: 4,
+    pts: [[0, 0, 0, 9], [80, 0, 0, 9], [152, -10, 3, 8.5], [208, -50, 7, 8.5], [216, -118, 11, 8.5], [168, -170, 14, 9], [96, -186, 14, 10], [16, -194, 14, 10], [-60, -198, 13, 9], [-125, -200, 8, 9], [-185, -206, 0, 9], [-240, -212, -7, 10], [-295, -212, -8.5, 10], [-345, -216, -4.5, 11], [-400, -214, -2.5, 12], [-452, -190, -2.5, 12], [-474, -140, -1.6, 10], [-456, -84, 0, 8.5], [-405, -44, -1.2, 8.5], [-345, -34, -8, 8.5], [-280, -44, -10, 8.5], [-222, -30, -7, 8.5], [-165, -6, -.6, 8.5], [-115, 0, 0, 8.5], [-60, 0, 0, 9]],
+    waters: [{ at: 10.55, to: 12.95, under: 1 }, { at: 13.45, to: 15.75 }],
+    tunnels: [{ at: 18.3, to: 21.45, style: 'elbe', h: 7.6 }],
     ramps: [{ at: 1.4, len: 8, h: 2 }],
-    pads: [{ at: 0.6, d: -3 }, { at: 6.05, d: 5.5 }, { at: 9.4, d: 0 }],
-    boxes: [1, 3.5, 5.25, 8.3, 11],
+    pads: [{ at: 0.6, d: -3 }, { at: 6.05, d: 5.5 }, { at: 11.6, d: 0 }, { at: 14.2, d: -5 }, { at: 19.6, d: 3 }],
+    boxes: [1, 3.5, 5.25, 8.6, 12.2, 15, 17.3, 20.4, 22.6],
     gap: { at: 6.62, len: 30, ramp: { len: 10, h: 3.6 } },
-    stacks: [{ at: 4.5, d: 4 }, { at: 11.6, d: -5 }],
-    oil: [{ at: 2.6, d: 3 }, { at: 10.3, d: -4 }],
+    stacks: [{ at: 4.5, d: 4 }, { at: 16.8, d: -5 }, { at: 20.1, d: -4 }],
+    oil: [{ at: 2.6, d: 3 }, { at: 21.1, d: 3 }],
   },
   {
     id: 'berlin', name: 'Berlin', info: 'Brandenburger Tor und Fernsehturm', tip: 'Breite Kurven und zwei Schanzen. Gut zum Reinkommen.', shoulder: 5,
@@ -135,6 +137,9 @@ export function buildTrack(index) {
   T.gears = (def.gears || []).map(p => ({ s: at(p.at), d: p.d, r: p.r, w: p.w }));
   T.tides = (def.tides || []).map(p => ({ s: at(p.at), len: p.len, phase: p.phase }));
   T.winds = (def.winds || []).map(p => ({ s: at(p.at), len: p.len, side: p.side, phase: p.phase }));
+  // Abschnitte mit eigenem Belag oder Dach. under: unter Wasser, sonst Fahrt auf den Wellen
+  const span = z => { const s = at(z.at); return { ...z, s, len: mod(at(z.to) - s, total) }; };
+  T.waters = (def.waters || []).map(span); T.tunnels = (def.tunnels || []).map(z => ({ h: 7.5, ...span(z) }));
   T.gap = null;
   if (def.gap) {
     const s0 = at(def.gap.at); T.gap = { s0, s1: s0 + def.gap.len, split: 1.5, grab: 9 };
@@ -190,4 +195,8 @@ export const trainWarn = (tr, t) => trainD(tr, t) - TRAIN.len < 13;
 // Wasserstand 0 bis 1 und Stärke der Böe 0 bis 1
 export function tideAt(td, t) { const c = mod(t + td.phase, TIDE.period); return c < TIDE.rise ? 0 : c < TIDE.high ? (c - TIDE.rise) / (TIDE.high - TIDE.rise) : c < TIDE.fall ? 1 : c < TIDE.dry ? 1 - (c - TIDE.fall) / (TIDE.dry - TIDE.fall) : 0; }
 export const gust = (w, t) => clamp(Math.sin((t + w.phase) / WIND.period * 2 * Math.PI) * 1.6, 0, 1);
+// Wellen auf Wasserabschnitten: Höhe über der ruhigen Oberfläche, am Anfang und Ende des Abschnitts flach
+export const zone = (list, T, s) => { for (const z of list) if (mod(s - z.s, T.len) < z.len) return z; return null; };
+export const waveH = (u, d, t) => .55 * Math.sin(u * .27 - t * 2.1 + d * .09) + .22 * Math.sin(u * .61 + d * .33 - t * 2.9);
+export function surf(T, s, d, t) { const z = zone(T.waters, T, s); if (!z || z.under) return 0; const u = mod(s - z.s, T.len); return waveH(u, d, t) * clamp(Math.min(u, z.len - u) / 14, 0, 1); }
 export const within = (T, z, s) => mod(s - z.s, T.len) < z.len;

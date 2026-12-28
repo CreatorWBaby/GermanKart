@@ -1,6 +1,6 @@
 // Spielregeln: Fahrphysik, Items, CPU-Fahrer, Rennen. Läuft unverändert im Browser und auf dem Server.
 // Alles rechnet in festen Schritten (60 pro Sekunde), unabhängig von der Bildrate.
-import { buildTrack, sample, place, project, ground, inGap, VOID, mod, clamp, pressDown, pressHits, rollerD, PRESS, TRAIN, TIDE, WIND, trainD, tideAt, gust, within } from './track.js';
+import { buildTrack, sample, place, project, ground, inGap, VOID, mod, clamp, pressDown, pressHits, rollerD, PRESS, TRAIN, TIDE, WIND, trainD, tideAt, gust, within, zone, surf } from './track.js';
 
 export const HZ = 60, DT = 1 / HZ, COUNTDOWN = 4 * HZ, MAX_KARTS = 8, LAPS = 3;
 export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
@@ -47,7 +47,7 @@ export const DRIFT_T = [.85, 1.9, 3.1], DRIFT_B = [.65, 1.15, 1.8];
 export const CRANE_T = 2.5, R_KART = 1.15;
 
 // Diese Felder beschreiben ein Kart vollständig und gehen so übers Netz.
-export const FIELDS = ['clock', 'x', 'y', 'z', 'yaw', 'v', 'kx', 'kz', 'vy', 's', 'd', 'prog', 'air', 'dd', 'charge', 'slip', 'st', 'boost', 'spin', 'squash', 'inv', 'shield', 'item', 'itemN', 'roul', 'rocket', 'crane', 'craneS', 'craneD', 'dead', 'safe', 'trick', 'pull', 'slow', 'emp', 'held', 'stall', 'fin', 'vf', 'prev', 'inS'];
+export const FIELDS = ['clock', 'x', 'y', 'z', 'yaw', 'v', 'kx', 'kz', 'vy', 's', 'd', 'prog', 'air', 'dd', 'charge', 'slip', 'st', 'boost', 'spin', 'squash', 'inv', 'shield', 'item', 'itemN', 'roul', 'rocket', 'crane', 'craneS', 'craneD', 'dead', 'safe', 'trick', 'pull', 'slow', 'emp', 'held', 'stall', 'fin', 'vf', 'prev', 'inS', 'glide'];
 const BASE_V = 29.5;
 
 export class Race {
@@ -96,14 +96,15 @@ export class Race {
     if (pressed & USE && k.item && !k.spin && !k.squash) this.use(k, b);
     if (k.rocket > 0) { this.stepRocket(k); return; }
 
-    const here = sample(T, k.s), off = !k.air && (Math.abs(k.d) > here.hw + .4 || Math.abs(k.d) > TIDE.safe && T.tides.some(w => within(T, w, k.s) && tideAt(w, k.clock * DT) > .5));
+    const water = T.waters.length ? zone(T.waters, T, k.s) : null, afloat = !!water && !water.under;
+    const here = sample(T, k.s), off = !k.air && !afloat && (Math.abs(k.d) > here.hw + .4 || Math.abs(k.d) > TIDE.safe && T.tides.some(w => within(T, w, k.s) && tideAt(w, k.clock * DT) > .5));
     const out = k.spin > 0;
     if (out) { st = 0; b &= ~(GAS | DRIFT); }
     k.st += clamp(st - k.st, -.14, .14);
 
     // Driften: Sprungtaste mit Lenkung einrasten lassen, halten lädt auf, loslassen gibt Schub
     if (pressed & DRIFT && !out && !k.squash) {
-      if (k.air) { if (!k.trick && k.y - ground(T, k.s, k.d, here) > .5) k.trick = 1; }
+      if (k.air) { if (!k.trick && k.y - ground(T, k.s, k.d, here) - surf(T, k.s, k.d, k.clock * DT) > .5) k.trick = 1; }
       else { k.vy = 3.2; k.air = 1; k.y += .02; }
     }
     if (k.dd) {
@@ -134,9 +135,12 @@ export class Race {
     if (k.air) w *= .55;
     k.yaw -= w * grip * DT;
     k.slip += (k.dd * .42 - k.slip) * .12;
+    // Auf dem Wasser rutscht das Kart der Lenkung hinterher, bergab von der Welle wird es schneller. An Land ist glide immer 0
+    if (afloat && !k.air) { k.glide = k.glide * .945 + w * grip * DT * .8; k.v -= (surf(T, k.s + 1.5, k.d, k.clock * DT) - surf(T, k.s, k.d, k.clock * DT)) / 1.5 * 11 * DT; }
+    else if (k.glide) k.glide = Math.abs(k.glide) < .002 ? 0 : k.glide * .8;
 
     // Bewegen
-    const dir = k.yaw + k.dd * .07;
+    const dir = k.yaw + k.dd * .07 + k.glide;
     k.kx *= .92; k.kz *= .92;
     k.x += (Math.sin(dir) * k.v + k.kx) * DT; k.z += (Math.cos(dir) * k.v + k.kz) * DT;
     this.track1(k);
@@ -160,7 +164,7 @@ export class Race {
       }
     }
     // Ein Hammer, der unten ist, ist eine Wand, siehe contacts()
-    const g = ground(T, k.s, k.d, p);
+    const g0 = ground(T, k.s, k.d, p), g = g0 === VOID ? g0 : g0 + surf(T, k.s, k.d, k.clock * DT);
     if (g === VOID && k.air === 0) { k.air = 1; }
     if (!k.air) {
       const vy = (g - k.y) / DT;
@@ -168,7 +172,7 @@ export class Race {
       else { k.vy = vy; k.y = g; }
     }
     if (k.air) {
-      k.vy -= 27 * DT; k.y += k.vy * DT;
+      k.vy -= (T.waters.length && zone(T.waters, T, k.s)?.under ? 13 : 27) * DT; k.y += k.vy * DT;
       if (g !== VOID && k.y <= g) {
         if (k.y < g - 2.5) this.die(k, 1.1);                             // gegen die Schluchtwand
         else { k.y = g; k.air = 0; k.vy = 0; if (k.trick) { k.boost = Math.max(k.boost, .8); k.trick = 0; } }
@@ -223,12 +227,12 @@ export class Race {
   die(k, time) { k.dead = time; k.v = 0; k.boost = 0; k.dd = 0; k.charge = 0; k.spin = 0; k.trick = 0; k.rocket = 0; k.pull = 0; }
   respawn(k) {
     const T = this.T, p = place(T, k.safe, 0); let ds = k.safe - k.s; if (ds > T.len / 2) ds -= T.len; if (ds < -T.len / 2) ds += T.len;
-    k.prog += ds; Object.assign(k, { dead: 0, s: k.safe, d: 0, x: p.x, z: p.z, y: p.y + 2.5, yaw: p.yaw, v: 0, vy: 0, kx: 0, kz: 0, air: 1, inv: 2, slip: 0, st: 0 });
+    k.prog += ds; Object.assign(k, { dead: 0, s: k.safe, d: 0, x: p.x, z: p.z, y: p.y + 2.5, yaw: p.yaw, v: 0, vy: 0, kx: 0, kz: 0, air: 1, inv: 2, slip: 0, st: 0, glide: 0 });
   }
   setOnTrack(k, s, d, y) {
     const T = this.T, p = place(T, s, d); let ds = mod(s, T.len) - k.s; if (ds > T.len / 2) ds -= T.len; if (ds < -T.len / 2) ds += T.len;
     k.prog += ds; k.s = mod(s, T.len); k.d = d; k.x = p.x; k.z = p.z; k.y = y ?? p.y;
-    k.yaw += (mod(p.yaw - k.yaw + Math.PI, 2 * Math.PI) - Math.PI) * .2; k.slip *= .85; k.st *= .85; k.kx = k.kz = 0;
+    k.yaw += (mod(p.yaw - k.yaw + Math.PI, 2 * Math.PI) - Math.PI) * .2; k.slip *= .85; k.st *= .85; k.kx = k.kz = k.glide = 0;
   }
   stepCrane(k) {
     const g = this.T.gap; k.crane += DT; const u = Math.min(1, k.crane / CRANE_T), e = u * u * (3 - 2 * u);

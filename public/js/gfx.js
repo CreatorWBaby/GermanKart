@@ -58,15 +58,18 @@ export function setStyle(quality) {
 }
 setStyle(1);
 // Wasser: glatte, bewegte Oberfläche, in der sich der Himmel spiegelt, dazu Schaum und Glitzern
-export function waterMaterial(deep = 0x0d6fae, shallow = 0x35b4d8) {
-  const m = new THREE.MeshStandardMaterial({ color: deep, roughness: .12, metalness: .1 });
-  m.onBeforeCompile = s => { s.uniforms.uClock = CLOCK; s.uniforms.sh = { value: new THREE.Color(shallow) }; s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vP;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\n vP=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vP;uniform float uClock;uniform vec3 sh;${PATTERN}
+export function waterMaterial(deep = 0x0d6fae, shallow = 0x35b4d8, swell = null) {
+  const m = new THREE.MeshStandardMaterial({ color: deep, roughness: .12, metalness: .1, side: THREE.DoubleSide });
+  m.onBeforeCompile = s => { s.uniforms.uClock = CLOCK; s.uniforms.sh = { value: new THREE.Color(shallow) }; if (swell) { s.uniforms.uT = swell.t; s.uniforms.uL = { value: swell.len }; s.uniforms.uW = { value: swell.w }; }
+    // Gleiche Formel wie waveH() in track.js, damit die Karts genau auf der sichtbaren Welle fahren
+    s.vertexShader = s.vertexShader.replace('void main() {', `varying vec3 vP;varying float vCrest;${swell ? 'uniform float uT,uL,uW;float wh(vec2 q){float u=q.y;return (.55*sin(u*.27-uT*2.1+q.x*.09)+.22*sin(u*.61+q.x*.33-uT*2.9))*clamp(min(u,uL-u)/14.,0.,1.)*(1.-smoothstep(uW,uW+13.,abs(q.x)));}' : ''}\nvoid main() {`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n vCrest=0.;${swell ? 'float h0=wh(uv);transformed.y+=h0;vCrest=h0;' : ''}vP=(modelMatrix*vec4(transformed,1.)).xyz;`);
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vP;varying float vCrest;uniform float uClock;uniform vec3 sh;${PATTERN}
 float wv(vec2 p){float t=uClock;return vn(p*.16+vec2(t*.12,t*.07))*2.4+vn(p*.47-vec2(t*.2,-t*.16))*1.+vn(p*1.3+vec2(t*.35,-t*.3))*.34+vn(p*3.1-vec2(t*.6,t*.5))*.1;}
 void main() {`).replace('#include <color_fragment>', `#include <color_fragment>
-      float w0=wv(vP.xz);diffuseColor.rgb=mix(diffuseColor.rgb,sh,smoothstep(1.4,2.7,w0)*.75);float nr=1.-smoothstep(60.,220.,length(vViewPosition));float fo=abs(vn(vP.xz*.55+vec2(uClock*.16,0.)+w0*.5)-.5);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.98,1.),smoothstep(.035,.008,fo)*smoothstep(1.7,2.5,w0)*.75*nr);`)
+      float w0=wv(vP.xz);diffuseColor.rgb=mix(diffuseColor.rgb,sh,smoothstep(1.4,2.7,w0)*.75);float nr=1.-smoothstep(60.,220.,length(vViewPosition));float fo=abs(vn(vP.xz*.55+vec2(uClock*.16,0.)+w0*.5)-.5);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.98,1.),smoothstep(.035,.008,fo)*smoothstep(1.7,2.5,w0)*.75*nr);float cr=smoothstep(.34,.72,vCrest+.22*(vn(vP.xz*2.3)-.5)+.12*(vn(vP.xz*7.)-.5));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.99,1.),cr*.85*step(.42,vn(vP.xz*5.+uClock*.4)));`)
       .replace('#include <normal_fragment_maps>', `{float e=.25+length(vViewPosition)*.006;vec3 g=vec3(wv(vP.xz)-wv(vP.xz+vec2(e,0.)),0.,wv(vP.xz)-wv(vP.xz+vec2(0.,e)))/e;normal=normalize(normal+(viewMatrix*vec4(g*.42*mix(.25,1.,nr),0.)).xyz);}`); };
-  m.customProgramCacheKey = () => 'water'; return m;
+  m.customProgramCacheKey = () => swell ? 'swell' : 'water'; return m;
 }
 // Fahrbahn: Körnung, Glitzern im Gegenlicht, glatt gefahrene Spuren
 export function roadMaterial(map) {

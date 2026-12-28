@@ -4,7 +4,7 @@ import { World } from './world.js';
 import { kartModel, itemModel } from './models.js';
 import { G, Build, toon, MAT, DETAIL, CLOCK, REAL, setFine, setStyle } from './gfx.js';
 import { Post } from './post.js';
-import { sample, ground, VOID, clamp, inGap } from './track.js';
+import { sample, place, project, ground, surf, VOID, clamp, inGap } from './track.js';
 import { DRIFT_T, ITEM, DT, HZ, DRIVERS } from './sim.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -41,13 +41,14 @@ export class View {
   }
   draw(scene) { this.r.toneMapping = REAL ? THREE.NeutralToneMapping : THREE.NoToneMapping; if (this.opt.quality > 1) { if (this.post?.q !== this.opt.quality) { this.post?.dispose(); this.post = new Post(this.r, this.opt.quality); } this.post.size(this.w * this.pr, this.h * this.pr); this.post.render(scene, this.cam); } else { if (this.post) { this.post.dispose(); this.post = null; } this.r.setRenderTarget(null); this.r.render(scene, this.cam); } }
   lights(scene, th, far) {
-    scene.add(new THREE.HemisphereLight(0xffffff, REAL ? 0x84868c : 0xa8b890, REAL ? .55 : 1.7)); const s = this.sun = new THREE.DirectionalLight(th.sun, REAL ? 3.6 : 2.3); s.shadow.radius = 2.2; s.castShadow = this.opt.quality > 0; const q = [0, 1024, 2048, 4096][this.opt.quality]; if (q) s.shadow.mapSize.set(q, q);
+    scene.add(this.hemi = new THREE.HemisphereLight(0xffffff, REAL ? 0x84868c : 0xa8b890, REAL ? .55 : 1.7)); const s = this.sun = new THREE.DirectionalLight(th.sun, REAL ? 3.6 : 2.3); this.day = [this.hemi.intensity, s.intensity]; s.shadow.radius = 2.2; s.castShadow = this.opt.quality > 0; const q = [0, 1024, 2048, 4096][this.opt.quality]; if (q) s.shadow.mapSize.set(q, q);
     const c = s.shadow.camera; c.left = c.bottom = -far; c.right = c.top = far; c.near = 1; c.far = 260; s.shadow.bias = -.0006; s.shadow.normalBias = .06; scene.add(s, s.target); this.sunDir = new THREE.Vector3(...th.sunDir).normalize().multiplyScalar(130);
   }
   clear() { if (this.scene) { this.world?.dispose(); this.scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); this.sun?.shadow.map?.dispose(); } this.world = null; this.K = []; this.garage = null; }
   load(race, labels = []) {
     this.clear(); const s = this.scene = new THREE.Scene(); this.T = race.T; const q = this.opt.quality; setStyle(q); setFine([.45, .6, .8, 1][q]); this.world = new World(race.T, q); setFine([.55, .75, 1, 1][q]); s.add(this.world.root); s.fog = new THREE.Fog(this.world.th.fog, REAL ? 70 : 160, REAL ? 640 : 760); this.lights(s, this.world.th, 62); if (REAL) this.surround(s, this.world.dome, this.world.th.ground);
     this.K = race.karts.map((k, i) => { const m = kartModel(k.driver, k.kart); s.add(m.root); m.pitch = 0; m.spin = 0; m.was = {}; m.sq = 1; m.roll = 0; if (REAL) { this.gtex ??= (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })(); m.glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.gtex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.glow.visible = false; s.add(m.glow); } if (labels[i]) { m.tag = this.tag(labels[i]); s.add(m.tag); } return m; });
+    this.lamp = null; if (race.T.tunnels.length) { this.lamp = [0, 1].map(() => { const l = new THREE.PointLight(0xffffff, 0, 46, 1.1); s.add(l); return l; }); } this.fogC = new THREE.Color(this.world.th.fog); this.gl = 0; this.wetV = 0;
     this.fx = new Particles(900); this.fx.m.material.uniforms.h.value = this.h * this.pr; s.add(this.fx.m); this.world.boxes.onPop = (b, c) => { for (let i = 0; i < 12; i++) { const q = Math.random() * 6.28, u = 2 + Math.random() * 6; this.fx.add(b.x, b.y + 1.4, b.z, Math.cos(q) * u, 1 + Math.random() * 5, Math.sin(q) * u, .28, .5, i % 3 ? 0xffffff : c, 8); } };
     this.shots = [0, 1].map(t => Array.from({ length: 10 }, () => { const m = itemModel(t ? ITEM.FASS : ITEM.BREZEL); m.scale.setScalar(t ? 1.35 : 1.25); m.visible = false; s.add(m); return m; }));
     this.ropes = race.karts.map(() => { const m = new THREE.Mesh(G.cyl(.07, .07, 1, 6), toon({ color: 0xffb02e })); m.visible = false; s.add(m); return m; });
@@ -72,16 +73,24 @@ export class View {
     // Karts direkt vor der Linse ausblenden, damit niemand die Sicht verdeckt
     if (!demo) this.K.forEach((m, i) => { if (i !== me && this.cam.position.distanceTo(m.root.position) < 5.2) m.root.visible = false; });
     const f = demo ? this.K[me].root.position : this.focus(this.K[me].root.position); this.sun.target.position.copy(f); this.sun.position.copy(f).add(this.sunDir);
+    this.mood(dt, f);
     CLOCK.value = real; const bo = !demo && (mk.boost > 0 || mk.rocket > 0) ? .5 : 0, U = this.sl.material.uniforms; U.a.value = lerp(U.a.value, bo, 1 - Math.exp(-dt * 9)); U.t.value = real; U.r.value = this.w / this.h; this.sl.visible = U.a.value > .02;
     if (this.world.dome) this.world.dome.position.set(this.cam.position.x, 0, this.cam.position.z);
     if (this.post) this.post.speed = lerp(this.post.speed, demo ? 0 : bo * 2, 1 - Math.exp(-dt * 7)); this.draw(this.scene);
+  }
+  // Licht und Dunst passen sich an, wenn die Kamera unter die Erde oder unter Wasser kommt
+  mood(dt, f) {
+    const w = this.world, c = this.cam.position; if (!this.T.tunnels.length && !this.T.waters.length) return; const n = w.near(c.x, c.z), g = w.gloom(n.s, c.y), k = 1 - Math.exp(-dt * 6); this.gl = lerp(this.gl, g.v, k); this.wetV = lerp(this.wetV, g.dive ? 1 : 0, 1 - Math.exp(-dt * 14)); const u = 1 - this.gl * .93, q = this.wetV, F = this.scene.fog;
+    this.hemi.intensity = this.day[0] * (REAL ? u : 1 - this.gl * .45) * (1 + q * .5); this.sun.intensity = this.day[1] * (1 - this.gl) * (1 - q * .62); if (REAL) this.scene.environmentIntensity = .85 * (1 - this.gl * .74) * (1 - q * .3);
+    F.color.copy(this.fogC).lerp(this.tc ??= new THREE.Color(), 0); if (this.gl > .01) F.color.lerp(this.tc.set(g.lamp ?? 0x443830).multiplyScalar(.1), this.gl); if (q > .01) F.color.lerp(this.tc.set(w.th.river ? 0x1d6f6a : 0x0f7f9f), q); F.near = lerp(REAL ? 70 : 160, 2, q); F.far = lerp(lerp(REAL ? 640 : 760, 260, this.gl), 92, q);
+    if (w.dome) w.dome.visible = q < .5; if (this.lamp) { if (g.lamp) this.lamp[0].color.set(g.lamp), this.lamp[1].color.set(g.lamp); this.lamp.forEach((l, i) => { const r = place(this.T, n.s + 9 + i * 26, 0); l.intensity = this.gl * (REAL ? 62 : 30); l.position.set(r.x, r.y + 5.4, r.z); }); }
   }
   focus(p) { this.fv ??= new THREE.Vector3(); return this.fv.set(p.x + Math.sin(this.cy) * 30, p.y, p.z + Math.cos(this.cy) * 30); }
   kart(k, m, a, dt, e, race, mine) {
     const R = m.root, fx = this.fx, x = lerp(k.px, k.x, a) + (e?.x || 0), y = lerp(k.py, k.y, a) + (e?.y || 0), z = lerp(k.pz, k.z, a) + (e?.z || 0), yaw = k.pyaw + wrap(k.yaw - k.pyaw) * a + (e?.yaw || 0), slip = lerp(k.pslip ?? k.slip, k.slip, a), W = m.was, rnd = Math.random;
     if (W.x !== undefined && Math.hypot(x - W.x, z - W.z) > 12) W.x = undefined;
     R.visible = !(k.dead > 0) || k.dead > 1.0; R.position.set(x, y, z); R.rotation.set(0, yaw - slip, 0, 'YXZ');
-    const g = ground(this.T, k.s, k.d), ga = ground(this.T, k.s + 1.4, k.d), pit = k.air ? clamp(-k.vy * .02, -.3, .3) : g !== VOID && ga !== VOID ? -Math.atan2(ga - g, 1.4) * Math.cos(yaw - sample(this.T, k.s).tx * 0 - Math.atan2(sample(this.T, k.s).tx, sample(this.T, k.s).tz)) : 0; m.pitch += (pit - m.pitch) * Math.min(1, dt * 12); R.rotation.x = m.pitch;
+    const wt = k.clock * DT, g = ground(this.T, k.s, k.d) + surf(this.T, k.s, k.d, wt), ga = ground(this.T, k.s + 1.4, k.d) + surf(this.T, k.s + 1.4, k.d, wt), pit = k.air ? clamp(-k.vy * .02, -.3, .3) : g > -900 && ga > -900 ? -Math.atan2(ga - g, 1.4) * Math.cos(yaw - sample(this.T, k.s).tx * 0 - Math.atan2(sample(this.T, k.s).tx, sample(this.T, k.s).tz)) : 0; m.pitch += (pit - m.pitch) * Math.min(1, dt * 12); R.rotation.x = m.pitch;
     if (k.spin > 0) m.spin += dt * 15; else m.spin += -wrap(m.spin) * Math.min(1, dt * 12); if (k.trick) m.flip = (m.flip || 0) + dt * 13; else m.flip = 0;
     m.sq += ((k.squash > 0 ? .28 : 1) - m.sq) * Math.min(1, dt * 14); R.scale.set(1 + (1 - m.sq) * .35, m.sq, 1 + (1 - m.sq) * .35);
     const spd = Math.abs(k.v), t = performance.now() / 1000; m.car.rotation.y = m.spin; m.car.rotation.z = lerp(m.car.rotation.z, k.st * .07 + k.dd * .1, Math.min(1, dt * 10)); m.car.position.y = spd > 1 && !k.air ? Math.abs(Math.sin(t * 21 + k.id)) * .025 : Math.sin(t * 34 + k.id) * .008;
@@ -115,7 +124,8 @@ export class View {
     this.cy += wrap(yaw - this.cy) * (snap ? 1 : 1 - Math.exp(-dt * (k.dd ? 4.2 : 7))); L.idle += dt; if (!this.opt.free || L.idle > 1.1) { const q = Math.exp(-dt * 3.4); L.x *= q; L.y *= q; }
     const boost = k.boost > 0 || k.rocket > 0, D = this.dist = lerp(this.dist ?? 7, k.crane ? 10 : boost ? 7.9 : 7, 1 - Math.exp(-dt * 5)), a = this.cy + (back ? Math.PI : 0) + L.x, el = clamp(.33 + L.y, .06, 1.1);
     this.ty = snap ? p.y : lerp(this.ty, p.y, 1 - Math.exp(-dt * 11)); const c = this.cam.position; c.set(p.x - Math.sin(a) * D * Math.cos(el), this.ty + 1.35 + D * Math.sin(el), p.z - Math.cos(a) * D * Math.cos(el));
-    const n = this.world.near(c.x, c.z), floor = (n.e < 2 ? n.y : this.world.height(c.x, c.z, n)) + .6; if (!inGap(this.T, n.s)) c.y = Math.max(c.y, floor);
+    const n = this.world.near(c.x, c.z), floor = (n.e < 2 ? n.y : this.world.height(c.x, c.z, n)) + .6; if (!inGap(this.T, n.s)) c.y = Math.max(c.y, floor + surf(this.T, n.s, 0, k.clock * DT));
+    const tz = this.world.tunnelAt(n.s) || this.world.tunnelAt(k.s); if (tz) { c.y = Math.min(c.y, Math.min(n.y, p.y) + tz.h - 1.5); const q = project(this.T, c.x, c.z, n.s), l = q.p.hw + this.T.shoulder - .4; if (Math.abs(q.d) > l) { const o = Math.abs(q.d) - l, e = Math.sign(q.d); c.x += q.p.tz * e * o; c.z -= q.p.tx * e * o; } }
     this.shake = Math.max(0, this.shake - dt * 1.6); if (this.shake && this.opt.shake !== false) { c.x += (Math.random() - .5) * this.shake * .5; c.y += (Math.random() - .5) * this.shake * .5; }
     this.cam.up.set(0, 1, 0); this.cam.lookAt(p.x + Math.sin(a) * 3, this.ty + 1.75, p.z + Math.cos(a) * 3);
     const fov = boost ? 82 : 68; if (Math.abs(this.cam.fov - fov) > .05) { this.cam.fov = lerp(this.cam.fov, fov, 1 - Math.exp(-dt * 6)); this.cam.updateProjectionMatrix(); }
