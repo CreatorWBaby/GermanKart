@@ -1,4 +1,12 @@
-**GermanKart 1.3.0** mit 24 Fahrern, 24 eigenen Karts, neuer Musik und Zeitrennen.
+**GermanKart 1.4.0** mit Deutschland-Tour, Grand-World-Cup und Achievements.
+
+Neu in 1.4:
+- Deutschland-Tour: mehrere Bundesländer hintereinander, die Punkte zählen über die ganze Tour. Allein wählst du nach jedem Land das nächste, online stimmen alle ab
+- Im Moment hat die Tour vier Etappen, weil vier Länder fahrbar sind. Mit jedem neuen Land wächst sie, bis es fünf sind
+- Grand-World-Cup: alle fertigen Strecken hintereinander
+- Siegerehrung mit Podest, Pokal und Konfetti
+- 32 Achievements, zu sehen im Hauptmenü und im W-BABY-Launcher
+- Neue Rennauswahl: links die Art des Rennens, rechts Länder und Strecken
 
 Neu in 1.3:
 - 24 Berufe als Fahrer, alle im neuen, menschlicheren Aussehen mit eigener Kleidung, Frisur und Gepäck
