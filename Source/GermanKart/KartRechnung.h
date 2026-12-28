@@ -18,7 +18,7 @@ namespace GK
 	{
 		int32 N = 0; double Schritt = 1, Laenge = 1, Rand = 4;
 		TArray<double> X, Y, Z, Hw, Tx, Tz, K;
-		TArray<FStelle> Schanzen, Schub, Hindernisse, Oel;
+		TArray<FStelle> Schanzen, Schub, Hindernisse, Oel, Kisten;
 		TArray<FAbschnitt> Wasser, Tunnel;
 
 		bool Laden(const FString& Datei);
@@ -30,7 +30,7 @@ namespace GK
 		const FAbschnitt* Finde(const TArray<FAbschnitt>& L, double s) const;
 	};
 
-	enum ETaste : uint8 { GAS = 1, BREMSE = 2, DRIFT = 4, ZURUECK = 8 };
+	enum ETaste : uint8 { GAS = 1, BREMSE = 2, DRIFT = 4, ZURUECK = 8, NUTZEN = 16 };
 	struct FEingabe { double Lenkung = 0; uint8 Tasten = 0; };
 
 	// Alle Werte, an denen das Fahrgefühl hängt
@@ -41,7 +41,7 @@ namespace GK
 		double Stufe[3] = { 1.4, 2.7, 5.0 }, Schub[3] = { .7, 1.2, 1.9 };
 	};
 
-	enum EEreignis : uint32 { E_HUEPF = 1, E_SCHUB = 2, E_WAND = 4, E_RUNDE = 8, E_LANDUNG = 16, E_START = 32, E_ZAEHL = 64, E_STUFE = 128, E_DREHER = 256, E_PLATSCH = 512, E_ZURUECK = 1024 };
+	enum EEreignis : uint32 { E_HUEPF = 1, E_SCHUB = 2, E_WAND = 4, E_RUNDE = 8, E_LANDUNG = 16, E_START = 32, E_ZAEHL = 64, E_STUFE = 128, E_DREHER = 256, E_PLATSCH = 512, E_ZURUECK = 1024, E_REMPLER = 2048 };
 
 	struct FKart
 	{
@@ -51,11 +51,15 @@ namespace GK
 		int32 Drift = 0, Runde = 0, Hoechste = 0; bool Luft = false, Trick = false, ImGras = false, ImWasser = false; uint8 Vorher = 0;
 		double RundenStart = 0, Letzte = 0, Beste = 0;
 		uint32 Ereignisse = 0;
+		// Nur im Rennen mit Gegnern: Items, Platz und Zielzeit
+		double Schirm = 0, Rakete = 0, Blitz = 0, Los = 0, Fertig = 0, Faktor = 1, Masse = 1; int32 Item = 0, ItemN = 0, Platz = 1; bool Wunsch = false;
 		int32 StufeJetzt(const FFahrwerte& W) const { return Ladung >= W.Stufe[2] ? 3 : Ladung >= W.Stufe[1] ? 2 : Ladung >= W.Stufe[0] ? 1 : 0; }
 	};
 
 	void Aufstellen(FKart& k, const FStrecke& T, double Hinten, double Seite);
 	void Schritt(FKart& k, const FStrecke& T, const FFahrwerte& W, const FEingabe& E, double WellenZeit);
+	void Schleudern(FKart& k, double Zeit);
+	double DriftBasis(const FKart& k, const FStrecke& T, const FFahrwerte& W);
 	// Einfacher Selbstfahrer für Tests
 	FEingabe Selbstfahrer(const FKart& k, const FStrecke& T, const FFahrwerte& W);
 }

@@ -57,7 +57,7 @@ def welt(name, bewegt=0, **eig):
     vc = b.n('VertexColor'); k = b.n('TextureCoordinate', coordinate_index=1); ic = b.n('PerInstanceCustomData3Vector', const_default_value=unreal.LinearColor(1, 1, 1, 1)); inst = b.zahl('Instanzfarbe', 0)
     fa = b.farbe('Farbe', (1, 1, 1)); gl = b.farbe('Glut', (0, 0, 0)); rau = b.zahl('Rau', .8); met = b.zahl('Metall', 0); leucht = b.zahl('Leuchtkraft', 14); nass = b.zahl('Nass', .35)
     c = b.code('float NV=1-FR;' + VOR + '''
-float3 c=pow(max(VC,0),2.2)*FARBE*lerp(float3(1,1,1),IC,INST);float k=floor(UV1.x+.5);
+float3 c=pow(max(VC,0),2.2)*FARBE*lerp(float3(1,1,1),IC,''' + ('step(4,UV1.y)' if bewegt == 2 else 'INST') + ''');float k=floor(UV1.x+.5);
 float4 m=g.muster(c,k,p,n,w);float3 t=abs(n.y)>.96?float3(1,0,0):normalize(cross(float3(0,1,0),n)),bb=cross(n,t);
 float3 nn=n;if(k<7.5&&k>.5||k>11.5&&k<12.5||k>13.5){float e=max(w,.004);float h1=g.muster(c,k,p+t*e,n,w).w,h2=g.muster(c,k,p+bb*e,n,w).w;float2 d=clamp(float2(h1-m.w,h2-m.w)/e,-1.2,1.2);nn=normalize(n-t*d.x-bb*d.y);}
 RAUH=RAU;MET=METALL;
@@ -72,10 +72,18 @@ NORM=float3(nn.x,nn.z,nn.y);return m.xyz*(1-.35*oben);
     if bewegt:
         zeit = b.n('Time'); wp = b.n('ObjectPositionWS'); lp2 = b.n('LocalPosition')
         bew = {1: 'float ph=O.x*.0031+O.y*.0023;return float3(sin(T*2.1+ph)*.16,cos(T*1.7+ph)*.1,0)*max(0,P.z);',
-               2: 'float ph=O.x*.073+O.y*.051;float hop=abs(sin(T*4.4+ph))*step(.35,frac(ph*.37));return float3(0,0,hop*34);',
+               # Zuschauer: atmen, wiegen, in den Knien federn, dazu winken (1), klatschen (2) oder die Faust recken (3). U.y = Farbwahl * 4 + Art + Ausschlag
+               2: '''float ph=frac(O.x*.00731+O.y*.00517)*40,z=P.z*.01,u=fmod(U.y,4),art=floor(u),a=frac(u),q=frac(ph*.37);float3 d=0;
+float f=pow(abs(sin(T*(2.3+q*.8)+ph)),1.5)*(q>.4?6:1.2);d.z-=f*smoothstep(.1,.85,z);d.y+=f*1.1*saturate(1-abs(z-.5)*2.4);
+d.x+=(sin(T*1.1+ph)*1.6+sin(T*.43+ph*2)*1.4)*z*z*.45;d.y+=sin(T*.8+ph*3)*.8*z*z*.4;
+if(art==1){float s=sin(T*(5+q*2)+ph)*(.6+.4*sin(T*.7+ph));d.x+=s*a*a*17;d.z-=s*s*a*a*4;}
+else if(art==2)d.x-=sign(P.x)*a*a*(.5+.5*sin(T*(13+q*4)+ph))*6;
+else if(art==3){float s=.5+.5*sin(T*(6+q*2)+ph);d.z-=s*a*13;d.y+=s*a*9;}return d;''',
                3: 'float ph=O.x*.0021+O.y*.0017,ty=max(0,P.z*.01-1.6);return 100*float3((sin(T*1.1+ph)*.02+sin(T*2.7+ph*2)*.008)*ty,(cos(T*.9+ph)*.016+sin(T*3.1+ph)*.007)*ty,0);',
                4: 'float ph=O.x*.007+O.y*.013,fx=P.x*.01,fa=T*5.4-fx*1.9+ph;return float3(0,sin(fa)*13*fx,-3*fx*fx);'}[bewegt]
-        o = b.code(bew, [('O', wp), ('P', lp2), ('T', zeit)], F3); b.aus(o, 'return', P.MP_WORLD_POSITION_OFFSET)
+        o = b.code(bew, [('O', wp), ('P', lp2), ('T', zeit)] + ([('U', b.n('TextureCoordinate', coordinate_index=1))] if bewegt == 2 else []), F3)
+        if bewegt == 2: we = b.n('Transform', transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_INSTANCE, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD); L.connect_material_expressions(o, '', we, ''); b.aus(we, '', P.MP_WORLD_POSITION_OFFSET)
+        else: b.aus(o, 'return', P.MP_WORLD_POSITION_OFFSET)
     return b.fertig()
 
 def strasse():

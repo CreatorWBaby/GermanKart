@@ -25,7 +25,7 @@ namespace GK
 			Ziel.Reset(); for (const TSharedPtr<FJsonValue>& v : J->GetArrayField(Name)) { const TSharedPtr<FJsonObject> o = v->AsObject(); FStelle q; q.s = Zahl(o, TEXT("s"), 0); q.d = Zahl(o, TEXT("d"), 0); q.x = Zahl(o, TEXT("x"), 0); q.y = Zahl(o, TEXT("y"), 0); q.z = Zahl(o, TEXT("z"), 0); q.len = Zahl(o, TEXT("len"), 0); q.w = Zahl(o, TEXT("w"), 0); q.r = Zahl(o, TEXT("r"), 0); q.h = Zahl(o, TEXT("h"), 0); q.von = Zahl(o, TEXT("from"), -99); q.bis = Zahl(o, TEXT("to"), 99); Ziel.Add(q); }
 		};
 		auto Strecken = [&](const TCHAR* Name, TArray<FAbschnitt>& Ziel) { Ziel.Reset(); for (const TSharedPtr<FJsonValue>& v : J->GetArrayField(Name)) { const TSharedPtr<FJsonObject> o = v->AsObject(); Ziel.Add({ Zahl(o, TEXT("s"), 0), Zahl(o, TEXT("len"), 0), Zahl(o, TEXT("h"), 0) }); } };
-		Stellen(TEXT("ramps"), Schanzen); Stellen(TEXT("pads"), Schub); Stellen(TEXT("stacks"), Hindernisse); Stellen(TEXT("oil"), Oel); Strecken(TEXT("waters"), Wasser); Strecken(TEXT("tunnels"), Tunnel);
+		Stellen(TEXT("ramps"), Schanzen); Stellen(TEXT("pads"), Schub); Stellen(TEXT("stacks"), Hindernisse); Stellen(TEXT("oil"), Oel); if (J->HasField(TEXT("boxes"))) Stellen(TEXT("boxes"), Kisten); Strecken(TEXT("waters"), Wasser); Strecken(TEXT("tunnels"), Tunnel);
 		return N > 3 && X.Num() == N && Y.Num() == N && Z.Num() == N && Hw.Num() == N && Tx.Num() == N && Tz.Num() == N && K.Num() == N;
 	}
 	FPunkt FStrecke::Punkt(double s) const
@@ -54,7 +54,7 @@ namespace GK
 	{
 		k = FKart(); T.Ort(-Hinten, Seite, k.x, k.y, k.z, k.Gier); k.s = Mod(-Hinten, T.Laenge); k.d = Seite; k.Weg = -Hinten; k.Sicher = k.s; k.Uhr = -4 * HZ;
 	}
-	static void Schleudern(FKart& k, double Zeit) { if (k.Dreher > 0 || k.Schutz > 0 || k.Weg0 > 0) return; k.Dreher = Zeit; k.Schutz = Zeit + .6; k.Drift = 0; k.Ladung = 0; k.Schub = 0; k.v *= .55; k.Ereignisse |= E_DREHER; }
+	void Schleudern(FKart& k, double Zeit) { if (k.Dreher > 0 || k.Schutz > 0 || k.Weg0 > 0 || k.Rakete > 0 || k.Schirm > 0) return; k.Dreher = Zeit; k.Schutz = Zeit + .6; k.Drift = 0; k.Ladung = 0; k.Schub = 0; k.v *= .55; k.Ereignisse |= E_DREHER; }
 	static void Weg(FKart& k, double Zeit) { k.Weg0 = Zeit; k.v = 0; k.Schub = 0; k.Drift = 0; k.Ladung = 0; k.Dreher = 0; k.Trick = false; k.Ereignisse |= E_ZURUECK; }
 	static void Stossen(FKart& k, double x, double z, double r, double Kraft)
 	{
@@ -87,12 +87,12 @@ namespace GK
 		}
 		else if (FMath::Abs(k.d) < p.hw) k.Sicher = k.s;
 	}
-	static double DriftBasis(const FKart& k, const FStrecke& T, const FFahrwerte& W) { double c = 0; for (double u : { .05, .25, .45 }) c += T.Punkt(k.s + k.v * u).k / 3; return Kl(c * k.Drift * k.v / W.Drehung, W.DriftVon, W.DriftBis); }
+	double DriftBasis(const FKart& k, const FStrecke& T, const FFahrwerte& W) { double c = 0; for (double u : { .05, .25, .45 }) c += T.Punkt(k.s + k.v * u).k / 3; return Kl(c * k.Drift * k.v / W.Drehung, W.DriftVon, W.DriftBis); }
 
 	void Schritt(FKart& k, const FStrecke& T, const FFahrwerte& W, const FEingabe& E, double tw)
 	{
 		k.Uhr++; k.Ereignisse = 0; double st = Kl(E.Lenkung, -1, 1); uint8 b = E.Tasten; const uint8 Neu = b & ~k.Vorher; k.Vorher = b;
-		for (double* f : { &k.Schub, &k.Dreher, &k.Schutz, &k.Gebremst }) if (*f > 0) *f = FMath::Max(0., *f - DT);
+		for (double* f : { &k.Schub, &k.Dreher, &k.Schutz, &k.Gebremst, &k.Schirm, &k.Blitz, &k.Los }) if (*f > 0) *f = FMath::Max(0., *f - DT);
 		if (k.Uhr <= 0)
 		{
 			// Gas zum richtigen Zeitpunkt gibt einen Startschub
@@ -106,6 +106,13 @@ namespace GK
 			k.y += HebeH; k.Heben = HebeT; k.v = k.vy = k.kx = k.kz = k.Quer = k.Lenk = k.Gleit = k.Dreh = 0; k.Luft = true; k.Schutz = 2 + HebeT; return;
 		}
 		if (k.Heben > 0) { k.Heben = FMath::Max(0., k.Heben - DT); const double u = k.Heben / HebeT; k.y = T.Boden(k.s, 0) + T.Welle(k.s, 0, tw) + HebeH * u * u * (3 - 2 * u) + .05; return; }
+		if (k.Rakete > 0)
+		{
+			// Silvesterrakete: zieht das Kart von allein die Strecke entlang
+			k.Rakete -= DT; k.v = FMath::Min(50., k.v + 60 * DT); k.Schub = .3; k.Drift = 0; k.Ladung = 0; k.Dreher = 0; k.Luft = false; k.vy = 0; k.Trick = false; k.kx = k.kz = k.Gleit = 0; k.Quer *= .85; k.Lenk *= .85;
+			const FPunkt Vorn = T.Punkt(k.s + 6); k.d += (Kl(Vorn.k * 60, -3, 3) - k.d) * .03; k.Weg += k.v * DT; k.s = Mod(k.s + k.v * DT, T.Laenge); double g, r; T.Ort(k.s, k.d, k.x, g, k.z, r); g = T.Boden(k.s, k.d); k.y = FMath::Max(g, k.y + (g + 1.2 - k.y) * .15); k.Gier += Winkel(r - k.Gier) * .2;
+			if (k.Rakete <= 0) { k.Rakete = 0; k.Schutz = 1; k.Luft = true; k.v = 38; } const int32 R = FMath::FloorToInt32(k.Weg / T.Laenge); if (R > k.Hoechste) { k.Hoechste = R; k.Letzte = k.Uhr * DT - k.RundenStart; k.RundenStart = k.Uhr * DT; if (k.Beste <= 0 || k.Letzte < k.Beste) k.Beste = k.Letzte; k.Runde = R; k.Ereignisse |= E_RUNDE; } return;
+		}
 		if (Neu & ZURUECK) { Weg(k, .5); return; }
 
 		const FPunkt Hier = T.Punkt(k.s); const bool Nass = T.Finde(T.Wasser, k.s) != nullptr, Neben = !k.Luft && !Nass && FMath::Abs(k.d) > Hier.hw + .4, Aus = k.Dreher > 0; k.ImGras = Neben;
@@ -127,7 +134,7 @@ namespace GK
 		else if ((b & DRIFT) && !k.Luft && FMath::Abs(st) > .25 && k.v > 14 && !Aus && k.Uhr > 6) k.Drift = st > 0 ? 1 : -1;
 
 		// Tempo
-		double vmax = W.Tempo, a = W.Beschleunigung; if (k.Schub > 0) { vmax *= 1.36; a = 62; } else if (Neben) vmax *= .5; if (!k.Drift) vmax *= 1 - .07 * FMath::Abs(k.Lenk);
+		double vmax = W.Tempo * k.Faktor, a = W.Beschleunigung; if (k.Schub > 0) { vmax *= 1.36; a = 62; } else if (Neben) vmax *= .5; if (!k.Drift) vmax *= 1 - .07 * FMath::Abs(k.Lenk);
 		if (k.Gebremst > 0) k.v *= .97;
 		else if ((b & GAS) || k.Schub > 0) { if (k.v < vmax) k.v = FMath::Min(vmax, k.v + a * DT * (1 - .75 * FMath::Square(FMath::Max(0., k.v / vmax)))); }
 		else if (!(b & BREMSE)) k.v -= Vz(k.v) * FMath::Min(FMath::Abs(k.v), 7 * DT);

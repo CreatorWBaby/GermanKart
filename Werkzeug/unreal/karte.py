@@ -38,7 +38,22 @@ for b in B['teile']:
     if not m: log('Bewegtes fehlt', b['netz']); continue
     T = b['t']; a = neu(unreal.StaticMeshActor, V(*T[0:3]), unreal.Quat(*T[3:7]).rotator(), b['netz']); a.set_actor_scale3d(V(*T[7:10])); c = a.static_mesh_component; setz(c, mobility=unreal.ComponentMobility.MOVABLE); c.set_static_mesh(m); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); a.set_editor_property('tags', [b['netz']])
 traeger = neu(unreal.Actor, name='Dinge'); quelle = neu(unreal.Actor, name='Fontaene'); quelle.set_editor_property('tags', ['Fontaene']); zahl = 0
+# Zuschauer: die Plätze kommen aus der Strecke, die Menschen aus Menschen.glb. Nachbarn sehen nie gleich aus
+import random
+BEW = {m['name']: m['bewegt'] for m in D['materialien']}; Z = random.Random(7); PLATZ = [i['t'][j:j + 10] for i in D['instanzen'] if BEW.get(i['mat']) == 2 for j in range(0, len(i['t']), 10)]; WER = [[] for _ in range(16)]; steht = []
+STOFF = [(.035, .06, .14), (.30, .025, .035), (.10, .13, .06), (.46, .25, .035), (.09, .09, .105), (.02, .16, .19), (.55, .52, .46), (.16, .08, .045), (.25, .30, .38), (.012, .012, .016), (.42, .11, .03), (.16, .05, .17), (.05, .20, .42), (.36, .30, .22)]
+for t in PLATZ:
+    nah = {w for x_, y_, w in steht if abs(x_ - t[0]) + abs(y_ - t[1]) < 900}; frei = [w for w in range(16) if w not in nah and (w < 14 or Z.random() < .6)] or list(range(14)); w = Z.choice(frei); steht.append((t[0], t[1], w)); WER[w].append((t, Z.choice(STOFF), 1.12 + Z.random() * .13, Z.uniform(-14, 14)))
+for w, leute in enumerate(WER):
+    m = unreal.load_asset(f'/Game/Menschen/Menschen_{w}')
+    if not m or not leute: log('Mensch fehlt', w, len(leute)); continue
+    c = dazu(traeger, unreal.InstancedStaticMeshComponent, f'Menschen_{w}'); c.set_static_mesh(m); setz(c, mobility=unreal.ComponentMobility.STATIC, num_custom_data_floats=3); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    c.add_instances([unreal.Transform(V(*t[0:3]), unreal.MathLibrary.compose_rotators(unreal.Rotator(roll=0, pitch=0, yaw=dr), unreal.Quat(*t[3:7]).rotator()), V(g, g, g)) for t, f, g, dr in leute], False, True)
+    for j, (t, f, g, dr) in enumerate(leute):
+        for k in range(3): c.set_custom_data_value(j, k, f[k], False)
+log('Zuschauer', len(PLATZ), [len(q) for q in WER])
 for i in D['instanzen']:
+    if BEW.get(i['mat']) == 2: continue
     m = unreal.load_asset(f"{ORD}/Dinge/{i['netz']}")
     if not m: log('Ding fehlt', i['netz']); continue
     c = dazu(quelle if i.get('fontaene') else traeger, unreal.InstancedStaticMeshComponent, i['netz']); c.set_static_mesh(m); setz(c, mobility=unreal.ComponentMobility.MOVABLE if i.get('fontaene') else unreal.ComponentMobility.STATIC); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); T = i['t']; L_ = []

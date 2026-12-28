@@ -34,7 +34,7 @@ class Materialien {
 class Netz {
   constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.k = []; this.i = []; }
   dazu(g, M, mat) {
-    const P = g.attributes.position, N = g.attributes.normal, C = mat.ecken ? g.attributes.color : null, U = g.attributes.uv, K = g.attributes.kind, idx = g.index, n = idx ? idx.count : P.count, neu = new Map(), v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(M), dreht = M.determinant() < 0;
+    const P = g.attributes.position, N = g.attributes.normal, C = mat.ecken ? g.attributes.color : null, U = g.attributes.uv, K = g.attributes.kind, Z = g.attributes.zusatz, idx = g.index, n = idx ? idx.count : P.count, neu = new Map(), v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(M), dreht = M.determinant() < 0;
     const start = Math.max(0, g.drawRange.start), ende = Math.min(n, g.drawRange.count === Infinity ? n : start + g.drawRange.count), L = [];
     for (let j = start; j < ende; j++) {
       const a = idx ? idx.getX(j) : j; let b = neu.get(a);
@@ -42,7 +42,7 @@ class Netz {
         b = this.p.length / 3; neu.set(a, b); v.fromBufferAttribute(P, a).applyMatrix4(M); this.p.push(v.x, v.y, v.z);
         if (N) v.fromBufferAttribute(N, a).applyMatrix3(nm).normalize(); else v.set(0, 1, 0); if (!(v.lengthSq() > .5)) v.set(0, 1, 0); this.n.push(v.x, v.y, v.z);
         if (C) this.c.push(srgb(C.getX(a)), srgb(C.getY(a)), srgb(C.getZ(a)), 1); else this.c.push(1, 1, 1, 1);
-        this.u.push(U ? U.getX(a) : 0, U ? U.getY(a) : 0); this.k.push(K ? Math.round(K.getX(a)) : 0, 0);
+        this.u.push(U ? U.getX(a) : 0, U ? U.getY(a) : 0); this.k.push(K ? Math.round(K.getX(a)) : 0, Z ? Z.getX(a) : 0);
       } L.push(b);
     }
     for (let j = 0; j + 2 < L.length; j += 3) if (dreht) this.i.push(L[j], L[j + 2], L[j + 1]); else this.i.push(L[j], L[j + 1], L[j + 2]);
@@ -94,7 +94,7 @@ export async function strecke(W, T, name, weglassen = new Set()) {
   });
   await Promise.all(mat.warten); const A = [...zellen].map(([n, s]) => ({ name: n, stuecke: s }));
   await post(`${name}_Welt.glb`, glb(A)); await post(`${name}_Dinge.glb`, glb(instNetze)); await post(`${name}_Bewegt.glb`, glb(bNetze)); await post(`${name}_Bewegt.json`, JSON.stringify({ teile: bListe, fontaenen: (W.jets || []).map(([x, z]) => ort({ x, y: 0, z })) }));
-  const R = a => Array.from(a, v => rund(v, 4)), tr = { name, step: T.step, len: T.len, n: T.N, shoulder: T.shoulder, x: R(T.x), y: R(T.y), z: R(T.z), hw: R(T.hw), tx: R(T.tx), tz: R(T.tz), k: Array.from(T.k, v => rund(v, 6)), ramps: T.ramps, pads: T.pads, stacks: T.stacks, oil: T.oil, waters: T.waters, tunnels: T.tunnels };
+  const R = a => Array.from(a, v => rund(v, 4)), tr = { name, step: T.step, len: T.len, n: T.N, shoulder: T.shoulder, x: R(T.x), y: R(T.y), z: R(T.z), hw: R(T.hw), tx: R(T.tx), tz: R(T.tz), k: Array.from(T.k, v => rund(v, 6)), boxes: T.boxes, ramps: T.ramps, pads: T.pads, stacks: T.stacks, oil: T.oil, waters: T.waters, tunnels: T.tunnels };
   const lichter = W.pools.map(([x, y, z, r, , c]) => { const f = new THREE.Color(c); return { ort: ort({ x, y, z }), radius: r, farbe: [f.r, f.g, f.b].map(v => rund(v)) }; });
   const aus = { strecke: tr, thema: W.th, materialien: mat.list.map(({ key, ...d }) => d), instanzen: inst, lichter, zellen: A.map(a => a.name) }; await post(`${name}.json`, JSON.stringify(aus));
   return { zellen: A.length, inst: inst.map(i => [i.netz, i.mat, i.t.length / 10].join(' ')), mats: mat.list.length, weg, bewegt: bListe.map(b => [b.netz, b.n, b.sprung].join(' ')) };
@@ -107,4 +107,26 @@ export async function kart(K, name) {
   await Promise.all(mat.warten); await post(`${name}.glb`, glb(teile));
   const w = K.W.map(q => ({ ort: ort(q.st.position), s: rund(q.st.scale.x), vorn: q.front })); await post(`${name}.json`, JSON.stringify({ materialien: mat.list.map(({ key, ...d }) => d), raeder: w, mann: ort(K.man.position), kopf: ort(K.head.position), teile: teile.map(t => t.name) }));
   return teile.map(t => [t.name, [...t.stuecke].map(([m, z]) => m + ':' + z.i.length / 3)].join(' '));
+}
+
+// Einzelne Dinge in eine Datei: liste = { Netzname: Objekt }
+export async function dinge(name, liste) {
+  const mat = new Materialien(name), teile = [];
+  for (const [n, wurzel] of Object.entries(liste)) { wurzel.updateMatrixWorld(true); const S = new Map(); wurzel.traverse(o => { if (!o.isMesh || !sichtbar(o)) return; const m = mat.von(o); if (m.art === 'auslassen') return; if (!S.has(m.name)) S.set(m.name, new Netz()); S.get(m.name).dazu(o.geometry, o.matrixWorld, m); }); teile.push({ name: `${name}_${n}`, stuecke: S }); }
+  await Promise.all(mat.warten); await post(`${name}.glb`, glb(teile)); await post(`${name}.json`, JSON.stringify({ materialien: mat.list.map(({ key, ...d }) => d), teile: teile.map(t => t.name) }));
+  return teile.map(t => [t.name, [...t.stuecke].map(([m, z]) => m + ':' + z.i.length / 3)].join(' '));
+}
+// Kleine freigestellte Bilder für die Anzeige
+export async function bilder(name, liste, S = 192) {
+  const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(S, S, false); r.setClearColor(0, 0); const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(30, 1, .1, 50), l = new THREE.DirectionalLight(0xfff3d6, 2.4); l.position.set(2, 4, 5); s.add(new THREE.HemisphereLight(0xffffff, 0xb8c4d8, 1.9), l); c.position.set(0, 1, 4.6); c.lookAt(0, -.02, 0);
+  for (const [n, o] of Object.entries(liste)) { s.add(o); r.render(s, c); s.remove(o); await post(`T_${name}_${n}.png`, await new Promise(ok => r.domElement.toBlob(ok, 'image/png'))); } r.dispose(); return Object.keys(liste).length;
+}
+// Schneidet Klänge aus den Sammeldateien des bisherigen Spiels
+export async function klaenge(namen) {
+  const K = await (await fetch('/audio/klang.json')).json(), ac = new OfflineAudioContext(1, 48000, 48000), b = await ac.decodeAudioData(await (await fetch('/audio/effekte.ogg')).arrayBuffer()), da = [];
+  for (const name of namen) {
+    if (!K.effekte[name]) continue; const [a, l] = K.effekte[name], sr = b.sampleRate, n = Math.round(l * sr), o = Math.round(a * sr), B = new DataView(new ArrayBuffer(44 + n * 2)), W = (p, t) => [...t].forEach((c, i) => B.setUint8(p + i, c.charCodeAt(0))), C = [...Array(b.numberOfChannels)].map((_, i) => b.getChannelData(i));
+    W(0, 'RIFF'); B.setUint32(4, 36 + n * 2, true); W(8, 'WAVEfmt '); B.setUint32(16, 16, true); B.setUint16(20, 1, true); B.setUint16(22, 1, true); B.setUint32(24, sr, true); B.setUint32(28, sr * 2, true); B.setUint16(32, 2, true); B.setUint16(34, 16, true); W(36, 'data'); B.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) B.setInt16(44 + i * 2, Math.max(-1, Math.min(1, C.reduce((s, q) => s + (q[o + i] || 0), 0) / C.length)) * 32767, true); await post(`S_${name}.wav`, B.buffer); da.push(name);
+  } return da;
 }

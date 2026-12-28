@@ -42,7 +42,7 @@ public:
 	virtual void DrawHUD() override;
 private:
 	struct FZeichen { float X = 0, Y = 0, B = 0, Vor = 0; };
-	UPROPERTY() TObjectPtr<UTexture2D> Schrift;
+	UPROPERTY() TObjectPtr<UTexture2D> Schrift; UPROPERTY() TMap<int32, TObjectPtr<UTexture2D>> Items;
 	TMap<int32, FZeichen> Zeichen; float M = 1, BildZeit = 0;
-	float Breite(const FString& T, float H) const; void Text(const FString& T, float X, float Y, float H, FLinearColor F = FLinearColor::White, float Lage = 0); void Kasten(float X, float Y, float B, float H, FLinearColor F); void Menue(const AKartSteuerung& S); void Karte(const AKartFigur& K);
+	float Breite(const FString& T, float H) const; void Text(const FString& T, float X, float Y, float H, FLinearColor F = FLinearColor::White, float Lage = 0); void Kasten(float X, float Y, float B, float H, FLinearColor F); void Menue(const AKartSteuerung& S); void Karte(const AKartFigur& K); void Tabelle(const AKartFigur& K);
 };
