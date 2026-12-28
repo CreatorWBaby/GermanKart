@@ -2,7 +2,7 @@
 
 Kart-Racer für den PC mit Strecken in ganz Deutschland. Dieser Zweig enthält die neue Fassung mit Unreal Engine 5.9. Das bisherige Spiel liegt im Zweig `main`.
 
-**Stand:** Rennen über drei Runden auf der Reeperbahn bei Nacht gegen elf Gegner, mit acht Items und Zuschauern am Rand. Weitere Strecken, Fahrerwahl, Rennarten und Online folgen.
+**Stand:** Zwölf Strecken in vier Cups (Hamburg, Berlin, Bayern, Nordrhein-Westfalen), als Cup mit Punkten oder als Einzelrennen gegen elf Gegner mit acht Items. Fahrerwahl, weitere Rennarten, Online-Räume und die übrigen Bundesländer folgen.
 
 ## Projekt holen
 
@@ -29,7 +29,7 @@ WASD oder Pfeiltasten: fahren. Leertaste in der Kurve halten: driften, loslassen
 |---|---|
 | `Source` | Spielcode. `KartRechnung` ist die reine Fahrphysik ohne Grafik, damit später auch ein Server sie rechnen kann |
 | `Content` | Fertige Unreal-Inhalte |
-| `Import` | Aus dem bisherigen Spiel exportierte Netze, Bilder und Klänge |
+| `Import` | Aus dem bisherigen Spiel exportierte Netze, Bilder und Klänge. Die großen Strecken-Dateien fehlen hier, `Werkzeug/export` erzeugt sie neu |
 | `Werkzeug/export` | Holt Strecke, Karts und Items aus dem bisherigen Spiel. `menschen.js` formt die Zuschauer |
 | `Werkzeug/unreal` | Import, Aufbau der Karte, Testfahrten, Verpacken |
 

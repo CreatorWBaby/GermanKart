@@ -1,7 +1,12 @@
 #include "Bewegung.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Dom/JsonObject.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Rennen.h"
 #include "EngineUtils.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -11,11 +16,18 @@
 void UBewegung::OnWorldBeginPlay(UWorld& Welt)
 {
 	Super::OnWorldBeginPlay(Welt); if (!Welt.IsGameWorld()) return;
-	FString T; TSharedPtr<FJsonObject> J; if (!FFileHelper::LoadFileToString(T, *(FPaths::ProjectContentDir() / TEXT("Daten/Reeperbahn_Bewegt.json"))) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(T), J)) { UE_LOG(LogTemp, Error, TEXT("GK Bewegungsdaten fehlen")); return; }
+	FString T; TSharedPtr<FJsonObject> J; if (!FFileHelper::LoadFileToString(T, *(FPaths::ProjectContentDir() / TEXT("Daten") / UGameplayStatics::GetCurrentLevelName(&Welt) + TEXT("_Bewegt.json"))) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(T), J)) { UE_LOG(LogTemp, Error, TEXT("GK Bewegungsdaten fehlen")); return; }
 	TMap<FName, AActor*> Da; for (TActorIterator<AActor> i(&Welt); i; ++i) for (const FName& n : i->Tags) Da.Add(n, *i);
 	for (const TSharedPtr<FJsonValue>& w : J->GetArrayField(TEXT("teile")))
 	{
 		const TSharedPtr<FJsonObject> o = w->AsObject(); AActor** A = Da.Find(FName(*o->GetStringField(TEXT("netz")))); if (!A) continue;
+		if (FString Art; o->TryGetStringField(TEXT("art"), Art))
+		{
+			FGeraet g; g.Akteur = *A; g.Art = Art; g.Nr = o->GetIntegerField(TEXT("nr")); o->TryGetNumberField(TEXT("lim"), g.Lim); g.Grund = (*A)->GetActorTransform(); UStaticMeshComponent* C = (*A)->FindComponentByClass<UStaticMeshComponent>();
+			if (C && (Art == TEXT("ampel") || Art.StartsWith(TEXT("blink")))) g.Farbe = C->CreateDynamicMaterialInstance(0);
+			if (C && Art == TEXT("greifer")) { (*A)->SetActorHiddenInGame(true); for (int32 i = 0; i < GK::KARTS; i++) { AStaticMeshActor* S = Welt.SpawnActor<AStaticMeshActor>(); S->SetMobility(EComponentMobility::Movable); UStaticMeshComponent* N = S->GetStaticMeshComponent(); N->SetStaticMesh(C->GetStaticMesh()); for (int32 m = 0; m < C->GetNumMaterials(); m++) N->SetMaterial(m, C->GetMaterial(m)); N->SetCollisionEnabled(ECollisionEnabled::NoCollision); S->SetActorHiddenInGame(true); Greifer.Add(S); } continue; }
+			Teile.Add(g); continue;
+		}
 		FWeg q; q.Akteur = *A; q.Hz = o->GetNumberField(TEXT("hz")); const TArray<TSharedPtr<FJsonValue>>& t = o->GetArrayField(TEXT("t")); auto z = [&](int32 i) { return t[i]->AsNumber(); };
 		for (int32 i = 0; i + 9 < t.Num(); i += 10) q.Punkte.Add(FTransform(FQuat(z(i + 3), z(i + 4), z(i + 5), z(i + 6)).GetNormalized(), FVector(z(i), z(i + 1), z(i + 2)), FVector(z(i + 7), z(i + 8), z(i + 9))));
 		if (q.Punkte.Num() > 1) Wege.Add(MoveTemp(q));
@@ -28,7 +40,6 @@ void UBewegung::OnWorldBeginPlay(UWorld& Welt)
 void UBewegung::Tick(float Dt)
 {
 	Super::Tick(Dt); const double t = GetWorld()->GetTimeSeconds();
-	if (Wege.Num() > 17 && Wege[17].Akteur.IsValid() && FMath::FloorToInt32(t / 5) != FMath::FloorToInt32((t - Dt) / 5)) UE_LOG(LogTemp, Display, TEXT("GK Gondel bei %.0f s: %s"), t, *Wege[17].Akteur->GetActorLocation().ToCompactString());
 	for (const FWeg& w : Wege)
 	{
 		AActor* A = w.Akteur.Get(); if (!A) continue; const int32 n = w.Punkte.Num(); const double u = FMath::Fmod(t * w.Hz, (double)n); const int32 i = FMath::Min((int32)u, n - 1); const FTransform& a = w.Punkte[i]; const FTransform& b = w.Punkte[(i + 1) % n];
@@ -42,4 +53,24 @@ void UBewegung::Tick(float Dt)
 		Lage[i] = FTransform(FQuat::Identity, Duesen[k] + FVector(FMath::Cos(a) * R, FMath::Sin(a) * R, (-2 + H * 4 * u * (1 - u)) * 100), FVector(1 - u * .5));
 	}
 	C->BatchUpdateInstancesTransforms(0, Lage, true, true, true);
+}
+
+void UBewegung::Geraete(const GK::FStrecke& T, double t, bool bFinale, const TArray<FTransform>& Karts, const TArray<bool>& Haengt)
+{
+	for (FGeraet& g : Teile)
+	{
+		AActor* A = g.Akteur.Get(); if (!A) continue; const FString& a = g.Art; UMaterialInstanceDynamic* F = g.Farbe.Get();
+		if (a == TEXT("rolle") && T.Rollen.IsValidIndex(g.Nr))
+		{
+			const double d = GK::FassQuer(T.Rollen[g.Nr], t); double x, y, z, r; T.Ort(T.Rollen[g.Nr].s, d, x, y, z, r); const double w = d / 1.5 / 2;
+			A->SetActorLocationAndRotation(FVector(x, z, y + 1.5) * 100, FRotator(0, -FMath::RadiansToDegrees(r), 0).Quaternion() * FQuat(0, -FMath::Sin(w), 0, FMath::Cos(w)));
+		}
+		else if (a == TEXT("stempel") && T.Haemmer.IsValidIndex(g.Nr)) A->SetActorLocation(g.Grund.GetLocation() + FVector(0, 0, 950 * (1 - GK::HammerUnten(T.Haemmer[g.Nr], t)) + 5));
+		else if (a == TEXT("feld") && T.Haemmer.IsValidIndex(g.Nr)) A->SetActorHiddenInGame(!GK::HammerWarnt(T.Haemmer[g.Nr], t));
+		else if (a == TEXT("ampel") && T.Haemmer.IsValidIndex(g.Nr) && F) F->SetVectorParameterValue(TEXT("Farbe"), !GK::HammerWarnt(T.Haemmer[g.Nr], t) ? FLinearColor(.02f, .65f, .1f) : FMath::Sin(t * 22) > 0 || GK::HammerUnten(T.Haemmer[g.Nr], t) > .5 ? FLinearColor(1.6f, .03f, .01f) : FLinearColor(.2f, .008f, .005f));
+		else if (a == TEXT("zug") && T.Zuege.IsValidIndex(g.Nr)) { const double d = GK::ZugSpitze(T.Zuege[g.Nr], t); A->SetActorHiddenInGame(!(d > -g.Lim && d - GK::ZUG_LEN < g.Lim)); A->SetActorLocation(g.Grund.TransformPosition(FVector(0, d * 100, 0))); }
+		else if (a.StartsWith(TEXT("blink")) && T.Zuege.IsValidIndex(g.Nr) && F) F->SetVectorParameterValue(TEXT("Farbe"), GK::ZugWarnt(T.Zuege[g.Nr], t) && (FMath::Sin(t * 11) > 0) == (a == TEXT("blink1")) ? FLinearColor(2.5f, .03f, .01f) : FLinearColor(.05f, .001f, .001f));
+		else if (a == TEXT("schranke")) A->SetActorHiddenInGame(bFinale);
+	}
+	for (int32 i = 0; i < Greifer.Num() && i < Karts.Num(); i++) if (AActor* A = Greifer[i].Get()) { A->SetActorHiddenInGame(!Haengt[i]); if (Haengt[i]) A->SetActorLocationAndRotation(Karts[i].GetLocation(), FRotator(0, Karts[i].Rotator().Yaw - 90, 0)); }
 }

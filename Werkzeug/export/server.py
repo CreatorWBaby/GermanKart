@@ -15,4 +15,4 @@ class H(http.server.SimpleHTTPRequestHandler):
         with open(os.path.join(ZIEL, name), 'wb') as f: f.write(data)
         self.send_response(200); self.end_headers(); self.wfile.write(str(len(data)).encode())
     def log_message(self, *a): pass
-http.server.ThreadingHTTPServer(('127.0.0.1', 8791), H).serve_forever()
+http.server.ThreadingHTTPServer(('127.0.0.1', int(sys.argv[3]) if len(sys.argv) > 3 else 8791), H).serve_forever()

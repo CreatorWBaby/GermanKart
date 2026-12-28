@@ -1,10 +1,12 @@
 #pragma once
 // Lässt alles, was sich an der Strecke von allein bewegt, auf aufgezeichneten Wegen laufen: Riesenrad, Bahnen, Achterbahn, Fontänen.
+// Was an der Rennuhr hängt (Fässer, Hämmer, Züge, Schranken, Kran), stellt Geraete().
 #include "CoreMinimal.h"
+#include "KartRechnung.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Bewegung.generated.h"
 
-class AActor; class UInstancedStaticMeshComponent;
+class AActor; class UInstancedStaticMeshComponent; class UMaterialInstanceDynamic;
 
 UCLASS()
 class GERMANKART_API UBewegung : public UTickableWorldSubsystem
@@ -14,7 +16,10 @@ public:
 	virtual void OnWorldBeginPlay(UWorld& Welt) override;
 	virtual void Tick(float Dt) override;
 	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UBewegung, STATGROUP_Tickables); }
+	// t: Rennuhr in Sekunden. Karten: Lage aller Karts, Haengt: ob der Kran sie gerade hält
+	void Geraete(const GK::FStrecke& T, double t, bool bFinale, const TArray<FTransform>& Karts, const TArray<bool>& Haengt);
 private:
+	struct FGeraet { TWeakObjectPtr<AActor> Akteur; FString Art; int32 Nr = 0; double Lim = 0; FTransform Grund; TWeakObjectPtr<UMaterialInstanceDynamic> Farbe; }; TArray<FGeraet> Teile; TArray<TWeakObjectPtr<AActor>> Greifer;
 	struct FWeg { TWeakObjectPtr<AActor> Akteur; double Hz = 10; TArray<FTransform> Punkte; };
 	TArray<FWeg> Wege; TArray<FVector> Duesen; TWeakObjectPtr<UInstancedStaticMeshComponent> Tropfen; TArray<FTransform> Lage;
 };

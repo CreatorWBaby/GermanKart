@@ -105,7 +105,7 @@ return c;
     b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(c, 'RAUH', P.MP_ROUGHNESS); b.aus(c, 'NORM', P.MP_NORMAL); return b.fertig()
 
 def bild(name, leuchtet):
-    b = Bau(name, two_sided=False); nutzen(b.m); tex = b.bildtex(); vc = b.n('VertexColor'); fa = b.farbe('Farbe', (1, 1, 1)); kraft = b.zahl('Leuchtkraft', 5 if leuchtet else 0); rau = b.zahl('Rau', .35)
+    b = Bau(name, two_sided=not leuchtet); nutzen(b.m); tex = b.bildtex(); vc = b.n('VertexColor'); fa = b.farbe('Farbe', (1, 1, 1)); kraft = b.zahl('Leuchtkraft', 5 if leuchtet else 0); rau = b.zahl('Rau', .35)
     c = b.code('float3 c=TEX*pow(max(VC,0),2.2);GLUEH=c*FARBE*KRAFT*(.35+1.3*saturate(max(c.r,max(c.g,c.b))));return min(c,.9)*%s;' % ('.08' if leuchtet else '1'), [('TEX', (tex, 'RGB')), ('VC', vc), ('FARBE', fa), ('KRAFT', kraft)], F3, [('GLUEH', F3)])
     b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(c, 'GLUEH', P.MP_EMISSIVE_COLOR); b.aus(rau, '', P.MP_ROUGHNESS); return b.fertig()
 
@@ -128,7 +128,7 @@ float f=abs(g.vn(q*.55+float2(t*.16,0)+h*.5)-.5);float schaum=smoothstep(.035,.0
 RAUH=lerp(.06,.6,schaum);return lerp(lerp(FARBE,FLACH,smoothstep(1.,3.3,h)*.6),.85,schaum);
 ''', [('WP', wp), ('T', zeit), ('TIEFE', tief), ('FARBE', fa), ('FLACH', flach)], F3, [('NORM', F3), ('RAUH', F1)])
     b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(c, 'RAUH', P.MP_ROUGHNESS); b.aus(c, 'NORM', P.MP_NORMAL)
-    o = b.code('float u=UV.y,d=UV.x;return float3(0,0,WELLE*100*(.55*sin(u*.27-T*2.1+d*.09)+.22*sin(u*.61+d*.33-T*2.9))*clamp(min(u,LANG-u)/14.,0,1)*(1-smoothstep(BREIT,BREIT+13,abs(d))));', [('UV', uv), ('T', zeit), ('WELLE', welle), ('LANG', lang), ('BREIT', breit)], F3); b.aus(o, 'return', P.MP_WORLD_POSITION_OFFSET)
+    o = b.code('float u=UV.y,d=UV.x;float h=.55*sin(u*.27-T*2.1+d*.09)+.22*sin(u*.61+d*.33-T*2.9),r=clamp(min(u,LANG-u)/14.,0,1);return float3(0,0,WELLE*100*lerp(max(h,0),h,r)*r*(1-smoothstep(BREIT,BREIT+13,abs(d))));', [('UV', uv), ('T', zeit), ('WELLE', welle), ('LANG', lang), ('BREIT', breit)], F3); b.aus(o, 'return', P.MP_WORLD_POSITION_OFFSET)
     return b.fertig()
 
 def glas():
@@ -139,8 +139,27 @@ def alle():
     zwei = {'two_sided': True}
     return {'welt0': welt('M_Welt'), 'welt1': welt('M_Gras', 1, **zwei), 'welt2': welt('M_Menge', 2), 'welt3': welt('M_Baum', 3), 'welt4': welt('M_Fahne', 4, **zwei), 'weltz': welt('M_Welt2', 0, **zwei), 'strasse': strasse(), 'schild': bild('M_Schild', True), 'bild': bild('M_Bild', False), 'leucht': leucht(), 'strahl': strahl(), 'wasser': wasser(), 'glas': glas()}
 
+def linear(h, k=1.0):
+    h = int(h[1:], 16) if isinstance(h, str) else h; return tuple(k * ((v / 255) / 12.92 if v < 11 else ((v / 255 + .055) / 1.055) ** 2.4) for v in (h >> 16 & 255, h >> 8 & 255, h & 255))
+STOFFE = dict(welt0='M_Welt', welt1='M_Gras', welt2='M_Menge', welt3='M_Baum', welt4='M_Fahne', weltz='M_Welt2', strasse='M_Strasse', schild='M_Schild', bild='M_Bild', leucht='M_Leucht', strahl='M_Strahl', wasser='M_Wasser', glas='M_Glas')
+def geladen(): return {k: unreal.load_asset(f'{PFAD}/{v}') for k, v in STOFFE.items()}
+def himmel():
+    # Nacht: Sterne, Mond, Dunst. Tag: Wolken mit Licht von der Sonnenseite
+    N = Bau('M_Nachthimmel', shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True); b = N; lp = b.n('LocalPosition'); zeit = b.n('Time')
+    a = b.farbe('Oben', (.0030, .0052, .030)); h = b.farbe('Unten', (.085, .040, .22)); m = b.farbe('Sonne', (-.52, -.52, .68))
+    c = b.code('''float3 n=normalize(P);float3 c=lerp(UNTEN,OBEN,smoothstep(-.02,.5,n.z));c+=float3(.35,.12,.18)*.22*pow(saturate(1-abs(n.z)*3.2),3);
+float2 s=n.xy/(abs(n.z)+.25);float wo=g.fb(s*1.7+T*.004),d=smoothstep(.45,.8,wo);c=lerp(c,UNTEN*.75+float3(.05,.03,.06),d*.7*smoothstep(.02,.2,n.z));
+float3 q=n*170;float3 i=floor(q),f=frac(q)-.5;float r=frac(sin(dot(i,float3(12.9,78.2,37.7)))*43758.5);c+=step(.9968,r)*smoothstep(.3,0,length(f))*(1.6+1.2*sin(T*2+r*900))*smoothstep(.05,.3,n.z)*(1-d);
+float3 M=normalize(MOND);float x=dot(n,M);float3 mo=float3(9,8.6,7.6)*(.75+.35*g.fb(n.xy*70));c=lerp(c,mo,smoothstep(.99935,.99955,x));c+=float3(.30,.36,.55)*(.25*smoothstep(.96,1,x)+.5*smoothstep(.995,1,x));return c;''', [('P', lp), ('T', zeit), ('OBEN', a), ('UNTEN', h), ('MOND', m)], F3); b.aus(c, 'return', P.MP_EMISSIVE_COLOR); b.fertig()
+    b = Bau('M_Taghimmel', shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True); lp = b.n('LocalPosition'); zeit = b.n('Time')
+    a = b.farbe('Oben', (.02, .2, .7)); h = b.farbe('Unten', (.5, .8, 1)); m = b.farbe('Sonne', (.5, .45, .8)); sf = b.farbe('Sonnenfarbe', (1, .95, .85)); wk = b.zahl('Wolken', .5)
+    c = b.code('''float3 n=normalize(P),S=normalize(SONNE);float x=dot(n,S);float3 c=lerp(UNTEN,OBEN,pow(smoothstep(-.02,.55,n.z),.72));c+=SF*(.10*pow(saturate(x),5)+.25*pow(saturate(x),90));
+float2 s=n.xy/(abs(n.z)+.16),wd=float2(T*.0035,T*.0012);float2 q=s*.95+wd;float wo=g.fb(q)*.72+g.fb(q*3.7+7)*.22+g.fb(q*11.+3)*.06;float2 q2=q+normalize(S.xy+1e-4)*.10;float w2=g.fb(q2)*.72+g.fb(q2*3.7+7)*.22;
+float gr=lerp(.66,.40,WOLKEN),d=smoothstep(gr,gr+.17,wo),li=saturate(.62+(wo-w2-.03)*3.2);float3 wc=lerp(lerp(UNTEN,float3(.50,.56,.68),.6)*.72,float3(1.04,1.02,.99)*lerp(float3(1,1,1),SF,.5)*1.12,li);wc*=1-.28*smoothstep(gr+.12,gr+.36,wo);
+c=lerp(c,wc,d*.94*smoothstep(.015,.16,n.z));float2 z=n.xy/(abs(n.z)+.3);c=lerp(c,float3(1,1,1)*.95,.22*smoothstep(.5,.85,g.fb(float2(z.x*1.1,z.y*4.2)+wd*2))*smoothstep(.08,.3,n.z));
+c+=SF*26*smoothstep(.99955,.99978,x)*(1-d*.96);return c;''', [('P', lp), ('T', zeit), ('OBEN', a), ('UNTEN', h), ('SONNE', m), ('SF', sf), ('WOLKEN', wk)], F3); b.aus(c, 'return', P.MP_EMISSIVE_COLOR); b.fertig()
 def fassungen(daten, ordner, M, texturen):
-    aus = {}
+    aus = {}; TH = daten.get('thema'); tag = TH is not None and not TH.get('night'); ST = daten.get('strecke') or {}; W = [w for w in ST.get('waters', []) if not w.get('under')]
     for d in daten['materialien']:
         if d['art'] == 'auslassen': continue
         art = d['art']
@@ -156,7 +175,15 @@ def fassungen(daten, ordner, M, texturen):
         if d['art'] == 'wasser': za('Welle', d['welle'])
         if d['art'] == 'glas': za('Deckkraft', d['deckkraft'])
         if 'tex' in d: L.set_material_instance_texture_parameter_value(mi, 'Bild', texturen[d['tex']])
+        if tag: # bei Tag leuchten Schilder und Lampen schwächer als die Sonne, und die Straße ist trocken
+            if d['art'] == 'schild': za('Leuchtkraft', .55)
+            if d['art'] == 'leucht': za('Leuchtkraft', 2.2)
+            if d['art'] == 'welt': za('Leuchtkraft', 1.5); za('Nass', 0)
+            if d['art'] == 'strasse': za('Naesse', .03)
+        if d['art'] == 'wasser' and TH is not None:
+            if W: za('Laenge', W[0]['len']); za('Breite', max(ST['hw']) + ST['shoulder'])
+            if tag: vek('Farbe', linear(0x1c6a78 if TH.get('river') else 0x0d6fae, .55)); vek('Flach', linear(0x4fb09a if TH.get('river') else 0x35b4d8, .8))
         L.update_material_instance(mi); E.save_loaded_asset(mi); aus[d['name']] = mi
     return aus
 if __name__ == '__main__':
-    alle(); log('FERTIG')
+    alle(); himmel(); log('FERTIG')

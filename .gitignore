@@ -8,3 +8,26 @@ __pycache__/
 .vs/
 *.sln
 *.slnx
+# Strecken-Exporte sind groß und lassen sich jederzeit neu aus dem bisherigen Spiel holen (Werkzeug/export)
+Import/*_Welt.glb
+Import/*_Dinge.glb
+Import/*_Bewegt.*
+Import/T_*.png
+!Import/T_Kart*.png
+!Import/T_Item_*.png
+!Import/T_Schrift.png
+!Import/T_Vorschau_*.png
+Import/S_Musik_*.wav
+Import/Hafen.json
+Import/Landungsbruecken.json
+Import/Reeperbahn.json
+Import/Spree.json
+Import/Alex.json
+Import/Olympia.json
+Import/Schloss.json
+Import/Volksfest.json
+Import/Zugspitze.json
+Import/Dom.json
+Import/Zollverein.json
+Import/Drachenfels.json
+Import/Kirmes.json

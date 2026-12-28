@@ -30,7 +30,7 @@ namespace GK
 		FEingabe Denke(int32 i); // Fahrer für die Gegner, für Tests auch für den Menschen
 		int32 Vergeben[3][12] = {}, Treffer = 0; // Zähler für die Auswertung
 	private:
-		struct FHirn { double Spur = 0, Warte = 0, Form = 0; int32 Fest = 0; };
+		struct FHirn { double Spur = 0, Warte = 0, Form = 0; int32 Fest = 0; bool Halt = false; };
 		const FStrecke* T = nullptr; FFahrwerte W; TArray<FHirn> H; FRandomStream Z; int32 Naechste = 1; double Welle = 0;
 		void Nutzen(int32 i, bool Hinten); void Geben(int32 i); void Treffen(int32 i, double Dauer = 1.1); void Karts(); void Geschosse(); void Reihen(); int32 Vor(int32 i, double Weit) const; double Rel(double s, const FKart& k) const; void Melde(int32 Art, int32 Nr, int32 Wert = 0);
 	};

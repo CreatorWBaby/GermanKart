@@ -11,15 +11,21 @@ namespace GK
 	constexpr double LEER = -1000;
 
 	struct FPunkt { double x = 0, y = 0, z = 0, hw = 0, tx = 0, tz = 1, k = 0; };
-	struct FStelle { double s = 0, d = 0, x = 0, y = 0, z = 0, len = 0, w = 0, r = 0, h = 0, von = -99, bis = 99; };
-	struct FAbschnitt { double s = 0, len = 0, h = 0; };
+	struct FStelle { double s = 0, d = 0, x = 0, y = 0, z = 0, len = 0, w = 0, r = 0, h = 0, von = -99, bis = 99, v = 0, Takt = 1, Phase = 0, Seite = 0, Weite = 0; };
+	struct FAbschnitt { double s = 0, len = 0, h = 0; bool Unter = false; }; // Unter: Fahrt unter Wasser
+	struct FKranluecke { double s0 = 0, s1 = 0, Mitte = 0, Griff = 0; };
+	struct FAbkuerzung { double s0 = 0, s1 = 0, d0 = 0, d1 = 0, x1 = 0, y1 = 0, z1 = 0, Dauer = 1, Hoch = 4; bool Finale = false; }; // Finale: öffnet erst in der letzten Runde
+	// Fahrplan von Hämmern und Zügen. Alles hängt nur an der Rennuhr, deshalb ist es für jeden überall gleich
+	constexpr double HAMMER_T = 4.6, HAMMER_WARN = 1.9, HAMMER_ZU = 2.5, HAMMER_UNTEN = 2.68, HAMMER_AUF = 3.7, ZUG_T = 9, ZUG_WARN = 2.4, ZUG_V = 24, ZUG_LEN = 17, ZUG_VON = -31, ZUG_HALB = 1.7, KRAN_T = 2.5;
+	double HammerUnten(const FStelle& h, double t); bool HammerWarnt(const FStelle& h, double t); double FassQuer(const FStelle& r, double t); double ZugSpitze(const FStelle& z, double t); inline bool ZugWarnt(const FStelle& z, double t) { return ZugSpitze(z, t) - ZUG_LEN < 13; }
 
 	struct FStrecke
 	{
 		int32 N = 0; double Schritt = 1, Laenge = 1, Rand = 4;
 		TArray<double> X, Y, Z, Hw, Tx, Tz, K;
-		TArray<FStelle> Schanzen, Schub, Hindernisse, Oel, Kisten;
-		TArray<FAbschnitt> Wasser, Tunnel;
+		TArray<FStelle> Schanzen, Schub, Hindernisse, Oel, Kisten, Rollen, Haemmer, Zuege, Baender;
+		TArray<FAbschnitt> Wasser, Tunnel, Eis; TArray<FAbkuerzung> Kurz; bool bKran = false; FKranluecke Kran;
+		FString Titel, Land, Hinweis; bool bNacht = false, bSchnee = false; double Pegel = -1e6; // Pegel: Höhe des Wassers
 
 		bool Laden(const FString& Datei);
 		FPunkt Punkt(double s) const;
@@ -27,6 +33,8 @@ namespace GK
 		void Suche(double x, double z, double sAlt, double& s, double& d, FPunkt& p) const;
 		double Boden(double s, double d) const;
 		double Welle(double s, double d, double t) const;
+		bool Luecke(double s) const; // Loch in der Strecke, über das der Kran hebt
+		const FAbschnitt* Schwimmt(double s) const; const FAbschnitt* Taucht(double s) const;
 		const FAbschnitt* Finde(const TArray<FAbschnitt>& L, double s) const;
 	};
 
@@ -41,7 +49,7 @@ namespace GK
 		double Stufe[3] = { 1.4, 2.7, 5.0 }, Schub[3] = { .7, 1.2, 1.9 };
 	};
 
-	enum EEreignis : uint32 { E_HUEPF = 1, E_SCHUB = 2, E_WAND = 4, E_RUNDE = 8, E_LANDUNG = 16, E_START = 32, E_ZAEHL = 64, E_STUFE = 128, E_DREHER = 256, E_PLATSCH = 512, E_ZURUECK = 1024, E_REMPLER = 2048 };
+	enum EEreignis : uint32 { E_HUEPF = 1, E_SCHUB = 2, E_WAND = 4, E_RUNDE = 8, E_LANDUNG = 16, E_START = 32, E_ZAEHL = 64, E_STUFE = 128, E_DREHER = 256, E_PLATSCH = 512, E_ZURUECK = 1024, E_REMPLER = 2048, E_KRAN = 4096, E_FLUG = 8192, E_PLATT = 16384 };
 
 	struct FKart
 	{
@@ -52,7 +60,9 @@ namespace GK
 		double RundenStart = 0, Letzte = 0, Beste = 0;
 		uint32 Ereignisse = 0;
 		// Nur im Rennen mit Gegnern: Items, Platz und Zielzeit
-		double Schirm = 0, Rakete = 0, Blitz = 0, Los = 0, Fertig = 0, Faktor = 1, Masse = 1; int32 Item = 0, ItemN = 0, Platz = 1; bool Wunsch = false;
+		double Schirm = 0, Rakete = 0, Blitz = 0, Los = 0, Fertig = 0, Faktor = 1, Masse = 1; int32 Item = 0, ItemN = 0, Platz = 1; bool Wunsch = false, Finale = false;
+		// Kran, Abkürzung und Hammer
+		double Kran = 0, KranS = 0, KranD = 0, Flug = 0, FlugS = 0, fx = 0, fy = 0, fz = 0, Platt = 0; int32 FlugNr = 0; bool Fest() const { return Weg0 > 0 || Heben > 0 || Kran > 0 || Flug > 0; }
 		int32 StufeJetzt(const FFahrwerte& W) const { return Ladung >= W.Stufe[2] ? 3 : Ladung >= W.Stufe[1] ? 2 : Ladung >= W.Stufe[0] ? 1 : 0; }
 	};
 

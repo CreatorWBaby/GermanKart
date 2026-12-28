@@ -1,9 +1,9 @@
-# Holt Strecke und Kart ins Projekt und baut daraus die fertige Karte /Game/Strecken/Reeperbahn. Kein Klicken im Editor nötig.
+# Holt Strecke und Kart ins Projekt und legt für jedes Material eine Fassung an. Welche Strecken: Umgebungsvariable GK_STRECKEN=Hafen,Spree. Die Grundmaterialien baut materialien.py. Mit GK_KART=1 wird auch Brunos Kart neu geholt.
 import unreal, os, sys, json, time, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import import_netze as N, materialien as MA
-log = N.log; E = unreal.EditorAssetLibrary; AT = MA.AT; NAME = 'Reeperbahn'; ORD = '/Game/Strecken/' + NAME
-t0 = time.time(); D = json.load(open(os.path.join(N.QUELLE, NAME + '.json'), encoding='utf8')); KD = json.load(open(os.path.join(N.QUELLE, 'KartBruno.json'), encoding='utf8'))
+log = N.log; E = unreal.EditorAssetLibrary; AT = MA.AT; NAMEN = os.environ.get('GK_STRECKEN', 'Reeperbahn').split(',')
+t0 = time.time(); KD = json.load(open(os.path.join(N.QUELLE, 'KartBruno.json'), encoding='utf8'))
 
 def texturen(daten, ordner):
     aus, auf = {}, []
@@ -26,10 +26,14 @@ def zuweisen(ordner, MI, nanite=True):
             else: log('ohne Material', a, s.material_slot_name)
         n += 1
     return n
-M = MA.alle(); log('Materialien', round(time.time() - t0))
-TX = texturen(D, ORD + '/Bilder'); MI = MA.fassungen(D, ORD + '/Materialien', M, TX)
-KT = texturen(KD, '/Game/Karts/Bruno/Bilder'); KM = MA.fassungen(KD, '/Game/Karts/Bruno/Materialien', M, KT); log('Bilder', round(time.time() - t0))
-for o in ('Welt', 'Dinge', 'Bewegt'): E.delete_directory(f'{ORD}/{o}') # sonst bleiben alte Netze und Materialplätze übrig
-N.glb('KartBruno.glb', '/Game/Karts/Bruno', False); zuweisen('/Game/Karts/Bruno', KM)
-N.glb(NAME + '_Welt.glb', ORD + '/Welt', True); N.glb(NAME + '_Dinge.glb', ORD + '/Dinge', True); N.glb(NAME + '_Bewegt.glb', ORD + '/Bewegt', False); zuweisen(ORD + '/Bewegt', MI); log('Netze', zuweisen(ORD + '/Welt', MI), zuweisen(ORD + '/Dinge', MI), round(time.time() - t0))
-E.save_directory('/Game', only_if_is_dirty=True); log('gespeichert', round(time.time() - t0)); log('FERTIG')
+M = MA.geladen()
+if os.environ.get('GK_KART'):
+    KT = texturen(KD, '/Game/Karts/Bruno/Bilder'); KM = MA.fassungen(KD, '/Game/Karts/Bruno/Materialien', M, KT); N.glb('KartBruno.glb', '/Game/Karts/Bruno', False); zuweisen('/Game/Karts/Bruno', KM); E.save_directory('/Game/Karts/Bruno', only_if_is_dirty=True)
+for NAME in NAMEN:
+    ORD = '/Game/Strecken/' + NAME; D = json.load(open(os.path.join(N.QUELLE, NAME + '.json'), encoding='utf8')); TX = texturen(D, ORD + '/Bilder'); MI = MA.fassungen(D, ORD + '/Materialien', M, TX)
+    for o in ('Welt', 'Dinge', 'Bewegt'): E.delete_directory(f'{ORD}/{o}') # sonst bleiben alte Netze und Materialplätze übrig
+    N.glb(NAME + '_Welt.glb', ORD + '/Welt', True); N.glb(NAME + '_Dinge.glb', ORD + '/Dinge', True); N.glb(NAME + '_Bewegt.glb', ORD + '/Bewegt', False); zuweisen(ORD + '/Bewegt', MI); log(NAME, 'Netze', zuweisen(ORD + '/Welt', MI), zuweisen(ORD + '/Dinge', MI), round(time.time() - t0))
+    E.save_directory(ORD, only_if_is_dirty=True); log(NAME, 'gespeichert', round(time.time() - t0)); unreal.SystemLibrary.collect_garbage()
+import karte
+for NAME in NAMEN: karte.bauen(NAME)
+log('FERTIG')

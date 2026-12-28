@@ -1,12 +1,21 @@
 // Schreibt Strecke und Kart aus dem bisherigen Spiel als GLB (Netze), PNG (Schilder) und JSON (Streckendaten, Instanzen, Materialien).
 // Achsen: GLB bleibt in three.js-Achsen (y oben, Meter). Alles im JSON steht schon in Unreal-Achsen (z oben, Zentimeter).
 import * as THREE from 'three';
+import { World } from '/js/world.js';
 const { gfx } = window;
 const rund = (v, n = 4) => +v.toFixed(n);
 const srgb = c => c <= 0 ? 0 : c < .0031308 ? c * 12.92 : Math.min(1, 1.055 * c ** (1 / 2.4) - .055);
 const post = async (name, data) => { const r = await fetch('/' + name, { method: 'POST', body: data }); if (!r.ok) throw new Error(name); };
 export const ort = v => [rund(v.x * 100, 2), rund(v.z * 100, 2), rund(v.y * 100, 2)];
 
+// Tunnelwände sind im bisherigen Spiel nur von einer Seite zu sehen; hier bekommen sie eine Rückseite
+if (!World.prototype.portalAlt) {
+  World.prototype.portalAlt = World.prototype.portal;
+  World.prototype.portal = function (...a) {
+    const n = this.root.children.length; this.portalAlt(...a); const m = this.root.children[n]; if (!m) return; const g = m.geometry.clone(), N = g.attributes.normal.array, I = g.index.array;
+    for (let i = 0; i < N.length; i++) N[i] = -N[i]; for (let i = 0; i + 2 < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } const r = m.clone(); r.geometry = g; this.root.add(r);
+  };
+}
 class Materialien {
   constructor(prefix) { this.p = prefix; this.map = new Map(); this.tex = new Map(); this.list = []; this.warten = []; }
   bild(t) {
@@ -21,8 +30,8 @@ class Materialien {
     if (m.isShaderMaterial) { d.art = m.blending === THREE.AdditiveBlending ? 'strahl' : 'auslassen'; if (m.uniforms.c) d.farbe = m.uniforms.c.value.toArray(); }
     else if (ck === 'water' || ck === 'swell') { d.art = 'wasser'; d.welle = ck === 'swell' ? 1 : 0; }
     else if (ck.startsWith('road')) d.art = 'strasse';
-    else if (ck.startsWith('ink') || m.side === THREE.BackSide) d.art = 'auslassen';
-    else if (m.isMeshBasicMaterial) d.art = m.blending === THREE.AdditiveBlending ? 'auslassen' : m.map ? 'schild' : 'leucht';
+    else if (ck.startsWith('ink') || (m.side === THREE.BackSide && !m.map)) d.art = 'auslassen';
+    else if (m.isMeshBasicMaterial) d.art = m.blending === THREE.AdditiveBlending ? 'auslassen' : m.map ? 'schild' : m.transparent && m.opacity < .6 ? 'glas' : 'leucht';
     else if (m.map) d.art = 'bild'; else d.art = m.transparent ? 'glas' : 'welt';
     d.bewegt = ck.startsWith('detail') ? +ck.slice(6).split(',')[1] : ck.startsWith('weg') ? 5 : 0;
     d.ecken = m.vertexColors && a.color ? 1 : 0; d.inst = o.instanceColor ? 1 : 0; d.beidseitig = m.side === THREE.DoubleSide ? 1 : 0; d.deckkraft = m.transparent ? m.opacity : 1;
@@ -45,7 +54,9 @@ class Netz {
         this.u.push(U ? U.getX(a) : 0, U ? U.getY(a) : 0); this.k.push(K ? Math.round(K.getX(a)) : 0, Z ? Z.getX(a) : 0);
       } L.push(b);
     }
-    for (let j = 0; j + 2 < L.length; j += 3) if (dreht) this.i.push(L[j], L[j + 2], L[j + 1]); else this.i.push(L[j], L[j + 1], L[j + 2]);
+    // Lose Fassadenteile, die im bisherigen Spiel am Weltmittelpunkt über dem Start schweben, bleiben weg
+    const lose = b => { const x = this.p[b * 3], y = this.p[b * 3 + 1], z = this.p[b * 3 + 2]; return Math.abs(x) < 6.5 && z > 3 && z < 6.5 && y > 4.8 && this.c[b * 4 + 1] > .85 && this.c[b * 4 + 2] < .93; };
+    for (let j = 0; j + 2 < L.length; j += 3) if (C && L.length > 3000 && lose(L[j]) && lose(L[j + 1]) && lose(L[j + 2])) continue; else if (dreht) this.i.push(L[j], L[j + 2], L[j + 1]); else this.i.push(L[j], L[j + 1], L[j + 2]);
   }
 }
 // Schlanker GLB-Schreiber. teile: [{ name, stuecke: Map(Materialname -> Netz) }]
@@ -66,19 +77,33 @@ function glb(teile) {
 const sichtbar = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
 
 // Findet alles, was sich von allein bewegt (Riesenrad, Bahnen, Achterbahn, Fontänen), und zeichnet die Wege als Stützpunkte auf
-function bewegtes(W, weglassen, HZ = 10, DAUER = 60) {
+function bewegtes(W, weglassen, HZ = 10, DAUER = 200) {
   const lauf = t => { for (const f of W.tick) f(t); }, alle = [], lesen = o => { o.updateWorldMatrix(true, false); return o.matrixWorld.elements.slice(); }, fern = (a, b) => { let d = 0; for (let i = 0; i < 16; i++) d = Math.max(d, Math.abs(a[i] - b[i]) * (i > 11 ? 1 : 8)); return d; };
   W.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !weglassen.has(o) && sichtbar(o)) alle.push(o); }); lauf(0); const a = alle.map(lesen); lauf(1.3); const b = alle.map(lesen); lauf(7.1); const c = alle.map(lesen);
   const M = alle.filter((o, i) => fern(a[i], b[i]) + fern(a[i], c[i]) > .01), wege = M.map(() => []); for (let k = 0; k <= DAUER * HZ + 1; k++) { lauf(k / HZ); M.forEach((o, i) => wege[i].push(lesen(o))); }
   const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), X = new THREE.Matrix4();
-  return M.map((o, i) => { const w = wege[i]; let n = 0, best = 1e9; for (let k = 30; k <= DAUER * HZ; k++) { const d = fern(w[0], w[k]) + fern(w[1], w[k + 1]); if (d < best - .02) { best = d; n = k; } } // beste Schleifenlänge suchen
-    const t = [], ende = w[n]; for (let k = 0; k < n; k++) { X.fromArray(w[k].map((v, j) => v + (w[0][j] - ende[j]) * k / n)).decompose(p, q, s); t.push(...ort(p), rund(-q.x, 5), rund(-q.z, 5), rund(-q.y, 5), rund(q.w, 5), rund(s.x), rund(s.z), rund(s.y)); } return { o, hz: HZ, n, sprung: rund(best, 2), t }; });
+  return M.map((o, i) => { const w = wege[i]; let n = 0, best = 1e9; for (let k = 30; k <= DAUER * HZ; k++) { const d = fern(w[0], w[k]) + fern(w[1], w[k + 1]); if (d < best - (k > 600 ? .6 : .02)) { best = d; n = k; } } // beste Schleifenlänge suchen
+    // Findet sich keine Schleife: Gleitendes (Ballons) wird über die ganze Aufnahme sanft zurückgeführt, Springendes fängt einfach neu an
+    let sprung = false; for (let k = 1; k < n && !sprung; k++) sprung = Math.hypot(w[k][12] - w[k - 1][12], w[k][13] - w[k - 1][13], w[k][14] - w[k - 1][14]) > 6; if (best > 1 && !sprung) n = DAUER * HZ; const t = [], ende = best > 1 && sprung ? w[0] : w[n]; for (let k = 0; k < n; k++) { X.fromArray(w[k].map((v, j) => v + (w[0][j] - ende[j]) * k / n)).decompose(p, q, s); t.push(...ort(p), rund(-q.x, 5), rund(-q.z, 5), rund(-q.y, 5), rund(q.w, 5), rund(s.x), rund(s.z), rund(s.y)); } return { o, hz: HZ, n, sprung: rund(best, 2), t }; });
+}
+// Was an der Rennuhr hängt, bekommt eine eigene Marke statt eines Weges: rollende Fässer, Hämmer, Züge, Lampen, Schranken, Kran-Greifer.
+// Jeder Eintrag: [Art, Nummer, Objekt, Bezug]. Das Netz steht im Raum des Bezugs, der Bezug wird das Grundmaß des Akteurs
+function hindernisse(W) {
+  const L = []; (W.rollers || []).forEach(({ g, m }, i) => L.push(['rolle', i, g, m]));
+  (W.presses || []).forEach(({ st, lamp, mark }, i) => { const q = lamp.parent.children.filter(o => o !== st && o !== mark && o.material === lamp.material || o === lamp); L.push(['stempel', i, st, st.parent], ['feld', i, mark, st.parent]); q.forEach(o => L.push(['ampel', i, o, st.parent])); });
+  (W.rails || []).forEach(({ g, m, lamps, lim }, i) => { L.push(['zug', i, m, g, lim]); lamps.forEach(([l, a]) => L.push([a ? 'blink1' : 'blink0', i, l, l])); });
+  (W.tore || []).forEach((g, i) => L.push(['schranke', i, g, g])); if (W.grabs?.length) { W.grabs[0].visible = true; L.push(['greifer', 0, W.grabs[0], W.grabs[0]]); } return L;
 }
 export async function strecke(W, T, name, weglassen = new Set()) {
+  for (const b of Object.values(W.boxes || {})) b?.traverse?.(o => weglassen.add(o)); W.update(3, 3, null); for (const q of W.presses || []) q.st.position.y = 0; for (const q of W.rails || []) { q.m.visible = true; q.m.position.z = 0; } const besonders = hindernisse(W); for (const [, , o] of besonders) o.traverse(q => weglassen.add(q)); for (const g of W.grabs || []) g.traverse(q => weglassen.add(q));
   for (const f of W.tick) f(3); // bewegte Dinge einmal an ihren Platz stellen
   W.root.updateMatrixWorld(true); const mat = new Materialien(name), zellen = new Map(), inst = [], instNetze = [], weg = {}; let j = 0;
   const beweger = bewegtes(W, weglassen), bNetze = [], bListe = [], tropfen = new Set(); { const L = []; W.root.traverse(o => { if (o.isInstancedMesh && !weglassen.has(o)) L.push(o); }); const lies = t => { for (const f of W.tick) f(t); return L.map(o => o.instanceMatrix.array.slice()); }, a = lies(0), b = lies(1.3); L.forEach((o, i) => { if (a[i].some((v, k) => Math.abs(v - b[i][k]) > .01)) tropfen.add(o); }); } for (const f of W.tick) f(3); W.root.updateMatrixWorld(true);
   for (const b of beweger) { const m = mat.von(b.o); if (m.art === 'auslassen') continue; const id = `B_${name}_${bNetze.length}`, z = new Netz(); z.dazu(b.o.geometry, new THREE.Matrix4(), m); bNetze.push({ name: id, stuecke: new Map([[m.name, z]]) }); bListe.push({ netz: id, hz: b.hz, n: b.n, sprung: b.sprung, t: b.t }); weglassen.add(b.o); }
+  for (const [art, nr, o, bezug, lim] of besonders) {
+    const id = `B_${name}_${bNetze.length}`, S = new Map(), inv = bezug.matrixWorld.clone().invert(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); o.traverse(u => { if (!u.isMesh) return; const m = mat.von(u); if (m.art === 'auslassen') return; if (!S.has(m.name)) S.set(m.name, new Netz()); S.get(m.name).dazu(u.geometry, inv.clone().multiply(u.matrixWorld), m); });
+    bezug.matrixWorld.decompose(p, q, s); bNetze.push({ name: id, stuecke: S }); bListe.push({ netz: id, art, nr, ...(lim ? { lim } : {}), hz: 1, n: 1, sprung: 0, t: [...ort(p), rund(-q.x, 5), rund(-q.z, 5), rund(-q.y, 5), rund(q.w, 5), rund(s.x), rund(s.z), rund(s.y)] });
+  }
   W.root.traverse(o => {
     if (!o.isMesh || !sichtbar(o) || weglassen.has(o)) return; const m = mat.von(o); if (m.art === 'auslassen') { weg[o.material.type] = (weg[o.material.type] || 0) + 1; return; }
     if (o.isInstancedMesh) {
@@ -91,10 +116,12 @@ export async function strecke(W, T, name, weglassen = new Set()) {
     }
     o.geometry.computeBoundingBox(); const c = o.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(o.matrixWorld), gross = m.art === 'wasser' ? 400 : 110, zelle = `${m.art === 'wasser' ? 'W' : 'Z'}_${name}_${Math.floor(c.x / gross) + 50}_${Math.floor(c.z / gross) + 50}`;
     if (!zellen.has(zelle)) zellen.set(zelle, new Map()); const S = zellen.get(zelle); if (!S.has(m.name)) S.set(m.name, new Netz()); S.get(m.name).dazu(o.geometry, o.matrixWorld, m);
+    // Kurventafeln bekommen auch hinten ihr Bild, sonst sieht man beim Anfahren oft nur die schwarze Rückseite
+    const G4 = o.geometry.parameters; if (o.geometry.type === 'PlaneGeometry' && G4.width === 4.4 && G4.height === 2.2) S.get(m.name).dazu(o.geometry, o.matrixWorld.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, -.28)), m);
   });
   await Promise.all(mat.warten); const A = [...zellen].map(([n, s]) => ({ name: n, stuecke: s }));
   await post(`${name}_Welt.glb`, glb(A)); await post(`${name}_Dinge.glb`, glb(instNetze)); await post(`${name}_Bewegt.glb`, glb(bNetze)); await post(`${name}_Bewegt.json`, JSON.stringify({ teile: bListe, fontaenen: (W.jets || []).map(([x, z]) => ort({ x, y: 0, z })) }));
-  const R = a => Array.from(a, v => rund(v, 4)), tr = { name, step: T.step, len: T.len, n: T.N, shoulder: T.shoulder, x: R(T.x), y: R(T.y), z: R(T.z), hw: R(T.hw), tx: R(T.tx), tz: R(T.tz), k: Array.from(T.k, v => rund(v, 6)), boxes: T.boxes, ramps: T.ramps, pads: T.pads, stacks: T.stacks, oil: T.oil, waters: T.waters, tunnels: T.tunnels };
+  const R = a => Array.from(a, v => rund(v, 4)), tr = { name, step: T.step, len: T.len, n: T.N, shoulder: T.shoulder, x: R(T.x), y: R(T.y), z: R(T.z), hw: R(T.hw), tx: R(T.tx), tz: R(T.tz), k: Array.from(T.k, v => rund(v, 6)), boxes: T.boxes, ramps: T.ramps, pads: T.pads, stacks: T.stacks, oil: T.oil, waters: T.waters, tunnels: T.tunnels, ort: T.def.ort, land: T.def.name, tip: T.def.tip, gap: T.gap, abk: T.abk, eis: T.eis, belts: T.belts, rollers: T.rollers, presses: T.presses, trains: T.trains, gears: T.gears, tides: T.tides, winds: T.winds, bruecken: T.bruecken, belag: T.belag };
   const lichter = W.pools.map(([x, y, z, r, , c]) => { const f = new THREE.Color(c); return { ort: ort({ x, y, z }), radius: r, farbe: [f.r, f.g, f.b].map(v => rund(v)) }; });
   const aus = { strecke: tr, thema: W.th, materialien: mat.list.map(({ key, ...d }) => d), instanzen: inst, lichter, zellen: A.map(a => a.name) }; await post(`${name}.json`, JSON.stringify(aus));
   return { zellen: A.length, inst: inst.map(i => [i.netz, i.mat, i.t.length / 10].join(' ')), mats: mat.list.length, weg, bewegt: bListe.map(b => [b.netz, b.n, b.sprung].join(' ')) };
@@ -122,6 +149,11 @@ export async function bilder(name, liste, S = 192) {
   for (const [n, o] of Object.entries(liste)) { s.add(o); r.render(s, c); s.remove(o); await post(`T_${name}_${n}.png`, await new Promise(ok => r.domElement.toBlob(ok, 'image/png'))); } r.dispose(); return Object.keys(liste).length;
 }
 // Schneidet Klänge aus den Sammeldateien des bisherigen Spiels
+export async function musik(lied, name) {
+  const L = (await (await fetch('/audio/musik/lieder.json')).json())[lied], ac = new OfflineAudioContext(2, 48000, 48000), b = await ac.decodeAudioData(await (await fetch(`/audio/musik/${lied}.ogg`)).arrayBuffer()), sr = b.sampleRate, o = Math.round(L[0] * sr), n = Math.round((L[1] - L[0]) * sr), k = b.numberOfChannels, B = new DataView(new ArrayBuffer(44 + n * 2 * k)), W = (p, t) => [...t].forEach((c, i) => B.setUint8(p + i, c.charCodeAt(0))), C = [...Array(k)].map((_, i) => b.getChannelData(i));
+  W(0, 'RIFF'); B.setUint32(4, 36 + n * 2 * k, true); W(8, 'WAVEfmt '); B.setUint32(16, 16, true); B.setUint16(20, 1, true); B.setUint16(22, k, true); B.setUint32(24, sr, true); B.setUint32(28, sr * 2 * k, true); B.setUint16(32, 2 * k, true); B.setUint16(34, 16, true); W(36, 'data'); B.setUint32(40, n * 2 * k, true);
+  for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) B.setInt16(44 + (i * k + c) * 2, Math.max(-1, Math.min(1, C[c][o + i] || 0)) * 32767, true); await post(`S_Musik_${name}.wav`, B.buffer); return [lied, L, n / sr, k].join(' ');
+}
 export async function klaenge(namen) {
   const K = await (await fetch('/audio/klang.json')).json(), ac = new OfflineAudioContext(1, 48000, 48000), b = await ac.decodeAudioData(await (await fetch('/audio/effekte.ogg')).arrayBuffer()), da = [];
   for (const name of namen) {
