@@ -1,0 +1,31 @@
+// Prüft den Arena-Kampf: Platz, Sammeln, Verlieren, Klauen, goldenes Herz, Zeit und ganze Spiele nur mit CPU-Fahrern
+import assert from 'node:assert/strict'; import { Race, bots, HZ, ITEM, GAS, JAGD } from '../public/js/sim.js'; import { ARENEN, TRACKS, buildTrack, place, project } from '../public/js/track.js'; import { Erfolge, Fahrtenbuch } from '../public/js/erfolge.js';
+const track = ARENEN[0], T = buildTrack(track), summe = R => R.karts.reduce((n, k) => n + k.herz, 0), lose = R => R.shots.filter(o => o.type === 4 && o.n === 1 && o.life > 0).length;
+assert.equal(ARENEN.length, 1); assert(TRACKS[track].arena); for (let i = 0; i < track; i++) assert(!buildTrack(i).arena);
+// Der Platz: Jeder Punkt gehört eindeutig zu einer Stelle, und alle Herzen und Kisten liegen erreichbar
+for (let s = 0; s < T.len; s += 7) for (const d of [-28, -10, 0, 10, 28]) { const p = place(T, s, d), q = project(T, p.x, p.z, s); assert(Math.abs(q.d - d) < .2, `Abstand ${q.d} statt ${d}`); }
+assert.equal(T.herzen.length, 42); for (const h of T.herzen) assert(Math.hypot(h.x, h.z) > T.innen + 2 && Math.hypot(h.x, h.z) < 82); for (let i = 0; i < 42; i++) for (let j = 0; j < i; j++) assert(Math.hypot(T.herzen[i].x - T.herzen[j].x, T.herzen[i].z - T.herzen[j].z) > 4, 'Herzen liegen aufeinander');
+// Ein Kart allein: aufsammeln, nachwachsen, nicht vom Platz fahren
+const neu = (n = 3, opt = {}) => { const R = new Race({ track, seed: 9, karts: bots(n).map(b => ({ ...b, cpu: false })), ...opt }); while (R.tick < 5) R.step({}); return R; }, ruhig = R => { for (const k of R.karts) Object.assign(k, { v: 0, inv: 0, spin: 0, shield: 0, rocket: 0, boost: 0, kx: 0, kz: 0 }); };
+const hin = (R, k, x, z, yaw = 0) => { const q = project(T, x, z, 0); let s = q.s, d = q.d; if (Math.hypot(place(T, s, d).x - x, place(T, s, d).z - z) > .5) { let best = 1e9; for (let i = 0; i < T.len; i += 2) { const p = project(T, x, z, i), e = Math.hypot(place(T, p.s, p.d).x - x, place(T, p.s, p.d).z - z); if (e < best) { best = e; s = p.s; d = p.d; } } } R.setOnTrack(k, s, d); k.x = x; k.z = z; k.yaw = yaw; };
+{ const R = neu(1), k = R.karts[0], h = T.herzen[5]; assert.equal(k.herz, JAGD.start); ruhig(R); hin(R, k, h.x, h.z); R.step({}); assert.equal(k.herz, JAGD.start + 1); R.step({}); assert.equal(k.herz, JAGD.start + 1, 'nur einmal'); for (let i = 0; i < JAGD.neu * HZ + 5; i++) { R.step({}); } assert(k.herz >= JAGD.start + 2, 'wächst nach');
+  for (let i = 0; i < 20 * HZ; i++) { R.step({ 0: [i % 300 < 150 ? .3 : 0, GAS] }); const r = Math.hypot(k.x, k.z); assert(r > T.innen - 1 && r < 88, 'vom Platz gefahren: ' + r); } }
+// Treffer: Ein Drittel fällt herunter, insgesamt geht nichts verloren, und nach einer Weile sind sie weg
+{ const R = neu(2), [k, o] = R.karts; ruhig(R); k.herz = 12; const vor = summe(R); assert(R.hit(k)); assert.equal(k.herz, 8); assert.equal(lose(R), 4); assert.equal(summe(R) + lose(R), vor); assert(!R.hit(k), 'kurz unverwundbar'); assert.equal(k.herz, 8);
+  const l = R.shots.find(s => s.type === 4); for (let i = 0; i < 50; i++) R.step({}); ruhig(R); const n = o.herz; hin(R, o, l.x, l.z); R.step({}); assert(o.herz > n, 'andere dürfen sie nehmen'); for (let i = 0; i < JAGD.liegt * HZ; i++) R.step({}); assert.equal(lose(R), 0);
+  ruhig(R); k.herz = 0; assert(R.hit(k)); assert.equal(k.herz, 0); ruhig(R); k.herz = 5; k.shield = 9; R.hit(k); assert.equal(k.herz, 5, 'Schirm schützt'); }
+// Klauen: genau ein Herz wechselt den Besitzer, mit Schirm keines
+{ const R = neu(2), [k, o] = R.karts; ruhig(R); k.herz = 4; o.herz = 6; hin(R, k, 0, 55, Math.PI / 2); hin(R, o, 25, 55, Math.PI / 2); k.item = ITEM.SEIL; k.itemN = 1; R.use(k, 0); assert.deepEqual([k.herz, o.herz], [5, 5]);
+  ruhig(R); hin(R, k, 0, 55, Math.PI / 2); hin(R, o, 2.2, 55, Math.PI / 2); k.v = 30; k.boost = 1; R.step({ 0: [0, GAS] }); R.step({ 0: [0, GAS] }); assert.deepEqual([k.herz, o.herz], [6, 4], 'mit Schub gerammt'); ruhig(R); o.shield = 9; R.klau(k, o); assert.deepEqual([k.herz, o.herz, o.shield], [6, 4, 0]); }
+// Goldenes Herz: kommt alle 25 Sekunden und zählt fünf. Der Client übernimmt den Stand des Servers
+{ const R = neu(2); let gold; while (!(gold = R.shots.find(o => o.type === 4 && o.n > 1))) { R.step({}); assert(R.tick <= JAGD.gold * HZ); } const C = new Race({ track, karts: bots(2), authority: false }); C.unpack(JSON.parse(JSON.stringify(R.pack()))); assert.deepEqual(C.karts.map(k => k.herz), R.karts.map(k => k.herz)); assert.equal(C.herzT.length, 42); assert(C.shots.some(o => o.type === 4 && o.n === JAGD.wert)); assert.equal(C.rest, R.rest);
+  ruhig(R); const k = R.karts[1], n = k.herz; hin(R, k, gold.x, gold.z); R.step({}); assert(k.herz >= n + JAGD.wert); }
+// Auch wer eine andere Regel wünscht, kämpft hier, und auf Strecken gibt es keine Herzen
+assert.equal(new Race({ track, karts: bots(2), regel: 'ko' }).regel, 'arena'); assert.equal(new Race({ track: 0, karts: bots(2), regel: 'arena' }).regel, '');
+// Ganze Spiele: enden pünktlich, jeder bewegt sich, die Reihenfolge passt, und alle Achievements sind erreichbar
+for (const [n, level] of [[17, 0], [17, 1], [24, 2], [2, 1]]) {
+  const R = new Race({ track, level, seed: 3 + n + level, karts: bots(n) }), E = new Erfolge({ getItem: () => null, setItem() {} }), B = new Fahrtenbuch(E, R, 0), weg = R.karts.map(() => 0); let max = 0, treffer = 0;
+  while (!R.over && R.tick < 300 * HZ) { const vor = R.karts.map(k => [k.x, k.z, k.spin]); R.step({}); B.step(); R.karts.forEach((k, i) => { assert(Number.isFinite(k.x + k.z + k.herz) && k.herz >= 0); weg[i] += Math.hypot(k.x - vor[i][0], k.z - vor[i][1]); if (k.spin && !vor[i][2]) treffer++; }); max = Math.max(max, R.shots.length); }
+  const E2 = R.results(), s = R.tick / HZ / R.pace; assert(Math.abs(s - JAGD.dauer) < .1, 'Dauer ' + s); assert(weg.every(w => w > 1500), 'einer steht herum: ' + Math.min(...weg)); assert(max < 110); E2.forEach((r, i) => { assert.equal(r.time, null); assert(!i || r.herz <= E2[i - 1].herz); }); assert(n < 3 || treffer > 20); B.ende(E2);
+  const S = R.karts[E2[0].id], G = new Fahrtenbuch(E, R, S.id); G.ende(E2); assert.equal(!!E.frei['arena-sieg'], n > 16); console.log(`Arena mit ${n} Karts, Stufe ${level}: ${E2[0].herz} bis ${E2.at(-1).herz} Herzen, ${treffer} Treffer OK`);
+}

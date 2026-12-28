@@ -1,5 +1,5 @@
 // Ein Online-Raum. Läuft auf dem Server, der über Positionen, Treffer und Items entscheidet.
-import { TRACKS } from './track.js';
+import { TRACKS, ARENEN } from './track.js';
 import { Serie, ARTEN, EINZELN, WAHL_T, geht } from './serie.js';
 import { Race, FIELDS, HZ, COUNTDOWN, MAX_KARTS, KARTS, NEUTRAL, GAS, bots } from './sim.js';
 
@@ -47,7 +47,7 @@ export class Room {
     else if (m.t === 'back' && host && this.state !== 'lobby') { this.stop(); this.lobby(); }
   }
   set(m) {
-    const t = int(m.track, this.tracks, this.track); if (!TRACKS[t].soon) this.track = t; this.level = int(m.level, 3, this.level); this.cpus = m.cpus ? 1 : 0;
+    const t = int(m.track, this.tracks, this.track); if (!TRACKS[t].soon && !TRACKS[t].arena) this.track = t; this.level = int(m.level, 3, this.level); this.cpus = m.cpus ? 1 : 0;
     if (ARTEN.includes(m.art) && Number.isInteger(m.land) && geht(m.art, m.land)) { this.art = m.art; this.land = m.land; } this.lobby();
   }
   start() {
@@ -65,21 +65,22 @@ export class Room {
     this.serie.waehle(land); this.track = this.serie.track; this.wait = setTimeout(() => { if (this.state === 'wahl') this.laden(); }, 2500);
   }
   get regel() { return EINZELN[this.art] ?? ''; }
+  get strecke() { return this.regel === 'arena' ? ARENEN[0] : this.track; }
   // Wie viele Karts starten? Auch ohne CPU-Fahrer sind Teams gleich groß, und beim K.-o. ist niemand allein
-  plaetze(n) { const t = this.jeTeam(); return this.cpus ? MAX_KARTS : this.regel === 'team' ? 2 * Math.max(...t) : this.regel === 'ko' ? Math.max(2, n) : n; }
+  plaetze(n) { const t = this.jeTeam(); return this.cpus ? MAX_KARTS : this.regel === 'team' ? 2 * Math.max(...t) : this.regel ? Math.max(2, n) : n; }
   laden() {
     const ps = [...this.players.values()], karts = ps.map((p, i) => { p.slot = i; p.queue = []; p.last = NEUTRAL; p.ready = false; p.seen = -COUNTDOWN; return { name: p.name, driver: p.driver, kart: p.kart, team: p.team, key: 'p' + p.id }; });
     // Bots nehmen, was übrig ist. In einer Serie bleiben sie dieselben, außer jemand hat ihren Fahrer oder ihr Kart gewählt
     const soll = this.plaetze(ps.length); if (soll > ps.length) { const mine = ps.map(p => [p.driver, p.kart]), stay = (this.serie && !this.serie.erstes && this.field || []).filter(c => !mine.some(([d, k]) => d === c.driver || k === c.kart)).slice(0, soll - ps.length); this.field = [...stay, ...bots(soll - ps.length - stay.length, [...mine, ...stay.map(c => [c.driver, c.kart])])]; const n = this.jeTeam(); for (const c of this.field) { const team = +(n[1] < n[0]); n[team]++; karts.push({ ...c, team, key: 'c' + c.name }); } }
     this.karts = karts; this.state = 'load'; this.race = null;
     const seed = Math.random() * 2 ** 31 | 0; this.seed = seed;
-    for (const p of ps) p.send({ t: 'load', track: this.track, level: this.level, regel: this.regel, karts: karts.map(k => ({ name: k.name, driver: k.driver, kart: k.kart, cpu: k.cpu, team: k.team })), you: p.slot, serie: this.serie?.info() });
+    for (const p of ps) p.send({ t: 'load', track: this.strecke, level: this.level, regel: this.regel, karts: karts.map(k => ({ name: k.name, driver: k.driver, kart: k.kart, cpu: k.cpu, team: k.team })), you: p.slot, serie: this.serie?.info() });
     this.lobby(); this.wait = setTimeout(() => this.go(), LOAD_MAX);
   }
   tryGo() { if ([...this.players.values()].every(p => p.ready || p.slot < 0)) this.go(); }
   go() {
     if (this.state !== 'load') return; clearTimeout(this.wait); this.state = 'race';
-    this.race = new Race({ track: this.track, level: this.level, seed: this.seed, karts: this.karts, regel: this.regel });
+    this.race = new Race({ track: this.strecke, level: this.level, seed: this.seed, karts: this.karts, regel: this.regel });
     this.karts.forEach((k, i) => { if (!k.cpu && ![...this.players.values()].some(p => p.slot === i)) { this.race.karts[i].cpu = this.race.karts[i].gone = true; } });
     this.all({ t: 'go' }); this.t0 = performance.now(); this.done = 0; this.endAt = 0;
     this.timer = setInterval(() => this.loop(), 1000 / HZ); this.lobby();

@@ -2,7 +2,7 @@
 import { Race, HZ, KARTS } from '../public/js/sim.js';
 import { TRACKS } from '../public/js/track.js';
 let bad = 0;
-for (let tr = 0; tr < TRACKS.length; tr++) for (const level of [0, 1, 2]) {
+for (let tr = 0; tr < TRACKS.length; tr++) if (!TRACKS[tr].arena) for (const level of [0, 1, 2]) {
   const R = new Race({ track: tr, level, seed: 7 + tr, karts: Array.from({ length: 17 }, (_, i) => ({ name: 'K' + i, driver: i % 12, kart: i % KARTS.length, cpu: true })) });
   const c = { spin: 0, squash: 0, dead: 0, crane: 0, drift: 0, box: 0, items: new Set() }, was = R.karts.map(() => ({})); let end = 0;
   while (!R.over && R.tick < 260 * HZ) {

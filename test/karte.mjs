@@ -3,6 +3,7 @@ import { TRACKS, buildTrack } from '../public/js/track.js';
 import { writeFileSync } from 'node:fs';
 let bad = 0, svg = '';
 TRACKS.forEach((t, i) => {
+  if (t.arena) return;   // die Arena prüft arena.mjs
   const T = buildTrack(i); let kmax = 0, ki = 0, near = 1e9;
   for (let a = 0; a < T.N; a++) {
     const lim = 1 / Math.abs(T.k[a] || 1e-9); if (1 / lim > kmax) { kmax = 1 / lim; ki = a; }

@@ -1,7 +1,7 @@
 // Achievements: Liste, Zählwerk und Fahrtenbuch. Das Fahrtenbuch schaut nur zu, es ändert nie etwas am Rennen.
 // Das Windows-Programm schreibt den Stand in eine Datei, die der W-BABY-Launcher anzeigt (desktop/achievements.cjs).
 import { CUPS, cupReady, zone, mod } from './track.js';
-import { DRIVERS, KARTS, DT, DRIFT_T, DRIFT_B } from './sim.js';
+import { DRIVERS, KARTS, DT, DRIFT_T, DRIFT_B, JAGD } from './sim.js';
 import { LAENDER, teamWertung } from './serie.js';
 
 const GOLD = 'gold', SILBER = 'silber', BRONZE = 'bronze', GEHEIM = true, FELD = 8;        // FELD: so viele Karts braucht ein Rennen, damit ein Sieg zählt
@@ -17,6 +17,7 @@ export const ERFOLGE = [
   ['sauber', 'Weiße Weste', 'Gewinne, ohne einmal getroffen zu werden', '🤍', SILBER], ['aufholjagd', 'Von hinten aufgerollt', 'Beginne die letzte Runde auf Platz 8 oder schlechter und gewinne', '🚀', GOLD], ['foto', 'Fotofinish', 'Gewinne mit weniger als einer Zehntelsekunde Vorsprung', '📸', SILBER, 1, GEHEIM],
   ['ko-sieg', 'Der Letzte räumt auf', 'Bleib im K.-o.-Rennen als Einziger übrig', '🧹', SILBER], ['ko-knapp', 'Um Borstenbreite', 'Verlasse im K.-o.-Rennen 10-mal den letzten Platz, kurz bevor die Kehrmaschine kommt', '😅', BRONZE, 10],
   ['team-sieg', 'Zusammenhalt', 'Gewinne 5 Team-Rennen mit deinem Team', '🤜', BRONZE, 5], ['team-held', 'Zugpferd', 'Gewinne ein Team-Rennen und werde selbst Erster', '🐎', SILBER],
+  ['arena-sieg', 'Herzkönig', 'Gewinne einen Arena-Kampf', '💘', SILBER], ['arena-20', 'Lebkuchenbäckerei', 'Habe im Arena-Kampf 20 Herzen auf einmal', '🍪', BRONZE], ['arena-gold', 'Goldenes Händchen', 'Hol dir 10 goldene Herzen', '💛', SILBER, 10], ['arena-klau', 'Herzensbrecher', 'Klau im Arena-Kampf 25 Herzen mit Schub oder Abschleppseil', '💔', SILBER, 25],
   ['strecken', 'Deutschlandreise', 'Fahre auf jeder Strecke ein Rennen zu Ende', '🗺️', SILBER, strecken.length], ['berufe', 'Alleskönner', 'Fahre mit jedem Beruf ein Rennen zu Ende', '🧰', SILBER, DRIVERS.length], ['karts', 'Fuhrpark', 'Fahre mit jedem Kart ein Rennen zu Ende', '🛁', SILBER, KARTS.length],
   ['km-100', 'Pendler', 'Fahre 100 Kilometer', '🛣️', BRONZE, 100], ['km-1000', 'Fernfahrer', 'Fahre 1000 Kilometer', '🚚', GOLD, 1000],
   ['start', 'Kavalierstart', 'Schaffe 10 Startschübe', '🚦', BRONZE, 10], ['drift', 'Driftkönig', 'Löse 100 pinke Driftschübe aus', '💗', SILBER, 100], ['kisten', 'Kistenknacker', 'Fahre 250 Kisten ein', '🎁', BRONZE, 250],
@@ -64,16 +65,19 @@ export class Fahrtenbuch {
       if (W.shield > .05 && !k.shield) E.plus('schirm'); if (W.uhr > 0 && !k.uhr && !(k.uhrS > 0) && k.spin > 0) E.plus('knall');
       if (up('spin') || up('squash') || up('wirr')) this.treffer++; this.km += Math.abs(k.v) * DT / 1000;
       if (race.regel === 'ko') { const l = race.letzter === k; if (this.letzt && !l && !k.raus && race.koZeit < 2.5 && race.koNoch === this.noch) E.plus('ko-knapp'); this.letzt = l; this.noch = race.koNoch; }
+      if (race.regel === 'arena') { const n = k.herz - W.herz; if (n >= JAGD.wert) E.plus('arena-gold'); if (n > 0 && this.beute(race)) E.plus('arena-klau'); if (k.herz >= 20 && W.herz < 20) E.plus('arena-20'); }
       const r = Math.floor(k.prog / race.T.len); if (r > this.runde) { this.runde = r; if (r === race.laps - 1) this.vorLetzte = k.rank; }
       if (k.clock % 10 === 0 && race.T.waters.length) { const n = !!zone(race.T.waters, race.T, mod(k.s, race.T.len))?.under; if (n && !this.nass) E.plus('tauchen'); this.nass = n; }
     }
     // Eigene Würfe: Ist einer weg und daneben dreht sich gerade jemand, war es ein Treffer
     if (race.shots.length || this.schuesse.size) this.wuerfe();
-    race.karts.forEach((o, i) => { const v = this.andere[i] ??= [0, 0]; v[0] = o.spin; v[1] = o.wirr; });
-    const n = this.w ??= {}; for (const f of ['clock', 'dd', 'charge', 'roul', 'lift', 'shield', 'uhr', 'spin', 'squash', 'wirr']) n[f] = k[f];
+    race.karts.forEach((o, i) => { const v = this.andere[i] ??= [0, 0, 0]; v[0] = o.spin; v[1] = o.wirr; v[2] = o.herz; });
+    const n = this.w ??= {}; for (const f of ['clock', 'dd', 'charge', 'roul', 'lift', 'shield', 'uhr', 'spin', 'squash', 'wirr', 'herz']) n[f] = k[f];
   }
+  // Kam das Herz von einem anderen Fahrer? Der hat dann gerade eins weniger und ist kurz unverwundbar
+  beute(race) { const k = race.karts[this.me]; return race.karts.some((o, i) => o !== k && this.andere[i]?.[2] === o.herz + 1 && o.inv > .8 && !o.spin && (k.pull > 2.2 || Math.hypot(o.x - k.x, o.z - k.z) < 5)); }
   wuerfe() {
-    const { E, race } = this, k = race.karts[this.me], da = new Map(); for (const o of race.shots) if (o.own === this.me) da.set(o.id, [o.type, o.x, o.z]);
+    const { E, race } = this, k = race.karts[this.me], da = new Map(); for (const o of race.shots) if (o.own === this.me && o.type !== 4) da.set(o.id, [o.type, o.x, o.z]);
     for (const [id, [art, x, z]] of this.schuesse) if (!da.has(id) && !k.fin) race.karts.forEach((o, i) => { const v = this.andere[i]; if (i === this.me || !v || Math.hypot(o.x - x, o.z - z) > 4.5) return; if (art === 3 ? o.wirr > v[1] + .2 : o.spin > v[0] + .2) { const id = ['brezel', null, 'zwerg', 'schild'][art]; if (id) E.plus(id); } });
     this.schuesse = da;
   }
@@ -83,6 +87,10 @@ export class Fahrtenbuch {
     if (race.regel === 'ko') {
       E.dazu('berufe', k.driver); E.dazu('karts', k.kart); if (this.menschen > 1) E.plus('freunde');
       if (i === 0 && res.slice(1).every(r => r.raus)) { if (voll) { E.plus('ko-sieg'); E.plus('sieg-1'); E.plus('sieg-25'); if (race.level === 2) E.plus('sieg-150'); } if (this.menschen > 3) E.plus('volles-haus'); } return E.sichern();
+    }
+    if (race.regel === 'arena') {
+      E.dazu('berufe', k.driver); E.dazu('karts', k.kart); if (this.menschen > 1) E.plus('freunde');
+      if (i === 0) { if (voll) { E.plus('arena-sieg'); E.plus('sieg-1'); E.plus('sieg-25'); if (race.level === 2) E.plus('sieg-150'); } if (this.menschen > 3) E.plus('volles-haus'); } return E.sichern();
     }
     if (res[i]?.time == null) return E.sichern();
     if (race.regel === 'team' && voll && teamWertung(res).sieger === res[i].team) { E.plus('team-sieg'); if (i === 0) E.plus('team-held'); }

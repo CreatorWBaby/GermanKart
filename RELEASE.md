@@ -1,4 +1,11 @@
-**GermanKart 1.5.0** mit K.-o.-Rennen und Team-Rennen.
+**GermanKart 1.6.0** mit dem Arena-Kampf auf der Kirmes.
+
+Neu in 1.6:
+- Arena-Kampf: 2:30 Minuten auf dem Kirmesplatz, ohne Runden und alle gegen alle. Wer am Ende die meisten Lebkuchenherzen hat, gewinnt
+- Ein Treffer kostet ein Drittel der Herzen, sie fallen auf den Boden und alle dürfen sie aufsammeln. Mit Schub rammen oder das Abschleppseil klaut dem anderen ein Herz. Alle 25 Sekunden erscheint ein goldenes Herz, es zählt fünf
+- Der Kirmesplatz mit Kettenkarussell, Riesenrad, Achterbahn, Autoscooter, Festzelt und 24 Buden, dazu ein eigenes Lied
+- Allein gegen 16 Gegner oder online mit 24 Karts
+- Vier neue Achievements, jetzt sind es 40
 
 Neu in 1.5:
 - K.-o.-Rennen: Eine Kehrmaschine fährt dem Letzten hinterher und fegt ihn alle paar Sekunden von der Straße. Wer übrig bleibt, gewinnt. Online schaust du danach dem Führenden zu

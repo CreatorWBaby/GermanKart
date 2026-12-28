@@ -27,7 +27,7 @@ Alles außer F11 lässt sich in den Einstellungen umbelegen.
 
 **Driften:** beim Lenken die Drifttaste drücken und halten. Die Funken werden hellblau, orange und pink. Je später du loslässt, desto länger der Schub. **Startschub:** Gas genau beim dritten roten Licht drücken und halten. **Sprünge:** in der Luft noch einmal die Drifttaste drücken, das gibt Schub bei der Landung.
 
-**Rennarten:** Länder-Cup mit drei Rennen in einem Bundesland, Deutschland-Tour mit mehreren Ländern und Abstimmung über das nächste, Grand-World-Cup über alle Strecken, Einzelrennen und Zeitrennen. Im K.-o.-Rennen holt eine Kehrmaschine alle paar Sekunden den Letzten, im Team-Rennen fährt Nord gegen Süd.
+**Rennarten:** Länder-Cup mit drei Rennen in einem Bundesland, Deutschland-Tour mit mehreren Ländern und Abstimmung über das nächste, Grand-World-Cup über alle Strecken, Einzelrennen und Zeitrennen. Im K.-o.-Rennen holt eine Kehrmaschine alle paar Sekunden den Letzten, im Team-Rennen fährt Nord gegen Süd. Beim Arena-Kampf sammeln alle auf dem Kirmesplatz Lebkuchenherzen und jagen sie sich gegenseitig ab.
 
 **Achievements** stehen im Hauptmenü. Das Windows-Programm legt sie zusätzlich unter `%APPDATA%\W-BABY\Achievements\germankart.json` ab, dort liest sie der Launcher.
 
@@ -48,7 +48,7 @@ Im selben Netzwerk geht das sofort. **Über das Internet** muss der PC des Gastg
 npm ci
 npm start       # Spiel im Browser: http://localhost:3000
 npm run play    # als Programm
-npm test        # Klang, Strecken, Fairness, Anti-Cheat, Zeitrennen, Serien, Achievements, K.-o. und Teams, ganze Rennen, Online-Rennen
+npm test        # Klang, Strecken, Fairness, Anti-Cheat, Zeitrennen, Serien, Achievements, K.-o. und Teams, Arena, ganze Rennen, Online-Rennen
 npm run exe     # Windows-ZIP bauen (auf Windows)
 ```
 
@@ -57,6 +57,7 @@ npm run exe     # Windows-ZIP bauen (auf Windows)
 | `public/js/name.js` | Name und Version |
 | `public/js/track.js` | Streckenform, Hindernisse und die 16 Länder-Cups |
 | `public/js/world.js`, `hamburg.js`, `lands2.js` | Landschaft und Wahrzeichen je Strecke |
+| `public/js/kirmes.js` | Kirmesplatz und Lebkuchenherzen für den Arena-Kampf |
 | `public/js/wege.js` | Tunnel, Wasser und Bahnübergänge |
 | `public/js/gfx.js`, `post.js` | Material, Licht und Bildeffekte |
 | `public/js/sim.js` | Fahrphysik, Items, CPU-Fahrer, Fahrer- und Kartliste |

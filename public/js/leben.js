@@ -197,6 +197,7 @@ const SZENEN = {
   sachsen(L) { L.bahn({ margin: 26, over: 7.6, color: GOLD, trains: 4, cars: 4, v: 16, stop: 5, deck: 0xd9c28e }); L.verkehr(L.strasse(50), .8); },
   hessen(L) { L.bahn({ margin: 26, over: 7.6, color: 0x2f9a8a, trains: 5, cars: 5, v: 19, stop: 5 }); L.verkehr(L.strasse(50), 1.3); L.planes = 3; },
   bw(L) { L.bahn({ margin: 28, over: .7, color: GOLD, trains: 4, cars: 4, v: 16, deck: 0xb8ae9c }); L.verkehr(L.strasse(54), .7); },
+  kirmes(L) { L.bahn({ margin: 128, over: 7.6, color: RED, trains: 4, cars: 4, v: 16, stop: 5 }); L.vogel = [[60, 34, 40, 60], [-60, 40, -30, 70]]; },
   sh(L) { L.bahn({ margin: 34, over: .7, art: 'gueter', color: 0x1f5a8a, trains: 2, cars: 9, v: 14 }); L.verkehr(L.strasse(62), .5); },
 };
 const FLAGGE = { hamburg2: 'hamburg', hamburg3: 'hamburg' };
@@ -206,6 +207,6 @@ export function belebe(w) {
   const cx = (Math.min(...T.x) + Math.max(...T.x)) / 2, cz = (Math.min(...T.z) + Math.max(...T.z)) / 2, ring = (R, y, n = 24) => Array.from({ length: n }, (_, i) => [cx + Math.cos(i / n * 2 * PI) * R, y, cz + Math.sin(i / n * 2 * PI) * R]);
   if (!w.th.night) { const far = L.R.add(ring(420, 135)); for (let i = 0; i < (L.planes ?? 1); i++) L.put('flieger', far, i * 700, 34, { base: 12, y: i * 18, color: [RED, 0x2f8fe0, GOLD][i], ph: 0 }); L.voegel([0, 14, 30, 48][q], L.vogel ?? [[cx, 34, cz, 80]]); }
   // Fahnen an der Startgeraden: Deutschland, das Bundesland und die Zielflagge im Wechsel
-  const art = FLAGGE[id] ?? id; for (let i = 0; i < 12; i++) { const e = i % 2 ? 1 : -1, s = -34 + Math.floor(i / 2) * 17, p = place(T, s, e * (sample(T, s).hw + T.shoulder + 1.15)); if (w.open(mod(s, T.len)) && w.solid.every(o => Math.hypot(o[0] - p.x, o[1] - p.z) > o[2] * .8)) { w.b.add(G.cyl(.08, .12, 7.4, 8), OFF, p.x, p.y + 3.4, p.z); w.b.add(G.ball(.18, 8, 6), GOLD, p.x, p.y + 7.15, p.z); L.fahne(p.x, p.y + 4.9, p.z, [art, 'de', 'start'][Math.floor(i / 2) % 3], .85, p.yaw + PI / 2 + (e > 0 ? 0 : PI) - e * .7); } }
+  const art = FLAGGE[id] ?? id; for (let i = 0; i < 12; i++) { const e = i % 2 ? 1 : -1, s = T.arena ? (i + .3) / 12 * T.len : -34 + Math.floor(i / 2) * 17, p = place(T, s, (T.arena ? -1 : e) * (sample(T, s).hw + T.shoulder + 1.15)); if (w.open(mod(s, T.len)) && w.solid.every(o => Math.hypot(o[0] - p.x, o[1] - p.z) > o[2] * .8)) { w.b.add(G.cyl(.08, .12, 7.4, 8), OFF, p.x, p.y + 3.4, p.z); w.b.add(G.ball(.18, 8, 6), GOLD, p.x, p.y + 7.15, p.z); L.fahne(p.x, p.y + 4.9, p.z, [art, 'de', 'start'][Math.floor(i / 2) % 3], .85, p.yaw + PI / 2 + (e > 0 ? 0 : PI) - e * .7); } }
   L.leute([0, 40, 80, 130][q]); return L;
 }
