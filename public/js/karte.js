@@ -102,7 +102,7 @@ export function karte(host, { offen, auswahl, fahrer, onPick, zusatz }) {
   const bereit = i => !!CUPS[i] && offen(i), key = CUPS.map((_, i) => +bereit(i)).join('') + fahrer.join(',');
   if (!K) { const r = new THREE.WebGLRenderer({ antialias: true }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; K = { r, el: document.createElement('div'), cam: new THREE.PerspectiveCamera(36, 1, 1, 600), pos: null }; K.el.className = 'land3d'; K.el.append(r.domElement); }
   if (K.key !== key) {
-    K.key = key; K.s = baueSzene(bereit); const m = kartModel(fahrer[0], fahrer[1], true); m.root.scale.setScalar(2); K.s.scene.add(m.root); K.kart = m;
+    K.key = key; K.s = baueSzene(bereit); const m = kartModel(fahrer[0], fahrer[1], true, false, fahrer[2], fahrer[3]); m.root.scale.setScalar(2); K.s.scene.add(m.root); K.kart = m;
   }
   const wo = i => { const [a, b] = MITTE[i]; return [px(a) - .2, pz(b) + 1.5]; };
   K.ziel = auswahl ?? 2; if (!K.pos) K.pos = wo(K.ziel);

@@ -11,10 +11,15 @@ const WHITE = 0xffffff, DARK = 0x2a2a38, GOLD = 0xffc62e, WOOD = 0xc78a4e, WOOD2
 const PI = Math.PI;
 
 // Reifen mit Profil, Felge aus Metall und Aufschrift der erfundenen Marke
-function wheelGeo() {
-  const b = new Build(), RB = 0x2d2d3a; b.add(G.lathe([[.17, -.13], [.24, -.145], [.3, -.14], [.335, -.115], [.345, -.07], [.347, 0], [.345, .07], [.335, .115], [.3, .14], [.24, .145], [.17, .13]], 36), RB, 0, 0, 0, 0, 0, PI / 2);
-  for (let i = 0; i < 20; i++) for (const s of [-1, 1]) { const a = (i + (s > 0 ? .5 : 0)) * PI / 10; b.add(G.box(.105, .024, .058), RB, s * .065, Math.cos(a) * .348, Math.sin(a) * .348, a, s * .35, 0); }
-  b.add(G.cyl(.175, .175, .24, 28), 0x565d6b, 0, 0, 0, 0, 0, PI / 2); for (const s of [-1, 1]) { b.add(G.tor(.178, .017, 8, 30), 0xaebccb, s * .135, 0, 0, 0, PI / 2); b.add(G.cyl(.065, .075, .04, 18), 0xe22b26, s * .135, 0, 0, 0, 0, PI / 2); b.add(G.ball(.03, 10, 8), 0xffc62e, s * .158, 0, 0, 0, 0, 0, .6, 1, 1); for (let i = 0; i < 5; i++) { const a = i * 1.2566; b.add(G.rbox(.035, .1, .052, .012, 1), 0xaebccb, s * .128, Math.cos(a) * .115, Math.sin(a) * .115, a); b.add(G.ball(.012, 6, 4), 0xaebccb, s * .152, Math.cos(a + .63) * .05, Math.sin(a + .63) * .05); } }
+// Je Reifenart (REIFEN in sim.js): Breite, Felge, Kappe. Radius bleibt gleich, die Trefferfläche sowieso
+const RAD = [{ w: 1, felge: 0xaebccb, kappe: 0xe22b26 }, { w: 1.08, felge: 0xffc62e, kappe: 0x2a2a38 }, { w: 1.1, felge: 0x7a8a4a, kappe: 0xff7a1a }, { w: .72, felge: 0x6fe3f2, kappe: 0x2166d1 }, { w: 1.34, felge: 0xc9c4ba, kappe: 0x7b4fd6 }, { w: .95, felge: 0xf2f6fb, kappe: 0xc8102e }];
+function wheelGeo(typ = 0) {
+  const b = new Build(), RB = 0x2d2d3a, { felge, kappe } = RAD[typ]; b.add(G.lathe([[.17, -.13], [.24, -.145], [.3, -.14], [.335, -.115], [.345, -.07], [.347, 0], [.345, .07], [.335, .115], [.3, .14], [.24, .145], [.17, .13]], 36), RB, 0, 0, 0, 0, 0, PI / 2);
+  if (typ === 2) for (let i = 0; i < 12; i++) for (const s of [-1, 1]) { const a = (i + (s > 0 ? .5 : 0)) * PI / 6; b.add(G.rbox(.13, .07, .1, .016, 1), RB, s * .08, Math.cos(a) * .352, Math.sin(a) * .352, a, s * .2, 0); }
+  else if (typ === 1) for (const s of [-1, 1]) b.add(G.tor(.3, .014, 6, 36), 0xe22b26, s * .141, 0, 0, 0, PI / 2);
+  else for (let i = 0; i < 20; i++) for (const s of [-1, 1]) { const a = (i + (s > 0 ? .5 : 0)) * PI / 10; b.add(G.box(.105, .024, .058), RB, s * .065, Math.cos(a) * .348, Math.sin(a) * .348, a, typ === 3 ? 0 : s * .35, 0); }
+  if (typ === 5) for (const s of [-1, 1]) { b.add(G.tor(.232, .034, 8, 36), 0xfdfbf4, s * .132, 0, 0, 0, PI / 2); }
+  b.add(G.cyl(.175, .175, .24, 28), 0x565d6b, 0, 0, 0, 0, 0, PI / 2); for (const s of [-1, 1]) { b.add(G.tor(.178, .017, 8, 30), felge, s * .135, 0, 0, 0, PI / 2); b.add(G.cyl(.065, .075, .04, 18), kappe, s * .135, 0, 0, 0, 0, PI / 2); b.add(G.ball(.03, 10, 8), 0xffc62e, s * .158, 0, 0, 0, 0, 0, .6, 1, 1); for (let i = 0; i < 5; i++) { const a = i * 1.2566; b.add(G.rbox(.035, .1, .052, .012, 1), felge, s * .128, Math.cos(a) * .115, Math.sin(a) * .115, a); b.add(G.ball(.012, 6, 4), 0xaebccb, s * .152, Math.cos(a + .63) * .05, Math.sin(a + .63) * .05); } }
   return b.geo();
 }
 let sideTex; const SIDE = new THREE.RingGeometry(.2, .325, 36);
@@ -32,12 +37,25 @@ export function size(b) { let x = 0, y = 0; for (let i = 0; i < b.p.length; i +=
 // Das Gepäck passt immer in denselben Raum
 const luggage = (b, d) => { const probe = new Build(); GEPAECK[d](probe); const s = size(probe); b.at(0, .62, -.98, 0, q => GEPAECK[d](q), Math.min(1.05 / s.y, 1.0 / s.x, .8)); };
 const aufbau = (b, kart, color) => b.as(PAT.gloss, () => BODIES[kart](b, color));
+// Lack: nur die Flächen in der Berufsfarbe (auch heller und dunkler) und die Kleidung bekommen ihn
+const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+const aufStrecke = (p, a, b, bis) => { const d = b.map((v, i) => v - a[i]), t = Math.max(0, Math.min(bis, d.reduce((s, v, i) => s + v * (p[i] - a[i]), 0) / (d.reduce((s, v) => s + v * v, 0) || 1))); return Math.hypot(...d.map((v, i) => a[i] + v * t - p[i])) < .012; };
+function lackiere(b, von, bis, lack, farbe) {
+  const c = lin(farbe), W = lin(WHITE), S = lin(0x14141c);
+  for (let i = von; i < bis; i++) { const p = [b.c[i * 3], b.c[i * 3 + 1], b.c[i * 3 + 2]], k = b.kd[i]; if (k === PAT.cloth || ((k === PAT.gloss || !k) && (aufStrecke(p, c, W, .75) || aufStrecke(p, c, S, .5)))) b.kd[i] = 19 + lack; }
+}
+const kleid = new Map();
+function mitLack(g, lack) {
+  if (!lack) return g; const key = g.uuid + lack; let n = kleid.get(key);
+  if (!n) { n = g.clone(); const k = n.attributes.kind.array; for (let i = 0; i < k.length; i++) if (k[i] === PAT.cloth) k[i] = 19 + lack; kleid.set(key, n); }
+  return n;
+}
 // Einfaches Kart aus einem Stück für die Ferne. Gleiche Maße und Farben, viel weniger Dreiecke
 const farGeo = {};
-export function far(driver, kart) {
-  return farGeo[`${driver},${kart},${REAL}`] ??= (() => {
-    const f = fine(); setFine(.25); const b = new Build(null, .075), F = figure(driver, 8); aufbau(b, kart, DRIVERS[driver].color); luggage(b, driver); b.at(0, .02, -.12, 0, q => { for (const k of ['head', 'torso', 'eyes']) q.geo2(F.g[k]); q.geo2(F.g.mouths[0]); });
-    for (const s of [-1, 1]) for (const z of [.78, -.72]) { b.add(G.cyl(.36, .36, .28, 14), 0x2d2d3a, s * .69, .36, z, 0, 0, PI / 2); b.add(G.cyl(.18, .18, .3, 10), STEEL, s * .69, .36, z, 0, 0, PI / 2); } setFine(f); return b.geo();
+export function far(driver, kart, reifen = 0, lack = 0) {
+  return farGeo[`${driver},${kart},${reifen},${lack},${REAL}`] ??= (() => {
+    const f = fine(); setFine(.25); const b = new Build(null, .075), F = figure(driver, 8); aufbau(b, kart, DRIVERS[driver].color); if (lack) lackiere(b, 0, b.p.length / 3, lack, DRIVERS[driver].color); luggage(b, driver); const vorher = b.p.length / 3; b.at(0, .02, -.12, 0, q => { for (const k of ['head', 'torso', 'eyes']) q.geo2(F.g[k]); q.geo2(F.g.mouths[0]); }); if (lack) lackiere(b, vorher, b.p.length / 3, lack, DRIVERS[driver].color);
+    for (const s of [-1, 1]) for (const z of [.78, -.72]) { b.add(G.cyl(.36, .36, .28 * RAD[reifen].w, 14), 0x2d2d3a, s * .69, .36, z, 0, 0, PI / 2); b.add(G.cyl(.18, .18, .3 * RAD[reifen].w, 10), RAD[reifen].felge, s * .69, .36, z, 0, 0, PI / 2); } setFine(f); return b.geo();
   })();
 }
 // Baut ein Modell nur einmal. Jede weitere Fassung teilt sich mit der ersten das Netz auf der Grafikkarte
@@ -56,20 +74,20 @@ const extras = shared(() => {
   const u2 = uhr(), sg = new Build(); schildSteht(sg); const sign = sg.figure(.03), tk = zettel(); u2.root.position.set(0, 1.86, -1.0); u2.root.rotation.y = PI; u2.root.scale.setScalar(.9); sign.position.set(0, .55, 1.05); sign.scale.setScalar(.62); for (const o of [u2.root, sign, tk]) { o.visible = false; root.add(o); }
   return { root, um, rocket, uhr: u2, sign, tk };
 });
-export function kartModel(driver, kart, own = true, leer = false) {
+export function kartModel(driver, kart, own = true, leer = false, reifen = 0, lack = 0) {
   const color = DRIVERS[driver].color, root = new THREE.Group(), car = new THREE.Group(), man = new THREE.Group(), head = new THREE.Group(); root.add(car);
-  const b = new Build(); aufbau(b, kart, color); chassis(b, color); if (!leer) luggage(b, driver); car.add(b.figure());
+  const b = new Build(); aufbau(b, kart, color); chassis(b, color); if (lack) lackiere(b, 0, b.p.length / 3, lack, color); if (!leer) luggage(b, driver); car.add(b.figure());
   // leer: nur das Kart, für die Bilder in der Werkstatt. Der Kopf dreht sich am Hals. Das eigene Kart ist am feinsten, die anderen sieht man selten so nah
   const N = figure(driver, own ? (fine() > .9 ? 1.45 : 2) : fine() > .7 ? 2.6 : fine() > .5 ? 3.4 : 4.4).g, hold = g => { const r = new THREE.Group(), m = new THREE.Mesh(g, FIG); m.castShadow = m.receiveShadow = true; r.add(m); if (!REAL) r.add(new THREE.Mesh(g, ink(.018))); return r; };
-  const skull = hold(N.head); head.position.y = NECK; skull.position.y = -NECK; head.add(skull); man.add(hold(N.torso), head); man.position.set(0, .02, -.12); car.add(man);
+  const skull = hold(mitLack(N.head, lack)); head.position.y = NECK; skull.position.y = -NECK; head.add(skull); man.add(hold(mitLack(N.torso, lack)), head); man.position.set(0, .02, -.12); car.add(man);
   // Augen, Lider und Mund bewegen sich, das Kennzeichen sitzt am Heck
   const part = g => { const m = new THREE.Mesh(g, FIG); m.position.y = -NECK; head.add(m); return m; }, eyes = part(N.eyes), lids = part(N.lids), mouths = N.mouths.map(part); lids.visible = mouths[1].visible = mouths[2].visible = false;
   const plate = new THREE.Mesh(PLATE, plateMat(driver)); plate.position.set(0, .33, -1.21); plate.rotation.y = PI; car.add(plate);
-  const wheel = wheels[fine()] ??= wheelGeo(); const W = []; let sides;
-  for (const [x, z, r] of [[-.68, .78, 1], [.68, .78, 1], [-.7, -.72, 1.12], [.7, -.72, 1.12]]) { const st = new THREE.Group(), w = withInk(wheel, .03); st.position.set(x, .35 * r, z); st.scale.setScalar(r); st.add(w); if (REAL) { const t = new THREE.Mesh(SIDE, sides ??= sideMat()); t.position.x = Math.sign(x) * .1465; t.rotation.y = Math.sign(x) * PI / 2; w.add(t); } root.add(st); W.push({ st, w, front: z > 0 }); }
+  const wheel = wheels[`${fine()},${reifen}`] ??= wheelGeo(reifen); const W = []; let sides;
+  for (const [x, z, r] of [[-.68, .78, 1], [.68, .78, 1], [-.7, -.72, 1.12], [.7, -.72, 1.12]]) { const st = new THREE.Group(), w = withInk(wheel, .03); st.position.set(x, .35 * r, z); st.scale.setScalar(r); w.scale.x = RAD[reifen].w; st.add(w); if (REAL) { const t = new THREE.Mesh(SIDE, sides ??= sideMat()); t.position.x = Math.sign(x) * .1465; t.rotation.y = Math.sign(x) * PI / 2; w.add(t); } root.add(st); W.push({ st, w, front: z > 0 }); }
   // Regenschirm und Rakete, nur sichtbar, wenn sie an sind
   const extra = extras(), um = extra.um, rocket = extra.rocket; root.add(extra.root);
-  const dist = new THREE.Mesh(far(driver, kart), FIG); dist.castShadow = true; dist.visible = false; root.add(dist);
+  const dist = new THREE.Mesh(far(driver, kart, reifen, lack), FIG); dist.castShadow = true; dist.visible = false; root.add(dist);
   if (!own) root.traverse(o => { if (o.isMesh && o !== dist) o.castShadow = false; }); rocket.traverse(o => { o.castShadow = o.isMesh; });
   return { root, car, own, dist, man, head, eyes, mouths, lids, W, umbrella: um, rocket, uhr: extra.uhr, sign: extra.sign, ticket: extra.tk, color: new THREE.Color(color) };
 }

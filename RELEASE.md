@@ -1,6 +1,12 @@
-**GermanKart 1.9.0**: ruhigeres Fahrgefühl und eine Deutschlandkarte.
+**GermanKart 1.10.0**: Reifen zum Kombinieren, animierte Lacke, ruhigeres Fahrgefühl und eine Deutschlandkarte.
 
-Neu in 1.9:
+Neu in 1.10:
+- 6 Reifenarten, frei mit jedem Kart kombinierbar, jede mit Stärke und Schwäche: Allwetter, Slicks, Stollen, Leichtlauf, Walzen und Weißwand
+- 5 bewegte Lacke für Kart und Kleidung: Galaxie, Chrom, Gold, Regenbogen und Lava. Reine Optik, ohne Vorteil
+- Die Version in den Einstellungen stimmt wieder
+- Online spielen nur Spieler mit derselben Version zusammen
+
+Seit 1.9:
 - Lenken und Driften sind weicher, besonders bei hohem Tempo
 - Weniger Chaos bei den Items: Blitzer, Kuckucksuhr und Strafzettel sind selten, Schub und Schirm häufiger
 - Beim Kreiseln und beim Sprung-Trick drehen sich die Räder mit, der Trick ist eine ganze Drehung

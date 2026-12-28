@@ -10,3 +10,10 @@ console.log('Alle Fahrer fahren gleich');
 assert(DRIVERS.length >= MAX_KARTS && KARTS.length >= MAX_KARTS); for (const [what, list] of [['Fahrer', DRIVERS], ['Karts', KARTS]]) assert.equal(new Set(list.map(e => e.name)).size, list.length, what); assert.equal(new Set(DRIVERS.map(d => d.job)).size, DRIVERS.length); assert.equal(new Set(DRIVERS.map(d => d.color)).size, DRIVERS.length);
 for (let n = 0; n < 200; n++) { const mine = [[n % DRIVERS.length, n * 7 % KARTS.length], [(n + 5) % DRIVERS.length, (n * 7 + 3) % KARTS.length]], all = [...mine, ...bots(MAX_KARTS - 2, mine).map(b => [b.driver, b.kart])]; for (const j of [0, 1]) assert.equal(new Set(all.map(e => e[j])).size, MAX_KARTS); }
 console.log('Kein Fahrer und kein Kart doppelt');
+
+// Reifen: keiner ist in allem besser, und die Version im Spiel passt zum Paket
+import { REIFEN, LACKE } from '../public/js/sim.js'; import { VERSION } from '../public/js/name.js'; import { readFileSync } from 'node:fs';
+for (const r of REIFEN) assert(r.stats.reduce((a, b) => a + b, 0) <= 1 && r.stats.every(v => Math.abs(v) <= 1), r.name);
+{ const R = new Race({ track: 1, karts: REIFEN.map((_, reifen) => ({ driver: reifen, kart: 0, reifen, lack: 99 })) }); assert.deepEqual(R.karts.map(k => k.reifen), REIFEN.map((_, i) => i)); assert(R.karts.every(k => k.lack === 0)); }
+assert(bots(24).every(b => REIFEN[b.reifen]) && LACKE.length === 6);
+assert.equal(VERSION, JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version);

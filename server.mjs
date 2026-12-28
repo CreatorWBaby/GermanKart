@@ -55,7 +55,7 @@ wss.on('connection', ws => {
         room = rooms.get(String(m.code ?? '').toUpperCase().trim()) || null;
         if (!room) return send({ t: 'err', x: 'Diesen Raum gibt es nicht. Stimmt der Code?' });
       }
-      id = room.add(send, m.name, m.driver, m.kart);
+      id = room.add(send, m.name, m.driver, m.kart, m.reifen, m.lack);
       if (!id) { room = null; send({ t: 'err', x: 'Der Raum ist voll (24 Spieler).' }); }
     } else if (m.t === 'leave') leave();
     else if (room) room.handle(id, m);

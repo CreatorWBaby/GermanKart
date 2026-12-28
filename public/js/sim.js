@@ -63,9 +63,21 @@ export const KARTS = [
   { name: 'Autoscooter', info: 'Rund in allem', stats: RUND },
 ];
 // Füllt ein Feld mit CPU-Fahrern auf. taken: schon vergebene [Fahrer, Kart], die restlichen werden gelost
+// Reifen: frei mit jedem Kart kombinierbar, jeder mit Stärke und Schwäche. stats wie beim Kart, gras = Tempoanteil neben der Strecke, lade = wie schnell der Drift lädt
+export const REIFEN = [
+  { name: 'Allwetter', info: 'Keine Stärke, keine Schwäche', stats: [0, 0, 0, 0], gras: .5, lade: 1 },
+  { name: 'Slicks', info: 'Schneller, lenkt träger und mag kein Gras', stats: [1, 0, -1, 0], gras: .44, lade: 1 },
+  { name: 'Stollen', info: 'Stark neben der Strecke, etwas langsamer', stats: [-1, 0, 0, 0], gras: .66, lade: 1 },
+  { name: 'Leichtlauf', info: 'Zieht schneller los, lässt sich leichter schubsen', stats: [0, 1, 0, -1], gras: .5, lade: 1 },
+  { name: 'Walzen', info: 'Mehr Halt und Gewicht, kommt träger los', stats: [0, -1, 1, 1], gras: .5, lade: 1 },
+  { name: 'Weißwand', info: 'Drift lädt schneller, kommt träger los', stats: [0, -1, 0, 0], gras: .5, lade: 1.22 },
+];
+// Lacke sind reine Optik und ändern keinen Fahrwert
+export const LACKE = ['Berufsfarbe', 'Galaxie', 'Chrom', 'Gold', 'Regenbogen', 'Lava'];
+export const fahrwerte = (kart, reifen = 0) => KARTS[kart].stats.map((v, j) => v + REIFEN[reifen].stats[j]);
 export function bots(n, taken = [], rnd = Math.random) {
   const rest = (list, i) => { const weg = new Set(taken.map(t => t[i])); return list.map((_, j) => j).filter(j => !weg.has(j)).map(j => [rnd(), j]).sort((p, q) => p[0] - q[0]).map(p => p[1]); }, D = rest(DRIVERS, 0), K = rest(KARTS, 1);
-  return Array.from({ length: Math.min(n, D.length, K.length) }, (_, i) => ({ name: DRIVERS[D[i]].name, driver: D[i], kart: K[i], cpu: true }));
+  return Array.from({ length: Math.min(n, D.length, K.length) }, (_, i) => ({ name: DRIVERS[D[i]].name, driver: D[i], kart: K[i], reifen: Math.floor(rnd() * REIFEN.length), cpu: true }));
 }
 export const ITEM = { WURST: 1, BREZEL: 2, SEIL: 3, FASS: 4, SCHIRM: 5, BLITZER: 6, RAKETE: 7, ZWERG: 8, SCHILD: 9, UHR: 10, KAFFEE: 11, ZETTEL: 12 };
 export const ITEMS = [null,
@@ -127,11 +139,11 @@ export class Race {
   }
   rnd() { let t = this.seed = this.seed + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, 1 | t); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   makeKart(c, i) {
-    const k = { id: i, name: c.name, driver: c.driver, kart: c.kart, cpu: !!c.cpu, team: c.team ?? 0 };
+    const k = { id: i, name: c.name, driver: c.driver, kart: c.kart, reifen: REIFEN[c.reifen] ? c.reifen : 0, lack: LACKE[c.lack] ? c.lack : 0, cpu: !!c.cpu, team: c.team ?? 0 };
     for (const f of FIELDS) k[f] = 0;
     const back = 6 + Math.floor(i / 4) * 6.4 + (i % 4) * 1.3, d = this.solo ? 0 : [-7.2, -2.4, 2.4, 7.2][i % 4], p = place(this.T, -back, d);
     Object.assign(k, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, s: this.T.len - back, d, prog: -back, safe: this.T.len - back, vf: 1, clock: -COUNTDOWN }); if (this.T.arena) this.aufstellen(k, i); if (this.solo) { k.item = ITEM.WURST; k.itemN = 3; }
-    const q = [0, 1, 2, 3].map(j => 1.5 * KARTS[c.kart].stats[j]);
+    const q = fahrwerte(k.kart, k.reifen).map(v => 1.5 * v);
     k.vmax = BASE_V * (1 + q[0] * .0055); k.acc = 17 * (1 + q[1] * .08); k.turn = 1.5 * (1 + q[2] * .035); k.mass = 1 + q[3] * .12;
     k.ai = { lane: ((i * 37) % 11 - 5) * 1.35, stuck: 0, wait: 0, back: 0 };
     this.keep(k); return k;
@@ -193,7 +205,7 @@ export class Race {
       if (!(b & DRIFT) || lost) {
         if (!lost) for (let i = 2; i >= 0; i--) if (k.charge >= DRIFT_T[i]) { k.boost = Math.max(k.boost, DRIFT_B[i]); break; }
         k.dd = 0; k.charge = 0; k.yaw -= k.slip * .2; k.slip *= .8;           // herausfahren, wohin das Kart schaut
-      } else if (!k.air) k.charge += DT * (1 + .45 * k.st * k.dd);
+      } else if (!k.air) k.charge += DT * REIFEN[k.reifen].lade * (1 + .45 * k.st * k.dd);
     } else if (b & DRIFT && !k.air && Math.abs(st) > .25 && k.v > 14 && !out && !k.squash && k.clock > 6) k.dd = Math.sign(st);   // die Richtung steht erst nach dem Hüpfer fest
 
     // Tempo
@@ -203,7 +215,7 @@ export class Race {
     if (k.zettel > 0 && k.zettel <= TICKET.on) vmax *= .74;
     if (k.uhr > 0) vmax *= 1.07;                                          // die Angst vor dem Knall macht schnell
     if (k.pull > 0) { vmax *= 1.22; a *= 1.6; }
-    if (k.boost > 0) { vmax *= 1.36; a = 62; } else if (off) vmax *= .5;
+    if (k.boost > 0) { vmax *= 1.36; a = 62; } else if (off) vmax *= REIFEN[k.reifen].gras;
     if (!k.dd) vmax *= 1 - .07 * Math.abs(k.st);
     if (k.stall > 0) { k.v *= .97; }
     else if (b & GAS || k.boost > 0) { if (k.v < vmax) k.v = Math.min(vmax, k.v + a * DT * (1 - .75 * Math.max(0, k.v / vmax) ** 2)); }
@@ -513,7 +525,7 @@ export class Race {
 
   // Wer beim Abpfiff noch fährt, bekommt eine hochgerechnete Zeit nach seinem bisherigen Schnitt
   results() {
-    return this.order.map((k, i) => ({ id: k.id, name: k.name, driver: k.driver, kart: k.kart, cpu: k.cpu, team: k.team, raus: k.raus ? k.raus / HZ / this.pace : 0, herz: k.herz, time: this.T.arena ? null : k.fin ? k.fin / HZ / this.pace : k.gone || k.prog < this.T.len * .5 ? null : (k.clock * this.laps * this.T.len / k.prog) / HZ / this.pace, points: POINTS[i] ?? 0 }));
+    return this.order.map((k, i) => ({ id: k.id, name: k.name, driver: k.driver, kart: k.kart, reifen: k.reifen, lack: k.lack, cpu: k.cpu, team: k.team, raus: k.raus ? k.raus / HZ / this.pace : 0, herz: k.herz, time: this.T.arena ? null : k.fin ? k.fin / HZ / this.pace : k.gone || k.prog < this.T.len * .5 ? null : (k.clock * this.laps * this.T.len / k.prog) / HZ / this.pace, points: POINTS[i] ?? 0 }));
   }
 
   // CPU-Fahrer: gibt dieselbe Art Eingabe zurück wie ein Mensch
