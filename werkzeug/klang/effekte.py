@@ -334,6 +334,17 @@ def tropfen():
     return np.sin(2 * np.pi * np.cumsum(f * (1 + 1.6 * t)) / SR) * np.exp(-t / .03)
 
 
+def specht():
+    """Schneller Wirbel auf hohlem Holz, der am Ende leiser wird"""
+    k = R.integers(11, 17)
+    return folge([(i * .047, holz(900, .09), .5 + .5 * np.sin(np.pi * (i + 2) / (k + 3))) for i in range(k)], k * .047 + .3)
+
+
+def tramglocke():
+    """Zwei schnelle Schläge auf die Glocke der Straßenbahn"""
+    return folge([(i * .13, glocke(1320, .5, .35), 1 - .2 * i) for i in range(R.integers(2, 4))], 1.2)
+
+
 def umgebung(art, l=16):
     n = int((l + .5) * SR)
     y = np.zeros((n, 2))
@@ -377,6 +388,11 @@ def umgebung(art, l=16):
         laut = .3 + sum(.55 * np.exp(-((t - a) / .9) ** 2) for a in (2.6, 7.4, 11.3))
         b = sum(np.sin(2 * np.pi * f * t + f) * a for f, a in ((62, .06), (93, .04)))
         y += publikum(n, laut, 90) + np.stack([b, b], 1) + zwei(lambda: band(rauschen(n, 1.4), 60, 600)) * .10
+    elif art == 'wald':                                        # Wind in hohen Kiefern, sonst nur Vögel
+        y += zwei(lambda: band(rauschen(n, .6), 900, 5200)) * .06 * auf(1.4, .6) + zwei(lambda: band(rauschen(n, 1), 200, 900)) * .06
+    elif art == 'platz':                                       # Großer Platz am Abend: Brunnen, viele Leute, dahinter die Stadt
+        y += zwei(lambda: band(rauschen(n, 1.4), 60, 800)) * .16 * auf(1.6, .3) + publikum(n, np.full(n, .2), 60) * .6
+        y += stereo(band(rauschen(n), 900, 6500) * .035 + blasen(n, 90) * .07, .4)
     y = schleife(y, l, .4)
     if art == 'hafen':
         streue(y, moewe, 7, .32); streue(y, lambda: tief(schiffshorn(2.8, 98), 900), 1, .10)
@@ -386,6 +402,10 @@ def umgebung(art, l=16):
         streue(y, lambda: tief(signalton(392, .2), 1600), 1, .06)
     if art == 'berge':
         streue(y, vogel, 26, .09); streue(y, kuhglocke, 9, .07)
+    if art == 'wald':
+        streue(y, vogel, 34, .10); streue(y, specht, 3, .09); streue(y, lambda: tief(kuckuck(), 2400), 2, .05)
+    if art == 'platz':
+        streue(y, tramglocke, 3, .07); streue(y, lambda: tief(signalton(370, .16) + signalton(466, .16), 1600), 1, .05)
     if art == 'zeche':
         import synth
         streue(y, lambda: tief(synth.amboss(74, 1, 90).mean(1), 2600), 5, .07)
@@ -473,7 +493,7 @@ if __name__ == '__main__':
     fanfaren = [('win', tusch('sieg', 138, "1* 1* 5:2 3* 5* 1':2 | 6* 6* 2':2 7* 2'* 4':2 | 5'^:6 - -", 'I IV,V I', True), False), ('end', tusch('schluss', 112, '5:2 3* 5* 4:2 2:2 | 3^:6 - -', 'I,V I', False), False),
                 ('ehrung', tusch('ehrung', 124, "5* 5* 1':3 3'* 2'* 1'* | 6:2 1':2 4':3 1'* | 2'* 2'* 5':2 4'* 3'* 2':2 | 1'^:6 - -", 'I IV V I', True), False),
                 ('last', tusch('letzte', 168, "5* 5* 5* 1':2 5* 1'* 3'* | 5'^:5 - - -", 'I,V I', True), False)]
-    raum = [(a, pegel(umgebung(a, 9 if a == 'jubel' else 14), -24 if a not in ('jubel', 'leute') else -20), True) for a in ('hafen', 'stadt', 'nacht', 'berge', 'zeche', 'tunnel', 'tauchen', 'leute', 'jubel', 'wind', 'kirmes')]
+    raum = [(a, pegel(umgebung(a, 9 if a == 'jubel' else 14), -24 if a not in ('jubel', 'leute') else -20), True) for a in ('hafen', 'stadt', 'nacht', 'berge', 'zeche', 'tunnel', 'tauchen', 'leute', 'jubel', 'wind', 'kirmes', 'wald', 'platz')]
     for datei, klaenge, breit in (('motoren', motoren(), False), ('effekte', kurze(), False), ('umgebung', raum, True), ('fanfaren', fanfaren, True)):
         x, l = sammeln(klaenge, breit)
         x = np.clip(x, -.99, .99)
