@@ -40,7 +40,7 @@ export class View {
   load(race, labels = []) {
     this.clear(); const s = this.scene = new THREE.Scene(); this.T = race.T; const q = this.opt.quality; setFine([.45, .6, .8, 1][q]); this.world = new World(race.T, q); setFine([.55, .75, 1, 1][q]); s.add(this.world.root); s.fog = new THREE.Fog(this.world.th.fog, 160, 760); this.lights(s, this.world.th, 62);
     this.K = race.karts.map((k, i) => { const m = kartModel(k.driver, k.kart); s.add(m.root); m.pitch = 0; m.spin = 0; m.was = {}; m.sq = 1; m.roll = 0; if (labels[i]) { m.tag = this.tag(labels[i]); s.add(m.tag); } return m; });
-    this.fx = new Particles(900); this.fx.m.material.uniforms.h.value = this.h * this.pr; s.add(this.fx.m);
+    this.fx = new Particles(900); this.fx.m.material.uniforms.h.value = this.h * this.pr; s.add(this.fx.m); this.world.boxes.onPop = (b, c) => { for (let i = 0; i < 12; i++) { const q = Math.random() * 6.28, u = 2 + Math.random() * 6; this.fx.add(b.x, b.y + 1.4, b.z, Math.cos(q) * u, 1 + Math.random() * 5, Math.sin(q) * u, .28, .5, i % 3 ? 0xffffff : c, 8); } };
     this.shots = [0, 1].map(t => Array.from({ length: 10 }, () => { const m = itemModel(t ? ITEM.FASS : ITEM.BREZEL); m.scale.setScalar(t ? 1.35 : 1.25); m.visible = false; s.add(m); return m; }));
     this.ropes = race.karts.map(() => { const m = new THREE.Mesh(G.cyl(.07, .07, 1, 6), toon({ color: 0xffb02e })); m.visible = false; s.add(m); return m; });
     this.flash = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 48), new THREE.MeshBasicMaterial({ color: 0xfff6a8, transparent: true, side: THREE.DoubleSide, depthWrite: false })); this.flash.rotation.x = -Math.PI / 2; this.flash.visible = false; s.add(this.flash);
@@ -93,7 +93,6 @@ export class View {
     const burst = (n, cols, v, size) => { for (let i = 0; i < n; i++) { const q = rnd() * 6.28, u = rnd() * v; fx.add(x, y + 1, z, Math.cos(q) * u, 2 + rnd() * v * .8, Math.sin(q) * u, size * (.6 + rnd() * .7), .7, cols[rnd() * cols.length | 0], 14); } };
     if (k.spin > (W.spin || 0) + .1) { burst(22, [0xffe45c, 0xff8a1f, 0xffffff], 9, .5); if (mine) this.shake = .5; }
     if (k.squash > (W.squash || 0) + .1) { burst(26, [0xc9ced8, 0xffffff], 10, .7); if (mine) this.shake = .8; }
-    if (k.roul > (W.roul || 0) + .1) burst(18, [0xffb347, 0xe22b26, 0xffcf1f, 0x2a2a38], 7, .4);
     if (k.dead > 0 && !(W.dead > 0) && this.world.th.water !== undefined) for (let i = 0; i < 30; i++) fx.add(x + (rnd() - .5) * 3, this.world.th.water, z + (rnd() - .5) * 3, (rnd() - .5) * 6, 8 + rnd() * 9, (rnd() - .5) * 6, .7, 1.1, i % 2 ? 0xffffff : 0x8fdcff, 18);
     if (k.fin && !W.fin && !race.quiet) burst(70, [0xe22b26, 0xffcf1f, 0x2f8fe0, 0x37b34a, 0xffffff], 13, .4);
     if (k.emp > (W.emp || 0) + .1) { this.fk = k.id; if (mine) this.shake = .3; } if (this.fk === k.id) { const u = 1 - k.emp / .7; this.flash.visible = k.emp > 0; this.flash.position.set(x, y + .7, z); this.flash.scale.setScalar(Math.max(.1, 24 * u)); this.flash.material.opacity = 1 - u * .8; if (!k.emp) this.fk = -1; }

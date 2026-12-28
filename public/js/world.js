@@ -1,6 +1,7 @@
 // Kulisse: Gelände, Fahrbahn, Hindernisse und die Wahrzeichen der Bundesländer.
 import * as THREE from 'three';
 import { G, Build, toon, MAT, SWAY, CROWD, PAT, ink } from './gfx.js';
+import { Boxes } from './boxes.js';
 import { sample, place, mod, clamp, pressDown, pressWarn, rollerD, ground, inGap } from './track.js';
 import { NAME } from './name.js';
 
@@ -129,8 +130,7 @@ export class World {
   props() {
     const T = this.T, R = this.root;
     // Pakete mit Items
-    const bx = new Build(); bx.add(G.rbox(1.5, 1.5, 1.5, .22, 2), 0xffb347); for (const [i, c] of [[-1, DARK], [0, 0xe22b26], [1, GOLD]]) { bx.add(G.box(1.52, .16, 1.53), c, 0, i * .17, 0); } bx.add(G.box(.42, .5, 1.55), W, .32, .48, 0); this.boxGeo = bx.geo();
-    this.boxes = new THREE.InstancedMesh(this.boxGeo, MAT, T.boxes.length); this.boxInk = new THREE.InstancedMesh(this.boxGeo, ink(.06), T.boxes.length); for (const m of [this.boxes, this.boxInk]) { m.frustumCulled = false; R.add(m); } this.boxes.castShadow = true; this.boxScale = T.boxes.map(() => 1);
+    this.boxes = new Boxes(T, R);
     // Rollende Fässer
     this.rollers = T.rollers.map(r => { const b = new Build(); b.add(G.lathe([[0, -1.3], [1.15, -1.3], [1.45, -.5], [1.5, 0], [1.45, .5], [1.15, 1.3], [0, 1.3]]), 0xc78a4e, 0, 0, 0, PI / 2); for (const z of [-1, -.45, .45, 1]) b.add(G.tor(Math.abs(z) > .9 ? 1.3 : 1.47, .07, 8, 28), 0x4f5766, 0, 0, z); b.add(G.cyl(.4, .4, 2.7, 6), GOLD, 0, 0, 0, PI / 2); const g = new THREE.Group(), m = b.figure(.06); g.add(m); R.add(g); return { r, g, m }; });
     // Schmiedehämmer
@@ -341,7 +341,7 @@ export class World {
   update(t, real, race) {
     for (const f of this.tick) f(real);
     const T = this.T, o = this.o ??= new THREE.Object3D();
-    T.boxes.forEach((b, i) => { const on = !(race && race.boxT[i] > 0); this.boxScale[i] += ((on ? 1 : 0) - this.boxScale[i]) * .25; o.position.set(b.x, b.y + 1.35 + Math.sin(real * 2.4 + i) * .16, b.z); o.rotation.set(.35, real * 1.5 + i, .2); o.scale.setScalar(Math.max(.001, this.boxScale[i])); o.updateMatrix(); this.boxes.setMatrixAt(i, o.matrix); this.boxInk.setMatrixAt(i, o.matrix); }); this.boxes.instanceMatrix.needsUpdate = this.boxInk.instanceMatrix.needsUpdate = true;
+    this.boxes.update(real, race);
     for (const { r, g, m } of this.rollers) { const d = rollerD(r, t), p = place(T, r.s, d); g.position.set(p.x, p.y + 1.5, p.z); g.rotation.y = p.yaw; m.rotation.z = d / 1.5; }
     for (const { pr, st, lamp, mark } of this.presses) { const h = pressDown(pr, t), w = pressWarn(pr, t); st.position.y = 9.5 * (1 - h) + .05; lamp.material.color.set(w ? (Math.sin(t * 22) > 0 || h > .5 ? 0xff2d20 : 0x7a1712) : 0x35d15a); mark.material.opacity = w ? .55 : .14; }
   }
