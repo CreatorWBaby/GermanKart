@@ -76,6 +76,8 @@ export class View {
     if (!demo) this.K.forEach((m, i) => { if (i !== me && this.cam.position.distanceTo(m.root.position) < 5.2) m.root.visible = false; });
     const f = demo ? this.K[me].root.position : this.focus(this.K[me].root.position); this.sun.target.position.copy(f); this.sun.position.copy(f).add(this.sunDir);
     this.mood(dt, f);
+    // Taucht das eigene Kart ab, während die Kamera noch über Wasser ist, wird die Oberfläche durchsichtig
+    if (this.world.sea?.transparent) { const wl = this.world.th.water, deep = this.world.diveAt(mk.s, 40) && this.K[me].root.position.y + .2 < wl && this.cam.position.y > wl - .3; this.world.sea.opacity = lerp(this.world.sea.opacity, deep ? .34 : 1, 1 - Math.exp(-dt * 10)); }
     CLOCK.value = real; const bo = !demo && (mk.boost > 0 || mk.rocket > 0) ? .5 : 0, U = this.sl.material.uniforms; U.a.value = lerp(U.a.value, bo, 1 - Math.exp(-dt * 9)); U.t.value = real; U.r.value = this.w / this.h; this.sl.visible = U.a.value > .02;
     if (this.world.dome) this.world.dome.position.set(this.cam.position.x, 0, this.cam.position.z);
     if (this.post) this.post.speed = lerp(this.post.speed, demo ? 0 : bo * 2, 1 - Math.exp(-dt * 7)); this.cam.updateMatrixWorld(); this.world.cull(this.cam); this.draw(this.scene);

@@ -122,7 +122,7 @@ export const Wege = {
       const b = pos.length / 3; pos.push(x, 0, z, x + C, 0, z, x + C, 0, z + C, x, 0, z + C); idx.push(b, b + 2, b + 1, b, b + 3, b + 2);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx);
-    const deep = this.th.river ? 0x1c6a78 : 0x0d6fae, sh = this.th.river ? 0x4fb09a : 0x35b4d8, w = new THREE.Mesh(g, waterMaterial(deep, sh)); w.position.y = y; w.receiveShadow = true; w.frustumCulled = false; this.root.add(w);
+    const deep = this.th.river ? 0x1c6a78 : 0x0d6fae, sh = this.th.river ? 0x4fb09a : 0x35b4d8, w = new THREE.Mesh(g, waterMaterial(deep, sh)); w.position.y = y; w.receiveShadow = true; w.frustumCulled = false; w.material.transparent = T.waters.some(q => q.under); this.sea = w.material; this.root.add(w);
     this.wt = { value: 0 };
     for (const z of T.waters) { if (z.under) continue;
       const D = []; const lim = T.hw.reduce((a, b) => Math.max(a, b)) + T.shoulder; for (let d = -lim - 13; d <= lim + 13.01; d += (2 * lim + 26) / 34) D.push(d);
