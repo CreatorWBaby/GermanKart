@@ -1,0 +1,9 @@
+// Aufruf: node werkzeug/bilder/bilder.mjs (braucht Playwright). Schreibt public/bilder/fahrer-N.webp und kart-N.webp neu.
+// Nach jeder Änderung an Figuren oder Karts einmal laufen lassen.
+import { createServer } from 'node:http'; import { readFile, writeFile, mkdir } from 'node:fs/promises'; import { extname, join, normalize } from 'node:path'; import { createRequire } from 'node:module'; import { execSync } from 'node:child_process';
+const wo = new URL('../../', import.meta.url).pathname, { chromium } = createRequire(join(execSync('npm root -g').toString().trim(), '/'))('playwright'), art = { '.js': 'text/javascript', '.html': 'text/html' };
+const srv = createServer(async (q, a) => { const p = normalize(new URL(q.url, 'http://x').pathname); try { a.setHeader('content-type', p === '/' ? 'text/html' : art[extname(p)] ?? 'application/octet-stream'); a.end(await readFile(p === '/' ? join(wo, 'werkzeug/bilder/bilder.html') : join(wo, 'public', p))); } catch { a.statusCode = 404; a.end(); } }).listen(0, '127.0.0.1'); await new Promise(f => srv.once('listening', f));
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), s = await b.newPage(); s.on('pageerror', e => { console.error(e); process.exit(1); }); await s.goto(`http://127.0.0.1:${srv.address().port}/`); await s.waitForFunction(() => window.anzahl, null, { timeout: 60000 });
+const [F, K] = await s.evaluate(() => window.anzahl), ziel = join(wo, 'public/bilder'); await mkdir(ziel, { recursive: true }); let summe = 0;
+for (const [art2, n] of [['fahrer', F], ['kart', K]]) for (let i = 0; i < n; i++) { const d = Buffer.from((await s.evaluate(([a, i]) => window[a](i), [art2, i])).split(',')[1], 'base64'); summe += d.length; await writeFile(join(ziel, `${art2}-${i}.webp`), d); }
+console.log(`${F} Fahrer und ${K} Karts, zusammen ${Math.round(summe / 1024)} KB`); await b.close(); srv.close();

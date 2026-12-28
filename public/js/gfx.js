@@ -41,7 +41,7 @@ export function detailed(m, { rim = 0, sway = 0 } = {}) {
     s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float kind;varying float vKind;varying vec3 vP,vNo;uniform float uClock;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>
       vKind=kind;vP=position;vNo=normal;
       #ifdef USE_INSTANCING
-      ${sway === 1 ? 'float ph=instanceMatrix[3].x*.31+instanceMatrix[3].z*.23;transformed.x+=sin(uClock*2.1+ph)*.16*position.y;transformed.z+=cos(uClock*1.7+ph)*.1*position.y;' : sway === 2 ? 'float ph=instanceMatrix[3].x*7.3+instanceMatrix[3].z*5.1;float hop=abs(sin(uClock*4.4+ph))*step(.35,fract(ph*.37));transformed.y+=hop*.34;if(position.y>1.05&&abs(position.x)>.3)transformed.x+=sin(uClock*9.+ph)*.16;' : ''}
+      ${sway === 1 ? 'float ph=instanceMatrix[3].x*.31+instanceMatrix[3].z*.23;transformed.x+=sin(uClock*2.1+ph)*.16*position.y;transformed.z+=cos(uClock*1.7+ph)*.1*position.y;' : sway === 2 ? 'float ph=instanceMatrix[3].x*7.3+instanceMatrix[3].z*5.1;float hop=abs(sin(uClock*4.4+ph))*step(.35,fract(ph*.37));transformed.y+=hop*.34;if(position.y>1.05&&abs(position.x)>.3)transformed.x+=sin(uClock*9.+ph)*.16;' : sway === 4 ? 'float ph=instanceMatrix[3].x*.7+instanceMatrix[3].z*1.3,fx=position.x,fa=uClock*(5.4+sin(uClock*.4+ph))-fx*1.9+ph;transformed.z+=sin(fa)*.13*fx;transformed.y-=fx*fx*.035*(1.+.5*sin(uClock*.7+ph));transformed.x*=.97;\n#ifdef USE_COLOR\nvColor.rgb*=1.+cos(fa)*.28*clamp(fx,0.,1.);\n#endif\n' : sway === 3 ? 'float ph=instanceMatrix[3].x*.21+instanceMatrix[3].z*.17,ty=max(0.,position.y-1.6);transformed.x+=(sin(uClock*1.1+ph)*.02+sin(uClock*2.7+ph*2.+position.x)*.008)*ty;transformed.z+=(cos(uClock*.9+ph)*.016+sin(uClock*3.1+position.z+ph)*.007)*ty;' : ''}
       #endif`);
     s.fragmentShader = s.fragmentShader.replace('void main() {', `varying float vKind;varying vec3 vP,vNo;uniform float uDetail;float vHx=0.,vHy=0.;${PATTERN}\nfloat lum(vec3 c){return dot(c,vec3(1.));}\nvoid main() {`).replace('#include <color_fragment>', `#include <color_fragment>
       if(uDetail>.5&&vKind>.5){vec3 c0=diffuseColor.rgb;diffuseColor.rgb=pattern(c0,floor(vKind+.5),vP,vNo);${FINE ? 'if(vKind<7.5||vKind>11.5){float hb=lum(c0)+.05,h0=lum(diffuseColor.rgb);vHx=clamp((lum(pattern(c0,floor(vKind+.5),vP+dFdx(vP),vNo))-h0)/hb,-1.,1.);vHy=clamp((lum(pattern(c0,floor(vKind+.5),vP+dFdy(vP),vNo))-h0)/hb,-1.,1.);}' : ''}}`)
@@ -53,11 +53,11 @@ export function detailed(m, { rim = 0, sway = 0 } = {}) {
   };
   const key = `detail${rim},${sway},${REAL},${FINE}`; m.customProgramCacheKey = () => key; return m;
 }
-export let MAT, FIG, SWAY, CROWD, GLASS;
+export let MAT, FIG, TREE, SWAY, CROWD, GLASS;
 export const GLOW = new THREE.MeshBasicMaterial({ vertexColors: true });
 export function setStyle(quality) {
   if (MAT && REAL === quality > 0 && FINE === quality > 1) return; REAL = quality > 0; FINE = quality > 1;
-  MAT = detailed(toon({ vertexColors: true })); FIG = detailed(toon({ vertexColors: true, ...(REAL ? { roughness: .55 } : {}) }), { rim: .3 }); SWAY = detailed(toon({ vertexColors: true, side: THREE.DoubleSide }), { sway: 1 }); CROWD = detailed(toon({ vertexColors: true }), { sway: 2 }); GLASS = toon({ vertexColors: true, transparent: true, opacity: .55 });
+  MAT = detailed(toon({ vertexColors: true })); FIG = detailed(toon({ vertexColors: true, ...(REAL ? { roughness: .55 } : {}) }), { rim: .3 }); TREE = detailed(toon({ vertexColors: true }), { sway: 3 }); SWAY = detailed(toon({ vertexColors: true, side: THREE.DoubleSide }), { sway: 1 }); CROWD = detailed(toon({ vertexColors: true }), { sway: 2 }); GLASS = toon({ vertexColors: true, transparent: true, opacity: .55 });
 }
 setStyle(1);
 // Wasser: glatte, bewegte Oberfläche, in der sich der Himmel spiegelt, dazu Schaum und Glitzern
@@ -101,11 +101,11 @@ const seg = n => n <= 8 ? n : Math.max(8, Math.round(n * fineV / 2) * 2);
 export const G = {
   box: (w, h, d) => geo(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d)),
   rbox: (w, h, d, r = .08, n = 3, m = Math.max(1, Math.round(n * fineV))) => geo(`r${w},${h},${d},${r},${m}`, () => new RoundedBoxGeometry(w, h, d, m, r)),
-  ball: (r, a = 20, b = 14) => geo(`s${r},${seg(a)},${b}`, () => new THREE.SphereGeometry(r, seg(a), Math.max(6, Math.round(b * fineV)))),
+  ball: (r, a = 20, b = 14) => geo(`s${r},${seg(a)},${Math.max(6, Math.round(b * fineV))}`, () => new THREE.SphereGeometry(r, seg(a), Math.max(6, Math.round(b * fineV)))),
   dome: (r, a = 20) => geo(`d${r},${seg(a)}`, () => new THREE.SphereGeometry(r, seg(a), Math.max(5, Math.round(10 * fineV)), 0, Math.PI * 2, 0, Math.PI / 2)),
   cyl: (a, b, h, n = 20, open = false) => geo(`c${a},${b},${h},${seg(n)},${open}`, () => new THREE.CylinderGeometry(a, b, h, seg(n), 1, open)),
   cone: (r, h, n = 16) => geo(`k${r},${h},${n}`, () => new THREE.ConeGeometry(r, h, n)),
-  caps: (r, l, n = 14) => geo(`p${r},${l},${seg(n)}`, () => new THREE.CapsuleGeometry(r, l, fineV < .9 ? 4 : 6, seg(n))),
+  caps: (r, l, n = 14) => geo(`p${r},${l},${seg(n)},${fineV < .9}`, () => new THREE.CapsuleGeometry(r, l, fineV < .9 ? 4 : 6, seg(n))),
   tor: (R, r, a = 10, b = 24, arc = Math.PI * 2) => geo(`t${R},${r},${seg(a)},${seg(b)},${arc}`, () => new THREE.TorusGeometry(R, r, seg(a), seg(b), arc)),
   prism: (w, h, d) => geo(`g${w},${h},${d}`, () => { const s = new THREE.Shape([[-w / 2, 0], [w / 2, 0], [0, h]].map(p => new THREE.Vector2(...p))); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); return g; }),
   lathe: (pts, n = 24) => geo(`l${pts},${seg(n)}`, () => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg(n))),
@@ -113,12 +113,13 @@ export const G = {
 const COMMON = new Map([[0x9fb0c2, 8], [0xaebccb, 8], [0x8c97a8, 8], [0xffc62e, 8], [0x565d6b, 8], [0x8b94a3, 8], [0x2a2a38, 10], [0x2d2d3a, 10], [0xffc9a0, 11], [0xf2b184, 11], [0xc98457, 11], [0x8d5a3a, 11], [0xc78a4e, 3], [0x9c6433, 3]]);
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), N3 = new THREE.Matrix3();
 export class Build {
-  // kinds: Zuordnung Farbe -> Muster
-  constructor(kinds = null) { this.kinds = kinds; this.kind = 0; this.kd = []; this.p = []; this.n = []; this.c = []; this.i = []; this.e = []; this.edge = 1; this.stack = [new THREE.Matrix4()]; }
+  // kinds: Zuordnung Farbe -> Muster. min: Teile, die kleiner sind, fallen weg (für Modelle in der Ferne)
+  constructor(kinds = null, min = 0) { this.kinds = kinds; this.min = min; this.kind = 0; this.kd = []; this.p = []; this.n = []; this.c = []; this.i = []; this.e = []; this.edge = 1; this.stack = [new THREE.Matrix4()]; }
   get top() { return this.stack[this.stack.length - 1]; }
   // Alles, was fn zeichnet, wird verschoben, um y gedreht und skaliert
   at(x, y, z, ry, fn, s = 1) { this.stack.push(this.top.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(s, s, s)))); fn(this); this.stack.pop(); return this; }
   add(g, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
+    if (this.min) { if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere.radius * Math.max(sx, sy, sz) < this.min) return this; }
     M.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S.set(sx, sy, sz)).premultiply(this.top); N3.getNormalMatrix(M); C.set(color);
     const ck = COMMON.get(color), kd = ck > 7 ? ck : this.kind || this.kinds?.get(color) || ck || 0, base = this.p.length / 3, P = g.attributes.position, N = g.attributes.normal;
     for (let i = 0; i < P.count; i++) { V.fromBufferAttribute(P, i).applyMatrix4(M); this.p.push(V.x, V.y, V.z); V.fromBufferAttribute(N, i).applyMatrix3(N3).normalize(); this.n.push(V.x, V.y, V.z); this.c.push(C.r, C.g, C.b); this.e.push(this.edge); this.kd.push(kd); }
