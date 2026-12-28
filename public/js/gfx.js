@@ -41,7 +41,7 @@ export function detailed(m, { rim = 0, sway = 0 } = {}) {
     s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float kind;varying float vKind;varying vec3 vP,vNo;uniform float uClock;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>
       vKind=kind;vP=position;vNo=normal;
       #ifdef USE_INSTANCING
-      ${sway === 1 ? 'float ph=instanceMatrix[3].x*.31+instanceMatrix[3].z*.23;transformed.x+=sin(uClock*2.1+ph)*.16*position.y;transformed.z+=cos(uClock*1.7+ph)*.1*position.y;' : sway === 2 ? 'float ph=instanceMatrix[3].x*7.3+instanceMatrix[3].z*5.1;float hop=abs(sin(uClock*4.4+ph))*step(.35,fract(ph*.37));transformed.y+=hop*.34;if(position.y>1.05&&abs(position.x)>.3)transformed.x+=sin(uClock*9.+ph)*.16;' : ''}
+      ${sway === 1 ? 'float ph=instanceMatrix[3].x*.31+instanceMatrix[3].z*.23;transformed.x+=sin(uClock*2.1+ph)*.16*position.y;transformed.z+=cos(uClock*1.7+ph)*.1*position.y;' : sway === 2 ? 'float ph=instanceMatrix[3].x*7.3+instanceMatrix[3].z*5.1;float hop=abs(sin(uClock*4.4+ph))*step(.35,fract(ph*.37));transformed.y+=hop*.34;if(position.y>1.05&&abs(position.x)>.3)transformed.x+=sin(uClock*9.+ph)*.16;' : sway === 4 ? 'float ph=instanceMatrix[3].x*.7+instanceMatrix[3].z*1.3,fx=position.x,fa=uClock*(5.4+sin(uClock*.4+ph))-fx*1.9+ph;transformed.z+=sin(fa)*.13*fx;transformed.y-=fx*fx*.035*(1.+.5*sin(uClock*.7+ph));transformed.x*=.97;\n#ifdef USE_COLOR\nvColor.rgb*=1.+cos(fa)*.28*clamp(fx,0.,1.);\n#endif\n' : sway === 3 ? 'float ph=instanceMatrix[3].x*.21+instanceMatrix[3].z*.17,ty=max(0.,position.y-1.6);transformed.x+=(sin(uClock*1.1+ph)*.02+sin(uClock*2.7+ph*2.+position.x)*.008)*ty;transformed.z+=(cos(uClock*.9+ph)*.016+sin(uClock*3.1+position.z+ph)*.007)*ty;' : ''}
       #endif`);
     s.fragmentShader = s.fragmentShader.replace('void main() {', `varying float vKind;varying vec3 vP,vNo;uniform float uDetail;float vHx=0.,vHy=0.;${PATTERN}\nfloat lum(vec3 c){return dot(c,vec3(1.));}\nvoid main() {`).replace('#include <color_fragment>', `#include <color_fragment>
       if(uDetail>.5&&vKind>.5){vec3 c0=diffuseColor.rgb;diffuseColor.rgb=pattern(c0,floor(vKind+.5),vP,vNo);${FINE ? 'if(vKind<7.5||vKind>11.5){float hb=lum(c0)+.05,h0=lum(diffuseColor.rgb);vHx=clamp((lum(pattern(c0,floor(vKind+.5),vP+dFdx(vP),vNo))-h0)/hb,-1.,1.);vHy=clamp((lum(pattern(c0,floor(vKind+.5),vP+dFdy(vP),vNo))-h0)/hb,-1.,1.);}' : ''}}`)
@@ -53,11 +53,11 @@ export function detailed(m, { rim = 0, sway = 0 } = {}) {
   };
   const key = `detail${rim},${sway},${REAL},${FINE}`; m.customProgramCacheKey = () => key; return m;
 }
-export let MAT, FIG, SWAY, CROWD, GLASS;
+export let MAT, FIG, TREE, SWAY, CROWD, GLASS;
 export const GLOW = new THREE.MeshBasicMaterial({ vertexColors: true });
 export function setStyle(quality) {
   if (MAT && REAL === quality > 0 && FINE === quality > 1) return; REAL = quality > 0; FINE = quality > 1;
-  MAT = detailed(toon({ vertexColors: true })); FIG = detailed(toon({ vertexColors: true, ...(REAL ? { roughness: .55 } : {}) }), { rim: .3 }); SWAY = detailed(toon({ vertexColors: true, side: THREE.DoubleSide }), { sway: 1 }); CROWD = detailed(toon({ vertexColors: true }), { sway: 2 }); GLASS = toon({ vertexColors: true, transparent: true, opacity: .55 });
+  MAT = detailed(toon({ vertexColors: true })); FIG = detailed(toon({ vertexColors: true, ...(REAL ? { roughness: .55 } : {}) }), { rim: .3 }); TREE = detailed(toon({ vertexColors: true }), { sway: 3 }); SWAY = detailed(toon({ vertexColors: true, side: THREE.DoubleSide }), { sway: 1 }); CROWD = detailed(toon({ vertexColors: true }), { sway: 2 }); GLASS = toon({ vertexColors: true, transparent: true, opacity: .55 });
 }
 setStyle(1);
 // Wasser: glatte, bewegte Oberfläche, in der sich der Himmel spiegelt, dazu Schaum und Glitzern
