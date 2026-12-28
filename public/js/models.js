@@ -1,30 +1,49 @@
 // Figuren, Karts und Items, alle aus runden Grundformen gebaut. Vorne ist +z, y = 0 ist der Boden.
 import * as THREE from 'three';
-import { G, Build, ink, MAT, FIG } from './gfx.js';
+import { G, Build, toon, ink, MAT, FIG, REAL, PAT } from './gfx.js';
 import { DRIVERS, KARTS, ITEM } from './sim.js';
 
 const SKIN = [0xffc9a0, 0xf2b184, 0xc98457, 0x8d5a3a], WHITE = 0xffffff, DARK = 0x2a2a38, GOLD = 0xffc62e, WOOD = 0xc78a4e, WOOD2 = 0x9c6433, STEEL = 0xaebccb;
 const PI = Math.PI;
 
-// Kopf, Körper und Arme. Hut, Haare und Gepäck kommen aus LOOKS.
+// Kopf und Rumpf entstehen getrennt, damit sich der Kopf drehen kann. Was über dem Hals sitzt, gehört zum Kopf.
+const NECK = 1.2, IRIS = [0x3f7fd0, 0x2f8a5a, 0x7a4a22, 0x4a78a8];
+class Split {
+  constructor() { this.h = new Build(); this.t = new Build(); }
+  add(g, c, x = 0, y = 0, z = 0, ...r) { (y > NECK || Math.abs(x) > .3 && y > 1.12 ? this.h : this.t).add(g, c, x, y, z, ...r); return this; }
+  plain(fn) { this.h.edge = this.t.edge = 0; fn(this); this.h.edge = this.t.edge = 1; return this; }
+  as(k, fn) { const o = this.h.kind; this.h.kind = this.t.kind = k; fn(this); this.h.kind = this.t.kind = o; return this; }
+}
+// Kopf, Körper, Arme und Beine. Hut, Haare und Gepäck kommen aus LOOKS.
 function body(b, o) {
-  const { skin, top, sleeve = top, hair, nose = skin, brow = hair ?? 0x5a3a22 } = o;
-  b.add(G.caps(.3, .28), top, 0, .92, -.12, 0, 0, 0, 1.12, 1, .92);
+  const { skin, top, sleeve = top, hair, nose = skin, brow = hair ?? 0x5a3a22, glove = 0xf4f1ea } = o, dark = c => new THREE.Color(c).multiplyScalar(.82).getHex();
+  b.as(PAT.cloth, () => {
+    b.add(G.caps(.3, .28), top, 0, .92, -.12, 0, 0, 0, 1.12, 1, .92);
+    for (const [y, r] of [[.8, .325], [.9, .318], [1.0, .305]]) b.add(G.tor(r, .022, 6, 26), top, 0, y, -.12, PI / 2 + .07, 0, .05, 1.1, .92, 1);        // Falten im Stoff
+    for (const s of [-1, 1]) {
+      b.add(G.caps(.115, .16), sleeve, s * .36, 1.03, .0, .9, 0, s * .3); b.add(G.caps(.098, .16), sleeve, s * .345, .945, .19, 1.35, 0, s * -.35); for (let i = 0; i < 3; i++) b.add(G.tor(.1, .02, 6, 16), dark(sleeve), s * (.37 - i * .012), 1.0 - i * .025, .06 + i * .055, .35, s * -.2);
+      b.add(G.caps(.125, .3), 0x34466b, s * .17, .73, .16, PI / 2 - .12); b.add(G.tor(.118, .018, 6, 16), 0x2a3856, s * .17, .745, .22);
+    }
+  });
   for (const s of [-1, 1]) {
-    b.add(G.caps(.105, .3), sleeve, s * .37, 1.0, .1, 1.05, 0, s * -.25);
-    b.add(G.ball(.125, 14, 10), o.glove ?? skin, s * .29, .93, .36);
-    b.add(G.ball(.085, 12, 8), skin, s * .42, 1.52, -.06);                                   // Ohren
-    b.add(G.ball(.1, 14, 10), WHITE, s * .16, 1.6, .34, 0, s * .3, 0, 1, 1.35, .6);          // Augen
-    b.add(G.ball(.055, 12, 8), 0x1c1c28, s * .15, 1.6, .405, 0, s * .3, 0, 1, 1.35, .5);
-    b.add(G.ball(.018, 6, 4), WHITE, s * .15 + .02, 1.635, .432);
-    b.add(G.caps(.026, .1, 8), brow, s * .165, 1.785, .37, 0, 0, PI / 2 + s * (o.fierce ? .3 : -.18));
-    b.add(G.ball(.07, 10, 8), o.cheek ?? 0xff9b86, s * .27, 1.46, .29, 0, 0, 0, 1, .7, .4);
+    b.add(G.tor(.095, .036, 8, 18), dark(glove), s * .3, .94, .3, .15, s * -.25); b.add(G.ball(.115, 16, 12), glove, s * .28, .955, .4, 0, 0, 0, .92, .85, 1.05);
+    for (let i = 0; i < 4; i++) { b.add(G.caps(.034, .055, 8), glove, s * (.33 - i * .052), 1.02 - Math.abs(i - 1.5) * .008, .455, 1.25, 0, s * .15); b.add(G.caps(.032, .035, 8), glove, s * (.33 - i * .052), .965, .512, .1); } b.add(G.caps(.036, .07, 8), glove, s * .2, .985, .37, .9, 0, s * .9);
+    b.add(G.rbox(.17, .13, .3, .06), 0x3b2a22, s * .17, .76, .5);
+    b.add(G.ball(.1, 14, 10), skin, s * .425, 1.53, -.04, 0, 0, 0, .62, 1.1, .9); b.add(G.ball(.058, 10, 8), 0xe88f78, s * .468, 1.53, -.01, 0, 0, 0, .5, 1.1, .85);   // Ohren
+    b.add(G.ball(.132, 20, 14), 0xfdfdff, s * .162, 1.605, .318, 0, s * .28, 0, 1, 1.32, .62);                                                          // Augen
+    b.add(G.caps(.034, .13, 10), brow, s * .172, 1.785, .345, 0, s * .2, PI / 2 + s * (o.fierce ? .3 : -.16));
+    b.add(G.ball(.08, 12, 8), o.cheek ?? 0xff9b86, s * .285, 1.45, .268, 0, s * .6, 0, 1, .7, .35);
   }
-  b.add(G.ball(.05, 10, 8), skin, 0, 1.33, .39, 0, 0, 0, 1.5, .8, .7);
-  for (const s of [-1, 1]) { b.add(G.ball(.05, 8, 6), 0xe88f78, s * .435, 1.52, -.02, 0, 0, 0, .6, 1, 1); for (let i = 0; i < 3; i++) b.add(G.caps(.034, .07, 6), o.glove ?? skin, s * .29 + (i - 1) * .055, .965, .455, .9); b.add(G.tor(.12, .035, 6, 16), sleeve, s * .315, .96, .27, .55); }
-  b.add(G.ball(.43, 28, 20), skin, 0, 1.56, 0, 0, 0, 0, 1, 1.02, .95);
-  b.add(G.ball(.085, 14, 10), nose, 0, 1.5, .43);
-  if (!o.beard || o.smile) b.add(G.tor(.11, .022, 6, 14, PI), 0x8c2f2a, 0, 1.4, .372, .25, 0, PI);
+  b.add(G.ball(.43, 32, 24), skin, 0, 1.56, 0, 0, 0, 0, 1, 1.02, .95); b.add(G.ball(.3, 24, 16), skin, 0, 1.37, .09, 0, 0, 0, 1.1, .72, .98);                  // Schädel und Kinn
+  b.add(G.ball(.1, 18, 12), nose, 0, 1.5, .435, 0, 0, 0, 1.12, .95, .95); b.add(G.cyl(.15, .17, .2, 16), skin, 0, 1.15, -.05);
+}
+// Bewegliche Teile im Gesicht: Pupillen, Lider und drei Münder (normal, jubelnd, erschrocken)
+function face(o, d) {
+  const e = new Build(), l = new Build(), m = [new Build(), new Build(), new Build()], z = o.beard ? .43 : .408, dk = 0x5e1a1c;
+  for (const s of [-1, 1]) { const q = [0, s * .28, 0]; e.add(G.ball(.082, 18, 12), IRIS[d % 4], s * .15, 1.6, .368, ...q, 1, 1.32, .5); e.add(G.ball(.05, 14, 10), 0x0f0f18, s * .147, 1.6, .394, ...q, 1, 1.35, .45); e.add(G.ball(.021, 8, 6), 0xffffff, s * .147 + .026, 1.645, .41); e.add(G.ball(.011, 6, 4), 0xffffff, s * .147 - .02, 1.565, .413); l.add(G.ball(.141, 18, 12), o.skin, s * .162, 1.605, .318, 0, s * .28, 0, 1, 1.32, .66); }
+  const grin = (b, w, h) => { b.add(G.ball(.1, 20, 14), dk, 0, 1.375, z - .015, .2, 0, 0, w, h, .35); b.add(G.rbox(.15 * w, .032, .03, .012, 2), 0xffffff, 0, 1.375 + h * .055, z + .012, .1); b.add(G.ball(.05, 12, 8), 0xe8626a, 0, 1.375 - h * .05, z + .008, 0, 0, 0, 1.2 * w * .8, .55, .4); };
+  if (o.smile) grin(m[0], 1.15, .6); else { m[0].add(G.tor(.12, .02, 8, 18, 2.2), dk, 0, 1.455, z - .005, .2, 0, PI + .47); } grin(m[1], 1.5, 1.0); m[2].add(G.ball(.075, 16, 12), dk, 0, 1.365, z - .005, .2, 0, 0, 1, 1.25, .4); m[2].add(G.tor(.075, .016, 6, 18), 0xb8504a, 0, 1.365, z + .005, .2, 0, 0, 1, 1.25, 1);
+  return { eyes: e.geo(), lids: l.geo(), mouths: m.map(x => x.geo()) };
 }
 const hairCap = (b, c, y = 1.62) => b.add(G.dome(.455, 24), c, 0, y, -.04, -.35, 0, 0, 1, .95, 1);
 const beard = (b, c, long = 1) => { b.add(G.ball(.3, 18, 12), c, 0, 1.33, .17, 0, 0, 0, 1.12, .75 * long, .8); b.add(G.ball(.09, 10, 8), c, -.09, 1.435, .4, 0, 0, .35, 1.3, .6, .7); b.add(G.ball(.09, 10, 8), c, .09, 1.435, .4, 0, 0, -.35, 1.3, .6, .7); };
@@ -75,7 +94,12 @@ export const LOOKS = [
 ];
 
 // Karts: gleiche Reihenfolge wie KARTS
-const seat = (b, c) => { b.add(G.rbox(.72, .62, .14, .06), c, 0, .86, -.5, -.12); b.add(G.tor(.19, .035, 8, 20), DARK, 0, .93, .42, -.55); b.add(G.cyl(.03, .03, .34, 8), DARK, 0, .8, .52, -.95); };
+const seat = (b, c) => { b.add(G.rbox(.72, .62, .14, .06), c, 0, .86, -.5, -.12); b.add(G.tor(.26, .032, 10, 30), DARK, 0, .965, .47, -.35); for (const a of [0, 2.09, 4.19]) b.add(G.rbox(.04, .24, .025, .01, 1), 0x8b94a3, Math.sin(a) * .13, .965 - Math.cos(a) * .122, .47 + Math.cos(a) * .045, -.35, 0, a); b.add(G.cyl(.06, .06, .05, 16), 0xe22b26, 0, .965, .46, PI / 2 - .35); b.add(G.cyl(.032, .032, .4, 10), 0x8b94a3, 0, .85, .62, -.95); };
+// Fahrwerk: Querlenker, Federbeine und ein Stoßfänger, bei jedem Kart gleich
+const chassis = (b, c) => { const c2 = new THREE.Color(c).lerp(new THREE.Color(WHITE), .75).getHex();
+  for (const [z, w] of [[.78, .68], [-.72, .7]]) for (const s of [-1, 1]) { for (const d of [-.11, .11]) b.add(G.cyl(.026, .026, .42, 8), 0x8b94a3, s * (w - .22), .34, z + d * .6, 0, s * d * 2.4, PI / 2); const x = s * (w - .2), t = s * -.42; b.add(G.cyl(.026, .026, .5, 8), STEEL, x - s * .02, .6, z, 0, 0, t); b.add(G.cyl(.05, .05, .2, 12), 0x565d6b, x - s * .08, .74, z, 0, 0, t); for (let i = 0; i < 6; i++) b.add(G.tor(.062, .015, 7, 16), [0x2f7fe0, 0xe22b26][z > 0 ? 0 : 1], x + s * (.055 - i * .0185), .43 + i * .046, z, PI / 2 + .1, t * .9); b.add(G.ball(.055, 12, 8), 0x8b94a3, x + s * .09, .36, z); }
+  b.as(PAT.gloss, () => { b.add(G.caps(.1, .78, 14), c2, 0, .34, 1.3, 0, 0, PI / 2, 1, 1, .8); b.add(G.caps(.045, .7, 10), c, 0, .345, 1.375, 0, 0, PI / 2); }); for (const s of [-1, 1]) { b.add(G.cyl(.04, .04, .03, 6), 0x8b94a3, s * .43, .34, 1.375, PI / 2); b.add(G.cyl(.03, .03, .3, 8), 0x8b94a3, s * .28, .36, 1.18, PI / 2); }
+  for (const s of [-1, 1]) { b.as(PAT.gloss, () => { b.add(G.cyl(.2, .2, .16, 26), c, s * .66, .5, .02, 0, 0, PI / 2); b.add(G.tor(.19, .03, 8, 26), c2, s * .735, .5, .02, 0, PI / 2); }); b.add(G.cyl(.05, .05, .05, 12), GOLD, s * .7, .71, .02); b.at(s * .752, .5, .02, s * PI / 2, q => brezel(q), .13); } };
 const exhaust = b => {
   for (const s of [-1, 1]) { b.add(G.cyl(.05, .05, .5, 10), STEEL, s * .5, .42, .78, 0, 0, PI / 2); b.add(G.cyl(.05, .05, .5, 10), STEEL, s * .5, .42, -.72, 0, 0, PI / 2); for (let i = 0; i < 4; i++) b.add(G.tor(.075, .02, 5, 12), 0xe22b26, s * .4, .42 + i * .06, .62, PI / 2); b.add(G.ball(.075, 10, 8), 0xff4a3a, s * .42, .52, -1.08); b.add(G.caps(.02, .2, 6), DARK, s * .5, .92, .5, 0, 0, s * -.5); b.add(G.ball(.09, 12, 8), STEEL, s * .57, 1.03, .5, 0, 0, 0, 1, .75, .4); }
   b.add(G.rbox(.62, .3, .36, .06), 0x565d6b, 0, .5, -.98); for (let i = 0; i < 4; i++) b.add(G.rbox(.66, .025, .38, .01, 1), 0x8b94a3, 0, .42 + i * .055, -.98); for (const s of [-1, 1]) { b.add(G.cyl(.075, .06, .4, 12), STEEL, s * .3, .5, -1.12, PI / 2 + .25); b.add(G.cyl(.05, .05, .02, 12), DARK, s * .3, .56, -1.32, PI / 2 + .25); } };
@@ -85,9 +109,17 @@ const BODIES = [
   (b, c) => { b.add(G.rbox(1.0, .1, 1.9, .04), WOOD2, 0, .4, -.05); for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) b.add(G.rbox(.06, .12, 1.86, .025, 2), i === 1 ? c : WOOD, s * .53, .52 + i * .15, -.05, 0, 0, s * -.12); for (const z of [-.85, -.05, .78]) b.add(G.rbox(.09, .5, .09, .03, 2), WOOD2, s * .55, .65, z, 0, 0, s * -.12); } for (let i = 0; i < 3; i++) b.add(G.rbox(1.05, .12, .06, .025, 2), i === 1 ? c : WOOD, 0, .52 + i * .15, .92, .12); b.add(G.caps(.045, .85, 8), DARK, 0, .75, 1.3, .75); b.add(G.caps(.05, .34, 8), c, 0, 1.08, 1.62, 0, 0, PI / 2); seat(b, WOOD); exhaust(b); },
   (b, c) => { b.add(G.rbox(1.34, .2, .8, .09), DARK, 0, .27, .62); b.add(G.rbox(.8, .42, .95, .17), c, 0, .64, .72); b.add(G.rbox(.5, .22, .06, .03), DARK, 0, .62, 1.19); for (let i = 0; i < 4; i++) b.add(G.rbox(.44, .025, .04, .01, 1), STEEL, 0, .55 + i * .05, 1.21); for (const s of [-1, 1]) { b.add(G.ball(.1), 0xfff3b0, s * .27, .77, 1.14); b.add(G.rbox(.34, .1, .75, .05), c, s * .55, .78, -.62); } b.add(G.rbox(.82, .3, 1.0, .1), c, 0, .45, -.4); b.add(G.cyl(.06, .06, .42, 12), STEEL, .28, 1.0, .78); b.add(G.cyl(.08, .06, .08, 12), DARK, .28, 1.24, .78); for (let i = 0; i < 9; i++) b.add(G.cone(.03, .2, 5), 0x58b53a, -.6 + i * .15, .2, 1.02, .8 - (i % 3) * .3, 0, (i % 2) * .4 - .2); seat(b, DARK); exhaust(b); },
 ];
-function wheelGeo() { const b = new Build(); b.add(G.tor(.23, .125, 12, 22), 0x2d2d3a, 0, 0, 0, 0, PI / 2); b.add(G.cyl(.18, .18, .2, 18), 0xf3f5f8, 0, 0, 0, 0, 0, PI / 2); b.add(G.ball(.09), 0xe22b26, 0, 0, 0, 0, 0, 0, 1.4, 1, 1); for (let i = 0; i < 5; i++) b.add(G.box(.215, .05, .13), 0x8c97a8, 0, Math.cos(i * 1.257) * .11, Math.sin(i * 1.257) * .11, i * 1.257); return b.geo(); }
+// Reifen mit Profil, Felge aus Metall und Aufschrift der erfundenen Marke
+function wheelGeo() {
+  const b = new Build(), RB = 0x2d2d3a; b.add(G.lathe([[.17, -.13], [.24, -.145], [.3, -.14], [.335, -.115], [.345, -.07], [.347, 0], [.345, .07], [.335, .115], [.3, .14], [.24, .145], [.17, .13]], 36), RB, 0, 0, 0, 0, 0, PI / 2);
+  for (let i = 0; i < 20; i++) for (const s of [-1, 1]) { const a = (i + (s > 0 ? .5 : 0)) * PI / 10; b.add(G.rbox(.105, .024, .058, .008, 1), RB, s * .065, Math.cos(a) * .348, Math.sin(a) * .348, a, s * .35, 0); }
+  b.add(G.cyl(.175, .175, .24, 28), 0x565d6b, 0, 0, 0, 0, 0, PI / 2); for (const s of [-1, 1]) { b.add(G.tor(.178, .017, 8, 30), 0xaebccb, s * .135, 0, 0, 0, PI / 2); b.add(G.cyl(.065, .075, .04, 18), 0xe22b26, s * .135, 0, 0, 0, 0, PI / 2); b.add(G.ball(.03, 10, 8), 0xffc62e, s * .158, 0, 0, 0, 0, 0, .6, 1, 1); for (let i = 0; i < 5; i++) { const a = i * 1.2566; b.add(G.rbox(.035, .1, .052, .012, 2), 0xaebccb, s * .128, Math.cos(a) * .115, Math.sin(a) * .115, a); b.add(G.ball(.012, 6, 4), 0xaebccb, s * .152, Math.cos(a + .63) * .05, Math.sin(a + .63) * .05); } }
+  return b.geo();
+}
+let sideTex; const SIDE = new THREE.RingGeometry(.2, .325, 36);
+const sideMat = () => { if (!sideTex) { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#e9e4d6'; x.font = '700 27px Barlow'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (const o of [0, PI]) [...'REIFEN RUDI'].forEach((q, i) => { x.save(); x.translate(128, 128); x.rotate(o + (i - 5) * .19); x.fillText(q, 0, -103); x.restore(); }); sideTex = new THREE.CanvasTexture(c); sideTex.colorSpace = THREE.SRGBColorSpace; } return toon({ map: sideTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); };
 let wheels;
-const withInk = (g, w) => { const r = new THREE.Group(), m = new THREE.Mesh(g, FIG); m.castShadow = true; r.add(m, new THREE.Mesh(g, ink(w))); return r; };
+const withInk = (g, w) => { const r = new THREE.Group(), m = new THREE.Mesh(g, FIG); m.castShadow = true; r.add(m); if (!REAL) r.add(new THREE.Mesh(g, ink(w))); return r; };
 
 const PLATE = new THREE.PlaneGeometry(.78, .19), plates = {}, TOWN = ['HH', 'S', 'E', 'HRO', 'M', 'B', 'K', 'N', 'KA', 'MS', 'DD', 'F'];
 function plateMat(d) {
@@ -100,19 +132,19 @@ export function kartModel(driver, kart) {
   const D = DRIVERS[driver], L = LOOKS[driver], root = new THREE.Group(), car = new THREE.Group(), man = new THREE.Group(); root.add(car);
   // Gleiche Maße für alle: Das Gepäck passt immer in denselben Raum, und jede Figur ist gleich hoch.
   const probe = new Build(); L.back(probe); const bb = size(probe), fit = Math.min(1.05 / bb.y, 1.0 / bb.x, .8);
-  const b = new Build(); BODIES[kart](b, D.color); b.at(0, .62, -.98, 0, q => L.back(q), fit); car.add(b.figure());
-  const f = new Build(); body(f, L.b); L.head(f); const top = size(f).top, fig = f.figure(.03); fig.scale.y = 1 + (HEIGHT / top - 1); man.add(fig); man.position.set(0, .02, -.12); car.add(man);
-  // Blinzeln und Kennzeichen
-  const lb = new Build(); for (const e of [-1, 1]) lb.add(G.ball(.108, 14, 10), L.b.skin, e * .16, 1.6, .345, 0, e * .3, 0, 1, 1.35, .72); const lids = new THREE.Mesh(lb.geo(), FIG); lids.scale.y = fig.scale.y; lids.visible = false; man.add(lids);
+  const b = new Build(); b.as(PAT.gloss, () => BODIES[kart](b, D.color)); chassis(b, D.color); b.at(0, .62, -.98, 0, q => L.back(q), fit); car.add(b.figure());
+  const f = new Split(); body(f, L.b); L.head(f); const top = size(f.h).top, sy = HEIGHT / top, torso = f.t.figure(.03), head = new THREE.Group(), skull = f.h.figure(.03); torso.scale.y = sy; head.position.y = NECK * sy; skull.position.y = -NECK * sy; skull.scale.y = sy; head.add(skull); man.add(torso, head); man.position.set(0, .02, -.12); car.add(man);
+  // Augen, Lider und Mund bewegen sich, das Kennzeichen sitzt am Heck
+  const F = face(L.b, driver), part = g => { const m = new THREE.Mesh(g, FIG); m.position.y = -NECK * sy; m.scale.y = sy; head.add(m); return m; }, eyes = part(F.eyes), lids = part(F.lids), mouths = F.mouths.map(part); lids.visible = mouths[1].visible = mouths[2].visible = false;
   const plate = new THREE.Mesh(PLATE, plateMat(driver)); plate.position.set(0, .33, -1.21); plate.rotation.y = PI; car.add(plate);
-  wheels ??= wheelGeo(); const W = [];
-  for (const [x, z, r] of [[-.68, .78, 1], [.68, .78, 1], [-.7, -.72, 1.12], [.7, -.72, 1.12]]) { const st = new THREE.Group(), w = withInk(wheels, .03); st.position.set(x, .35 * r, z); st.scale.setScalar(r); st.add(w); root.add(st); W.push({ st, w, front: z > 0 }); }
+  wheels ??= wheelGeo(); const W = []; let sides;
+  for (const [x, z, r] of [[-.68, .78, 1], [.68, .78, 1], [-.7, -.72, 1.12], [.7, -.72, 1.12]]) { const st = new THREE.Group(), w = withInk(wheels, .03); st.position.set(x, .35 * r, z); st.scale.setScalar(r); st.add(w); if (REAL) { const t = new THREE.Mesh(SIDE, sides ??= sideMat()); t.position.x = Math.sign(x) * .1465; t.rotation.y = Math.sign(x) * PI / 2; w.add(t); } root.add(st); W.push({ st, w, front: z > 0 }); }
   // Regenschirm und Rakete, nur sichtbar, wenn sie an sind
   const u = new Build(); for (let i = 0; i < 8; i++) { const g = new THREE.SphereGeometry(1.45, 5, 8, i * PI / 4, PI / 4, 0, 1.25); u.add(g, i % 2 ? WHITE : 0xe5344a, 0, 0, 0, 0, 0, 0, 1, .75, 1); u.add(g, i % 2 ? 0xd5dbe4 : 0xb8283c, 0, -.03, 0, 0, 0, 0, .985, .73, .985); } u.add(G.cyl(.04, .04, 1.6, 8), DARK, 0, .4, 0); u.add(G.ball(.08), GOLD, 0, 1.15, 0);
   const um = u.mesh(MAT); um.material = MAT.clone(); um.material.side = THREE.DoubleSide; um.position.set(0, 1.75, -.1); um.visible = false; root.add(um);
   const r = new Build(); r.add(G.cyl(.62, .62, 2.3, 24), 0xe22b26, 0, .8, 0, PI / 2); r.add(G.cone(.7, 1.0, 24), 0x2166d1, 0, .8, 1.6, PI / 2); for (const z of [-.8, 0, .8]) r.add(G.cyl(.635, .635, .22, 24), GOLD, 0, .8, z, PI / 2); r.add(G.cyl(.09, .09, 4.4, 8), WOOD, .55, .3, -1.6, PI / 2); for (let i = 0; i < 5; i++) r.add(G.cone(.16, .16, 5), WHITE, Math.cos(i * 1.3) * .62, .8 + Math.sin(i * 1.3) * .62, -.4 + (i % 2) * .8);
   const rocket = r.figure(.05); rocket.visible = false; root.add(rocket);
-  return { root, car, man, lids, W, umbrella: um, rocket, color: new THREE.Color(D.color) };
+  return { root, car, man, head, eyes, mouths, lids, W, umbrella: um, rocket, color: new THREE.Color(D.color) };
 }
 
 // Items: fürs Rennen und als Bild in der Anzeige

@@ -4,7 +4,6 @@ import { RoundedBoxGeometry } from '../lib/RoundedBoxGeometry.js';
 import { G, Build, toon, ink } from './gfx.js';
 
 const COLORS = [0xff3b4e, 0xffb400, 0x21c45a, 0x1f9bff, 0xb14bff].map(c => new THREE.Color(c)), PI = Math.PI, SIZE = 1.7;
-const MARK = toon({ vertexColors: true, emissive: 0xffa81e, emissiveIntensity: .38 });
 const SHARDS = 180, MARKS = 10, PER_BOX = 16;
 let tex; // Muster im Glas: kleine Brezeln und Sterne im Rautenraster
 function patternTexture() {
@@ -44,7 +43,7 @@ export class Boxes {
     this.glassMat = new THREE.ShaderMaterial({ uniforms: { map: { value: patternTexture() }, t: { value: 0 } }, vertexShader: GLASS_VERT, fragmentShader: GLASS_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide });
     this.glass = inst(new RoundedBoxGeometry(SIZE - .1, SIZE - .1, SIZE - .1, 4, .2), this.glassMat, n); this.glass.renderOrder = 2; T.boxes.forEach((_, i) => this.glass.setColorAt(i, this.color(i)));
     // Fragezeichen in den Kisten und danach die, die beim Zerspringen aufsteigen
-    const mg = markGeo(); this.mark = inst(mg, MARK, n + MARKS); this.markInk = inst(mg, ink(.045), n + MARKS); this.mark.castShadow = true;
+    const mg = markGeo(); this.mark = inst(mg, toon({ vertexColors: true, emissive: 0xffa81e, emissiveIntensity: .38 }), n + MARKS); this.markInk = inst(mg, ink(.045), n + MARKS); this.mark.castShadow = true;
     // Splitter und aufsteigende Fragezeichen kommen aus festen Vorräten
     const tri = new THREE.CylinderGeometry(.3, .3, .07, 3); this.shards = inst(tri, new THREE.MeshBasicMaterial({ transparent: true, opacity: .8, depthWrite: false }), SHARDS); this.shards.renderOrder = 3;
     this.bits = Array.from({ length: SHARDS }, (_, i) => { this.shards.setColorAt(i, COLORS[0]); return { life: 0 }; }); this.nb = 0;

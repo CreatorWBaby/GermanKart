@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { World } from './world.js';
 import { kartModel, itemModel } from './models.js';
-import { G, Build, toon, MAT, DETAIL, CLOCK, setFine } from './gfx.js';
+import { G, Build, toon, MAT, DETAIL, CLOCK, REAL, setFine, setStyle } from './gfx.js';
+import { Post } from './post.js';
 import { sample, ground, VOID, clamp, inGap } from './track.js';
 import { DRIFT_T, ITEM, DT, HZ, DRIVERS } from './sim.js';
 
@@ -12,9 +13,9 @@ class Particles {
   constructor(n) {
     this.n = n; this.i = 0; this.P = Array.from({ length: n }, () => ({ life: 0 })); const g = this.g = new THREE.BufferGeometry();
     for (const [k, s] of [['position', 3], ['color', 3], ['data', 2]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * s), s).setUsage(THREE.DynamicDrawUsage));
-    this.m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { h: { value: 900 } }, vertexShader: 'attribute vec3 color;attribute vec2 data;varying vec3 c;varying float a;uniform float h;void main(){c=color;a=data.y;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(data.x*h/-p.z,h*.22);}', fragmentShader: 'varying vec3 c;varying float a;void main(){float r=length(gl_PointCoord-.5);if(r>.5)discard;gl_FragColor=vec4(mix(c,c*.72,smoothstep(.34,.4,r)),a*smoothstep(.5,.46,r));\n#include <colorspace_fragment>\n}' })); this.m.frustumCulled = false; this.m.renderOrder = 5;
+    this.m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, uniforms: { h: { value: 900 } }, vertexShader: 'attribute vec3 color;attribute vec2 data;varying vec3 c;varying float a;uniform float h;void main(){c=color;a=data.y;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(data.x*h/-p.z,h*.22);}', fragmentShader: 'varying vec3 c;varying float a;void main(){vec2 q=gl_PointCoord-.5;float r=length(q);if(r>.5)discard;float hot=step(1.3,max(c.r,max(c.g,c.b)));float sh=smoothstep(.45,-.35,q.y+q.x*.4);gl_FragColor=hot>.5?vec4(mix(c,vec3(max(c.r,max(c.g,c.b))),smoothstep(.2,.0,r)),a*smoothstep(.5,.12,r)):vec4(c*(.68+.4*sh),a*.85*smoothstep(.5,.24,r));\n#include <colorspace_fragment>\n}' })); this.m.frustumCulled = false; this.m.renderOrder = 5;
   }
-  add(x, y, z, vx, vy, vz, size, life, color, grav = 0, grow = 0) { const p = this.P[this.i = (this.i + 1) % this.n]; Object.assign(p, { x, y, z, vx, vy, vz, size, life, max: life, grav, grow }); (p.c ??= new THREE.Color()).set(color); }
+  add(x, y, z, vx, vy, vz, size, life, color, grav = 0, grow = 0, hot = 1) { const p = this.P[this.i = (this.i + 1) % this.n]; Object.assign(p, { x, y, z, vx, vy, vz, size, life, max: life, grav, grow }); (p.c ??= new THREE.Color()).set(color).multiplyScalar(hot); }
   step(dt) {
     const { position: a, color: b, data: d } = this.g.attributes; let n = 0;
     for (const p of this.P) { if (p.life <= 0) continue; p.life -= dt; p.vy -= p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt; const u = Math.max(0, p.life / p.max); a.setXYZ(n, p.x, p.y, p.z); b.setXYZ(n, p.c.r, p.c.g, p.c.b); d.setXY(n, p.size, Math.min(1, u * 2)); n++; }
@@ -32,14 +33,21 @@ export class View {
     const w = innerWidth, h = innerHeight, pr = Math.min(3, devicePixelRatio * this.opt.scale); if (!force && w === this.w && h === this.h && pr === this.pr) return; Object.assign(this, { w, h, pr });
     this.r.setPixelRatio(pr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); if (this.fx) this.fx.m.material.uniforms.h.value = h * pr;
   }
+  // Himmel und Boden als Umgebung: daraus kommen Spiegelungen und weiches Licht von allen Seiten
+  surround(scene, dome, ground) {
+    const e = new THREE.Scene(), b = new Build(); if (dome) { const d = new THREE.Mesh(dome.geometry, dome.material); d.scale.setScalar(.5); e.add(d); } else e.background = new THREE.Color(0xbfe0f5);
+    b.add(G.cyl(300, 300, 1, 24), new THREE.Color(ground).lerp(new THREE.Color(0x9a9ca4), .7).getHex(), 0, -8, 0); for (let i = 0; i < 7; i++) b.add(G.ball(1, 12, 8), 0xffffff, Math.cos(i * .9) * 170, 60 + (i % 3) * 30, Math.sin(i * .9) * 170, 0, 0, 0, 40, 11, 26); e.add(new THREE.Mesh(b.geo(), new THREE.MeshBasicMaterial({ vertexColors: true })));
+    this.pm ??= new THREE.PMREMGenerator(this.r); this.env?.dispose(); this.env = this.pm.fromScene(e, .02, .1, 1200); scene.environment = this.env.texture; scene.environmentIntensity = .85;
+  }
+  draw(scene) { this.r.toneMapping = REAL ? THREE.NeutralToneMapping : THREE.NoToneMapping; if (this.opt.quality > 1) { if (this.post?.q !== this.opt.quality) { this.post?.dispose(); this.post = new Post(this.r, this.opt.quality); } this.post.size(this.w * this.pr, this.h * this.pr); this.post.render(scene, this.cam); } else { if (this.post) { this.post.dispose(); this.post = null; } this.r.setRenderTarget(null); this.r.render(scene, this.cam); } }
   lights(scene, th, far) {
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xa8b890, 1.7)); const s = this.sun = new THREE.DirectionalLight(th.sun, 2.3); s.castShadow = this.opt.quality > 0; const q = [0, 1024, 2048, 4096][this.opt.quality]; if (q) s.shadow.mapSize.set(q, q);
+    scene.add(new THREE.HemisphereLight(0xffffff, REAL ? 0x84868c : 0xa8b890, REAL ? .55 : 1.7)); const s = this.sun = new THREE.DirectionalLight(th.sun, REAL ? 3.6 : 2.3); s.shadow.radius = 2.2; s.castShadow = this.opt.quality > 0; const q = [0, 1024, 2048, 4096][this.opt.quality]; if (q) s.shadow.mapSize.set(q, q);
     const c = s.shadow.camera; c.left = c.bottom = -far; c.right = c.top = far; c.near = 1; c.far = 260; s.shadow.bias = -.0006; s.shadow.normalBias = .06; scene.add(s, s.target); this.sunDir = new THREE.Vector3(...th.sunDir).normalize().multiplyScalar(130);
   }
   clear() { if (this.scene) { this.world?.dispose(); this.scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); this.sun?.shadow.map?.dispose(); } this.world = null; this.K = []; this.garage = null; }
   load(race, labels = []) {
-    this.clear(); const s = this.scene = new THREE.Scene(); this.T = race.T; const q = this.opt.quality; setFine([.45, .6, .8, 1][q]); this.world = new World(race.T, q); setFine([.55, .75, 1, 1][q]); s.add(this.world.root); s.fog = new THREE.Fog(this.world.th.fog, 160, 760); this.lights(s, this.world.th, 62);
-    this.K = race.karts.map((k, i) => { const m = kartModel(k.driver, k.kart); s.add(m.root); m.pitch = 0; m.spin = 0; m.was = {}; m.sq = 1; m.roll = 0; if (labels[i]) { m.tag = this.tag(labels[i]); s.add(m.tag); } return m; });
+    this.clear(); const s = this.scene = new THREE.Scene(); this.T = race.T; const q = this.opt.quality; setStyle(q); setFine([.45, .6, .8, 1][q]); this.world = new World(race.T, q); setFine([.55, .75, 1, 1][q]); s.add(this.world.root); s.fog = new THREE.Fog(this.world.th.fog, REAL ? 70 : 160, REAL ? 640 : 760); this.lights(s, this.world.th, 62); if (REAL) this.surround(s, this.world.dome, this.world.th.ground);
+    this.K = race.karts.map((k, i) => { const m = kartModel(k.driver, k.kart); s.add(m.root); m.pitch = 0; m.spin = 0; m.was = {}; m.sq = 1; m.roll = 0; if (REAL) { this.gtex ??= (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })(); m.glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.gtex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.glow.visible = false; s.add(m.glow); } if (labels[i]) { m.tag = this.tag(labels[i]); s.add(m.tag); } return m; });
     this.fx = new Particles(900); this.fx.m.material.uniforms.h.value = this.h * this.pr; s.add(this.fx.m); this.world.boxes.onPop = (b, c) => { for (let i = 0; i < 12; i++) { const q = Math.random() * 6.28, u = 2 + Math.random() * 6; this.fx.add(b.x, b.y + 1.4, b.z, Math.cos(q) * u, 1 + Math.random() * 5, Math.sin(q) * u, .28, .5, i % 3 ? 0xffffff : c, 8); } };
     this.shots = [0, 1].map(t => Array.from({ length: 10 }, () => { const m = itemModel(t ? ITEM.FASS : ITEM.BREZEL); m.scale.setScalar(t ? 1.35 : 1.25); m.visible = false; s.add(m); return m; }));
     this.ropes = race.karts.map(() => { const m = new THREE.Mesh(G.cyl(.07, .07, 1, 6), toon({ color: 0xffb02e })); m.visible = false; s.add(m); return m; });
@@ -66,7 +74,7 @@ export class View {
     const f = demo ? this.K[me].root.position : this.focus(this.K[me].root.position); this.sun.target.position.copy(f); this.sun.position.copy(f).add(this.sunDir);
     CLOCK.value = real; const bo = !demo && (mk.boost > 0 || mk.rocket > 0) ? .5 : 0, U = this.sl.material.uniforms; U.a.value = lerp(U.a.value, bo, 1 - Math.exp(-dt * 9)); U.t.value = real; U.r.value = this.w / this.h; this.sl.visible = U.a.value > .02;
     if (this.world.dome) this.world.dome.position.set(this.cam.position.x, 0, this.cam.position.z);
-    this.r.render(this.scene, this.cam);
+    if (this.post) this.post.speed = lerp(this.post.speed, demo ? 0 : bo * 2, 1 - Math.exp(-dt * 7)); this.draw(this.scene);
   }
   focus(p) { this.fv ??= new THREE.Vector3(); return this.fv.set(p.x + Math.sin(this.cy) * 30, p.y, p.z + Math.cos(this.cy) * 30); }
   kart(k, m, a, dt, e, race, mine) {
@@ -78,14 +86,16 @@ export class View {
     m.sq += ((k.squash > 0 ? .28 : 1) - m.sq) * Math.min(1, dt * 14); R.scale.set(1 + (1 - m.sq) * .35, m.sq, 1 + (1 - m.sq) * .35);
     const spd = Math.abs(k.v), t = performance.now() / 1000; m.car.rotation.y = m.spin; m.car.rotation.z = lerp(m.car.rotation.z, k.st * .07 + k.dd * .1, Math.min(1, dt * 10)); m.car.position.y = spd > 1 && !k.air ? Math.abs(Math.sin(t * 21 + k.id)) * .025 : Math.sin(t * 34 + k.id) * .008;
     m.man.rotation.z = -k.st * .12 - k.dd * .14; m.man.rotation.y = m.flip ? m.flip : -k.st * .18; m.man.position.y = m.flip ? .35 : .02;
+    const ouch = k.spin > 0 || k.squash > 0 || k.dead > 0 || k.stall > 0, joy = k.boost > 0 || k.rocket > 0 || k.fin || k.trick, look = clamp(-k.st * .45 - k.dd * .3, -.7, .7); m.head.rotation.y = lerp(m.head.rotation.y, ouch ? Math.sin(t * 22) * .3 : look, Math.min(1, dt * 9)); m.head.rotation.z = k.st * .07 + k.dd * .09; m.head.rotation.x = joy ? -.08 : 0; m.eyes.position.x = clamp(look * .035, -.022, .022); [!ouch && !joy, !ouch && joy, ouch].forEach((v, i) => { m.mouths[i].visible = !!v; });
     for (const w of m.W) { w.w.rotation.x += k.v * dt / .4; if (w.front) w.st.rotation.y = -k.st * .42 - k.dd * .1; }
     m.umbrella.visible = k.shield > 0 && (k.shield > 1.5 || Math.sin(t * 24) > 0); m.umbrella.rotation.y = t * 3; m.rocket.visible = k.rocket > 0; m.car.visible = !(k.rocket > 0); if (k.rocket > 0) m.rocket.rotation.z = t * 5;
     if (m.tag) { m.tag.visible = R.visible; m.tag.position.set(x, y + 3.5, z); }
     // Effekte
     const s = Math.sin(yaw - slip), c = Math.cos(yaw - slip), at = (lx, ly, lz) => [x + c * lx + s * lz, y + ly, z - s * lx + c * lz], some = n => rnd() < n * dt;
-    if (k.dd && !k.air) { const lv = DRIFT_T.filter(q => k.charge >= q).length; for (const e2 of [-1, 1]) { if (some(38)) { const p = at(e2 * .75, .12, -.85); fx.add(...p, (rnd() - .5) * 2, 1.5 + rnd() * 1.5, (rnd() - .5) * 2, .3, .35, 0xf3f6fa, 0, 1.1); } if (lv && some(75)) { const p = at(e2 * .75, .15, -.85); fx.add(...p, -s * 4 + (rnd() - .5) * 6, 2 + rnd() * 4, -c * 4 + (rnd() - .5) * 6, .26 + lv * .06, .32, SPARK[lv - 1], 16); } } }
+    if (m.glow) { const lv = k.dd && !k.air ? DRIFT_T.filter(q => k.charge >= q).length : 0, f = k.boost > 0 || k.rocket > 0, on = lv ? .55 + lv * .15 : f ? .7 : 0; m.gl = lerp(m.gl || 0, on, Math.min(1, dt * 12)); m.glow.visible = m.gl > .02 && R.visible; if (on) m.glow.material.color.set(lv ? SPARK[lv - 1] : 0xff8a2e); m.glow.material.opacity = m.gl * (.85 + rnd() * .3); m.glow.position.set(...at(0, .07, f && !lv ? -2 : -1)); m.glow.rotation.set(-Math.PI / 2 + m.pitch * 0, 0, 0); m.glow.scale.setScalar(lv ? 5.6 : 5); }
+    if (k.dd && !k.air) { const lv = DRIFT_T.filter(q => k.charge >= q).length; for (const e2 of [-1, 1]) { if (some(38)) { const p = at(e2 * .75, .12, -.85); fx.add(...p, (rnd() - .5) * 2, 1.5 + rnd() * 1.5, (rnd() - .5) * 2, .3, .35, 0xf3f6fa, 0, 1.1); } if (lv && some(75)) { const p = at(e2 * .75, .15, -.85); fx.add(...p, -s * 4 + (rnd() - .5) * 6, 2 + rnd() * 4, -c * 4 + (rnd() - .5) * 6, .2 + lv * .05, .34, SPARK[lv - 1], 16, 0, 3.2); } } }
     const slide = !k.air && !k.dead && !k.rocket && (k.dd || k.spin > 0 || k.clock > 0 && k.clock < 40); [[-.7, 0], [.7, 1]].forEach(([w, i]) => slide ? this.mark(m, i, at(w - .11, .05, -.72), at(w + .11, .05, -.72)) : this.mark(m, i, null)); m.lids.visible = (t * .7 + k.id * .37) % 2.6 < .09 || k.spin > 0 && Math.sin(t * 30) > 0;
-    if (k.boost > 0 || k.rocket > 0) for (const e2 of [-1, 1]) if (some(k.rocket ? 90 : 60)) { const p = at(e2 * .3, .58, k.rocket ? -2 : -1.4); fx.add(...p, -s * 7 + (rnd() - .5) * 2, rnd() * 1.4, -c * 7 + (rnd() - .5) * 2, .5 + rnd() * .3, .28, [0xffe45c, 0xff8a1f, 0xff4a2e][rnd() * 3 | 0], 0, -1); }
+    if (k.boost > 0 || k.rocket > 0) for (const e2 of [-1, 1]) if (some(k.rocket ? 90 : 60)) { const p = at(e2 * .3, .58, k.rocket ? -2 : -1.4); fx.add(...p, -s * 7 + (rnd() - .5) * 2, rnd() * 1.4, -c * 7 + (rnd() - .5) * 2, .5 + rnd() * .3, .28, [0xffe45c, 0xff8a1f, 0xff4a2e][rnd() * 3 | 0], 0, -1, 2.6); }
     const p0 = sample(this.T, k.s), off = Math.abs(k.d) > p0.hw + .9; if (off && !k.air && spd > 6 && some(30)) fx.add(...at((rnd() - .5) * 1.4, .1, -.9), (rnd() - .5) * 2, 2 + rnd() * 2, (rnd() - .5) * 2, .4, .5, this.world.th.verge, 6, .8);
     if (k.clock < 0 && k.prev & 1 && some(24)) fx.add(...at(rnd() < .5 ? -.3 : .3, .55, -1.4), (rnd() - .5), 1.2, (rnd() - .5), .4, .6, 0xe8edf3, 0, 1);
     if (k.stall > 0 && some(30)) fx.add(...at(0, 1, .4), (rnd() - .5) * 2, 3, (rnd() - .5) * 2, .6, .7, 0x4a4a58, 0, 1.4);
@@ -120,18 +130,18 @@ export class View {
   // Werkstatt: Fahrer und Kart auf der Drehscheibe
   openGarage(driver, kart) {
     if (!this.garage) {
-      this.clear(); const s = this.scene = new THREE.Scene(); s.background = new THREE.Color(0x2f8fd6); this.lights(s, { sun: 0xfff3d6, sunDir: [.45, .8, .6] }, 8); const b = new Build();
+      this.clear(); const s = this.scene = new THREE.Scene(); s.background = new THREE.Color(0x2f8fd6); this.lights(s, { sun: 0xfff3d6, sunDir: [.45, .8, .6] }, 8); if (REAL) this.surround(s, null, 0x9fb0c2); const b = new Build();
       b.add(G.cyl(30, 30, .2, 40), 0x1f78bd, 0, -.62, 0); b.add(G.cyl(3, 3.2, .5, 48), 0xffffff, 0, -.27, 0); b.add(G.cyl(3.02, 3.02, .16, 48), 0xe22b26, 0, -.2, 0); b.add(G.cyl(2.8, 2.8, .1, 48), 0xffcf1f, 0, -.03, 0); s.add(b.mesh()); this.garage = { s, a: 0 };
     }
     const g = this.garage; if (g.d === driver && g.k === kart) return; if (g.m) g.s.remove(g.m.root); g.m = kartModel(driver, kart); g.s.add(g.m.root); g.d = driver; g.k = kart; g.pop = 0;
   }
   frameGarage(dt) {
     this.resize(); const g = this.garage; g.m.lids.visible = performance.now() % 3100 < 120; g.a += dt * .55; g.pop = Math.min(1, g.pop + dt * 3.5); g.m.root.rotation.y = g.a + .5; const u = 1 - (1 - g.pop) ** 3; g.m.root.scale.setScalar(.7 + .3 * u + Math.sin(u * Math.PI) * .08); this.cam.fov = 40; this.cam.updateProjectionMatrix();
-    const wide = this.w / this.h > 1.2, D = wide ? 9.4 : 11; this.cam.position.set(0, 2.7, D); this.cam.lookAt(0, 1.15, 0); if (wide) this.cam.setViewOffset(this.w, this.h, -this.w * .3, 0, this.w, this.h); this.sun.position.copy(this.sunDir); this.r.render(g.s, this.cam); this.cam.clearViewOffset();
+    const wide = this.w / this.h > 1.2, D = wide ? 9.4 : 11; this.cam.position.set(0, 2.7, D); this.cam.lookAt(0, 1.15, 0); if (wide) this.cam.setViewOffset(this.w, this.h, -this.w * .3, 0, this.w, this.h); this.sun.position.copy(this.sunDir); this.draw(g.s); this.cam.clearViewOffset();
   }
   // Kleine Bilder für Auswahl und Anzeige, einmal beim Start erzeugt
   pictures() {
-    const S = 192, s = new THREE.Scene(), c = new THREE.PerspectiveCamera(30, 1, .1, 50), out = { drivers: [], items: [null] }; s.add(new THREE.HemisphereLight(0xffffff, 0xb8c4d8, 1.9)); const l = new THREE.DirectionalLight(0xfff3d6, 2.4); l.position.set(2, 4, 5); s.add(l);
+    const S = 192, s = new THREE.Scene(), c = new THREE.PerspectiveCamera(30, 1, .1, 50), out = { drivers: [], items: [null] }; s.add(new THREE.HemisphereLight(0xffffff, 0xb8c4d8, 1.9)); const l = new THREE.DirectionalLight(0xfff3d6, 2.4); l.position.set(2, 4, 5); s.add(l); setStyle(this.opt.quality); if (REAL) { this.surround(s, null, 0x9fb0c2); s.children[0].intensity = .7; }
     this.r.setPixelRatio(1); this.r.setSize(S, S, false); this.r.setClearColor(0, 0); const cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d');
     const shot = o => { s.add(o); this.r.setRenderTarget(null); this.r.render(s, c); s.remove(o); x.clearRect(0, 0, S, S); x.drawImage(this.r.domElement, 0, 0, S, S); return cv.toDataURL('image/png'); };
     DRIVERS.forEach((_, i) => { const m = kartModel(i, 0); c.position.set(1.3, 2.0, 4.1); c.lookAt(0, 1.68, 0); out.drivers.push(shot(m.man)); });
