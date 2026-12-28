@@ -15,7 +15,8 @@ for (let n = 0; n < 50; n++) {                                             // To
 }
 { const s = new Serie('tour', LAENDER[0]), [a, b] = s.offen; assert.equal(s.auszaehlen([a, b, b]), b); assert.equal(s.auszaehlen([99, a]), a); const los = new Set(Array.from({ length: 60 }, () => s.auszaehlen([a, b]))); assert.deepEqual(los, new Set([a, b])); }
 { const s = new Serie('cup', 0), r = [{ id: 0, points: 30 }, { id: 1, points: 24 }], key = x => 'k' + x.id; s.werte(r, key); const e = s.werte([...r].reverse().map((x, i) => ({ ...x, points: [30, 10][i] })), key); assert.deepEqual(tabelle(e).map(x => [x.id, x.total]), [[1, 54], [0, 40]]); }
-assert(!geht('cup', 1) && geht('tour', 1) && !geht('tour', 99) && !geht('quatsch', 0)); assert.match(stand(new Serie('tour', 0).info()), /Etappe 1 von/); assert.equal(serienName(new Serie('cup', 0).info()), 'Hamburg-Cup');
+for (const i of LAENDER) assert.equal(geht('cup', i), CUPS[i].tracks.length > 1, 'Cup nur mit mehreren Strecken: ' + CUPS[i].name);
+assert(geht('cup', 1) && geht('tour', 1) && !geht('tour', 99) && !geht('quatsch', 0)); assert.match(stand(new Serie('tour', 0).info()), /Etappe 1 von/); assert.equal(serienName(new Serie('cup', 0).info()), 'Hamburg-Cup');
 console.log(`Serien OK, Tour mit ${ETAPPEN} Etappen`);
 
 // Abstimmung im Raum: Der Server zählt, jede Person hat eine Stimme, Unsinn bleibt ohne Wirkung

@@ -1,6 +1,13 @@
-**GermanKart 1.6.0** mit neuem Driften, Lenkassistent und dem Arena-Kampf auf der Kirmes.
+**GermanKart 1.7.0** mit dem Berlin-Cup: drei lange Strecken durch die Hauptstadt.
 
-Neu in 1.6:
+Neu in 1.7:
+- Brandenburger Tor und Spree: die Berliner Strecke ist jetzt 1620 statt 940 Meter lang, mit Siegessäule, Reichstag, Museumsinsel, Dom, bemalter Mauer und einer Fahrt auf der Spree
+- Alexanderplatz und U-Bahn: abends vorbei an Fernsehturm und Weltzeituhr, dann hinunter in die U-Bahn mit zwei Bahnhöfen. Unten kreuzt ein Zug die Straße
+- Olympiastadion und Grunewald: Start auf der blauen Laufbahn vor vollen Rängen, weiter zum Teufelsberg, mit einem Sprung hinunter zur Havel und unter Wasser hindurch
+- Zwei neue Lieder und zwei neue Umgebungsgeräusche
+- Der Berlin-Cup ist als Länder-Cup wählbar. Deutschland-Tour und Grand-World-Cup haben damit mehr Rennen
+
+Neu in 1.6 (neues Driften, Lenkassistent und Arena-Kampf):
 - Driften überarbeitet: Das Kart folgt jetzt der Kurve, statt sich hineinzudrehen und von der Bahn zu rutschen. Mit Lenken fährst du enger oder weiter
 - Drei Turbostufen mit deutlicheren Funken und einem Balken unter dem Kart. Beim Loslassen gibt es einen sichtbaren Feuerstoß
 - Lenkassistent: lenkt am Rand sanft zurück, damit du nicht von der Strecke abkommst. Ein und aus mit H, am Controller mit dem Steuerkreuz nach oben, in den Einstellungen oder bei der Kartauswahl

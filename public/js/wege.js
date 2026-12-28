@@ -10,6 +10,8 @@ const STYLE = {
   elbe: { round: 1, wall: [0xf1ece0, 0xe6e0d2], kind: PAT.brick, stripe: 0x9fb8ac, lamp: 0xfff0d2, gap: 9, out: 0xb98a5a, outKind: PAT.stone },
   ubahn: { wall: [0xf2c744, 0xeab92f], kind: PAT.brick, stripe: 0x2c4a78, lamp: 0xfff4dc, gap: 8, out: 0xd9cdb8, outKind: PAT.stone },
   halle: { wall: [0xf4efe2, 0xe9e2d0], kind: PAT.brick, stripe: 0x2f8a5a, lamp: 0xfff4dc, gap: 7, side: 9.5, out: 0xd9cdb8, outKind: PAT.stone },
+  alex: { wall: [0x8accc4, 0x78bdb5], kind: PAT.brick, stripe: 0x1f6f78, lamp: 0xfff4dc, gap: 7, side: 9.5, out: 0xd9cdb8, outKind: PAT.stone },
+  kloster: { wall: [0xf6ead0, 0xecdcb8], kind: PAT.brick, stripe: 0xb8432f, lamp: 0xffe9c0, gap: 7, side: 9.5, out: 0xd9cdb8, outKind: PAT.stone },
   speicher: { hall: 1, side: 4, wall: [0xa8432f, 0x9c3f2c], kind: PAT.brick, stripe: 0x7a3426, lamp: 0xffd9a0, gap: 9, out: 0xa8432f, outKind: PAT.brick, roof: 0x4fa58b },
   stollen: { round: 1, rough: 1, wall: [0x5d5048, 0x4c423c], kind: 0, lamp: 0xffb95e, gap: 11, beams: 1, out: 0x6b5d52, outKind: 0 },
   salz: { round: 1, rough: 1, wall: [0xf0b8a0, 0xe59c8c], kind: 0, lamp: 0xff9ad8, lamp2: 0x7fd6ff, gap: 9, crystals: 1, out: 0x9aa3a8, outKind: 0 },
@@ -31,7 +33,7 @@ export const Wege = {
     const T = this.T, q = this.tunnelAt(n.s);
     if (q) { const u = mod(n.s - q.s, T.len), m = Math.min(u, q.len - u); if (!q.hill && land < -1.5) return Math.max(land, Math.min(-3.6, n.y + q.h + 1.6)); if (!q.hill) return n.e < 24 ? Math.max(-.1, land * clamp((n.e - 14) / 10, 0, 1)) : land; const t = clamp((m + 4) / 26, 0, 1), k = clamp(1 - (n.e - 6) / 60, 0, 1); return Math.max(land, n.y - .5 + (q.h + 2 + q.hill * t * t) * (k * k * (3 - 2 * k)) * clamp((m + 6) / 14, 0, 1)); }
     if (this.trench(n.s)) return n.e < 1.5 ? n.y - .55 : n.e < 20 ? 0 : land;
-    if (this.waterAt(n.s) && this.th.river) { const k = clamp((n.e - 7) / 15, 0, 1); return -6 + (Math.max(land, -.2) + 6) * k * k * (3 - 2 * k); }
+    if (this.waterAt(n.s) && this.th.river) { const [a, l] = this.th.ufer ?? [7, 15], k = clamp((n.e - a) / l, 0, 1); return -6 + ((land < -3 ? land : Math.max(land, -.2)) + 6) * k * k * (3 - 2 * k); }
   },
   // Geländedreiecke, die in die Fahrbahn oder in einen Tunnel ragen würden, fallen weg
   cutTerrain(g) {
@@ -113,6 +115,11 @@ export const Wege = {
     const key = text + !!ad, m = (this.signs ??= {})[key] ??= (() => { const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const g = c.getContext('2d'); g.fillStyle = '#12346b'; g.fillRect(0, 0, 1024, c.height); g.fillStyle = '#fff'; g.fillRect(0, c.height - 14, 1024, 6); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 118px Barlow'; g.fillText(text, 512, c.height / 2, 980); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.MeshBasicMaterial({ map: t }); })();
     const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(x + Math.sin(ry) * .1, y, z + Math.cos(ry) * .1); q.rotation.y = ry; this.root.add(q);
   },
+  // Farbiges Ladenschild mit Rahmen
+  tafel(text, x, y, z, ry, w, h, color) {
+    const key = text + color, m = (this.tafeln ??= {})[key] ??= (() => { const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const g = c.getContext('2d'), H = c.height; g.fillStyle = '#' + new THREE.Color(color).getHexString(); g.fillRect(0, 0, 1024, H); g.strokeStyle = '#fff'; g.lineWidth = Math.max(5, H * .04); g.strokeRect(H * .07, H * .07, 1024 - H * .14, H * .86); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; let f = H * .62; do g.font = `${f -= 3}px Titan`; while (g.measureText(text).width > 1000 - H * .35); g.fillText(text, 512, H * .54); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.MeshBasicMaterial({ map: t, color: hot(W, this.th.night ? 1.5 : 1) }); })();
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(x + Math.sin(ry) * .12, y, z + Math.cos(ry) * .12); q.rotation.y = ry; this.root.add(q); this.b.at(x, y, z, ry, k => k.add(G.rbox(w + .3, h + .3, .3, .08, 2), DARK, 0, 0, -.1));
+  },
   // Flüsse und Meer: ruhige Fläche nur dort, wo das Gelände darunter liegt, dazu die Dünung auf dem Fahrweg
   waters(x0, x1, z0, z1) {
     const T = this.T, y = this.th.water, C = 10, pos = [], idx = [], M = 420; let far = 0;
@@ -150,7 +157,7 @@ export const Wege = {
         for (const e of [-1, 1]) { if (under) { k.add(G.box(.14, 5.2, 4.6), 0x101018, e * (w + .52), 2.6, 0); for (const q of [-1, 1]) k.add(G.rbox(.4, 5.6, .5, .1), GOLD, e * (w + .4), 2.8, q * 2.5); k.add(G.rbox(.4, .5, 5.5, .1), GOLD, e * (w + .4), 5.4, 0); } else { k.kind = PAT.brick; k.add(G.box(8, 6.6, 7), 0xa4523c, e * (L - 4), 2.8, 0); k.kind = PAT.tiles; k.add(G.prism(8.2, 3, 9), 0x7c4030, e * (L - 4), 6.1, 0, 0, PI / 2); k.kind = 0; k.add(G.box(.2, 5, 4.4), 0x101018, e * (L - 8.05), 2.5, 0); } } });
       if (!under) for (const e of [-1, 1]) this.block(p.x - Math.cos(p.yaw) * -e * (L - 4), p.z + Math.sin(p.yaw) * -e * (L - 4), 7);
       const lamps = []; for (const e of [-1, 1]) for (const z of [-3.4]) { const q = place(T, tr.s + z - 1.5, e * (w + (under ? -.2 : .9))); this.b.at(q.x, q.y, q.z, q.yaw, k => { k.add(G.cyl(.1, .1, 4, 8), STEEL, 0, 2, 0); k.add(G.rbox(1.7, .75, .2, .08), DARK, 0, 3.5, 0); for (const a of [-.7, .7]) k.add(G.rbox(1.9, .24, .08, .03, 1), W, 0, 4.4, 0, 0, 0, a); }); for (const x of [-.45, .45]) { const m = new THREE.Mesh(G.ball(.24, 12, 8), new THREE.MeshBasicMaterial({ color: 0x401010 })), a = q.yaw; m.position.set(q.x + Math.cos(a) * x - Math.sin(a) * .14, q.y + 3.5, q.z - Math.sin(a) * x - Math.cos(a) * .14); this.root.add(m); lamps.push([m, x > 0]); } }
-      const g = new THREE.Group(), k = new Build(); if (style === 'metro') { for (let c = 0; c < 2; c++) k.at(0, -.35, -(TRAIN.len / 4) - c * TRAIN.len / 2, 0, () => metro(k, c === 0, c === 1, TRAIN.len / 2 - .3)); } else steam(k); g.add(k.mesh()); g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw - PI / 2; this.root.add(g); return { tr, g, m: g.children[0], lamps, lim: under ? w + .5 : L - 8 };
+      const g = new THREE.Group(), k = new Build(); if (style !== 'dampf') { for (let c = 0; c < 2; c++) k.at(0, -.35, -(TRAIN.len / 4) - c * TRAIN.len / 2, 0, () => metro(k, c === 0, c === 1, TRAIN.len / 2 - .3, style === 'sbahn' ? [0xc8362a, 0xe9b56a] : undefined)); } else steam(k); g.add(k.mesh()); g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw - PI / 2; this.root.add(g); return { tr, g, m: g.children[0], lamps, lim: under ? w + .5 : L - 8 };
     });
   },
   railsUpdate(t, puff) { for (const { tr, m, lamps, lim } of this.rails || []) { const d = trainD(tr, t), on = trainWarn(tr, t); m.visible = d > -lim && d - TRAIN.len < lim; m.position.z = d; for (const [l, a] of lamps) l.material.color.set(on && Math.sin(t * 11) > 0 === a ? 0xff2a1a : 0x401010).multiplyScalar(on && REAL ? 2.4 : 1); } },
@@ -158,9 +165,9 @@ export const Wege = {
   gloom(s, y) { const z = this.tunnelAt(s); if (!z) return { v: 0, dive: this.diveAt(s, 40) && y < this.th.water }; const u = mod(s - z.s, this.T.len), a = this.tunnelAt(z.s - 3) ? 99 : u, e = this.tunnelAt(z.s + z.len + 3) ? 99 : z.len - u; return { v: clamp(Math.min(a, e) / 12, 0, 1), lamp: STYLE[z.style].lamp, z }; },
 };
 
-// Ein U-Bahn-Wagen, Fahrtrichtung +z. Eigene Gestaltung in Gelb mit grünem Band
-function metro(k, front, back, len = 12.4) {
-  k.as(PAT.gloss, () => { k.add(G.rbox(2.8, 2.7, len, .3), 0xffcf1f, 0, 1.95, 0); k.add(G.rbox(2.84, .34, len - .2, .1), 0x2f8a5a, 0, 1.2, 0); k.add(G.rbox(2.4, .3, len - .6, .14), 0xe9eef5, 0, 3.35, 0); }); k.add(G.rbox(2.5, .6, len - .8, .1), DARK, 0, .5, 0);
+// Ein U-Bahn-Wagen, Fahrtrichtung +z. Eigene Gestaltung in Gelb mit grünem Band, als S-Bahn in Rot mit hellem Band
+function metro(k, front, back, len = 12.4, [c1, c2] = [0xffcf1f, 0x2f8a5a]) {
+  k.as(PAT.gloss, () => { k.add(G.rbox(2.8, 2.7, len, .3), c1, 0, 1.95, 0); k.add(G.rbox(2.84, .34, len - .2, .1), c2, 0, 1.2, 0); k.add(G.rbox(2.4, .3, len - .6, .14), 0xe9eef5, 0, 3.35, 0); }); k.add(G.rbox(2.5, .6, len - .8, .1), DARK, 0, .5, 0);
   const n = Math.round(len / 2.4); for (let i = 0; i < n; i++) for (const e of [-1, 1]) k.add(G.rbox(.06, 1.05, 1.75, .02, 1), 0x35506b, e * 1.41, 2.2, (i - (n - 1) / 2) * 2.35);
   for (const [on, z] of [[front, 1], [back, -1]]) if (on) { k.add(G.rbox(2.2, 1.2, .1, .05), 0x35506b, 0, 2.5, z * len / 2); for (const x of [-.9, .9]) k.add(G.ball(.18, 10, 8), z > 0 ? 0xfff6cf : 0xff4a3a, x, 1.15, z * len / 2); k.add(G.rbox(2.4, .3, .4, .1), STEEL, 0, .65, z * len / 2); }
   for (const z of [-len * .32, len * .32]) for (const x of [-.8, .8]) k.add(G.cyl(.42, .42, .16, 16), 0x565d6b, x, .42, z, 0, 0, PI / 2);

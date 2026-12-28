@@ -50,7 +50,7 @@ async function demo() {
 }
 let pick = { mode: 'cup', cup: 0, track: 0 };
 const MODI = [['cup', 'Länder-Cup'], ['tour', 'Deutschland-Tour'], ['welt', 'Grand-World-Cup'], ['one', 'Einzelrennen'], ['ko', 'K.-o.-Rennen'], ['team', 'Team-Rennen'], ['arena', 'Arena-Kampf'], ['zeit', 'Zeitrennen']];
-const wrap = x => x.replace(/-/g, '-&#8203;');
+const wrap = x => x.replace(/\b([US])-/g, '$1\u2011').replace(/-/g, '-&#8203;');     // „U-Bahn“ bleibt zusammen
 // Ortsschild für ein ganzes Land
 const landSchild = (i, { ok, an, extra = '' }) => { const c = CUPS[i], t = c.places.filter(p => p.track >= 0).map(p => p.name); return ok ? `<button class="ort" data-land="${i}" aria-pressed="${!!an}"><b>${wrap(c.name)}</b><span>${wrap(t.join(', '))}</span>${extra}</button>` : `<div class="ort zu"><b>${wrap(c.name)}</b><span>${t.length ? 'noch nicht komplett' : 'kommt noch'}</span></div>`; };
 const takt = n => Math.round(koTakt(n)), teamWahl = (t, id) => choice(id, TEAMS.map((x, i) => [i, `Team ${x.name}`]), t);

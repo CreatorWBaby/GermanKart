@@ -21,13 +21,14 @@ export const TRACKS = [
     oil: [{ at: 2.6, d: 3 }, { at: 21.1, d: 3 }],
   },
   {
-    id: 'berlin', name: 'Berlin', ort: 'Brandenburger Tor und Spree', info: 'Brandenburger Tor und Fernsehturm', tip: 'Breite Kurven und zwei Schanzen. Gut zum Reinkommen.', shoulder: 5,
-    pts: [[0, 0, 0, 9], [80, 0, 0, 9], [150, 10, 0, 9], [192, 62, 2, 9], [172, 125, 5, 8], [110, 136, 6, 8], [66, 96, 4, 8], [16, 84, 2, 8], [-24, 122, 0, 8], [-76, 166, 0, 9], [-140, 146, 0, 9], [-162, 80, 0, 9], [-134, 18, 0, 9], [-70, 0, 0, 9]],
-    ramps: [{ at: 1.5, len: 9, h: 2.4 }, { at: 9.55, len: 9, h: 2.8, from: -5, to: 5 }],
-    pads: [{ at: 0.3, d: 0 }, { at: 6.5, d: -3.5 }, { at: 12.6, d: 4 }],
-    boxes: [1.05, 4.5, 8.4, 11.4],
-    stacks: [{ at: 7.3, d: 5.5 }, { at: 5.6, d: -5.5 }, { at: 10.5, d: -8 }],
-    oil: [{ at: 3.5, d: 4 }, { at: 11, d: -3 }],
+    id: 'berlin', name: 'Berlin', ort: 'Brandenburger Tor und Spree', info: 'Brandenburger Tor und Museumsinsel', tip: 'Durch das Tor, um die Siegessäule und über die Spree. Die Schanze am Ufer bringt dich weit aufs Wasser!', shoulder: 4.5,
+    pts: [[0, 0, 0, 9], [80, 0, 0, 9], [160, 2, 0, 9], [226, 34, 0, 9], [246, 100, 1, 8.5], [206, 156, 3, 8.5], [140, 150, 4, 8.5], [82, 126, 3, 8.5], [28, 160, 2, 8.5], [32, 228, 1.4, 9], [82, 274, 1, 9.5], [84, 338, -1.8, 11], [28, 372, -1.8, 12], [-42, 358, -1.8, 12], [-104, 322, -1.8, 12], [-172, 330, -1.8, 11], [-234, 302, -.3, 9], [-258, 238, 3.5, 8.5], [-228, 180, 7, 8.5], [-172, 150, 8, 8.5], [-146, 98, 5, 8.5], [-160, 42, 2, 8.5], [-116, 6, .4, 8.5], [-58, 0, 0, 9]],
+    waters: [{ at: 10.9, to: 15.75 }],
+    ramps: [{ at: 1.55, len: 9, h: 2.4 }, { at: 10.35, len: 9, h: 2.6 }, { at: 19.7, len: 8, h: 2.2, from: -5, to: 5 }],
+    pads: [{ at: .35, d: -3 }, { at: 6.4, d: 0 }, { at: 12.5, d: 5 }, { at: 14.4, d: -5 }, { at: 18.3, d: 3 }],
+    boxes: [1.15, 3.5, 5.4, 8.6, 12, 14, 16.4, 18.7, 21.4],
+    stacks: [{ at: 4.6, d: 4.5 }, { at: 7.4, d: -4.5 }, { at: 13.5, d: 0 }, { at: 20.4, d: 4 }],
+    oil: [{ at: 3.1, d: 3.5 }, { at: 9.3, d: -4 }, { at: 17.4, d: 3 }],
   },
   {
     id: 'bayern', wide: 1.12, name: 'Bayern', ort: 'Schloss Neuschwanstein', info: 'Alpen, Schloss und Maibaum', tip: 'Enge Serpentinen. Driften lohnt sich, und Vorsicht vor den rollenden Fässern!', shoulder: 3.5,
@@ -115,6 +116,28 @@ export const TRACKS = [
     oil: [{ at: 7.3, d: 3 }, { at: 14.9, d: -3 }],
   },
   {
+    id: 'berlin2', name: 'Berlin', ort: 'Alexanderplatz und U-Bahn', info: 'Fernsehturm, Weltzeituhr und U-Bahn', tip: 'Runter in die U-Bahn! Im Bahnhof kreuzt ein Zug die Straße, und die Bahnsteige sind enger, als sie aussehen.', shoulder: 4.5,
+    pts: [[0, 0, 0, 9], [80, 0, 0, 9], [156, 6, 0, 9], [222, 40, 0, 9], [290, 60, 0, 9], [350, 34, 0, 9], [372, -28, 0, 9], [342, -86, -.2, 8.5], [284, -106, -4, 8.5], [222, -98, -8.6, 8.5], [160, -112, -10.2, 8.5], [96, -112, -10.4, 9], [32, -112, -10.4, 9], [-28, -138, -10.4, 8.5], [-92, -136, -10.4, 9], [-152, -108, -7.6, 8.5], [-208, -78, -2, 8.5], [-262, -42, 2, 8.5], [-274, 22, 4, 8.5], [-226, 64, 4, 8.5], [-164, 56, 2.5, 8.5], [-116, 14, .6, 8.5], [-60, 0, 0, 9]],
+    tunnels: [{ at: 8.6, to: 10.6, style: 'ubahn', h: 7.4 }, { at: 10.6, to: 12.1, style: 'alex', h: 9, name: 'Alexanderplatz' }, { at: 12.1, to: 13.6, style: 'ubahn', h: 7.4 }, { at: 13.6, to: 14.5, style: 'kloster', h: 8.6, name: 'Klosterstraße' }, { at: 14.5, to: 15.5, style: 'ubahn', h: 7.4 }],
+    trains: [{ at: 12.9, phase: 0, look: 'metro' }],
+    ramps: [{ at: 2.6, len: 9, h: 2.4 }, { at: 18.45, len: 9, h: 2.6 }],
+    pads: [{ at: .4, d: 3 }, { at: 4.7, d: 0 }, { at: 9.7, d: -3 }, { at: 15.7, d: 0 }, { at: 20.5, d: -4 }],
+    boxes: [1.2, 3.6, 5.5, 7.5, 9.3, 11.3, 14, 16.4, 19.4, 21.4],
+    stacks: [{ at: 4.2, d: -5 }, { at: 6.5, d: 4 }, { at: 11.8, d: 0 }, { at: 17.3, d: 4 }],
+    oil: [{ at: 5.9, d: -3.5 }, { at: 10.2, d: 3 }, { at: 20, d: 3.5 }],
+  },
+  {
+    id: 'berlin3', name: 'Berlin', ort: 'Olympiastadion und Grunewald', info: 'Stadion, Teufelsberg und Havel', tip: 'Vom Teufelsberg springst du hinunter zur Havel. Unter Wasser gibt es keine Bande, die dich bremst!', shoulder: 4,
+    pts: [[0, 0, 0, 9], [80, 0, 0, 9], [160, -4, 0, 9], [232, -20, 0, 9], [288, -64, 1, 8.5], [296, -130, 4, 8.5], [258, -184, 8, 8.5], [262, -248, 12, 8.5], [300, -304, 15, 8.5], [276, -362, 16, 9], [212, -372, 14.5, 9], [152, -344, 10, 8.5], [92, -322, 4.5, 9], [30, -338, .4, 10], [-34, -358, -5.5, 10], [-98, -362, -8.4, 11], [-160, -346, -6, 10], [-218, -310, -.4, 9.5], [-244, -250, 2, 8.5], [-222, -190, 4, 8.5], [-244, -130, 3.4, 8.5], [-252, -66, 1.2, 8.5], [-206, -14, 0, 8.5], [-136, 0, 0, 9], [-68, 0, 0, 9]],
+    waters: [{ at: 13.35, to: 16.7, under: 1 }],
+    trains: [{ at: 21.35, phase: 2, look: 'sbahn' }],
+    ramps: [{ at: 1.7, len: 9, h: 2.4 }, { at: 10.4, len: 10, h: 3 }, { at: 19.4, len: 8, h: 2.2 }],
+    pads: [{ at: .4, d: -3 }, { at: 5.6, d: 3 }, { at: 8.5, d: 0 }, { at: 15, d: 0 }, { at: 17.7, d: -3 }, { at: 23.2, d: 4 }],
+    boxes: [1.1, 3.4, 5.1, 7.4, 9.5, 12.3, 15.4, 18.4, 20.5, 23],
+    stacks: [{ at: 4.4, d: 4 }, { at: 6.6, d: -4 }, { at: 12.8, d: 0 }, { at: 22.4, d: -4 }],
+    oil: [{ at: 2.8, d: 4 }, { at: 7.8, d: -3 }, { at: 18.9, d: 3 }],
+  },
+  {
     id: 'kirmes', arena: true, wide: 1, name: 'Kirmes', ort: 'Kirmesplatz', info: 'Kettenkarussell, Buden und Riesenrad', tip: 'Sammle Lebkuchenherzen und halte sie fest. Wer getroffen wird, verliert welche.', shoulder: 3,
     pts: KREIS,
     pads: [{ at: 1.5, d: -11 }, { at: 4.5, d: 13 }, { at: 7.5, d: -11 }, { at: 10.5, d: 13 }],
@@ -130,7 +153,7 @@ export const TIDE = { period: 12, rise: 5.6, high: 7.2, fall: 10.6, dry: 11.8, s
 export const WIND = { period: 7, force: 8.5 };
 // Jedes Bundesland ist ein Cup mit drei Strecken an beliebten Orten. Ein Eintrag ist die Kennung einer Strecke oder der Name eines Ortes, der noch kommt.
 export const CUPS = [
-  ['Hamburg', 'hamburg', 'hamburg2', 'hamburg3'], ['Berlin', 'berlin', 'Alexanderplatz und U-Bahn', 'Olympiastadion und Grunewald'],
+  ['Hamburg', 'hamburg', 'hamburg2', 'hamburg3'], ['Berlin', 'berlin', 'berlin2', 'berlin3'],
   ['Bayern', 'bayern', 'Volksfest in München', 'Zugspitze'], ['Nordrhein-Westfalen', 'Kölner Dom und Rhein', 'nrw', 'Drachenfels'],
   ['Sachsen', 'sachsen'], ['Hessen', 'hessen'], ['Baden-Württemberg', 'bw'], ['Schleswig-Holstein', 'sh'], ['Niedersachsen'], ['Bremen'], ['Mecklenburg-Vorpommern'], ['Brandenburg'], ['Rheinland-Pfalz'], ['Saarland'], ['Thüringen'], ['Sachsen-Anhalt'],
 ].map(([name, ...orte]) => ({ name, land: 'Deutschland', places: orte.map(o => { const t = TRACKS.findIndex(q => q.id === o); return { name: t < 0 ? o : TRACKS[t].ort, track: t >= 0 && !TRACKS[t].soon ? t : -1 }; }) })).map(c => ({ ...c, tracks: c.places.map(p => p.track).filter(t => t >= 0) }));
@@ -166,7 +189,7 @@ export function buildTrack(index) {
   T.oil = (def.oil || []).map(p => ({ s: at(p.at), d: p.d * 1.3, r: 1.9 }));
   T.rollers = (def.rollers || []).map(p => ({ s: at(p.at), period: p.period, phase: p.phase, r: 1.5, amp: 10, look: p.look }));
   T.presses = (def.presses || []).map(p => ({ s: at(p.at), side: p.side, phase: p.phase, half: 3.2 }));
-  T.trains = (def.trains || []).map(p => ({ s: at(p.at), phase: p.phase }));
+  T.trains = (def.trains || []).map(p => ({ s: at(p.at), phase: p.phase, look: p.look }));
   T.belts = (def.belts || []).map(p => ({ s: at(p.at), len: p.len, d: p.d, w: 3.4, v: p.v }));
   T.gears = (def.gears || []).map(p => ({ s: at(p.at), d: p.d, r: p.r, w: p.w }));
   T.tides = (def.tides || []).map(p => ({ s: at(p.at), len: p.len, phase: p.phase }));
