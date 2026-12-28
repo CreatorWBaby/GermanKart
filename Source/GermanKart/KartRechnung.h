@@ -38,7 +38,7 @@ namespace GK
 	{
 		double Tempo = 29.7, Beschleunigung = 17, Drehung = 1.5;
 		double DriftVon = .3, DriftBis = .95, DriftRein = .4, DriftRaus = .36, DriftQuer = .33;
-		double Stufe[3] = { 1.1, 2.3, 4.4 }, Schub[3] = { .7, 1.2, 1.9 };
+		double Stufe[3] = { 1.4, 2.7, 5.0 }, Schub[3] = { .7, 1.2, 1.9 };
 	};
 
 	enum EEreignis : uint32 { E_HUEPF = 1, E_SCHUB = 2, E_WAND = 4, E_RUNDE = 8, E_LANDUNG = 16, E_START = 32, E_ZAEHL = 64, E_STUFE = 128, E_DREHER = 256, E_PLATSCH = 512, E_ZURUECK = 1024 };

@@ -65,9 +65,20 @@ function glb(teile) {
 }
 const sichtbar = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
 
+// Findet alles, was sich von allein bewegt (Riesenrad, Bahnen, Achterbahn, Fontänen), und zeichnet die Wege als Stützpunkte auf
+function bewegtes(W, weglassen, HZ = 10, DAUER = 60) {
+  const lauf = t => { for (const f of W.tick) f(t); }, alle = [], lesen = o => { o.updateWorldMatrix(true, false); return o.matrixWorld.elements.slice(); }, fern = (a, b) => { let d = 0; for (let i = 0; i < 16; i++) d = Math.max(d, Math.abs(a[i] - b[i]) * (i > 11 ? 1 : 8)); return d; };
+  W.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !weglassen.has(o) && sichtbar(o)) alle.push(o); }); lauf(0); const a = alle.map(lesen); lauf(1.3); const b = alle.map(lesen); lauf(7.1); const c = alle.map(lesen);
+  const M = alle.filter((o, i) => fern(a[i], b[i]) + fern(a[i], c[i]) > .01), wege = M.map(() => []); for (let k = 0; k <= DAUER * HZ + 1; k++) { lauf(k / HZ); M.forEach((o, i) => wege[i].push(lesen(o))); }
+  const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), X = new THREE.Matrix4();
+  return M.map((o, i) => { const w = wege[i]; let n = 0, best = 1e9; for (let k = 30; k <= DAUER * HZ; k++) { const d = fern(w[0], w[k]) + fern(w[1], w[k + 1]); if (d < best - .02) { best = d; n = k; } } // beste Schleifenlänge suchen
+    const t = [], ende = w[n]; for (let k = 0; k < n; k++) { X.fromArray(w[k].map((v, j) => v + (w[0][j] - ende[j]) * k / n)).decompose(p, q, s); t.push(...ort(p), rund(-q.x, 5), rund(-q.z, 5), rund(-q.y, 5), rund(q.w, 5), rund(s.x), rund(s.z), rund(s.y)); } return { o, hz: HZ, n, sprung: rund(best, 2), t }; });
+}
 export async function strecke(W, T, name, weglassen = new Set()) {
   for (const f of W.tick) f(3); // bewegte Dinge einmal an ihren Platz stellen
   W.root.updateMatrixWorld(true); const mat = new Materialien(name), zellen = new Map(), inst = [], instNetze = [], weg = {}; let j = 0;
+  const beweger = bewegtes(W, weglassen), bNetze = [], bListe = [], tropfen = new Set(); { const L = []; W.root.traverse(o => { if (o.isInstancedMesh && !weglassen.has(o)) L.push(o); }); const lies = t => { for (const f of W.tick) f(t); return L.map(o => o.instanceMatrix.array.slice()); }, a = lies(0), b = lies(1.3); L.forEach((o, i) => { if (a[i].some((v, k) => Math.abs(v - b[i][k]) > .01)) tropfen.add(o); }); } for (const f of W.tick) f(3); W.root.updateMatrixWorld(true);
+  for (const b of beweger) { const m = mat.von(b.o); if (m.art === 'auslassen') continue; const id = `B_${name}_${bNetze.length}`, z = new Netz(); z.dazu(b.o.geometry, new THREE.Matrix4(), m); bNetze.push({ name: id, stuecke: new Map([[m.name, z]]) }); bListe.push({ netz: id, hz: b.hz, n: b.n, sprung: b.sprung, t: b.t }); weglassen.add(b.o); }
   W.root.traverse(o => {
     if (!o.isMesh || !sichtbar(o) || weglassen.has(o)) return; const m = mat.von(o); if (m.art === 'auslassen') { weg[o.material.type] = (weg[o.material.type] || 0) + 1; return; }
     if (o.isInstancedMesh) {
@@ -76,17 +87,17 @@ export async function strecke(W, T, name, weglassen = new Set()) {
       const M = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), t = [], f = [];
       for (let i = 0; i < zahl; i++) { M.fromArray(src, i * 16).premultiply(o.matrixWorld).decompose(p, q, s); if (Math.abs(s.x * s.y * s.z) < 1e-9) continue; t.push(...ort(p), rund(-q.x, 5), rund(-q.z, 5), rund(-q.y, 5), rund(q.w, 5), rund(s.x), rund(s.z), rund(s.y)); if (col) f.push(rund(col[i * 3]), rund(col[i * 3 + 1]), rund(col[i * 3 + 2])); }
       let fern = false; for (let i = 0; i < t.length; i += 10) if (Math.abs(t[i]) + Math.abs(t[i + 1]) > 1) { fern = true; break; } if (!fern) { weg.ohnePlatz = (weg.ohnePlatz || 0) + 1; instNetze.pop(); return; }
-      if (t.length) inst.push({ netz: id, mat: m.name, t, f }); return;
+      if (t.length) inst.push({ netz: id, mat: m.name, t, f, ...(tropfen.has(o) ? { fontaene: 1 } : {}) }); return;
     }
     o.geometry.computeBoundingBox(); const c = o.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(o.matrixWorld), gross = m.art === 'wasser' ? 400 : 110, zelle = `${m.art === 'wasser' ? 'W' : 'Z'}_${name}_${Math.floor(c.x / gross) + 50}_${Math.floor(c.z / gross) + 50}`;
     if (!zellen.has(zelle)) zellen.set(zelle, new Map()); const S = zellen.get(zelle); if (!S.has(m.name)) S.set(m.name, new Netz()); S.get(m.name).dazu(o.geometry, o.matrixWorld, m);
   });
   await Promise.all(mat.warten); const A = [...zellen].map(([n, s]) => ({ name: n, stuecke: s }));
-  await post(`${name}_Welt.glb`, glb(A)); await post(`${name}_Dinge.glb`, glb(instNetze));
+  await post(`${name}_Welt.glb`, glb(A)); await post(`${name}_Dinge.glb`, glb(instNetze)); await post(`${name}_Bewegt.glb`, glb(bNetze)); await post(`${name}_Bewegt.json`, JSON.stringify({ teile: bListe, fontaenen: (W.jets || []).map(([x, z]) => ort({ x, y: 0, z })) }));
   const R = a => Array.from(a, v => rund(v, 4)), tr = { name, step: T.step, len: T.len, n: T.N, shoulder: T.shoulder, x: R(T.x), y: R(T.y), z: R(T.z), hw: R(T.hw), tx: R(T.tx), tz: R(T.tz), k: Array.from(T.k, v => rund(v, 6)), ramps: T.ramps, pads: T.pads, stacks: T.stacks, oil: T.oil, waters: T.waters, tunnels: T.tunnels };
   const lichter = W.pools.map(([x, y, z, r, , c]) => { const f = new THREE.Color(c); return { ort: ort({ x, y, z }), radius: r, farbe: [f.r, f.g, f.b].map(v => rund(v)) }; });
   const aus = { strecke: tr, thema: W.th, materialien: mat.list.map(({ key, ...d }) => d), instanzen: inst, lichter, zellen: A.map(a => a.name) }; await post(`${name}.json`, JSON.stringify(aus));
-  return { zellen: A.length, inst: inst.map(i => [i.netz, i.mat, i.t.length / 10].join(' ')), mats: mat.list.length, weg };
+  return { zellen: A.length, inst: inst.map(i => [i.netz, i.mat, i.t.length / 10].join(' ')), mats: mat.list.length, weg, bewegt: bListe.map(b => [b.netz, b.n, b.sprung].join(' ')) };
 }
 export async function kart(K, name) {
   K.root.updateMatrixWorld(true); const mat = new Materialien(name), inv = new THREE.Matrix4(), teile = [];

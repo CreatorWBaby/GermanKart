@@ -31,11 +31,17 @@ for z in D['zellen']:
     if not m: log('Netz fehlt', z); continue
     a = neu(unreal.StaticMeshActor, name=z); c = a.static_mesh_component; c.set_static_mesh(m); setz(c, mobility=unreal.ComponentMobility.STATIC); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
     if z.startswith('W_'): setz(c, cast_shadow=False)
-traeger = neu(unreal.Actor, name='Dinge'); zahl = 0
+# Bewegtes: das Spiel findet diese Akteure über die Marke mit dem Netznamen und fährt sie auf ihren Wegen (Daten/Reeperbahn_Bewegt.json)
+B = json.load(open(os.path.join(N.QUELLE, NAME + '_Bewegt.json'), encoding='utf8'))
+for b in B['teile']:
+    m = unreal.load_asset(f"{ORD}/Bewegt/{b['netz']}")
+    if not m: log('Bewegtes fehlt', b['netz']); continue
+    T = b['t']; a = neu(unreal.StaticMeshActor, V(*T[0:3]), unreal.Quat(*T[3:7]).rotator(), b['netz']); a.set_actor_scale3d(V(*T[7:10])); c = a.static_mesh_component; setz(c, mobility=unreal.ComponentMobility.MOVABLE); c.set_static_mesh(m); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); a.set_editor_property('tags', [b['netz']])
+traeger = neu(unreal.Actor, name='Dinge'); quelle = neu(unreal.Actor, name='Fontaene'); quelle.set_editor_property('tags', ['Fontaene']); zahl = 0
 for i in D['instanzen']:
     m = unreal.load_asset(f"{ORD}/Dinge/{i['netz']}")
     if not m: log('Ding fehlt', i['netz']); continue
-    c = dazu(traeger, unreal.InstancedStaticMeshComponent, i['netz']); c.set_static_mesh(m); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); T = i['t']; L_ = []
+    c = dazu(quelle if i.get('fontaene') else traeger, unreal.InstancedStaticMeshComponent, i['netz']); c.set_static_mesh(m); setz(c, mobility=unreal.ComponentMobility.MOVABLE if i.get('fontaene') else unreal.ComponentMobility.STATIC); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); T = i['t']; L_ = []
     for j in range(0, len(T), 10): q = unreal.Quat(*T[j + 3:j + 7]); L_.append(unreal.Transform(V(*T[j:j + 3]), q.rotator(), V(*T[j + 7:j + 10])))
     if i['f']: setz(c, num_custom_data_floats=3)
     c.add_instances(L_, False, True)
