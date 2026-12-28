@@ -40,7 +40,7 @@ Im selben Netzwerk geht das sofort. **Über das Internet** muss der PC des Gastg
 npm ci
 npm start       # Spiel im Browser: http://localhost:3000
 npm run play    # als Programm
-npm test        # Strecken, Fairness, Anti-Cheat, ganze Rennen, Online-Rennen
+npm test        # Musik, Strecken, Fairness, Anti-Cheat, ganze Rennen, Online-Rennen
 npm run exe     # Windows-ZIP bauen (auf Windows)
 ```
 

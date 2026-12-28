@@ -1,6 +1,6 @@
 // Figuren, Karts und Items, alle aus runden Grundformen gebaut. Vorne ist +z, y = 0 ist der Boden.
 import * as THREE from 'three';
-import { G, Build, ink, MAT } from './gfx.js';
+import { G, Build, ink, MAT, FIG } from './gfx.js';
 import { DRIVERS, KARTS, ITEM } from './sim.js';
 
 const SKIN = [0xffc9a0, 0xf2b184, 0xc98457, 0x8d5a3a], WHITE = 0xffffff, DARK = 0x2a2a38, GOLD = 0xffc62e, WOOD = 0xc78a4e, WOOD2 = 0x9c6433, STEEL = 0xaebccb;
@@ -20,6 +20,8 @@ function body(b, o) {
     b.add(G.caps(.026, .1, 8), brow, s * .165, 1.785, .37, 0, 0, PI / 2 + s * (o.fierce ? .3 : -.18));
     b.add(G.ball(.07, 10, 8), o.cheek ?? 0xff9b86, s * .27, 1.46, .29, 0, 0, 0, 1, .7, .4);
   }
+  b.add(G.ball(.05, 10, 8), skin, 0, 1.33, .39, 0, 0, 0, 1.5, .8, .7);
+  for (const s of [-1, 1]) { b.add(G.ball(.05, 8, 6), 0xe88f78, s * .435, 1.52, -.02, 0, 0, 0, .6, 1, 1); for (let i = 0; i < 3; i++) b.add(G.caps(.034, .07, 6), o.glove ?? skin, s * .29 + (i - 1) * .055, .965, .455, .9); b.add(G.tor(.12, .035, 6, 16), sleeve, s * .315, .96, .27, .55); }
   b.add(G.ball(.43, 28, 20), skin, 0, 1.56, 0, 0, 0, 0, 1, 1.02, .95);
   b.add(G.ball(.085, 14, 10), nose, 0, 1.5, .43);
   if (!o.beard || o.smile) b.add(G.tor(.11, .022, 6, 14, PI), 0x8c2f2a, 0, 1.4, .372, .25, 0, PI);
@@ -74,7 +76,9 @@ export const LOOKS = [
 
 // Karts: gleiche Reihenfolge wie KARTS
 const seat = (b, c) => { b.add(G.rbox(.72, .62, .14, .06), c, 0, .86, -.5, -.12); b.add(G.tor(.19, .035, 8, 20), DARK, 0, .93, .42, -.55); b.add(G.cyl(.03, .03, .34, 8), DARK, 0, .8, .52, -.95); };
-const exhaust = b => { for (const s of [-1, 1]) { b.add(G.cyl(.075, .06, .4, 12), STEEL, s * .3, .5, -1.12, PI / 2 + .25); b.add(G.cyl(.05, .05, .02, 12), DARK, s * .3, .56, -1.32, PI / 2 + .25); } };
+const exhaust = b => {
+  for (const s of [-1, 1]) { b.add(G.cyl(.05, .05, .5, 10), STEEL, s * .5, .42, .78, 0, 0, PI / 2); b.add(G.cyl(.05, .05, .5, 10), STEEL, s * .5, .42, -.72, 0, 0, PI / 2); for (let i = 0; i < 4; i++) b.add(G.tor(.075, .02, 5, 12), 0xe22b26, s * .4, .42 + i * .06, .62, PI / 2); b.add(G.ball(.075, 10, 8), 0xff4a3a, s * .42, .52, -1.08); b.add(G.caps(.02, .2, 6), DARK, s * .5, .92, .5, 0, 0, s * -.5); b.add(G.ball(.09, 12, 8), STEEL, s * .57, 1.03, .5, 0, 0, 0, 1, .75, .4); }
+  b.add(G.rbox(.62, .3, .36, .06), 0x565d6b, 0, .5, -.98); for (let i = 0; i < 4; i++) b.add(G.rbox(.66, .025, .38, .01, 1), 0x8b94a3, 0, .42 + i * .055, -.98); for (const s of [-1, 1]) { b.add(G.cyl(.075, .06, .4, 12), STEEL, s * .3, .5, -1.12, PI / 2 + .25); b.add(G.cyl(.05, .05, .02, 12), DARK, s * .3, .56, -1.32, PI / 2 + .25); } };
 const BODIES = [
   (b, c) => { b.add(G.rbox(1.02, .4, 1.9, .16), c, 0, .46, -.1); b.add(G.ball(.5, 24, 16), c, 0, .48, .85, 0, 0, 0, 1, .48, .8); b.add(G.rbox(.24, .05, 1.0, .02), WHITE, 0, .67, .78, .12); b.add(G.ball(.24, 18, 12), WHITE, 0, .6, 1.12, 0, 0, 0, 1, .7, .6); for (const s of [-1, 1]) { b.add(G.rbox(.09, .16, 1.5, .05), WOOD, s * .53, .56, -.15); b.add(G.ball(.1), 0xfff3b0, s * .33, .58, 1.12); } b.add(G.caps(.07, .9, 10), WOOD2, 0, .36, 1.18, 0, 0, PI / 2); seat(b, WOOD); exhaust(b); },
   (b, c) => { b.add(G.lathe([[0, 0], [.35, .02], [.5, .12], [.56, .38], [.62, .5], [.66, .5], [.64, .43], [.58, .1], [.4, -.05], [0, -.06]], 28), WHITE, 0, .32, -.02, 0, 0, 0, .95, 1, 1.78); b.add(G.tor(.63, .055, 10, 30), c, 0, .82, -.02, PI / 2, 0, 0, .95, 1.78, 1); for (const s of [-1, 1]) for (const z of [-.7, .7]) b.add(G.ball(.12), GOLD, s * .38, .3, z); b.add(G.cyl(.05, .05, .3, 10), GOLD, 0, .95, 1.05); b.add(G.tor(.11, .045, 8, 14, PI), GOLD, 0, 1.1, .94, 0, PI / 2); for (const s of [-1, 1]) b.add(G.ball(.075), s > 0 ? 0xe5344a : 0x2f7fe0, s * .17, .95, 1.03); for (const [x, y, z, r] of [[-.42, .84, .5, .15], [.4, .85, .62, .17], [.45, .84, .25, .11], [-.4, .84, .75, .12], [.1, .84, .8, .13]]) b.add(G.ball(r, 12, 8), 0xe9f8ff, x, y, z); seat(b, c); exhaust(b); },
@@ -83,8 +87,13 @@ const BODIES = [
 ];
 function wheelGeo() { const b = new Build(); b.add(G.tor(.23, .125, 12, 22), 0x2d2d3a, 0, 0, 0, 0, PI / 2); b.add(G.cyl(.18, .18, .2, 18), 0xf3f5f8, 0, 0, 0, 0, 0, PI / 2); b.add(G.ball(.09), 0xe22b26, 0, 0, 0, 0, 0, 0, 1.4, 1, 1); for (let i = 0; i < 5; i++) b.add(G.box(.215, .05, .13), 0x8c97a8, 0, Math.cos(i * 1.257) * .11, Math.sin(i * 1.257) * .11, i * 1.257); return b.geo(); }
 let wheels;
-const withInk = (g, w) => { const r = new THREE.Group(), m = new THREE.Mesh(g, MAT); m.castShadow = true; r.add(m, new THREE.Mesh(g, ink(w))); return r; };
+const withInk = (g, w) => { const r = new THREE.Group(), m = new THREE.Mesh(g, FIG); m.castShadow = true; r.add(m, new THREE.Mesh(g, ink(w))); return r; };
 
+const PLATE = new THREE.PlaneGeometry(.78, .19), plates = {}, TOWN = ['HH', 'S', 'E', 'HRO', 'M', 'B', 'K', 'N', 'KA', 'MS', 'DD', 'F'];
+function plateMat(d) {
+  if (plates[d]) return plates[d]; const c = document.createElement('canvas'); c.width = 384; c.height = 94; const x = c.getContext('2d'); x.fillStyle = '#1d1d1b'; x.fillRect(0, 0, 384, 94); x.fillStyle = '#fff'; x.fillRect(5, 5, 374, 84); x.fillStyle = '#1446a8'; x.fillRect(5, 5, 40, 84); x.fillStyle = '#fff'; x.font = '700 30px Barlow'; x.textAlign = 'center'; x.fillText('D', 25, 78); x.strokeStyle = '#ffcf1f'; x.lineWidth = 4; x.setLineDash([3, 4]); x.beginPath(); x.arc(25, 30, 12, 0, 7); x.stroke();
+  const n = DRIVERS[d].name.replace('Dr. ', '').split(/[ -]/); x.fillStyle = '#1d1d1b'; x.font = '700 70px Barlow'; x.fillText(`${TOWN[d % TOWN.length]} ${n[0][0]}${n[1][0]} ${(d * 37) % 90 + 10}`, 212, 72); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return plates[d] = new THREE.MeshBasicMaterial({ map: t });
+}
 export const HEIGHT = 2.32;
 export function size(b) { let x = 0, y = 0; for (let i = 0; i < b.p.length; i += 3) { x = Math.max(x, Math.abs(b.p[i])); y = Math.max(y, b.p[i + 1]); } return { x: 2 * x, y, top: y }; }
 export function kartModel(driver, kart) {
@@ -93,6 +102,9 @@ export function kartModel(driver, kart) {
   const probe = new Build(); L.back(probe); const bb = size(probe), fit = Math.min(1.05 / bb.y, 1.0 / bb.x, .8);
   const b = new Build(); BODIES[kart](b, D.color); b.at(0, .62, -.98, 0, q => L.back(q), fit); car.add(b.figure());
   const f = new Build(); body(f, L.b); L.head(f); const top = size(f).top, fig = f.figure(.03); fig.scale.y = 1 + (HEIGHT / top - 1); man.add(fig); man.position.set(0, .02, -.12); car.add(man);
+  // Blinzeln und Kennzeichen
+  const lb = new Build(); for (const e of [-1, 1]) lb.add(G.ball(.108, 14, 10), L.b.skin, e * .16, 1.6, .345, 0, e * .3, 0, 1, 1.35, .72); const lids = new THREE.Mesh(lb.geo(), FIG); lids.scale.y = fig.scale.y; lids.visible = false; man.add(lids);
+  const plate = new THREE.Mesh(PLATE, plateMat(driver)); plate.position.set(0, .33, -1.21); plate.rotation.y = PI; car.add(plate);
   wheels ??= wheelGeo(); const W = [];
   for (const [x, z, r] of [[-.68, .78, 1], [.68, .78, 1], [-.7, -.72, 1.12], [.7, -.72, 1.12]]) { const st = new THREE.Group(), w = withInk(wheels, .03); st.position.set(x, .35 * r, z); st.scale.setScalar(r); st.add(w); root.add(st); W.push({ st, w, front: z > 0 }); }
   // Regenschirm und Rakete, nur sichtbar, wenn sie an sind
@@ -100,7 +112,7 @@ export function kartModel(driver, kart) {
   const um = u.mesh(MAT); um.material = MAT.clone(); um.material.side = THREE.DoubleSide; um.position.set(0, 1.75, -.1); um.visible = false; root.add(um);
   const r = new Build(); r.add(G.cyl(.62, .62, 2.3, 24), 0xe22b26, 0, .8, 0, PI / 2); r.add(G.cone(.7, 1.0, 24), 0x2166d1, 0, .8, 1.6, PI / 2); for (const z of [-.8, 0, .8]) r.add(G.cyl(.635, .635, .22, 24), GOLD, 0, .8, z, PI / 2); r.add(G.cyl(.09, .09, 4.4, 8), WOOD, .55, .3, -1.6, PI / 2); for (let i = 0; i < 5; i++) r.add(G.cone(.16, .16, 5), WHITE, Math.cos(i * 1.3) * .62, .8 + Math.sin(i * 1.3) * .62, -.4 + (i % 2) * .8);
   const rocket = r.figure(.05); rocket.visible = false; root.add(rocket);
-  return { root, car, man, W, umbrella: um, rocket, color: new THREE.Color(D.color) };
+  return { root, car, man, lids, W, umbrella: um, rocket, color: new THREE.Color(D.color) };
 }
 
 // Items: fürs Rennen und als Bild in der Anzeige
