@@ -240,6 +240,24 @@ def seil():
     return y + (t > .36) * (sum(np.exp(-k / d) * np.sin(2 * np.pi * f1 * k) * a for f1, a, d in ((880, .7, .12), (1370, .5, .09), (2690, .4, .06))) + .5 * np.exp(-k / .02) * np.sin(2 * np.pi * 120 * k))
 
 
+def kehr(l=1.5):
+    """Kehrmaschine schluckt ein Kart: Borsten rattern, der Sauger heult auf, dann ein Plopp im Behälter"""
+    t = zeit(l)
+    n = len(t)
+    g = np.minimum(1, t / .06) * np.clip((l - t) / .45, 0, 1)
+    borsten = band(rauschen(n), 900, 5200) * (.35 + .65 * np.abs(np.sin(2 * np.pi * 13 * t)) ** 3) * .8
+    f = 170 + 520 * np.exp(-((t - .62) / .24) ** 2)
+    ph = np.cumsum(f) / SR
+    sauger = sum(np.sin(2 * np.pi * h * ph) / h for h in range(1, 9)) * .22 + band(rauschen(n, .4), 260, 1500) * (.25 + .9 * np.exp(-((t - .6) / .2) ** 2))
+    k = np.maximum(0, t - .74)
+    plopp = (t > .74) * np.sin(2 * np.pi * np.cumsum(210 + 520 * np.exp(-k / .03)) / SR) * np.exp(-k / .07) * 1.5
+    y = (borsten + sauger) * g + plopp
+    for a, f0 in ((.8, 640), (.9, 910), (1.02, 540)):                                                                              # es klappert im Behälter
+        k = np.maximum(0, t - a)
+        y += (t > a) * np.exp(-k / .03) * np.sin(2 * np.pi * f0 * k) * .4
+    return y
+
+
 def fass():
     t = zeit(.7)
     y = sum(np.exp(-t / d) * np.sin(2 * np.pi * f * t) * a for f, a, d in ((98, 1, .14), (187, .7, .12), (331, .5, .1), (612, .35, .06), (1140, .2, .04)))
@@ -422,7 +440,7 @@ def kurze():
     out += [E(f'roul{i}', schlegel(f, .16, .8), .5) for i, f in enumerate((784, 880, 1046.5, 1174.7, 1318.5))]
     x = [('drift', drift(n(3.4)), 3), ('funken1', funken(n(2.4), 0), 2), ('funken2', funken(n(2.4), 1), 2), ('funken3', funken(n(2.4), 2), 2)]
     x += [(a, rollen(a, n(3.4), np.full(n(3.4), .85)), 3) for a in ('asphalt', 'pflaster', 'holz', 'gras', 'wasser')]
-    return out + [(name, pegel(schleife(y, l, .2), -20), True) for name, y, l in x]
+    return out + [(name, pegel(schleife(y, l, .2), -20), True) for name, y, l in x] + [E('kehr', kehr()), E('piep', signalton(1245, .26, .5), .5)]
 
 
 if __name__ == '__main__':

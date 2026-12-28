@@ -8,8 +8,8 @@ const DREH = { knatter: [1500, 7600], boxer: [900, 5200], trecker: [620, 2900], 
 const MOTOR = { Seifenkiste: 'knatter', Badewanne: 'acht', Bollerwagen: 'knatter', 'Rasenmäher': 'boxer', Strandkorb: 'boxer', Einkaufswagen: 'strom', 'Getränkekiste': 'boxer', Spreewaldgurke: 'knatter', Pommesschale: 'knatter', Schubkarre: 'trecker', Kinderwagen: 'strom', Wanderstiefel: 'boxer', Kirschtorte: 'acht', 'Mülltonne': 'trecker', Briefkasten: 'strom', 'Gießkanne': 'boxer', Sofa: 'acht', Schlitten: 'knatter', 'U-Boot': 'trecker', Zeppelin: 'strom', Dampflok: 'trecker', 'Konzertflügel': 'acht', Werkzeugkasten: 'boxer', Autoscooter: 'strom' };
 const ORT = { hamburg: 'hafen', hamburg2: 'hafen', hamburg3: 'nacht', berlin: 'stadt', bayern: 'berge', nrw: 'zeche', hessen: 'stadt', bw: 'berge', sh: 'hafen' };
 // Lautstärke je Geräusch, sonst .6. Töne mit fester Höhe werden nicht verstimmt
-const LAUT = { move: .3, ok: .42, back: .42, count: .5, go: .6, hop: .5, charge1: .45, charge2: .5, charge3: .55, up: .3, down: .28, lap: .42, item: .42, win: .85, end: .8, last: .8, boost: .8, slam: .85, knall: .95, rakete: .7, schritt0: .4, schritt1: .4, schritt2: .4, tick: .45, tack: .45, rempler: .6 };
-const FEST = /^(move|ok|back|count|go|charge|up|down|lap|item|win|end|last|gib|roul)/, KLAMMER = (v, a, b) => Math.max(a, Math.min(b, v));
+const LAUT = { move: .3, ok: .42, back: .42, count: .5, go: .6, hop: .5, charge1: .45, charge2: .5, charge3: .55, up: .3, down: .28, lap: .42, item: .42, win: .85, end: .8, last: .8, boost: .8, slam: .85, knall: .95, rakete: .7, schritt0: .4, schritt1: .4, schritt2: .4, kehr: .9, piep: .42, tick: .45, tack: .45, rempler: .6 };
+const FEST = /^(move|ok|back|count|go|charge|up|down|lap|item|win|end|last|gib|roul|piep)/, KLAMMER = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Sound {
   constructor(cfg) { this.cfg = cfg; this.b = {}; this.k = null; this.lieder = new Map(); this.voices = new Map(); this.letzt = {}; }

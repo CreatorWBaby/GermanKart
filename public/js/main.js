@@ -1,18 +1,18 @@
 // Ablauf des Spiels: Menüs, Einzelspieler, Online-Räume, Anzeige und Hauptschleife.
 import { NAME, VERSION } from './name.js';
 import { TRACKS, CUPS, cupReady, buildTrack, pressDown, mod, sample, zone } from './track.js';
-import { Race, DRIVERS, KARTS, ITEM, ITEMS, HZ, DT, COUNTDOWN, POINTS, DRIFT_T, LAPS, SOLO_KARTS, BRAKE, bots, CLASSES, TICKET, CLOCK_T } from './sim.js';
+import { Race, DRIVERS, KARTS, ITEM, ITEMS, HZ, DT, COUNTDOWN, POINTS, DRIFT_T, LAPS, SOLO_KARTS, BRAKE, bots, CLASSES, TICKET, CLOCK_T, KO, koTakt, TEAMS } from './sim.js';
 import { View } from './view.js';
 import { Input, ACTIONS, DEFAULTS, keyName } from './input.js';
 import { Sound } from './audio.js';
 import { Net, NetRace, wsUrl } from './net.js';
 import { Ruckler } from './ruckler.js';
 import { Fahrt, zeiten, geist, eintragen, MERKE } from './geist.js';
-import { Serie, LAENDER, ETAPPEN, weltStrecken, geht, serienName, stand, tabelle } from './serie.js';
+import { Serie, LAENDER, ETAPPEN, weltStrecken, geht, serienName, stand, tabelle, EINZELN, teamWertung } from './serie.js';
 import { Erfolge, Fahrtenbuch, ERFOLGE } from './erfolge.js';
 
 const $ = s => document.querySelector(s), ui = $('#ui'), hud = $('#hud'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const LEVELS = CLASSES.map(c => c.name), BASE = { name: 'Fahrer', driver: 0, kart: 0, level: 1, fps: 400, showFps: false, quality: 2, scale: 1, free: false, geist: true, camSpeed: 1, invX: false, invY: false, shake: true, dead: .15, steer: 1, rumble: true, sfx: .8, music: .5, addr: '' };
+const LEVELS = CLASSES.map(c => c.name), BASE = { name: 'Fahrer', driver: 0, kart: 0, level: 1, fps: 400, showFps: false, quality: 2, scale: 1, free: false, geist: true, team: 0, camSpeed: 1, invX: false, invY: false, shake: true, dead: .15, steer: 1, rumble: true, sfx: .8, music: .5, addr: '' };
 const clone = o => JSON.parse(JSON.stringify(o)); let saved = {}; try { saved = JSON.parse(localStorage.getItem('germankart') || '{}'); } catch { /* neu anfangen */ }
 const cfg = { ...BASE, ...saved, keys: { ...clone(DEFAULTS.keys), ...saved.keys }, pad: { ...clone(DEFAULTS.pad), ...saved.pad } }; cfg.driver = DRIVERS[cfg.driver] ? cfg.driver : 0; cfg.kart = KARTS[cfg.kart] ? cfg.kart : 0;
 const save = () => localStorage.setItem('germankart', JSON.stringify(cfg));
@@ -49,23 +49,25 @@ async function demo() {
   await busy(async () => { game = null; const race = new Race({ track, level: 1, laps: 99, seed: Date.now(), karts: bots(8) }); race.quiet = true; for (let i = 0; i < 1100; i++) race.step({}); view.load(race); await view.warm(); game = { kind: 'demo', race, me: race.order[3].id, acc: 0 }; });
 }
 let pick = { mode: 'cup', cup: 0, track: 0 };
-const MODI = [['cup', 'Länder-Cup'], ['tour', 'Deutschland-Tour'], ['welt', 'Grand-World-Cup'], ['one', 'Einzelrennen'], ['zeit', 'Zeitrennen']];
+const MODI = [['cup', 'Länder-Cup'], ['tour', 'Deutschland-Tour'], ['welt', 'Grand-World-Cup'], ['one', 'Einzelrennen'], ['ko', 'K.-o.-Rennen'], ['team', 'Team-Rennen'], ['zeit', 'Zeitrennen']];
 const wrap = x => x.replace(/-/g, '-&#8203;');
 // Ortsschild für ein ganzes Land
 const landSchild = (i, { ok, an, extra = '' }) => { const c = CUPS[i], t = c.places.filter(p => p.track >= 0).map(p => p.name); return ok ? `<button class="ort" data-land="${i}" aria-pressed="${!!an}"><b>${wrap(c.name)}</b><span>${wrap(t.join(', '))}</span>${extra}</button>` : `<div class="ort zu"><b>${wrap(c.name)}</b><span>${t.length ? 'noch nicht komplett' : 'kommt noch'}</span></div>`; };
+const takt = n => Math.round(koTakt(n)), teamWahl = (t, id) => choice(id, TEAMS.map((x, i) => [i, `Team ${x.name}`]), t);
 const TIPP = {
   cup: () => `${CUPS[pick.cup].name}-Cup: Wer nach drei Rennen die meisten Punkte hat, gewinnt.`,
   tour: () => `Start in ${CUPS[pick.cup].name}. Nach jedem Land wählst du das nächste. ${ETAPPEN < 5 ? `Im Moment sind es ${ETAPPEN} Etappen, später fünf.` : ''}`,
   welt: () => `${weltStrecken(() => 0).length} Rennen quer durch alle Länder. Wer die meisten Punkte sammelt, holt den Pokal.`,
-  one: () => TRACKS[pick.track].tip, zeit: () => 'Allein gegen die Uhr, ohne Kisten und mit drei Currywürsten. Dein Geist zeigt dir deine beste Fahrt.',
+  one: () => TRACKS[pick.track].tip, ko: () => `Alle ${takt(SOLO_KARTS)} Sekunden fegt die Kehrmaschine den Letzten von der Straße. Wer übrig bleibt, gewinnt.`,
+  team: () => `Nord gegen Süd, je ${SOLO_KARTS >> 1} Fahrer. Jeder Platz bringt Punkte für dein Team. Mitspieler kannst du nicht treffen.`, zeit: () => 'Allein gegen die Uhr, ohne Kisten und mit drei Currywürsten. Dein Geist zeigt dir deine beste Fahrt.',
 };
 function solo() {
   const M = pick.mode, zeit = M === 'zeit', laender = M === 'cup' || M === 'tour', best = i => { const z = liste(i)[0]; return z ? `Bestzeit ${time(z.s)}` : 'noch keine Zeit'; }; if (laender && !geht(M, pick.cup)) pick.cup = 0;
   const inhalt = laender ? `<div class="orte">${CUPS.map((_, i) => i).sort((a, b) => geht(M, b) - geht(M, a) || a - b).map(i => landSchild(i, { ok: geht(M, i), an: pick.cup === i })).join('')}</div>`
     : M === 'welt' ? `<ol class="route">${weltStrecken(() => 0).map(i => `<li><b>${TRACKS[i].ort}</b><span>${CUPS.find(c => c.tracks.includes(i)).name}</span></li>`).join('')}</ol>`
     : CUPS.map((c, i) => !c.tracks.length ? '' : `<h2>${c.name}</h2><div class="orte">${c.places.map(p => { const t = TRACKS[p.track]; return t ? `<button class="ort" data-t="${p.track}" aria-pressed="${pick.track === p.track}"><b>${wrap(p.name)}</b><span>${zeit ? best(p.track) : t.info}</span></button>` : `<div class="ort zu"><b>${wrap(p.name)}</b><span>kommt noch</span></div>`; }).join('')}</div>`).join('') + `<p class="tipp">Als Nächstes kommen ${CUPS.filter(c => !c.tracks.length).map(c => c.name).join(', ')}.</p>`;
-  show('solo', `<div class="board gross"><h1>Allein fahren</h1><div class="auswahl voll"><div class="modi">${MODI.map(([id, n]) => `<button data-m="${id}" aria-pressed="${M === id}">${n}</button>`).join('')}</div><div class="rechts"><div class="scroll">${inhalt}</div><p class="tipp">${TIPP[M]()}</p></div></div><div class="fuss"><button class="btn still" id="b">Zurück</button><div class="wahl">${LEVELS.map((l, i) => `<button data-c="level" data-v="${i}" aria-pressed="${cfg.level === i}" title="${CLASSES[i].info}">${l}</button>`).join('')}</div>${zeit ? choice('geist', [[true, 'Mit Geist'], [false, 'Ohne Geist']], cfg.geist) : ''}<span class="mitte"></span><button class="btn" id="g">Fahrer und Kart</button><button class="btn los" id="go" data-first>Losfahren</button></div></div>`, home);
-  on('[data-m]', (_, e) => { pick.mode = e.dataset.m; solo(); }); on('[data-c=level]', v => { cfg.level = +v; save(); solo(); }); on('[data-c=geist]', v => { cfg.geist = v === 'true'; save(); solo(); });
+  show('solo', `<div class="board gross"><h1>Allein fahren</h1><div class="auswahl voll"><div class="modi">${MODI.map(([id, n]) => `<button data-m="${id}" aria-pressed="${M === id}">${n}</button>`).join('')}</div><div class="rechts"><div class="scroll">${inhalt}</div><p class="tipp">${TIPP[M]()}</p></div></div><div class="fuss"><button class="btn still" id="b">Zurück</button><div class="wahl">${LEVELS.map((l, i) => `<button data-c="level" data-v="${i}" aria-pressed="${cfg.level === i}" title="${CLASSES[i].info}">${l}</button>`).join('')}</div>${zeit ? choice('geist', [[true, 'Mit Geist'], [false, 'Ohne Geist']], cfg.geist) : M === 'team' ? teamWahl(cfg.team, 'team') : ''}<span class="mitte"></span><button class="btn" id="g">Fahrer und Kart</button><button class="btn los" id="go" data-first>Losfahren</button></div></div>`, home);
+  on('[data-m]', (_, e) => { pick.mode = e.dataset.m; solo(); }); on('[data-c=level]', v => { cfg.level = +v; save(); solo(); }); on('[data-c=geist]', v => { cfg.geist = v === 'true'; save(); solo(); }); on('[data-c=team]', v => { cfg.team = +v; save(); solo(); });
   on('[data-t]', (_, e) => { pick.track = +e.dataset.t; solo(); }); on('[data-land]', (_, e) => { pick.cup = +e.dataset.land; solo(); });
   on('#b', home); on('#g', () => garage(solo)); on('#go', () => startSolo());
 }
@@ -125,12 +127,17 @@ let ips = null;
 function raumZiel(L, dis) {
   const land = (t, list) => `<h2>${t}</h2><div class="wahl">${list.map(i => `<button ${dis} data-s="land" data-v="${i}" aria-pressed="${L.land === i}">${CUPS[i].name}</button>`).join('')}</div>`;
   return L.art === 'cup' ? land('Bundesland', LAENDER.filter(cupReady)) : L.art === 'tour' ? `${land('Los geht es in', LAENDER)}<p class="tipp">Nach jedem Land stimmt ihr ab, wohin es weitergeht. Die Tour hat ${ETAPPEN} Etappen.</p>` : L.art === 'welt' ? `<p class="tipp">${weltStrecken(() => 0).length} Rennen, jede Strecke einmal.</p>`
-    : `<h2>Strecke</h2><div class="wahl">${LAENDER.flatMap(i => CUPS[i].tracks).map(i => `<button ${dis} data-s="track" data-v="${i}" aria-pressed="${L.track === i}">${TRACKS[i].ort}</button>`).join('')}</div>`;
+    : `${L.art === 'ko' ? '<p class="tipp">Alle paar Sekunden fegt die Kehrmaschine den Letzten von der Straße. Wer übrig bleibt, gewinnt.</p>' : L.art === 'team' ? '<p class="tipp">Nord gegen Süd. Jeder Platz bringt Punkte fürs Team, und Mitspieler treffen sich nicht. Bei Bedarf füllen CPU-Fahrer ein Team auf.</p>' : ''}<h2>Strecke</h2><div class="wahl">${LAENDER.flatMap(i => CUPS[i].tracks).map(i => `<button ${dis} data-s="track" data-v="${i}" aria-pressed="${L.track === i}">${TRACKS[i].ort}</button>`).join('')}</div>`;
+}
+// Wer ist im Raum? Beim Team-Rennen nach Mannschaft sortiert, und jeder wählt seine selbst
+function leute(L) {
+  const zeile = p => `<li><img src="${pics.drivers[p.driver]}" alt="">${esc(p.name)}<small>${p.id === L.host ? 'Gastgeber' : KARTS[p.kart].name}</small></li>`, me = L.players.find(p => p.id === myId);
+  return L.art !== 'team' ? `<ul class="liste" style="margin-top:1rem">${L.players.map(zeile).join('')}</ul>` : `<h2>Dein Team</h2>${teamWahl(me?.team, 'team')}${TEAMS.map((t, i) => { const m = L.players.filter(p => p.team === i); return `<h2><i class="punkt" style="--f:${t.css}"></i>Team ${t.name}</h2>${m.length ? `<ul class="liste">${m.map(zeile).join('')}</ul>` : '<p>Noch niemand</p>'}`; }).join('')}`;
 }
 function room() {
   const L = lobby, host = L.host === myId, dis = host ? '' : 'disabled', links = !cfg.addr && ips?.ips.length ? ips.ips.map(i => `${i}:${ips.port}`) : cfg.addr ? [cfg.addr] : app ? [] : [location.host];
-  show('room', `<div class="board"><h1>Raum</h1><div class="zwei voll"><div class="scroll"><div class="raumcode">${L.code}</div>${links.length ? `<p>Adresse für deine Freunde: <span class="adr">${links.map(esc).join(' oder ')}</span></p>` : ''}<ul class="liste" style="margin-top:1rem">${L.players.map(p => `<li><img src="${pics.drivers[p.driver]}" alt="">${esc(p.name)}<small>${p.id === L.host ? 'Gastgeber' : KARTS[p.kart].name}</small></li>`).join('')}</ul></div><div class="scroll"><h2 style="margin-top:0">Was wird gefahren?</h2><div class="wahl">${MODI.filter(m => m[0] !== 'zeit').map(([id, n]) => `<button ${dis} data-s="art" data-v="${id}" aria-pressed="${L.art === id}">${n}</button>`).join('')}</div>${raumZiel(L, dis)}<h2>CPU-Gegner</h2><div class="wahl"><button ${dis} data-s="cpus" data-v="1" aria-pressed="${!!L.cpus}">Auffüllen bis 24</button><button ${dis} data-s="cpus" data-v="0" aria-pressed="${!L.cpus}">Nur wir</button></div><h2>Klasse</h2><div class="wahl">${LEVELS.map((l, i) => `<button ${dis} data-s="level" data-v="${i}" aria-pressed="${L.level === i}">${l}</button>`).join('')}</div></div></div><div class="fuss"><button class="btn still" id="b">Raum verlassen</button><span class="mitte"></span><button class="btn" id="g">Fahrer und Kart</button>${host ? '<button class="btn los" id="go" data-first>Rennen starten</button>' : `<span>${L.state === 'lobby' ? 'Der Gastgeber startet das Rennen' : 'Rennen läuft, gleich geht es für dich weiter'}</span>`}</div></div>`, quitRoom);
-  on('[data-s]', (v, e) => { const w = e.dataset.s, s = { track: L.track, level: L.level, cpus: L.cpus, art: L.art, land: L.land, [w]: w === 'art' ? v : +v }; if (!geht(s.art, s.land)) s.land = 0; net.send({ t: 'set', ...s }); }); on('#go', () => net.send({ t: 'start' })); on('#g', () => garage(async () => { await demo(); room(); })); on('#b', quitRoom);
+  show('room', `<div class="board"><h1>Raum</h1><div class="zwei voll"><div class="scroll"><div class="raumcode">${L.code}</div>${links.length ? `<p>Adresse für deine Freunde: <span class="adr">${links.map(esc).join(' oder ')}</span></p>` : ''}${leute(L)}</div><div class="scroll"><h2 style="margin-top:0">Was wird gefahren?</h2><div class="wahl">${MODI.filter(m => m[0] !== 'zeit').map(([id, n]) => `<button ${dis} data-s="art" data-v="${id}" aria-pressed="${L.art === id}">${n}</button>`).join('')}</div>${raumZiel(L, dis)}<h2>CPU-Gegner</h2><div class="wahl"><button ${dis} data-s="cpus" data-v="1" aria-pressed="${!!L.cpus}">Auffüllen bis 24</button><button ${dis} data-s="cpus" data-v="0" aria-pressed="${!L.cpus}">Nur wir</button></div><h2>Klasse</h2><div class="wahl">${LEVELS.map((l, i) => `<button ${dis} data-s="level" data-v="${i}" aria-pressed="${L.level === i}">${l}</button>`).join('')}</div></div></div><div class="fuss"><button class="btn still" id="b">Raum verlassen</button><span class="mitte"></span><button class="btn" id="g">Fahrer und Kart</button>${host ? '<button class="btn los" id="go" data-first>Rennen starten</button>' : `<span>${L.state === 'lobby' ? 'Der Gastgeber startet das Rennen' : 'Rennen läuft, gleich geht es für dich weiter'}</span>`}</div></div>`, quitRoom);
+  on('[data-s]', (v, e) => { const w = e.dataset.s, s = { track: L.track, level: L.level, cpus: L.cpus, art: L.art, land: L.land, [w]: w === 'art' ? v : +v }; if (!geht(s.art, s.land)) s.land = 0; net.send({ t: 'set', ...s }); }); on('[data-c=team]', v => net.send({ t: 'team', team: +v })); on('#go', () => net.send({ t: 'start' })); on('#g', () => garage(async () => { await demo(); room(); })); on('#b', quitRoom);
 }
 function quitRoom() { net.send({ t: 'leave' }); raumEnde(); net.close(); home(); }
 async function handle(m) {
@@ -147,7 +154,7 @@ async function handle(m) {
 
 /* ---------- Rennen ---------- */
 let serie = null;
-async function startSolo() { const M = pick.mode; serie = M === 'zeit' || M === 'one' ? null : new Serie(M, pick.cup); if (M !== 'zeit') startSolo.field = bots(SOLO_KARTS - 1, [[cfg.driver, cfg.kart]]); await soloRace(); }
+async function startSolo() { const M = pick.mode; serie = M === 'zeit' || M in EINZELN ? null : new Serie(M, pick.cup); if (M !== 'zeit') startSolo.field = bots(SOLO_KARTS - (M === 'team' ? 2 : 1), [[cfg.driver, cfg.kart]]); await soloRace(); }
 // Zeitrennen: allein gegen die Uhr und den eigenen Geist
 async function zeitRennen() {
   const race = new Race({ track: pick.track, level: cfg.level, solo: true, seed: 1, karts: [{ name: cfg.name, driver: cfg.driver, kart: cfg.kart }] }), id = TRACKS[pick.track].id, g = cfg.geist ? geist(id, cfg.level, race) : null;
@@ -155,17 +162,18 @@ async function zeitRennen() {
 }
 async function soloRace() {
   if (pick.mode === 'zeit') return zeitRennen();
-  const f = startSolo.field, karts = [...f]; karts.splice(serie && !serie.erstes ? 3 : f.length, 0, { name: cfg.name, driver: cfg.driver, kart: cfg.kart }); const id = karts.findIndex(k => !k.cpu);
-  await busy(() => begin('solo', new Race({ track: serie ? serie.track : pick.track, level: cfg.level, seed: Date.now() & 0x7fffffff, karts }), id, { serie: serie?.info() }));
+  const f = startSolo.field, karts = [...f]; karts.splice(serie && !serie.erstes ? 3 : f.length, 0, { name: cfg.name, driver: cfg.driver, kart: cfg.kart }); const id = karts.findIndex(k => !k.cpu), regel = EINZELN[pick.mode] ?? '';
+  if (regel === 'team') { const reihe = [0, 1, 1, 0], tausch = reihe[id % 4] !== cfg.team; karts.forEach((k, i) => { k.team = tausch ? 1 - reihe[i % 4] : reihe[i % 4]; }); }
+  await busy(() => begin('solo', new Race({ track: serie ? serie.track : pick.track, level: cfg.level, seed: Date.now() & 0x7fffffff, karts, regel }), id, { serie: serie?.info() }));
 }
 async function begin(kind, race, me, extra) {
   const id = TRACKS[race.track].id, lied = snd.vorladen(id); game = null; view.load(race, kind === 'net' ? race.karts.map((k, i) => i !== me && !k.cpu ? labelOf(k) : null) : [], me, extra.zeit?.geist); await view.warm(); await Promise.race([lied, new Promise(ok => setTimeout(ok, 3000))]); snd.rennen(id, view.world.th.cobble); snd.leise(false); log.begin(`${TRACKS[race.track].ort}, ${LEVELS[race.level] ?? ''}, ${kind === 'net' ? 'online' : 'allein'}, ${race.karts.length} Karts, Grafik ${['niedrig', 'mittel', 'hoch', 'sehr hoch'][cfg.quality]}, Bild ${view.r.domElement.width} x ${view.r.domElement.height}, Limit ${cfg.fps > 1000 ? 'ohne' : cfg.fps}`); game = { kind, race, me, acc: 0, was: {}, buch: new Fahrtenbuch(erfolge, race, me, { menschen: race.karts.filter(k => !k.cpu).length }), ...extra }; screen = 'race'; ui.innerHTML = ''; back = null; hud.hidden = false; hud.classList.toggle('zeit', !!race.solo); $('#splits').innerHTML = extra.zeit?.best ? `<p>Bestzeit <b>${time(extra.zeit.best.s)}</b></p>` : ''; E.gap = undefined; $('#gap').textContent = ''; mapBase(race.T); $('#lights').style.opacity = 1; $('#lights').className = ''; $('#lights').querySelectorAll('i').forEach(i => i.className = '');
-  const t = TRACKS[race.track]; call(t.ort); const S = extra.serie; if (S) toast(`${serienName(S)}: ${stand(S)}`, true); snd.song(t.id); hint(); lock(); document.activeElement?.blur();
+  const t = TRACKS[race.track]; call(t.ort); const S = extra.serie; if (S) toast(`${serienName(S)}: ${stand(S)}`, true); else if (race.regel === 'ko') toast(`Alle ${takt(race.karts.length)} Sekunden holt die Kehrmaschine den Letzten`, true); else if (race.regel === 'team') toast(`Du fährst für Team ${TEAMS[race.karts[me].team].name}`, true); $('#stand').hidden = race.regel !== 'ko'; $('#teams').hidden = race.regel !== 'team'; $('#stand img').src = pics.kehr; hud.classList.remove('raus'); $('#toast').classList.toggle('tief', !!race.regel); hud.classList.toggle('schild', !!race.regel); snd.song(t.id); hint(); lock(); document.activeElement?.blur();
 }
 function hint() { const L = (a, t) => `<span><kbd>${esc(input.label(a))}</kbd>${t}</span>`; $('#hint').innerHTML = L('gas', 'Gas') + L('drift', 'Driften') + L('item', 'Item') + L('cam', 'Kamera') + L('pause', 'Pause'); $('#hint').style.opacity = 1; $('#slot kbd').textContent = input.label('item'); hint.dev = input.device; }
 const lock = () => { if (cfg.free && screen === 'race') $('#view').requestPointerLock?.()?.catch?.(() => {}); };
 let lockLost = 0; document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && cfg.free && screen === 'race') { lockLost = performance.now(); pause(); } }); $('#view').addEventListener('click', lock);
-function leave() { hud.hidden = true; snd.stille(); if (document.pointerLockElement) document.exitPointerLock(); if (game?.kind !== 'demo') { game = null; } }
+function leave() { hud.hidden = true; $('#toast').classList.remove('tief'); snd.stille(); if (document.pointerLockElement) document.exitPointerLock(); if (game?.kind !== 'demo') { game = null; } }
 function call(x) { const c = $('#call'); c.textContent = x; c.classList.remove('zeig'); void c.offsetWidth; c.classList.add('zeig'); }
 function pause() {
   if (!game || game.kind === 'demo') return; if (document.pointerLockElement) { screen = 'pause'; document.exitPointerLock(); } snd.leise(true); const net_ = game.kind === 'net';
@@ -176,10 +184,12 @@ function resume() { screen = 'race'; snd.leise(false); ui.innerHTML = ''; back =
 let wertung = null;
 function results(res, S) {
   if (screen === 'results') return; const net_ = game.kind === 'net', host = !net_ || lobby?.host === myId, place = res.findIndex(r => r.id === game.me) + 1; wertung = S ? { lauf: res, res: tabelle(res), me: game.me } : null; game.buch?.ende(res, S, wertung?.res); game.buch = null;
-  const rows = res.map((r, i) => `<tr class="${r.id === game.me ? 'ich' : ''}"><td>${i + 1}</td><td style="width:6rem"><img src="${pics.drivers[r.driver]}" alt=""></td><td>${esc(labelOf(r))}</td><td class="r">${time(r.time)}</td>${S ? `<td class="r">+${r.points}</td>` : ''}</tr>`).join('');
+  const regel = game.race.regel, W = regel === 'team' ? teamWertung(res) : null, mein = res[place - 1]?.team, noch = res.filter(r => !r.raus).length, dauer = r => regel !== 'ko' ? time(r.time) : r.raus ? `raus nach ${time(r.raus)}` : noch > 1 ? 'noch dabei' : 'übrig geblieben';
+  const rows = res.map((r, i) => `<tr class="${r.id === game.me ? 'ich' : ''}"><td>${i + 1}</td><td style="width:6rem"><img src="${pics.drivers[r.driver]}" alt=""></td><td>${W ? `<i class="punkt" style="--f:${TEAMS[r.team].css}"></i>` : ''}${esc(labelOf(r))}</td><td class="r">${dauer(r)}</td>${S || W ? `<td class="r">+${r.points}</td>` : ''}</tr>`).join('');
+  const titel = W ? W.sieger === mein ? 'Dein Team gewinnt' : `Team ${TEAMS[W.sieger].name} gewinnt` : place === 1 ? 'Gewonnen' : `Platz ${place}`, kopf = W ? `<div class="duell">${TEAMS.map((t, i) => `<div style="--f:${t.css}" class="t${i}${W.sieger === i ? ' vorne' : ''}"><span>Team ${t.name}${mein === i ? ', dein Team' : ''}</span><b>${W.p[i]}</b></div>`).join('')}</div>` : '';
   const weiter = !S ? 'Noch einmal' : S.ende ? 'Siegerehrung' : S.block ? 'Nächstes Land wählen' : 'Nächstes Rennen', knopf = host || S?.ende;
   if (document.pointerLockElement) { screen = 'results'; document.exitPointerLock(); }
-  show('results', `<div class="board${S ? ' gross' : ''}"><h1>${place === 1 ? 'Gewonnen' : `Platz ${place}`}</h1>${S ? `<p class="unter">${serienName(S)}, ${stand(S)}</p><div class="zwei voll"><div class="scroll"><h2 style="margin-top:0">Dieses Rennen</h2><table>${rows}</table></div><div class="scroll">${punkte()}</div></div>` : `<div class="scroll"><table>${rows}</table></div>`}<div class="fuss"><button class="btn still" id="x">${net_ ? 'Raum verlassen' : 'Zum Hauptmenü'}</button><span class="mitte"></span>${net_ && host ? '<button class="btn" id="l">Zurück in den Raum</button>' : ''}${knopf ? `<button class="btn los" id="n" data-first>${weiter}</button>` : '<span>Der Gastgeber macht weiter</span>'}</div></div>`, () => net_ ? quitRoom() : home());
+  show('results', `<div class="board${S ? ' gross' : ''}"><h1>${titel}</h1>${kopf}${S ? `<p class="unter">${serienName(S)}, ${stand(S)}</p><div class="zwei voll"><div class="scroll"><h2 style="margin-top:0">Dieses Rennen</h2><table>${rows}</table></div><div class="scroll">${punkte()}</div></div>` : `<div class="scroll"><table>${rows}</table></div>`}<div class="fuss"><button class="btn still" id="x">${net_ ? 'Raum verlassen' : 'Zum Hauptmenü'}</button><span class="mitte"></span>${net_ && host ? '<button class="btn" id="l">Zurück in den Raum</button>' : ''}${knopf ? `<button class="btn los" id="n" data-first>${weiter}</button>` : '<span>Der Gastgeber macht weiter</span>'}</div></div>`, () => net_ ? quitRoom() : home());
   hud.hidden = true; snd.stille(); snd.song('menu'); on('#x', back); on('#l', () => net.send({ t: 'back' }));
   ui.querySelectorAll('tr.ich').forEach(e => e.scrollIntoView({ block: 'center' }));
   on('#n', () => { if (S?.ende) return ehrung(S); if (net_) return net.send({ t: 'start' }); if (!serie) return startSolo(); if (serie.weiter() === 'wahl') wahl({ offen: serie.offen, stimmen: [] }); else soloRace(); });
@@ -206,6 +216,11 @@ function zeitOver() {
   show('results', `<div class="board"><h1>${!alt.length ? 'Erste Zeit' : i === 0 ? 'Neue Bestzeit' : 'Im Ziel'}: ${time(s)}${best ? ` (${diff(s - best.s)})` : ''}</h1><div class="zwei voll"><div class="scroll"><h2 style="margin-top:0">Deine Runden</h2><table>${runden}</table></div><div class="scroll"><h2 style="margin-top:0">${TRACKS[game.race.track].ort}, ${LEVELS[game.race.level]}</h2><table>${tafel}</table></div></div><div class="fuss"><button class="btn still" id="x">Zum Hauptmenü</button><span class="mitte"></span><button class="btn" id="o">Andere Strecke</button><button class="btn los" id="n" data-first>Noch einmal</button></div></div>`, home);
   hud.hidden = true; snd.stille(); snd.song('menu'); on('#x', home); on('#n', soloRace); on('#o', async () => { leave(); await demo(); solo(); });
 }
+// Wem folgt die Kamera? Wer beim K.-o. online raus ist, schaut nach einem Moment dem Führenden zu
+function blick(g) {
+  const k = g.race.karts[g.me]; if (!k.raus || g.kind !== 'net') return g.me; g.rausAt ??= performance.now(); if (performance.now() - g.rausAt < 3000) return g.me;
+  if (g.zu === undefined || g.race.karts[g.zu].raus) { g.zu = g.race.order[0].id; view.snapCam = true; hud.classList.add('raus'); } return g.zu;
+}
 function soloOver() {
   if (game.zeit) return zeitOver();
   const res = game.race.results(); results(serie ? serie.werte(res, r => r.cpu ? 'c' + r.name : 'me') : res, serie?.info());
@@ -221,14 +236,22 @@ function danger(race, k) {
   if (k.zettel > TICKET.on) return [ITEM.ZETTEL, 'Strafzettel im Anflug', '', true]; let d = 60; for (const o of race.shots) if (o.type === 2 && o.own !== k.id) { const q = mod(k.s - o.s + race.T.len / 2, race.T.len) - race.T.len / 2; if (q > 0 && q < d) d = q; }
   if (d < 60) return [ITEM.ZWERG, 'Gartenzwerg hinter dir', Math.round(d) + ' m', d < 22]; if (k.wirr > 0) return [ITEM.SCHILD, 'Links ist rechts, rechts ist links', '', false]; return k.zettel > 0 ? [ITEM.ZETTEL, 'Strafzettel, du fährst langsamer', '', false] : null;
 }
+// Oben in der Mitte: beim K.-o. die Kehrmaschine mit Countdown, im Team-Rennen der Punktestand
+function standHud(race, k) {
+  if (race.regel === 'ko') {
+    const S = E.ko ??= { el: $('#stand'), p: $('#stand p'), b: $('#stand b') }, n = race.koNoch, t = Math.max(0, race.koZeit / race.pace), letzt = !k.raus && n > 1 && race.letzter === k && k.clock > 0;
+    put(S.p, k.raus ? game.zu === undefined ? 'Du bist raus' : `Du schaust ${labelOf(race.karts[game.zu])} zu` : letzt ? 'Du bist Letzter, gib Gas!' : n > 1 ? `Noch ${n} im Rennen` : 'Alle anderen sind raus'); put(S.b, n > 1 ? Math.ceil(t) : ''); S.el.classList.toggle('letzt', letzt); S.el.classList.toggle('eilig', letzt && t < 4);
+  } else if (race.regel === 'team') { const S = E.team ??= [...document.querySelectorAll('#teams p')], P = race.teamPunkte(); S.forEach((e, i) => { put(e, i ? `${P[1]}  ${TEAMS[1].name}` : `${TEAMS[0].name}  ${P[0]}`); e.classList.toggle('mein', k.team === i); e.classList.toggle('vorne', P[i] > P[1 - i]); }); }
+}
 function drawHud(now) {
   if (now - hudT < 32) return; hudT = now; const { race, me } = game, k = race.karts[me], L = Math.min(race.laps, Math.max(1, Math.floor(k.prog / race.T.len) + 1));
   put(E.pos, k.rank); put(E.posn, '.'); const p = $('#pos'); if (p.__r !== k.rank) { p.className = `p${k.rank}`; void p.offsetWidth; p.classList.add('pop'); p.__r = k.rank; }
-  put(E.lap, `Runde ${L}/${race.laps}`); put(E.time, time(Math.max(0, (k.fin || k.clock) / HZ / race.pace))); put(E.spd, Math.round(Math.abs(k.v) * 3.1 * race.pace));
+  standHud(race, k); put(E.lap, race.regel === 'ko' ? `Runde ${L}` : `Runde ${L}/${race.laps}`); put(E.time, time(Math.max(0, (k.raus || k.fin || k.clock) / HZ / race.pace))); put(E.spd, Math.round(Math.abs(k.v) * 3.1 * race.pace));
   const it = k.roul > 0 ? 1 + Math.floor(now / 80) % (ITEMS.length - 1) : k.item; if (E.v !== it) { if (E.v) E.imgs[E.v].hidden = true; if (it) E.imgs[it].hidden = false; E.v = it; } put(E.n, k.itemN > 1 ? '×' + k.itemN : '');
   const Z = game.zeit;
   const w = danger(race, k), D = E.warn ??= { el: $('#warn'), img: $('#warn img'), p: $('#warn p'), b: $('#warn b') }, wk = w ? w[0] * 2 + w[3] : 0; if (D.k !== wk) { D.k = wk; D.el.hidden = !w; if (w) { D.img.src = pics.items[w[0]]; D.el.classList.toggle('eilig', w[3]); } } if (w) { put(D.p, w[1]); put(D.b, w[2]); }
-  mc.clearRect(0, 0, 360, 360); mc.drawImage(base, 0, 0); for (const o of [...race.order].reverse()) { if (o.dead > 0) continue; const [x, z] = mapF(o.x, o.z), mine = o === k; mc.beginPath(); mc.arc(x, z, mine ? 15 : 8, 0, 7); mc.fillStyle = mine ? '#ffcf1f' : '#' + DRIVERS[o.driver].color.toString(16).padStart(6, '0'); mc.fill(); mc.lineWidth = mine ? 5 : 2.5; mc.strokeStyle = mine ? '#d8232a' : '#1d1d1b'; mc.stroke(); }
+  mc.clearRect(0, 0, 360, 360); mc.drawImage(base, 0, 0); for (const o of [...race.order].reverse()) { if (o.dead > 0) continue; const [x, z] = mapF(o.x, o.z), mine = o === k; mc.beginPath(); mc.arc(x, z, mine ? 15 : 8, 0, 7); mc.fillStyle = mine ? '#ffcf1f' : race.regel === 'team' ? TEAMS[o.team].css : '#' + DRIVERS[o.driver].color.toString(16).padStart(6, '0'); mc.fill(); mc.lineWidth = mine ? 5 : 2.5; mc.strokeStyle = mine ? '#d8232a' : '#1d1d1b'; mc.stroke(); }
+  if (view.kehr && race.koNoch > 1) { const p = view.kehr.root.position, [x, z] = mapF(p.x, p.z); mc.fillStyle = '#ff7a14'; mc.lineWidth = 4; mc.strokeStyle = '#1d1d1b'; mc.beginPath(); mc.roundRect(x - 11, z - 11, 22, 22, 5); mc.fill(); mc.stroke(); }
   if (Z?.geist && Z.geist.at(k.clock, E.g ??= {})) { const [x, z] = mapF(E.g.x, E.g.z); mc.beginPath(); mc.arc(x, z, 11, 0, 7); mc.fillStyle = 'rgba(150,205,255,.75)'; mc.fill(); mc.lineWidth = 3; mc.strokeStyle = '#fff'; mc.stroke(); }
   if (hint.dev !== input.device && screen === 'race') hint(); if (k.clock > 5 * HZ) $('#hint').style.opacity = 0;
 }
@@ -243,11 +266,16 @@ function react() {
   // Gartenzwerge trippeln, Uhren ticken und knallen, je nach Entfernung lauter
   const far = (x, z, r) => Math.max(0, 1 - Math.hypot(x - k.x, z - k.z) / r); for (const o of race.shots) if (o.type === 2) { const v = far(o.x, o.z, 55); if (!(o.id <= (W.dwarf || 0))) { W.dwarf = o.id; if (v) snd.play('zwerg', v, seite(o.x, o.z)); } if (v && (k.clock + o.id * 3) % 8 === 0) snd.play('schritt', v, seite(o.x, o.z)); }
   for (const o of race.karts) { const v = o === k ? 1 : far(o.x, o.z, 40), u = o.__u ??= {}, n = o.uhr ? Math.floor(view.tack(o, o.uhr) * 2) : 0; if (o.uhr && !u.uhr && v) snd.play('gib', v, o === k ? 0 : seite(o.x, o.z)); else if (o.uhr && n !== u.n && v) snd.play(n % 2 ? 'tack' : 'tick', v * (o.uhr < 2.2 ? 1.5 : 1), o === k ? 0 : seite(o.x, o.z)); if (u.uhr && !o.uhr && !(o.uhrS > 0) && !o.fin) { const q = o === k ? 1 : far(o.x, o.z, 90); if (q) snd.play('knall', q, o === k ? 0 : seite(o.x, o.z)); if (o === k) input.rumble(1, 600); } u.uhr = o.uhr; u.n = n; } const lap = Math.floor(k.prog / race.T.len); if (lap > (W.lap ?? 0) && lap > 0 && !k.fin && k.clock > 0) { if (lap === race.laps - 1) { call('Letzte Runde!'); snd.play('last'); snd.song(TRACKS[race.track].id, true); } else snd.play('lap'); } W.lap = Math.max(W.lap ?? 0, lap);
-  if (W.rank && k.rank !== W.rank && k.clock > 60 && !k.fin) { snd.play(k.rank < W.rank ? 'up' : 'down'); if (k.rank < W.rank) snd.jubel(.5); } if (k.fin && !W.fin) { call(race.solo ? 'Im Ziel!' : k.rank === 1 ? 'Sieg!' : `${k.rank}. Platz`); snd.song(null); snd.play(k.rank <= 3 ? 'win' : 'end'); game.endAt = performance.now() + 3200; }
+  if (race.regel === 'ko' && k.clock > 0) {
+    if (k.raus && !W.raus) { call('Rausgefegt!'); snd.play('kehr'); input.rumble(1, 700); if (game.kind === 'solo') { snd.song(null); snd.play('end'); game.endAt = performance.now() + 3800; } }
+    for (const o of race.karts) if (o !== k && o.raus && !(W.weg?.[o.id])) { (W.weg ??= {})[o.id] = 1; const v = far(o.x, o.z, 70); if (v) snd.play('kehr', v, seite(o.x, o.z)); else if (!k.raus) snd.play('lap', .5); }
+    const n = !k.raus && race.koNoch > 1 && race.letzter === k ? Math.ceil(race.koZeit / race.pace) : 9; if (n < 6 && n > 0 && n !== W.piep) snd.play('piep', n < 3 ? 1 : .7); W.piep = n;
+  }
+  if (W.rank && k.rank !== W.rank && k.clock > 60 && !k.fin && !k.raus) { snd.play(k.rank < W.rank ? 'up' : 'down'); if (k.rank < W.rank) snd.jubel(.5); } if (k.fin && !W.fin) { call(race.solo ? 'Im Ziel!' : k.rank === 1 ? 'Sieg!' : `${k.rank}. Platz`); snd.song(null); snd.play(k.rank <= 3 ? 'win' : 'end'); game.endAt = performance.now() + 3200; }
   for (const o of race.karts) { if (o === k) continue; const d = Math.hypot(o.x - k.x, o.z - k.z), w = o.__w ??= {}; if (d < 45) { const v = 1 - d / 45; if (o.spin > (w.spin || 0) + .2) snd.play('hit', v * .6, seite(o.x, o.z)); if (o.squash > (w.squash || 0) + .2) snd.play('slam', v, seite(o.x, o.z)); if (o.emp > (w.emp || 0) + .2) snd.play('flash', v, seite(o.x, o.z)); } w.spin = o.spin; w.squash = o.squash; w.emp = o.emp; } if (up('emp', .2)) snd.play('flash');
   race.T.presses.forEach((p, i) => { const h = pressDown(p, k.clock * DT), q = Math.abs(mod(p.s - k.s + race.T.len / 2, race.T.len) - race.T.len / 2); if (h >= 1 && !(W['p' + i] >= 1) && q < 55) snd.play('slam', .7 * (1 - q / 55)); W['p' + i] = h; });
   if (W.kx !== undefined && k.clock > 30) { const stoss = Math.hypot(k.kx - W.kx, k.kz - W.kz); if (stoss > 3) { snd.play('rempler', Math.min(1, .3 + stoss / 14)); input.rumble(.35, 90); } }
-  for (const f of ['boost', 'spin', 'squash', 'roul', 'item', 'itemN', 'dd', 'dead', 'lift', 'crane', 'slow', 'rank', 'fin', 'emp', 'trick', 'wirr', 'zettel', 'kx', 'kz']) W[f] = k[f]; W.lv = lv;
+  for (const f of ['boost', 'spin', 'squash', 'roul', 'item', 'itemN', 'dd', 'dead', 'lift', 'crane', 'slow', 'rank', 'fin', 'emp', 'trick', 'wirr', 'zettel', 'kx', 'kz', 'raus']) W[f] = k[f]; W.lv = lv;
   const dx = Math.sin(k.yaw), p = sample(race.T, k.s), wz = race.T.waters.length ? zone(race.T.waters, race.T, k.s) : null; snd.tick(race, k, { an: !hud.hidden, boden: wz && !wz.under ? 'wasser' : Math.abs(k.d) > p.hw + .9 ? 'gras' : '', tunnel: view.gl || 0, wasser: view.wetV || 0, dt: DT / race.pace });
   if (dx * p.tx + Math.cos(k.yaw) * p.tz < -.4 && k.v > 5 && !k.spin && !k.fin) { if ((W.wrong = (W.wrong || 0) + 1) % 120 === 50) call('Falsche Richtung!'); } else W.wrong = 0;
 }
@@ -289,7 +317,7 @@ function frame(now) {
   input.active = screen === 'race'; input.poll(real); if (screen === 'garage') return view.frameGarage(real); if (view.podest && screen !== 'race') return view.framePodest(real); if (!game) return;
   const t0 = performance.now(), g = game, still = g.kind === 'solo' && (screen === 'pause' || screen === 'settings'), demo_ = g.kind === 'demo'; if (still) return;
   g.acc += real * (g.nr?.rate ?? g.race.pace); while (g.acc >= DT) { g.acc -= DT; if (demo_) { g.race.step({}); continue; } const i = screen === 'race' ? (stats.auto && g.race.karts[g.me].clock > -80 ? (input.step(), g.race.think(g.race.karts[g.me])) : input.step()) : [0, 0]; if (g.nr) g.nr.step(i); else g.race.step({ [g.me]: i }); if (g.zeit) runde(g); if (!g.nr || g.nr.live) { g.buch?.step(); react(); } }
-  const t1 = performance.now(), rec = !demo_ && screen === 'race' && !document.hidden; if (rec) log.gpuStart(); view.frame(real, g.race, g.acc / DT, g.me, { err: g.nr?.err, back: !demo_ && screen === 'race' && input.is('look'), demo: demo_ }); log.gpuEnd(); if (!demo_ && !hud.hidden) drawHud(now); if (rec) log.frame(span, t1 - t0, performance.now() - t1, () => { const k = g.race.karts[g.me]; return `Runde ${Math.max(1, Math.floor(k.prog / g.race.T.len) + 1)} bei ${Math.round(k.s / g.race.T.len * 100)} % der Strecke`; }); else if (log.run) log.run.skip = 5;
+  const t1 = performance.now(), rec = !demo_ && screen === 'race' && !document.hidden; if (rec) log.gpuStart(); view.frame(real, g.race, g.acc / DT, blick(g), { err: g.nr?.err, back: !demo_ && screen === 'race' && input.is('look'), demo: demo_ }); log.gpuEnd(); if (!demo_ && !hud.hidden) drawHud(now); if (rec) log.frame(span, t1 - t0, performance.now() - t1, () => { const k = g.race.karts[g.me]; return `Runde ${Math.max(1, Math.floor(k.prog / g.race.T.len) + 1)} bei ${Math.round(k.s / g.race.T.len * 100)} % der Strecke`; }); else if (log.run) log.run.skip = 5;
   if (g.kind === 'solo' && g.endAt && screen === 'race' && (g.race.over && now > g.endAt)) { g.endAt = 0; soloOver(); }
 }
 addEventListener('resize', () => view.resize());

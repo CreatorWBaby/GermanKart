@@ -2,7 +2,7 @@
 // Das Windows-Programm schreibt den Stand in eine Datei, die der W-BABY-Launcher anzeigt (desktop/achievements.cjs).
 import { CUPS, cupReady, zone, mod } from './track.js';
 import { DRIVERS, KARTS, DT, DRIFT_T, DRIFT_B } from './sim.js';
-import { LAENDER } from './serie.js';
+import { LAENDER, teamWertung } from './serie.js';
 
 const GOLD = 'gold', SILBER = 'silber', BRONZE = 'bronze', GEHEIM = true, FELD = 8;        // FELD: so viele Karts braucht ein Rennen, damit ein Sieg zählt
 const POKALE = { Hamburg: ['pokal-hamburg', 'Hafenmeister', '⚓'], Berlin: ['pokal-berlin', 'Hauptstadtheld', '🐻'], Bayern: ['pokal-bayern', 'Gipfelstürmer', '🏔️'], 'Nordrhein-Westfalen': ['pokal-nrw', 'Ruhrpott-Legende', '⛏️'] };
@@ -15,6 +15,8 @@ export const ERFOLGE = [
   ...CUPS.map((c, i) => cupReady(i) && POKALE[c.name] ? [POKALE[c.name][0], POKALE[c.name][1], `Gewinne den ${c.name}-Cup`, POKALE[c.name][2], GOLD] : null).filter(Boolean),
   ['sieg-1', 'Erster Sieg', 'Gewinne ein Rennen gegen mindestens sieben Gegner', '🏁', BRONZE], ['sieg-25', 'Seriensieger', 'Gewinne 25 Rennen', '👑', GOLD, 25], ['sieg-150', 'Vollgas', 'Gewinne ein Rennen in 150cc', '🔥', SILBER],
   ['sauber', 'Weiße Weste', 'Gewinne, ohne einmal getroffen zu werden', '🤍', SILBER], ['aufholjagd', 'Von hinten aufgerollt', 'Beginne die letzte Runde auf Platz 8 oder schlechter und gewinne', '🚀', GOLD], ['foto', 'Fotofinish', 'Gewinne mit weniger als einer Zehntelsekunde Vorsprung', '📸', SILBER, 1, GEHEIM],
+  ['ko-sieg', 'Der Letzte räumt auf', 'Bleib im K.-o.-Rennen als Einziger übrig', '🧹', SILBER], ['ko-knapp', 'Um Borstenbreite', 'Verlasse im K.-o.-Rennen 10-mal den letzten Platz, kurz bevor die Kehrmaschine kommt', '😅', BRONZE, 10],
+  ['team-sieg', 'Zusammenhalt', 'Gewinne 5 Team-Rennen mit deinem Team', '🤜', BRONZE, 5], ['team-held', 'Zugpferd', 'Gewinne ein Team-Rennen und werde selbst Erster', '🐎', SILBER],
   ['strecken', 'Deutschlandreise', 'Fahre auf jeder Strecke ein Rennen zu Ende', '🗺️', SILBER, strecken.length], ['berufe', 'Alleskönner', 'Fahre mit jedem Beruf ein Rennen zu Ende', '🧰', SILBER, DRIVERS.length], ['karts', 'Fuhrpark', 'Fahre mit jedem Kart ein Rennen zu Ende', '🛁', SILBER, KARTS.length],
   ['km-100', 'Pendler', 'Fahre 100 Kilometer', '🛣️', BRONZE, 100], ['km-1000', 'Fernfahrer', 'Fahre 1000 Kilometer', '🚚', GOLD, 1000],
   ['start', 'Kavalierstart', 'Schaffe 10 Startschübe', '🚦', BRONZE, 10], ['drift', 'Driftkönig', 'Löse 100 pinke Driftschübe aus', '💗', SILBER, 100], ['kisten', 'Kistenknacker', 'Fahre 250 Kisten ein', '🎁', BRONZE, 250],
@@ -61,6 +63,7 @@ export class Fahrtenbuch {
       if (k.roul > 0 && !W.roul) E.plus('kisten'); if (k.lift > 0 && !W.lift) E.plus('kaefer');
       if (W.shield > .05 && !k.shield) E.plus('schirm'); if (W.uhr > 0 && !k.uhr && !(k.uhrS > 0) && k.spin > 0) E.plus('knall');
       if (up('spin') || up('squash') || up('wirr')) this.treffer++; this.km += Math.abs(k.v) * DT / 1000;
+      if (race.regel === 'ko') { const l = race.letzter === k; if (this.letzt && !l && !k.raus && race.koZeit < 2.5 && race.koNoch === this.noch) E.plus('ko-knapp'); this.letzt = l; this.noch = race.koNoch; }
       const r = Math.floor(k.prog / race.T.len); if (r > this.runde) { this.runde = r; if (r === race.laps - 1) this.vorLetzte = k.rank; }
       if (k.clock % 10 === 0 && race.T.waters.length) { const n = !!zone(race.T.waters, race.T, mod(k.s, race.T.len))?.under; if (n && !this.nass) E.plus('tauchen'); this.nass = n; }
     }
@@ -77,7 +80,12 @@ export class Fahrtenbuch {
   // res: Zieleinlauf, S: Stand der Serie, gesamt: Reihenfolge nach Punkten
   ende(res, S, gesamt) {
     const { E, race } = this, k = race.karts[this.me], i = res.findIndex(r => r.id === this.me), voll = res.length >= FELD; E.plus('km-100', this.km); E.plus('km-1000', this.km); this.km = 0;
+    if (race.regel === 'ko') {
+      E.dazu('berufe', k.driver); E.dazu('karts', k.kart); if (this.menschen > 1) E.plus('freunde');
+      if (i === 0 && res.slice(1).every(r => r.raus)) { if (voll) { E.plus('ko-sieg'); E.plus('sieg-1'); E.plus('sieg-25'); if (race.level === 2) E.plus('sieg-150'); } if (this.menschen > 3) E.plus('volles-haus'); } return E.sichern();
+    }
     if (res[i]?.time == null) return E.sichern();
+    if (race.regel === 'team' && voll && teamWertung(res).sieger === res[i].team) { E.plus('team-sieg'); if (i === 0) E.plus('team-held'); }
     E.dazu('strecken', race.T.def.id); E.dazu('berufe', k.driver); E.dazu('karts', k.kart); if (this.menschen > 1) E.plus('freunde');
     if (i === 0 && voll) {
       E.plus('sieg-1'); E.plus('sieg-25'); if (race.level === 2) E.plus('sieg-150'); if (!this.treffer) E.plus('sauber'); if (this.vorLetzte >= 8) E.plus('aufholjagd'); if (res[1].time != null && res[1].time - res[0].time < .1) E.plus('foto');

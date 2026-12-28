@@ -26,8 +26,8 @@ export class Net {
 
 // Das laufende Online-Rennen aus Sicht eines Spielers
 export class NetRace {
-  constructor(net, { track, level, karts, you }) {
-    this.net = net; this.race = new Race({ track, level, karts, authority: false }); this.me = this.race.karts[you];
+  constructor(net, { track, level, karts, you, regel }) {
+    this.net = net; this.race = new Race({ track, level, karts, regel, authority: false }); this.me = this.race.karts[you];
     this.hist = []; this.out = []; this.rate = this.race.pace; this.err = this.race.karts.map(() => ({ x: 0, y: 0, z: 0, yaw: 0 })); this.live = false;
   }
   // Der Server zählt schon, während "go" unterwegs ist. Um diese Zeit startet die eigene Uhr weiter vorn.
@@ -35,21 +35,21 @@ export class NetRace {
   step(input) {
     if (!this.live) return; const R = this.race, me = this.me;
     this.advance(input);
-    if (!me.fin) { this.hist.push([me.clock, input]); if (this.hist.length > 240) this.hist.shift(); this.out.push([me.clock, input[0], input[1]]); if (this.out.length >= 2) { this.net.send({ t: 'in', i: this.out }); this.out = []; } }
+    if (!me.fin && !me.raus) { this.hist.push([me.clock, input]); if (this.hist.length > 240) this.hist.shift(); this.out.push([me.clock, input[0], input[1]]); if (this.out.length >= 2) { this.net.send({ t: 'in', i: this.out }); this.out = []; } }
     for (const e of this.err) { e.x *= .86; e.y *= .8; e.z *= .86; e.yaw *= .84; }
   }
   advance(input) {
     const R = this.race;
-    for (const k of R.karts) R.stepKart(k, k === this.me && !k.fin ? input : [k.inS, k.prev]);
+    for (const k of R.karts) R.stepKart(k, k === this.me && !k.fin && !k.raus ? input : [k.inS, k.prev]);
     R.world();
   }
   // Serverstand übernehmen und die Eingaben nachspielen, die er noch nicht kennt
   snap(m) {
     if (!this.live) return; const R = this.race, me = this.me, before = R.karts.map(k => [k.x, k.y, k.z, k.yaw]), clock = me.clock;
     R.unpack(m); const lag = m.tick - me.clock;
-    this.rate = R.pace * (me.fin ? 1 : 1 + Math.max(-.04, Math.min(.06, (lag - 1) * .01)));
+    this.rate = R.pace * (me.fin || me.raus ? 1 : 1 + Math.max(-.04, Math.min(.06, (lag - 1) * .01)));
     this.hist = this.hist.filter(h => h[0] > me.clock);
-    if (me.fin) { const n = Math.min(30, Math.round(this.net.rtt / 2000 * HZ * R.pace)); for (let i = 0; i < n; i++) this.advance(null); }
+    if (me.fin || me.raus) { const n = Math.min(30, Math.round(this.net.rtt / 2000 * HZ * R.pace)); for (let i = 0; i < n; i++) this.advance(null); }
     else for (const [c, inp] of this.hist) if (c === me.clock + 1) this.advance(inp);
     this.fix = clock - me.clock;
     R.karts.forEach((k, i) => {

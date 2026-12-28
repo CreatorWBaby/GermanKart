@@ -3,12 +3,13 @@ import { CUPS, cupReady } from './track.js';
 
 export const LAENDER = CUPS.map((_, i) => i).filter(i => CUPS[i].tracks.length);          // Länder mit mindestens einer fertigen Strecke
 export const ETAPPEN = Math.min(5, LAENDER.length), WAHL_T = 20;                          // Länder pro Tour, Sekunden für die Abstimmung
-export const ARTEN = ['one', 'cup', 'tour', 'welt'];
+export const ARTEN = ['one', 'cup', 'tour', 'welt', 'ko', 'team'];
+export const EINZELN = { one: '', ko: 'ko', team: 'team' };                                // Einzelne Rennen auf freier Strecke und ihre Regel (sim.js)
 const WELT_MAX = 16;
 
 // Grand-World-Cup: alle fertigen Strecken. Werden es zu viele, kommt aus jedem Land eine
 export const weltStrecken = (rnd = Math.random) => { const all = LAENDER.flatMap(i => CUPS[i].tracks); return all.length <= WELT_MAX ? all : LAENDER.map(i => CUPS[i].tracks[rnd() * CUPS[i].tracks.length | 0]); };
-export const geht = (art, land) => art === 'one' || art === 'welt' || (art === 'cup' ? cupReady(land) : art === 'tour' && LAENDER.includes(land));
+export const geht = (art, land) => art in EINZELN || art === 'welt' || (art === 'cup' ? cupReady(land) : art === 'tour' && LAENDER.includes(land));
 
 export class Serie {
   constructor(art, land = 0, rnd = Math.random) {
@@ -40,3 +41,5 @@ export const serienName = s => s.art === 'cup' ? `${CUPS[s.land].name}-Cup` : s.
 export const stand = s => `${s.art === 'tour' ? `Etappe ${s.etappe} von ${s.etappen}, ${CUPS[s.land].name}, ` : ''}${s.von > 1 || s.art !== 'tour' ? `Rennen ${s.i + 1} von ${s.von}` : 'ein Rennen'}`;
 // Gesamtwertung: Punkte, bei Gleichstand das bessere letzte Rennen. res steht in der Reihenfolge des Zieleinlaufs
 export const tabelle = res => [...res].sort((a, b) => b.total - a.total);
+// Team-Rennen: Punkte beider Mannschaften. Bei Gleichstand gewinnt, wer den Ersten stellt
+export const teamWertung = res => { const p = [0, 0]; for (const r of res) p[r.team] += r.points; return { p, sieger: p[0] === p[1] ? res[0].team : +(p[1] > p[0]) }; };
