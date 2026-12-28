@@ -67,7 +67,7 @@ def akkorde(text, takt=4):
 
 # ---------- Spuren ----------
 class Spur:
-    def __init__(self, name, prog, bank=0, vol=0.0, pan=0.0, raum=.15, fx=None, trommel=False, ausdruck=False, streu=.006, breit=0.0):
+    def __init__(self, name, prog, bank=0, vol=0.0, pan=0.0, raum=.15, fx=None, trommel=False, ausdruck=False, streu=.006, breit=0.0, ton=None):
         self.__dict__.update(locals())
         self.noten, self.regler = [], []
 
@@ -258,6 +258,9 @@ class Lied:
         m.save(weg)
 
     def spiele(self, s, laenge):
+        if s.ton:                                        # berechnetes Instrument aus synth.py
+            import synth
+            return synth.spiele(s.ton, self, s, laenge)
         with tempfile.TemporaryDirectory() as d:
             self.midi(s, d + '/a.mid')
             subprocess.run(['fluidsynth', '-ni', '-q', '-R', '0', '-C', '0', '-g', '.5', '-r', str(SR), '-O', 'float', '-T', 'raw', '-o', 'synth.dynamic-sample-loading=1', '-o', 'synth.polyphony=512', '-F', d + '/a.raw', SF, d + '/a.mid'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -408,4 +411,4 @@ def nahtlos(lied, x, blende=.08):
 
 def schreibe(x, weg, art='ogg', q='5'):
     c = {'ogg': ['-c:a', 'libvorbis', '-q:a', q], 'mp3': ['-c:a', 'libmp3lame', '-b:a', '224k'], 'wav': ['-c:a', 'pcm_s16le']}[art]
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f64le', '-ar', str(SR), '-ac', '2', '-i', '-', *c, weg], input=x.tobytes(), check=True)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f64le', '-ar', str(SR), '-ac', str(1 if x.ndim == 1 else 2), '-i', '-', *c, weg], input=x.tobytes(), check=True)

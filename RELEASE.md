@@ -1,4 +1,15 @@
-**GermanKart 1.2.1** mit dem ersten kompletten Länder-Cup: Hamburg.
+**GermanKart 1.3.0** mit 24 Fahrern, 24 eigenen Karts, neuer Musik und Zeitrennen.
+
+Neu in 1.3:
+- 24 Berufe als Fahrer, alle im neuen, menschlicheren Aussehen mit eigener Kleidung, Frisur und Gepäck
+- 24 eigene Karts, vom Strandkorb bis zum Konzertflügel. In einem Rennen gibt es jeden Fahrer und jedes Kart nur einmal
+- Neue Auswahl mit Bildern. Im Online-Raum ist gesperrt, was schon jemand fährt
+- Zeitrennen: allein gegen die Uhr, mit Bestenliste je Strecke und Klasse und deinem eigenen Geist
+- Musik komplett neu eingespielt, jede Strecke hat ihren eigenen Stil. In der letzten Runde zieht sie an
+- Neue Geräusche: Motoren mit Gängen, Reifen, Untergrund, Umgebung, Publikum, Hall im Tunnel, dumpfer Klang unter Wasser
+- Fünf neue Items: Gartenzwerg, Umleitungsschild, Kuckucksuhr, Kaffee to go und Strafzettel
+- Im Hintergrund fahren Bahnen, Schiffe, Autos und mehr
+- Karts untereinander fairer abgestimmt
 
 Neu in 1.2.1:
 - Ruckler behoben: Alles, was im Rennen vorkommt, wird schon im Ladebildschirm vorbereitet. Das Laden dauert dafür etwas länger, beim ersten Start am längsten
@@ -13,8 +24,6 @@ Neu in 1.2:
 - Neue Grafik mit echtem Licht, Spiegelungen, Schatten, dichtem Laub und Figuren mit Mimik
 - Ein Marienkäfer bringt dich nach einem Sturz zurück auf die Strecke
 - Eigene Musik für die neuen Strecken
-
-Bekannt: Es gibt erst 12 Berufe und 4 Karts, bei vollem Feld fahren deshalb noch Doppelte mit.
 
 Starten:
 1. `GermanKart-win-x64.zip` herunterladen und entpacken

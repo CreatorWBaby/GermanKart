@@ -1,9 +1,10 @@
 """Die Lieder von GermanKart. Alle Melodien sind eigene Kompositionen.
 
-Aufruf: python3 lieder.py <lied> <zieldatei.ogg|mp3>   oder ohne Angaben: Liste der Lieder
+Aufruf: python3 lieder.py <lied> <zieldatei.ogg|mp3>, python3 lieder.py alle <ordner>, ohne Angaben: Liste der Lieder
 """
 import sys
 from band import *
+from synth import echo
 
 
 def takte(akk, n, takt=4):
@@ -275,8 +276,8 @@ def hamburg3():
     ruf = m("-:8 | 5* 5* 7:2 5* 4* 5:2 | -:8 | #7* #7* 2':2 #7 5:2 - | -:8 | 5* 5* 7:2 2' 4' 2':2 | -:8 | 5 5 #7 #7 2' 2' 4' 4'")
     L.singe('trompete', t, ruf, 0, 100); L.singe('alt', t, L.zweite(ruf, C, -1), 0, 92)
     L.singe('twang', t, m("1:2 5,* 1* 3:2 1:2 | -:8 | 1:2 6,* 1* 4:2 3:2 | -:8 | 1:2 5,* 1* 3:2 5:2 | -:8 | 1:2 6,* 1* 4:2 6:2 | -:8"), 0, 104)
-    L.schlag('klavier', t + 16, C[4:], 'x.xx.xx.', 60, 81, 86, .2, 4, .004)
-    stoss(t + 16, C[4:], '....x.x.', 94)
+    L.schlag('klavier', t, C[4:], 'x.xx.xx.', 60, 81, 86, .2, 4, .004)
+    stoss(t, C[4:], '....x.x.', 94)
 
     for k in (0, 1):                                                      # erst das Saxofon, dann übertrumpft es die Gitarre
         t = L.abschnitt('Solo', 8)
@@ -292,15 +293,581 @@ def hamburg3():
     return L
 
 
-LIEDER = {'hamburg': hamburg, 'hamburg3': hamburg3}
+def powern(L, spur, t, akk, muster, l=.3, v=104):
+    """Starke Quinten auf der E-Gitarre. x kurz, X lang, o mit Sexte (Rock'n'Roll)"""
+    s = L.spuren[spur]
+    for a, d, root, _, bass in akk:
+        g = (bass + L.key) % 12 + 36
+        g += 12 if g < 40 else 0
+        for q in range(int(round(d / L.raster))):
+            c = muster[int(round(a / L.raster + q)) % len(muster)]
+            if c != '.':
+                for p in (g, g + (9 if c == 'o' else 7), g + 12):
+                    s.n(t + a + q * L.raster, l * (3 if c == 'X' else 1), p, v + (8 if c == 'X' else 0) + L.r.randint(-4, 4))
+
+
+# ---------------------------------------------------------------- Menü: das GermanKart-Thema
+def menu():
+    """Gute-Laune-Funk: Slap-Bass, Funkgitarre, Pfeifen, Klatschen, Bläsersatz und eine Melodie zum Mitsummen"""
+    L = Lied('menu', 116, 65, swing=.03)
+    m = lambda t: melodie(t)
+    L.spur('trommel', 1, vol=.5, raum=.10, trommel=True, streu=.004, fx=lambda x: eq(eq(druck(x, -16, 3, .006, .1), 'tief', 90, 3), 'hoch', 7000, 2))
+    L.spur('klatsch', 0, vol=-7, raum=.3, trommel=True, breit=.4)
+    L.spur('bass', 36, vol=0, raum=.02, streu=.004, fx=kette(lambda x: eq(eq(x, 'glocke', 800, 2), 'tief', 85, 3), lambda x: druck(x, -18, 4)))
+    L.spur('funk', 28, 8, vol=-8, pan=-.6, raum=.1, breit=-.6, fx=lambda x: eq(eq(x, 'hp', 220), 'hoch', 4500, 3))
+    L.spur('git', 27, vol=-9, pan=.6, raum=.15, breit=-.6, fx=lambda x: eq(x, 'hp', 200))
+    L.spur('orgel', 18, 17, vol=-10, pan=.3, raum=.15, ausdruck=True, fx=saettigung(1.5))
+    L.spur('pfiff', 78, 17, vol=-3.5, pan=.05, raum=.32, ausdruck=True, breit=-.4)
+    L.spur('marimba', 12, vol=-5, pan=-.25, raum=.2, breit=-.3)
+    L.spur('blech', 61, 17, vol=-3.5, raum=.22, ausdruck=True, breit=.3)
+    L.spur('trompete', 56, 17, vol=-2.5, pan=.12, raum=.25, ausdruck=True, breit=-.4)
+    L.spur('posaune', 57, 17, vol=-6, pan=-.25, raum=.25, ausdruck=True, breit=-.4)
+    L.spur('streich', 48, 17, vol=-8.5, raum=.35, ausdruck=True, breit=.4)
+    L.spur('glocke', 9, vol=-10, pan=.3, raum=.4)
+    L.spur('horn', 60, 17, vol=-5, pan=-.15, raum=.4, ausdruck=True)
+
+    strophe = m("""3* 3* - 5 3* 2* 1:2 | - 5,* 1 2 3:2 - - | 4* 4* - 6 4* 3* 2:2 | - 6,* 1 2 4:2 3 2 | 3* 3* - 5 3* 2* 1:2 | - 5,* 1 2 3:2 5:2 | 4* 4* - 6 2':2 1' b7 | 7^:2 5* 5* ~2':3 - """)
+    antwort = m("""-:4 - 5' 3' 1' | -:8 | -:4 - 4' 2' b7 | -:8 | -:4 - 5' 6' 5' | -:8 | -:4 - 2' 4' 6' | 5':4 -:4 """)
+    refrain = m("""1 1 5^:2 3 5 6:2 | 5 3 2:2 7,:2 2:2 | 1 1 6^:2 5 6 1':2 | 6 5 4:2 1 4 6:2 | 5 5 1'^:2 5 6 1':2 | 2' 1' 7:2 5:2 2:2 | 4:2 6 5:2 7 2':2 | 1'^:4 - 5 6 7 """)
+    gegen = m("""-:4 3':3 1' | 2':4 7:4 | -:4 1':3 6 | 1':4 4':4 | -:4 5':3 3' | 5':4 2':4 | 6:4 7:4 | 3':2 1':2 5:2 - - """)
+    bruecke = m("""6:3 5 6:2 1':2 | 7:3 5 3:4 | 4:3 6 1':2 6:2 | 5:6 3:2 | 4:3 3 4:2 6:2 | 5:3 3 7:2 5:2 | 6:2 1':2 4':2 3':2 | 2'^:4 - 5 6 7 """)
+    solo = m("""3' 1' 5 1' 3' 5' 3' 1' | 2' 1' b7 1' 5 3 1 3 | 4 6 1' 4' 6':2 4' 1' | 5' 4' 3' 2' 1' b7 5 b7 | 3'* 3'* 5' 3' 1' 3' 5' 1'' | 6':2 5' 3' 1':2 3' 5' | 6' 4' 2' 6 4' 2' 1' 6 | 7 2' 5' 7' 5':3 - """)
+    A, B, C = akkorde('I I bVII IV I I bVII V'), akkorde('I V/VII VIm IV I V IV,V I'), akkorde('VIm IIIm IV I IIm IIIm IV V')
+    beat = {'K': 'x..x..x.x.......', 'S': '....x..-....x..-', 'H': 'x-o-x-o-x-o-x-oo', 'O': '..............o.'}
+    voll = {'K': 'x..x..x.x..x..o.', 'S': '....X..-....X.-o', 'O': '..o...o...o...o.', 'A': 'o-o-o-o-o-o-o-o-'}
+    fuell = {'K': 'x..x..x.........', 'S': '....x..-x-xxxoxx', 'T': '..........x.....', 'L': '.............x..'}
+
+    def grund(t, n, akk, laut, muster, ende=True):
+        L.trommel('trommel', t, n, muster, 98 + laut * 5, fuell if ende else None)
+        L.spuren['trommel'].n(t, 1, 49, 100)
+        L.bass('bass', t, akk, '1..1..8.1.58.5.a' if laut else '1..1....1.8...5.', 98 + laut * 4, laenge=.3)
+        L.schlag('funk', t, akk, 'x-.-x-ux.-x-.xu-' if laut else '..x-..xu..x-.-x.', 60, 77, 82 + laut * 4, .1, 4, .005)
+
+    def stoss(t, akk, muster, v=96):
+        L.schlag('blech', t, akk, muster, 58, 77, v, .2, 4, 0)
+        L.spuren['blech'].regler.append((t, 2, 112))
+
+    t = L.abschnitt('Vorspiel', 4)
+    vor = akkorde('I bVII IV V')
+    L.trommel('klatsch', t, 4, {'E': '....x.......x...', 'Q': 'o-o-o-o-o-o-o-o-'}, 92)
+    L.trommel('trommel', t, 4, {'K': 'x...x...x...x...', 'H': '..o...o...o...o.'}, 92, fuell)
+    L.bass('bass', t, vor, '1..1....1.8...5.', 98, laenge=.3)
+    L.singe('pfiff', t, m("5:2 3* 5* 1':2 5:2 | 4:2 2* 4* b7:2 4:2 | 6:2 4* 6* 1':2 4':2 | 2' 1' 7 6 5:4"), 1, 92)
+    L.schlag('funk', t, vor[2:], '..x-..xu..x-.-x.', 60, 77, 80, .1, 4, .005)
+    stoss(t + 12, akkorde('V'), '........x..xx.x.', 100)
+
+    def teil_strophe(zwei, n=8):
+        t = L.abschnitt('Strophe', n)
+        akk = takte(A, n)
+        L.loop = L.loop if L.loop is not None else t
+        grund(t, n, akk, 0, beat, n == 8)
+        mel = [x for x in strophe if x[0] < n * 4]
+        L.singe('marimba', t, mel, 1, 98)
+        L.singe('pfiff', t, mel, 1, 88)
+        L.trommel('klatsch', t, n, {'E': '....x.......x...'}, 88)
+        L.flaeche('orgel', t, akk, 58, 75, 66)
+        if zwei:
+            L.singe('trompete', t, [x for x in antwort if x[0] < n * 4], 0, 88)
+            L.zupfen('git', t, akk, [0, None, 2, 1, None, 3, 2, None], 60, 79, 74, .25, .2)
+            stoss(t, akk, '......x.........................', 92)
+
+    def teil_refrain(gross):
+        t = L.abschnitt('Refrain', 8)
+        grund(t, 8, B, 1, voll)
+        L.trommel('klatsch', t, 8, {'E': '....x.......x.x.'}, 94)
+        L.singe('trompete', t, refrain, 0, 104)
+        L.singe('blech', t, refrain, 0, 96)
+        L.singe('posaune', t, L.zweite(refrain, B, -1), 0, 92)
+        L.singe('glocke', t, refrain, 1, 84)
+        L.flaeche('streich', t, B, 60, 81, 84)
+        L.singe('pfiff', t, gegen, 0, 90)
+        L.schlag('git', t, B, 'x..x..x.x..x..x.', 55, 74, 80, .2, 4, .008)
+        L.flaeche('orgel', t, B, 58, 77, 80)
+        if gross:
+            L.singe('marimba', t, solo[:0] + [x for x in m("5 3 1 3 5 3 1 3 | 5 2 7, 2 5 2 7, 2 | 6 3 1 3 6 3 1 3 | 6 4 1 4 6 4 1 4 | 5 3 1 3 5 3 1 3 | 5 2 7, 2 5 2 7, 2 | 6 4 1 4 7 5 2 5 | 5 3 1 3 5:4")], 1, 88)
+
+    teil_strophe(False); teil_refrain(False); teil_strophe(True); teil_refrain(False)
+
+    t = L.abschnitt('Brücke', 8)
+    L.trommel('trommel', t, 8, {'K': 'x.......x.o.....', 'X': '....x.......x...', 'H': 'o-o-o-o-o-o-o-o-'}, 92, fuell)
+    L.spuren['trommel'].n(t, 1, 57, 92)
+    L.bass('bass', t, C, '1.....1.5.....a.', 92, laenge=.7)
+    L.singe('horn', t, bruecke, 0, 94)
+    L.singe('streich', t, bruecke, 1, 88)
+    L.flaeche('orgel', t, C, 57, 74, 78)
+    L.zupfen('git', t, C, [0, 1, 2, 3, 2, 1, 2, 1], 57, 77, 80, .25, .5)
+    L.zupfen('marimba', t, C, [0, 2, 1, 3], 65, 84, 76, .5, .3)
+    stoss(t + 28, akkorde('V'), '........x..xx.xx', 102)
+
+    t = L.abschnitt('Solo', 8)
+    grund(t, 8, A, 1, voll)
+    L.trommel('klatsch', t, 8, {'E': '....x.......x...'}, 92)
+    L.singe('pfiff', t, [x for x in solo if x[0] < 16], 0, 96)
+    L.singe('trompete', t, [x for x in solo if x[0] >= 16], 0, 100)
+    L.flaeche('orgel', t, A, 58, 75, 78)
+    stoss(t, A, 'x.....x.........', 94)
+    teil_refrain(True)
+    L.ende = L.pos
+    teil_strophe(False, 2)
+    return L
+
+
+# ---------------------------------------------------------------- Hamburg: Landungsbrücken und Alter Elbtunnel
+def hamburg2():
+    """Ska-Punk: Gitarre auf den Nachschlägen, Posaune und Trompete, im Tunnel wird es zum Dub mit viel Echo"""
+    import synth
+    L = Lied('hamburg2', 172, 62, raster=.5)
+    m = lambda t: melodie(t)
+    L.spur('trommel', 1, vol=.5, raum=.10, trommel=True, streu=.004, fx=lambda x: eq(druck(x, -16, 3, .006, .1), 'hoch', 7000, 2))
+    L.spur('klatsch', 0, vol=-9, raum=.3, trommel=True, breit=.4)
+    L.spur('bass', 34, vol=.5, raum=.02, streu=.004, fx=kette(lambda x: eq(x, 'glocke', 900, 4), saettigung(1.8), lambda x: druck(x, -18, 4)))
+    L.spur('ska', 27, vol=-6, pan=-.55, raum=.14, breit=-.6, fx=lambda x: eq(eq(x, 'hp', 260), 'hoch', 4200, 4))
+    L.spur('orgel', 18, 17, vol=-8, pan=.45, raum=.14, ausdruck=True, breit=-.3, fx=saettigung(1.6))
+    L.spur('e_git', 27, vol=-6, raum=.08, breit=.6, fx=ampere(28, 4400))
+    L.spur('trompete', 56, 17, vol=-2.5, pan=.2, raum=.22, ausdruck=True, breit=-.4)
+    L.spur('posaune', 57, 17, vol=-2, pan=-.15, raum=.22, ausdruck=True, breit=-.4)
+    L.spur('sax', 66, 17, vol=-4, pan=.05, raum=.2, ausdruck=True, breit=-.4, fx=saettigung(1.4))
+    L.spur('akko', 21, 18, vol=-3.5, pan=.3, raum=.2, ausdruck=True, breit=-.3)
+    L.spur('melodica', 22, 17, vol=-1.5, raum=.4, ausdruck=True, breit=-.3, fx=echo(60 / 172 * 1.5, .5, .5))
+    L.spur('dub', 27, vol=-7, pan=-.3, raum=.4, breit=-.4, fx=kette(lambda x: eq(x, 'hp', 300), echo(60 / 172 * 1.5, .55, .6)))
+    L.spur('oohs', 52, 17, vol=-9, raum=.4, ausdruck=True, breit=.5)
+
+    strophe = m("""3 3* - 3 5 3 1:2 | - 5,* 1 3 2 1 6,:2 | 4 4* - 4 6 4 1:2 | - 6,* 1 4 3 2 1:2 | 3 3* - 3 5 3 5:2 | 6 5* - 3 1:2 3:2 | 2 2* - 4 6 5 4:2 | 5* 5* 5 6 7:2 - - """)
+    refrain = m("""5^:2 5 6 5 3 1:2 | 2^:3 3 2:2 7,:2 | 1:2 1 2 3 5 6:2 | 5 6:2 4:2 1:3 | 5^:2 5 6 5 3 1':2 | 7^:3 1' 7:2 5:2 | 6 6 4 6 1'^:2 6 4 | 5^:2 3 1:2 - - - """)
+    gegen = m("""-:4 5':2 3':2 | -:4 2':2 5':2 | -:4 6':2 3':2 | -:4 4':2 1':2 | -:4 3':2 5':2 | -:4 2':2 7:2 | -:4 4':2 6':2 | 5'* 5'* - 3'* 5'* 1''* - - """)
+    dub = m("""1'^:3 7 6:2 5:2 | 6:4 - - 4 5 | 3:3 5 3:2 1:2 | 2:6 - - | 1'^:3 7 6:2 3':2 | 1':4 - - 4 6 | 2:2 4:2 6:2 1':2 | 7:3 5 2':4 """)
+    solo = m("""1' 5 3 5 1' 3' 2' 1' | 6 4 6 1' 4' 3' 1' 6 | 5 3 5 1' 5' 3' 1' 5 | 7 5 7 2' 5':2 4' 2' | 3' 3'* - 3' 2' 1' 5 3 | 4 6 1' 4' 6':2 4' 1' | 7 2' 5' 4' 2' 7 5 7 | 1'* 5* 1'^:4 - - """)
+    A, B = akkorde('I I IV IV I VIm IIm V'), akkorde('I V VIm IV I V IV I')
+    C, S = akkorde('VIm IV I V VIm IV IIm V'), akkorde('I IV I V I IV V I')
+    beat = {'K': 'x...x...', 'S': '..x...x.', 'H': 'xoxoxoxo'}
+    voll = {'K': 'x..xx..x', 'S': '..X...X.', 'O': 'x.x.x.x.', 'C': '........'}
+    fuell = {'K': 'x...x...', 'S': 'x.x.xxxx', 'T': '.x......', 'L': '...x....'}
+
+    def grund(t, n, akk, laut, muster, ende=True):
+        L.trommel('trommel', t, n, muster, 98 + laut * 5, fuell if ende else None)
+        L.spuren['trommel'].n(t, 1, 49, 106)
+        L.bass('bass', t, akk, '1.3.5.8.' if not laut else '11115555', 98 + laut * 3, laenge=.42)
+        L.schlag('ska', t, akk, '.x.x.x.x', 60, 77, 92, .13, 4, .004)
+        L.schlag('orgel', t, akk, '.x.x.x.x', 62, 79, 84, .16, 3, 0)
+        L.spuren['orgel'].regler.append((t, 2, 104))
+
+    def satz(t, akk, muster, v=98):
+        for k, u, o in (('trompete', 67, 79), ('sax', 60, 70), ('posaune', 50, 62)):
+            L.schlag(k, t, akk, muster, u, o, v, .2, 1, 0)
+            L.spuren[k].regler.append((t, 2, 114))
+
+    t = L.abschnitt('Vorspiel', 4)
+    vor = akkorde('I IV V V')
+    L.trommel('trommel', t, 4, {'S': 'x.xx.xx.', 'K': 'x...x...'}, 96, fuell)
+    L.schlag('ska', t, vor, '.x.x.x.x', 60, 77, 92, .13, 4, .004)
+    L.bass('bass', t, vor[2:], '11111111', 98, laenge=.42)
+    L.singe('trompete', t, m("5* 5* - 5 1' 5 3':2 | 4'* 4'* - 4' 3' 1' 6:2 | 7* 7* - 2' 7 5 2':2 | 5':3 4' 2':2 7:2"), 0, 102)
+    L.singe('posaune', t, L.zweite(m("5* 5* - 5 1' 5 3':2 | 4'* 4'* - 4' 3' 1' 6:2 | 7* 7* - 2' 7 5 2':2 | 5':3 4' 2':2 7:2"), vor, -1), 0, 98)
+
+    def teil_strophe(zwei, n=8):
+        t = L.abschnitt('Strophe', n)
+        akk = takte(A, n)
+        L.loop = L.loop if L.loop is not None else t
+        grund(t, n, akk, 0, beat, n == 8)
+        mel = [x for x in strophe if x[0] < n * 4]
+        L.singe('posaune' if not zwei else 'akko', t, mel, 0, 100)
+        if zwei:
+            L.singe('sax', t, L.zweite(mel, akk, 1), 0, 88)
+            satz(t, akk, '......x.........', 92)
+        else:
+            L.singe('akko', t, mel, 0, 74)
+        L.trommel('klatsch', t, n, {'A': 'o-o-o-o-'}, 80)
+
+    def teil_refrain(gross):
+        t = L.abschnitt('Refrain', 8)
+        grund(t, 8, B, 1, voll)
+        powern(L, 'e_git', t, B, 'xxxxxxxx' if not gross else 'X..X..X.', .4)
+        L.singe('trompete', t, refrain, 0, 106)
+        L.singe('posaune', t, L.zweite(refrain, B, -1), 0, 100)
+        L.singe('akko', t, refrain, 0, 92)
+        L.flaeche('oohs', t, B, 60, 79, 88)
+        L.singe('sax', t, gegen, -1, 90)
+        L.trommel('klatsch', t, 8, {'E': '..x...x.'}, 92)
+
+    teil_strophe(False); teil_refrain(False); teil_strophe(True); teil_refrain(False)
+
+    t = L.abschnitt('Tunnel', 8)                                     # halbes Tempo, Echo überall
+    L.trommel('trommel', t, 8, {'K': '....x...', 'X': '....x...', 'H': 'o-xoo-xo'}, 96, {'K': 'x...x...', 'S': 'x.x.xxxx', 'T': '....x...', 'L': '.....x..'})
+    L.bass('bass', t, C, '1..1.5.8', 104, laenge=.8)
+    L.schlag('dub', t, C, '..x.....', 60, 77, 96, .12, 4, .004)
+    L.schlag('orgel', t, C, '-o.o-o.o', 60, 77, 78, .14, 3, 0)
+    L.singe('melodica', t, dub, 0, 98)
+    L.flaeche('oohs', t, C, 55, 74, 74)
+
+    t = L.abschnitt('Solo', 8)
+    grund(t, 8, S, 1, voll)
+    L.singe('sax', t, [x for x in solo if x[0] < 16], 0, 106)
+    L.singe('trompete', t, [x for x in solo if x[0] >= 16], 0, 104)
+    powern(L, 'e_git', t, S, 'X.......', .5)
+    satz(t, S[4:], 'x..x....', 92)
+    teil_refrain(True); teil_strophe(True); teil_refrain(True)
+    L.ende = L.pos
+    teil_strophe(False, 2)
+    return L
+
+
+# ---------------------------------------------------------------- Berlin: Brandenburger Tor und Spree
+def berlin():
+    """Elektro aus dem Klub: gerade Bassdrum, atmende Flächen, gezupfte Synthesizer, und ein Leierkasten mittendrin"""
+    import synth
+    L = Lied('berlin', 130, 57, skala=MOLL)
+    m = lambda t: melodie(t, MOLL)
+    pump = synth.pumpe(L, .72)
+    L.spur('kick', 0, vol=1.5, raum=.0, ton=synth.maschine, streu=0)
+    L.spur('takt', 0, vol=-1.5, raum=.10, ton=synth.maschine, streu=0, fx=lambda x: eq(x, 'hoch', 6000, 3))
+    L.spur('perk', 25, vol=-9, raum=.18, trommel=True, breit=.3, streu=.002)
+    L.spur('bass', 0, vol=-1, raum=.0, ton=synth.bass, fx=kette(synth.pumpe(L, .5, .4), lambda x: eq(x, 'tief', 90, 2)))
+    L.spur('flaeche', 0, vol=-6.5, raum=.25, ton=synth.flaeche, breit=.3, fx=kette(lambda x: eq(x, 'hoch', 3000, 6), pump))
+    L.spur('zupf', 0, vol=-5.5, raum=.2, ton=synth.zupf, fx=kette(lambda x: eq(x, 'hoch', 3500, 5), synth.echo(60 / 130 * .75, .5, .42), synth.pumpe(L, .35)))
+    L.spur('leit', 0, vol=-1.5, raum=.22, ton=synth.leit, fx=kette(lambda x: eq(x, 'hoch', 3000, 6), synth.echo(60 / 130 * .75, .4, .2)))
+    L.spur('leier', 20, 17, vol=-3, pan=.1, raum=.25, ausdruck=True, breit=-.2, fx=lambda x: eq(eq(x, 'hp', 300), 'glocke', 1800, 4))
+    L.spur('marimba', 12, vol=-4.5, pan=-.2, raum=.25, breit=-.2, fx=synth.echo(60 / 130 * .75, .35, .25))
+    L.spur('streich', 48, 17, vol=-8, raum=.35, ausdruck=True, breit=.4, fx=synth.pumpe(L, .4))
+    L.spur('oohs', 53, 17, vol=-9, raum=.45, ausdruck=True, breit=.4)
+
+    strophe = m("""1^ - 1 3 - 4 5:2 | - 5 4 3 1 - 7,:2 | 1^ - 1 3 - 6 5:2 | 4 - 4 3 2:2 7,:2 | 1^ - 1 3 - 4 5:2 | - 5 7 5 1':2 5:2 | 6^ - 6 5 3:2 1:2 | 2 - 4 2 7,:4 """)
+    refrain = m("""1'^:3 5:3 3':2 | 1'^:3 6:3 3':2 | 7^:3 5:3 3':2 | 2'^:3 7:3 4' 2' | 1'^:3 5:3 5':2 | 4' 3' 1':2 6:2 1':2 | 3'^:3 1':3 7:2 | 2'^:2 2' 4' 2':2 7:2 """)
+    unter = m("""5:4 3:4 | 6:4 1':4 | 5:4 7:4 | 4:4 2':4 | 5:4 1':4 | 6:4 4:4 | 7:4 5:4 | 4:2 7:2 2':4 """)
+    leier = m("""1' 7 1':2 5:2 3:2 | 6 5 6:2 1':4 | 7 6 7:2 5:2 3:2 | 4 3 4:2 7:4 | 1' 7 1':2 3':2 5':2 | 4' 3' 1':2 6:4 | 7 1' 2':2 5:2 7:2 | 2' 1' 7 6 7:4 """)
+    A, B = akkorde('Im Im bVI bVII Im Im bVI bVII'), akkorde('Im bVI bIII bVII Im bVI bIII bVII')
+
+    def takt(t, n, stark, hut=True, wirbel=True):
+        for b in range(n):
+            for q in range(4):
+                L.spuren['kick'].n(t + b * 4 + q, .3, 36, 104)
+                if hut:
+                    L.spuren['takt'].n(t + b * 4 + q + .5, .3, 46, 84 if stark else 66)
+            if stark:
+                for q in range(16):
+                    if q % 4 != 2:
+                        L.spuren['takt'].n(t + b * 4 + q * .25, .1, 42, 62 if q % 2 else 74)
+            for q in (1, 3):
+                L.spuren['takt'].n(t + b * 4 + q, .3, 39, 104)
+            if stark and b % 2:
+                L.spuren['takt'].n(t + b * 4 + 3.75, .3, 39, 70)
+        if wirbel:
+            for q in range(8):
+                L.spuren['takt'].n(t + n * 4 - 2 + q * .25, .2, 38, 60 + q * 6)
+        L.spuren['takt'].n(t, 1, 49, 92)
+
+    def tiefe(t, akk, muster, v=100):
+        for a, d, root, _, b in akk:
+            g = 28 + ((b + L.key) % 12 - 4) % 12
+            for q in range(int(d * 4)):
+                c = muster[int(a * 4 + q) % len(muster)]
+                if c != '.':
+                    L.spuren['bass'].n(t + a + q * .25, .22 if c != 'l' else .42, g + {'x': 0, 'l': 0, '8': 12, '7': 10}[c], v)
+
+    t = L.abschnitt('Vorspiel', 4)
+    vor = akkorde('Im bVI bIII bVII')
+    L.zupfen('zupf', t, vor, [0, 2, 3, 2, 1, 3, 2, 4], 57, 81, 92, .25, .2)
+    takt(t, 4, False, False)
+    L.spuren['takt'].n(t + 12, 4, 45, 84)
+    tiefe(t + 8, akkorde('bIII bVII'), '..x...x...x...x.', 96)
+
+    def teil_strophe(zwei, n=8):
+        t = L.abschnitt('Strophe', n)
+        akk = takte(A, n)
+        L.loop = L.loop if L.loop is not None else t
+        takt(t, n, zwei, True, n == 8)
+        tiefe(t, akk, '..x...x...x..x8.' if not zwei else 'x.xx8.x.x.xx8.7.')
+        mel = [x for x in strophe if x[0] < n * 4]
+        L.singe('marimba', t, mel, 1, 102)
+        L.singe('zupf', t, mel, 0, 88)
+        L.flaeche('flaeche', t, akk, 57, 74, 70)
+        L.trommel('perk', t, n, {'W': '..o.....o..o....', 'J': '......o.......oo'}, 84)
+        if zwei:
+            L.zupfen('zupf', t, akk, [0, 1, 2, 3, 2, 1, 3, 2], 69, 88, 66, .25, .2)
+            L.flaeche('streich', t, akk, 60, 79, 78)
+
+    def teil_refrain(gross):
+        t = L.abschnitt('Refrain', 8)
+        takt(t, 8, True)
+        tiefe(t, B, 'x.x8x.x8x.x8x.x8' if not gross else 'x.xx8.xxx.xx8.x8')
+        L.singe('leit', t, refrain, 0, 104)
+        L.singe('leit', t, L.zweite(refrain, B, -1), 0, 74)
+        L.flaeche('flaeche', t, B, 57, 77, 96, stimmen=5)
+        L.zupfen('zupf', t, B, [0, 2, 1, 3, 2, 4, 3, 1], 69, 93, 80, .25, .2)
+        L.flaeche('oohs', t, B, 60, 79, 86)
+        L.trommel('perk', t, 8, {'W': '..o.....o..o....', 'G': '-.o.-.o.-.o.-.o.'}, 84)
+        if gross:
+            L.singe('streich', t, unter, 1, 92)
+            L.singe('leier', t, refrain, 1, 78)
+
+    teil_strophe(False); teil_refrain(False); teil_strophe(True); teil_refrain(False)
+
+    t = L.abschnitt('Leierkasten', 8)                                # alles weg, nur der Leierkasten, dann baut es sich wieder auf
+    L.singe('leier', t, leier, 1, 104)
+    L.singe('leier', t, L.zweite(leier, B, -1), 1, 84)
+    L.schlag('leier', t, B, '..x...x...x...x.', 57, 72, 78, .2, 3, 0)
+    L.flaeche('flaeche', t, B[4:], 57, 74, 76)
+    for b in range(4):
+        L.spuren['kick'].n(t + b * 4, .3, 36, 92)
+        L.spuren['takt'].n(t + b * 4 + 2, .3, 39, 78)
+    for q in range(8):
+        L.spuren['kick'].n(t + 16 + q, .3, 36, 98)
+    for q in range(16):
+        L.spuren['kick'].n(t + 24 + q * .5 if q < 8 else t + 28 + (q - 8) * .25, .2, 36, 88 + q)
+    for q in range(32):
+        L.spuren['takt'].n(t + 24 + q * .25, .2, 38, 44 + q * 2)
+    L.spuren['takt'].n(t + 28, 4, 45, 100)
+    L.zupfen('zupf', t, B[4:], [0, 2, 3, 2, 1, 3, 2, 4], 57, 81, 84, .25, .2)
+
+    t = L.abschnitt('Solo', 8)
+    takt(t, 8, True)
+    tiefe(t, B, 'x.xx8.xxx.xx8.x8')
+    L.singe('zupf', t, m("""1' 3' 5' 3' 1' 5 1' 3' | 6 1' 3' 6' 3' 1' 6 1' | 5 7 3' 5' 3' 7 5 7 | 4 7 2' 4' 7' 4' 2' 7 | 1' 5' 3' 1'' 5' 3' 5' 1'' | 6' 3' 1' 6 1' 3' 6' 1'' | 7' 5' 3' 7 3' 5' 7' 5' | 4' 2' 7 4 7 2' 4' 7' """), 0, 104)
+    L.singe('leit', t, unter, 0, 84)
+    L.flaeche('flaeche', t, B, 57, 77, 92, stimmen=5)
+    teil_refrain(True)
+    L.ende = L.pos
+    teil_strophe(False, 2)
+    return L
+
+
+# ---------------------------------------------------------------- Bayern: Schloss Neuschwanstein
+def bayern():
+    """Volksmusik trifft Rockband: Tuba und Nachschlag, Klarinette, Trompeten in Terzen, Alphorn in der Brücke"""
+    L = Lied('bayern', 138, 63, raster=.5)
+    m = lambda t: melodie(t)
+    L.spur('trommel', 1, vol=0, raum=.10, trommel=True, streu=.005, fx=lambda x: eq(druck(x, -16, 3, .006, .1), 'hoch', 7000, 2))
+    L.spur('klatsch', 0, vol=-8, raum=.3, trommel=True, breit=.4)
+    L.spur('tuba', 58, 17, vol=.5, raum=.08, ausdruck=True, breit=-.5, fx=lambda x: eq(eq(x, 'glocke', 500, 3), 'tief', 80, 2))
+    L.spur('bass', 33, vol=-4, raum=.02, fx=lambda x: druck(x, -18, 4))
+    L.spur('nach', 60, 17, vol=-8, pan=-.35, raum=.16, ausdruck=True, breit=-.2)
+    L.spur('akko', 21, 18, vol=-5, pan=.4, raum=.16, ausdruck=True, breit=-.3)
+    L.spur('git', 25, vol=-9, pan=-.6, raum=.1, breit=-.6, fx=lambda x: eq(eq(x, 'hp', 180), 'hoch', 5000, 3))
+    L.spur('e_git', 27, vol=-7.5, raum=.08, breit=.6, fx=ampere(26, 4200))
+    L.spur('klari', 71, 17, vol=-1.5, pan=.12, raum=.22, ausdruck=True, breit=-.4)
+    L.spur('trompete', 56, 17, vol=-2.5, pan=-.1, raum=.22, ausdruck=True, breit=-.4)
+    L.spur('trompete2', 56, 17, vol=-5, pan=.25, raum=.22, ausdruck=True, breit=-.4)
+    L.spur('posaune', 57, 17, vol=-6, pan=-.3, raum=.22, ausdruck=True, breit=-.4)
+    L.spur('alphorn', 60, 17, vol=-.5, raum=.65, ausdruck=True)
+    L.spur('hackbrett', 15, vol=-7, pan=.35, raum=.25, breit=-.3)
+    L.spur('glocken', 0, vol=-14, pan=-.3, raum=.4, trommel=True)
+    L.spur('streich', 48, 17, vol=-9, raum=.4, ausdruck=True, breit=.4)
+
+    strophe = m("""1^* 1* 3 2 1:2 5,:2 | 1* 1* 3 5 4:2 3:2 | 2^* 2* 4 3 2:2 7,:2 | 1 2 3 2 1:4 | 3^* 3* 5 4 3:2 1:2 | 4* 4* 6 5 4:2 1:2 | 5 4 3 2 1 7, 6, 7, | 1* 5,* 1* - 5:2 - - """)
+    refrain = m("""5 1'^:2 3' 5':2 3':2 | 1' 3':2 1' 5:4 | 6 1'^:2 4' 6':2 4':2 | 1' 4':2 1' 6:4 | 7 2'^:2 4' 5':2 4':2 | 2' 4':2 2' 7:2 5:2 | 1'* 1'* 3'* 5'* 3':2 1':2 | 1'^:4 - 3 4 #4 """)
+    alphorn = m("""1:2 5,:2 1:4 | 5:3 3 2:4 | 4:3 1 6:4 | 5:6 3:2 | 6:3 4 1':4 | 5:3 3 1:4 | 2:3 4 6:2 4:2 | 5:4 2:2 7,:2 """)
+    solo = m("""1' 3' 5' 3' 1' 5 3 5 | 1' 2' 3' 4' 5' 3' 1' 5 | 7 2' 4' 2' 7 5 4 5 | 1' 7 1' 2' 3':2 1':2 | 3' 5' 3' 1' 5 1' 3' 5' | 6' 5' 4' 3' 4' 1' 6 1' | 2' 4' 7 2' 5 7 2 4 | 3 5 1':2 1'* - - - """)
+    A, B = akkorde('I I V7 I I IV V7 I'), akkorde('I I IV IV V7 V7 I I')
+    C = akkorde('I V/VII IV I IV I IIm V7')
+    beat = {'K': 'x...x...', 'S': '..x...x.', 'H': 'xoxoxoxo', 'P': '..o...o.'}
+    voll = {'K': 'x..xx...', 'S': '.oX..oX.', 'O': '..o...o.', 'R': 'xxxxxxxx'}
+    fuell = {'K': 'x...x...', 'S': 'x.xxx.xx', 'C': '........', 'L': '...x....'}
+
+    def grund(t, n, akk, laut, muster, ende=True):
+        L.trommel('trommel', t, n, muster, 98 + laut * 5, fuell if ende else None)
+        L.spuren['trommel'].n(t, 1, 49, 102)
+        s = L.spuren['tuba']
+        for i, (a, d, root, toene, b) in enumerate(akk):                       # Grundton und Quinte im Wechsel, am Ende ein Lauf
+            g = 34 + ((b + L.key) % 12 - 10) % 12
+            nxt = 34 + ((akk[(i + 1) % len(akk)][4] + L.key) % 12 - 10) % 12
+            weg = [(0, g), (2, g - 5 if g - 5 >= 29 else g + 7)] if abs(nxt - g) < 5 or i % 2 == 0 else [(0, g), (1, g + (2 if nxt > g else -1)), (2, g + (4 if nxt > g else -3)), (3, nxt + (-1 if nxt > g else 2))]
+            for q, p in weg:
+                s.n(t + a + q, .8, p, 104)
+                s.regler += [(t + a + q, 2, 116), (t + a + q + .7, 2, 86)]
+                L.spuren['bass'].n(t + a + q, .8, p, 96)
+        for k, u, o, v in (('nach', 58, 72, 88), ('akko', 63, 79, 88), ('git', 55, 74, 92)):
+            L.schlag(k, t, akk, '..x...x.' if not laut else '..x..xx.', u, o, v, .26, 3, .003)
+            if L.spuren[k].ausdruck:
+                L.spuren[k].regler.append((t, 2, 104))
+
+    t = L.abschnitt('Vorspiel', 4)
+    vor = akkorde('I IV V7 V7')
+    L.singe('alphorn', t, m("5,:2 1:2 3:2 5:2 | 6:3 5 4:2 1:2 | 2:3 4 5:4 | -:8"), 0, 100)
+    L.trommel('glocken', t, 2, {'W': '..o..-.o', 'D': '.-..o..-'}, 80)
+    L.trommel('trommel', t + 8, 2, {'S': 'xoxoxoxo', 'K': 'x...x...'}, 96, fuell)
+    L.singe('klari', t + 8, m("5 #4 5 7 2' 7 2' 4' | 5'^:3 4' 2' 7 5 4"), 0, 100)
+    L.schlag('git', t, vor[2:], 'x.x.x.x.', 55, 74, 88, .2, 4, .006)
+
+    def teil_strophe(zwei, n=8):
+        t = L.abschnitt('Strophe', n)
+        akk = takte(A, n)
+        L.loop = L.loop if L.loop is not None else t
+        grund(t, n, akk, 0, beat, n == 8)
+        mel = [x for x in strophe if x[0] < n * 4]
+        L.singe('klari', t, mel, 1 if zwei else 0, 102)
+        if zwei:
+            L.singe('trompete', t, mel, 0, 92)
+            L.singe('posaune', t, L.zweite(mel, akk, -1), 0, 86)
+            powern(L, 'e_git', t, akk, 'X.......', .5, 96)
+        L.zupfen('hackbrett', t, akk, [0, 2, 1, 3, 2, 3, 1, 2], 67, 87, 78 if zwei else 66, .25, .2)
+
+    def teil_refrain(gross):
+        t = L.abschnitt('Refrain', 8)
+        grund(t, 8, B, 1, voll)
+        L.trommel('klatsch', t, 8, {'E': '..x...x.', 'A': 'o-o-o-o-'}, 94)
+        L.singe('trompete', t, refrain, 0, 106)
+        L.singe('trompete2', t, L.zweite(refrain, B, -1), 0, 96)
+        L.singe('klari', t, refrain, 0 if not gross else 1, 90 if not gross else 82)
+        powern(L, 'e_git', t, B, 'x.xxx.xx' if gross else 'X..x..x.', .36)
+        L.flaeche('streich', t, B, 60, 79, 84)
+        L.flaeche('posaune', t, B, 50, 62, 80, stimmen=1)
+        L.zupfen('hackbrett', t, B, [0, 1, 2, 3, 2, 1], 67, 91, 78, .25, .2)
+
+    teil_strophe(False); teil_refrain(False); teil_strophe(True); teil_refrain(False)
+
+    t = L.abschnitt('Alphorn', 8)                                    # Blick über die Berge
+    L.trommel('trommel', t, 8, {'K': 'x.......', 'R': 'o.o.o.o.', 'X': '....x...'}, 88, fuell)
+    L.trommel('glocken', t, 8, {'W': '..o..-.o', 'D': '.-..o..-'}, 78)
+    L.singe('alphorn', t, alphorn, 0, 106)
+    L.singe('nach', t, L.zweite(alphorn, C, -1), 0, 84)
+    L.flaeche('streich', t, C, 55, 75, 92)
+    L.bass('bass', t, C, '1.......', 90, laenge=3.4)
+    L.zupfen('git', t, C, [0, 2, 3, 4, 3, 2, 4, 3], 51, 79, 80, .5, .9)
+    L.singe('klari', t + 16, m("4' 5' 6':2 4':4 | 3' 4' 5':2 3':4 | 2' 3' 4':2 6':4 | 7 2' 4' 5' 7':4"), 0, 78)
+
+    t = L.abschnitt('Solo', 8)
+    grund(t, 8, A, 1, voll)
+    L.trommel('klatsch', t, 8, {'E': '..x...x.'}, 92)
+    L.singe('klari', t, solo, 0, 108)
+    L.singe('trompete2', t + 16, [[a - 16, *r] for a, *r in L.zweite(solo, A, -1) if a >= 16], 0, 84)
+    powern(L, 'e_git', t, A, 'X...X...', .5)
+    teil_refrain(True)
+    L.ende = L.pos
+    teil_strophe(False, 2)
+    return L
+
+
+# ---------------------------------------------------------------- NRW: Zeche Zollverein
+def nrw():
+    """Kohle und Stahl: schwere Gitarren, Hammerschläge auf Amboss, Orgel, und in der Brücke spielt die Bergmannskapelle"""
+    import synth
+    L = Lied('nrw', 142, 64, skala=MOLL, raster=.5)
+    m = lambda t: melodie(t, MOLL)
+    L.spur('trommel', 16, vol=1, raum=.14, trommel=True, streu=.004, fx=lambda x: eq(eq(druck(x, -16, 3.5, .006, .1), 'tief', 85, 3), 'hoch', 5000, 6))
+    L.spur('amboss', 0, vol=-7, raum=.3, ton=synth.amboss, breit=.2)
+    L.spur('dampf', 0, vol=-14, raum=.3, ton=synth.maschine)
+    L.spur('bass', 34, vol=.5, raum=.02, streu=.004, fx=kette(lambda x: eq(x, 'glocke', 1000, 5), saettigung(2.6), lambda x: druck(x, -18, 4)))
+    L.spur('git_l', 28, vol=-4.5, pan=-.8, raum=.05, breit=-.8, fx=ampere(32, 5200, 4))
+    L.spur('git_r', 27, vol=-4.5, pan=.8, raum=.05, breit=-.8, fx=ampere(31, 5000, 4))
+    L.spur('leit', 27, vol=-.5, pan=.05, raum=.28, breit=-.6, fx=kette(ampere(33, 6200, 5), echo(60 / 142 * .75, .35, .18)))
+    L.spur('orgel', 18, 17, vol=-5, pan=-.2, raum=.18, ausdruck=True, fx=saettigung(2.2))
+    L.spur('horn', 60, 17, vol=-4, pan=-.15, raum=.35, ausdruck=True)
+    L.spur('trompete', 56, 17, vol=-3.5, pan=.2, raum=.35, ausdruck=True, breit=-.3)
+    L.spur('posaune', 57, 17, vol=-5, pan=-.25, raum=.35, ausdruck=True, breit=-.3)
+    L.spur('tuba', 58, 17, vol=-5, raum=.25, ausdruck=True, breit=-.4)
+    L.spur('chor', 52, 17, vol=-8, raum=.5, ausdruck=True, breit=.5)
+    L.spur('streich', 48, 17, vol=-9, raum=.4, ausdruck=True, breit=.4)
+
+    strophe = m("""1^ 1* 3 1* 4 3 1:2 | - 1 7, 5,* 7,:2 1:2 | 3^ 3* 5 3* 7 5 3:2 | 4 4* 6 4* 1':2 6:2 | 1^ 1* 3 1* 5 4 3:2 | - 3 4 5 7:2 5:2 | 6^ 6* 1' 6* 5 3 1:2 | 5 4 2 #7, 5,:2 - - """)
+    refrain = m("""3'^:3 1' 3':2 4':2 | 4'^:3 2' 4':2 2':2 | 5'^:3 3' 1':4 | - 5 7 1' 3':2 1':2 | 3'^:3 1' 3':2 6':2 | 4'^:3 2' 7:4 | 5'^:2 3':2 7:2 3':2 | 2'^:3 #7 5:2 - - """)
+    choral = m("""5:4 3:2 5:2 | 4:4 2:4 | 3:4 1:2 3:2 | 1:6 1:2 | 7:4 5:2 3:2 | 4:4 6:2 1':2 | #7:4 5:2 2:2 | 2':6 - - """)
+    solo = m("""1'^:2 3' 1' 7 5 7 1' | 3' 4' 3' 1' 7:2 5:2 | 3' 5' 3' 7 5 7 3' 5' | 6' 4' 1' 4' 6 1' 4':2 | ~5'^:2 3' 5' 1' 3' 5 1' | 7 1' 3' 4' 5':4 | 6' 5' 3' 1' 6 1' 3' 6' | ~5'^:3 2' #7 5 4 2 """)
+    A, B = akkorde('Im Im bIII IVm Im Im bVI V7'), akkorde('bVI bVII Im Im bVI bVII bIII V')
+    C = akkorde('bIII bVII Im bVI bIII IVm V V7')
+    beat = {'K': 'x..xx.x.', 'S': '..x...x.', 'P': 'x.x.x.x.'}
+    voll = {'K': 'xx.xx.xx', 'S': '..X...X.', 'O': 'x.x.x.x.', 'C': '........'}
+    fuell = {'K': 'x.x.x.x.', 'S': 'x..x..xx', 'T': '.xx.....', 'L': '....xx..'}
+    riff = [(0, 0), (.5, 0), (1.5, 0), (2, 3), (2.5, 0), (3, 5), (3.5, 3)]                    # tiefe Saite, dann kurze Antwort
+
+    def riffe(t, akk):
+        for a, d, root, toene, b in akk:
+            g = (b + L.key) % 12 + 36
+            g += 12 if g < 40 else 0
+            for q, p in riff:
+                for k in ('git_l', 'git_r'):
+                    for w in ((g, g + 7) if p == 0 else (g + p, g + p + 7)):
+                        L.spuren[k].n(t + a + q, .38 if p == 0 else .46, w, 110 if q in (0, 2, 3) else 96)
+                L.spuren['bass'].n(t + a + q, .42, g - 12 + p if g - 12 + p >= 28 else g + p, 106)
+
+    def hammer(t, n, muster, v=92):
+        for b in range(n):
+            for i, c in enumerate(muster):
+                if c != '.':
+                    L.spuren['amboss'].n(t + b * 4 + i * .5, .5, {'x': 76, 'o': 83, '-': 71}[c], v if c == 'x' else v - 14)
+
+    def grund(t, n, muster, ende=True, v=102):
+        L.trommel('trommel', t, n, muster, v, fuell if ende else None)
+        L.spuren['trommel'].n(t, 1, 49, 110)
+
+    t = L.abschnitt('Vorspiel', 4)
+    L.spuren['dampf'].n(t, 4, 45, 96); L.spuren['dampf'].n(t + 4, 4, 45, 96)
+    hammer(t, 4, 'x...o...', 100)
+    vor = akkorde('Im Im bVI V')
+    riffe(t, vor[2:])
+    L.trommel('trommel', t + 8, 2, {'F': 'x..x..x.', 'K': 'x...x...'}, 100, fuell)
+    L.flaeche('orgel', t, vor, 52, 71, 92)
+
+    def teil_strophe(zwei, n=8):
+        t = L.abschnitt('Strophe', n)
+        akk = takte(A, n)
+        L.loop = L.loop if L.loop is not None else t
+        grund(t, n, beat, n == 8)
+        riffe(t, akk)
+        hammer(t, n, '..x...x.' if not zwei else '..x..ox.', 88)
+        mel = [x for x in strophe if x[0] < n * 4]
+        L.singe('orgel', t, mel, 1, 104)
+        L.singe('horn', t, mel, 0, 96)
+        if zwei:
+            L.singe('trompete', t, mel, 0, 92)
+            L.flaeche('streich', t, akk, 59, 78, 84)
+
+    def teil_refrain(gross):
+        t = L.abschnitt('Refrain', 8)
+        grund(t, 8, voll, True, 106)
+        for k in ('git_l', 'git_r'):
+            powern(L, k, t, B, 'X..X..X.' if not gross else 'X.xx.xx.', .45, 108)
+        L.bass('bass', t, B, '1.1111.a', 106, laenge=.42)
+        L.singe('leit', t, refrain, 0, 106, legato=1.0)
+        L.singe('trompete', t, refrain, 0, 98)
+        L.singe('posaune', t, L.zweite(refrain, B, -1), 0, 94)
+        L.flaeche('chor', t, B, 57, 76, 96)
+        L.flaeche('orgel', t, B, 57, 76, 90)
+        hammer(t, 8, 'x.......' if not gross else 'x..ox...', 96)
+
+    teil_strophe(False); teil_refrain(False); teil_strophe(True); teil_refrain(False)
+
+    t = L.abschnitt('Bergmannskapelle', 8)
+    L.trommel('trommel', t, 8, {'F': 'x...x..o', 'S': '........'}, 90, {'S': 'oooooxxx', 'F': 'x.x.x.x.'})
+    hammer(t, 8, '......o.', 74)
+    L.singe('trompete', t, choral, 0, 96)
+    L.singe('horn', t, L.zweite(choral, C, -1), 0, 94)
+    L.flaeche('posaune', t, C, 47, 62, 90, stimmen=2)
+    L.flaeche('tuba', t, C, 31, 42, 96, stimmen=1)
+    L.flaeche('chor', t, C[4:], 55, 74, 88)
+    L.flaeche('streich', t, C[4:], 57, 78, 88)
+
+    t = L.abschnitt('Solo', 8)
+    grund(t, 8, voll, True, 106)
+    riffe(t, A)
+    L.singe('leit', t, solo, 0, 110, legato=1.0)
+    L.flaeche('orgel', t, A, 57, 74, 88)
+    hammer(t, 8, '..x...x.', 92)
+    teil_refrain(True)
+    L.ende = L.pos
+    teil_strophe(False, 2)
+    return L
+
+
+LIEDER = {'menu': menu, 'hamburg': hamburg, 'hamburg2': hamburg2, 'hamburg3': hamburg3, 'berlin': berlin, 'bayern': bayern, 'nrw': nrw}
+
+def baue(name, ziel):
+    """Mischt ein Lied, schreibt es und liefert Schleifenanfang und Schleifenende in Sekunden"""
+    lied = LIEDER[name]()
+    ton, info = mische(lied)
+    ton, a, e = nahtlos(lied, ton)
+    schreibe(ton, ziel, ziel.rsplit('.', 1)[1])
+    print(name, [(n, round(lied.sek(t), 1)) for n, t, _ in lied.abschnitte], 'Schleife', round(a, 4), round(e, 4), info, flush=True)
+    return name, [round(a, 6), round(e, 6)]
+
 
 if __name__ == '__main__':
     if len(sys.argv) < 3:
-        print(' '.join(LIEDER))
-        sys.exit()
-    lied = LIEDER[sys.argv[1]]()
-    ton, info = mische(lied)
-    ton, a, e = nahtlos(lied, ton)
-    schreibe(ton, sys.argv[2], sys.argv[2].rsplit('.', 1)[1])
-    print(sys.argv[1], [(n, round(lied.sek(t), 1)) for n, t, _ in lied.abschnitte], 'Schleife', round(a, 4), round(e, 4))
-    print(info)
+        print(' '.join(LIEDER), '\nAlle fürs Spiel: python3 lieder.py alle <ordner>')
+    elif sys.argv[1] == 'alle':
+        import json
+        from concurrent.futures import ProcessPoolExecutor
+        with ProcessPoolExecutor(3) as ex:
+            schleifen = dict(ex.map(baue, LIEDER, [f'{sys.argv[2]}/{n}.ogg' for n in LIEDER]))
+        with open(f'{sys.argv[2]}/lieder.json', 'w') as f:
+            json.dump(schleifen, f, indent=1)
+    else:
+        baue(sys.argv[1], sys.argv[2])
