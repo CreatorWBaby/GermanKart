@@ -10,13 +10,14 @@ export let REAL = true, FINE = true;       // FINE: Relief aus den Mustern, ab G
 export const toon = (o = {}) => REAL ? new THREE.MeshStandardMaterial({ roughness: .8, metalness: 0, ...o }) : new THREE.MeshToonMaterial({ gradientMap: gradient, ...o });
 // Muster je Fläche, im Shader gerechnet: scharf aus der Nähe, weich ausgeblendet in der Ferne. Abschaltbar für hohe Bildraten.
 export const DETAIL = { value: 1 }, CLOCK = { value: 0 };
-export const PAT = { brick: 1, tiles: 2, wood: 3, stone: 4, leaf: 5, grass: 6, plaster: 7, metal: 8, gloss: 9, rubber: 10, skin: 11, cloth: 12, glow: 13 };
+export const PAT = { brick: 1, tiles: 2, wood: 3, stone: 4, leaf: 5, grass: 6, plaster: 7, metal: 8, gloss: 9, rubber: 10, skin: 11, cloth: 12, glow: 13, hair: 14 };
 const PATTERN = `
 float h21(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 vec3 pattern(vec3 c,float k,vec3 p,vec3 n){
+  if(k>13.5){float a=atan(p.x,p.z+.05),y=p.y;return c*(.7+.42*vn(vec2(a*34.+.7*sin(y*13.),y*7.))+.28*vn(vec2(a*92.+sin(y*17.),y*13.)));}
   if(k>12.5)return c;
-  if(k>11.5){vec2 u=abs(n.z)>.5?p.xy:abs(n.x)>.5?p.zy:p.xz;float w=max(fwidth(u.x),fwidth(u.y)),e=1.-smoothstep(.003,.012,w);vec2 g=sin(u*330.);return c*(1.+.13*g.x*g.y*e+.12*(vn(u*9.)-.5));}
+  if(k>11.5){vec2 u=abs(n.z)>.5?p.xy:abs(n.x)>.5?p.zy:p.xz;float w=max(fwidth(u.x),fwidth(u.y)),e=1.-smoothstep(.0008,.0026,w);vec2 g=sin(u*820.);return c*(1.+.1*g.x*g.y*e+.12*(vn(u*9.)-.5));}
   if(k>7.5)return c;
   n=normalize(n);vec3 t=abs(n.y)>.96?vec3(1,0,0):normalize(cross(vec3(0,1,0),n));vec3 b=cross(n,t);vec2 u=vec2(dot(p,t),dot(p,b));
   float w=max(fwidth(u.x),fwidth(u.y));
@@ -29,11 +30,11 @@ vec3 pattern(vec3 c,float k,vec3 p,vec3 n){
   float e=1.-smoothstep(.2,.8,w);return c*(1.+(.1*(vn(u*1.3)-.5)+.05*(vn(u*7.)-.5))*e);
 }`;
 // Aus dem Muster wird auch ein Relief: helle Stellen stehen vor, dunkle Fugen liegen tiefer
-const EMIT = 'if(vKind>12.5)outgoingLight=diffuseColor.rgb*2.1;\n';
+const EMIT = 'if(vKind>12.5&&vKind<13.5)outgoingLight=diffuseColor.rgb*2.1;\n';
 const BUMP = `
       if(uDetail>.5&&abs(vHx)+abs(vHy)>.00001){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),R1=cross(sy,normal),R2=cross(normal,sx);float dt=dot(sx,R1);vec3 gr=sign(dt)*(vHx*R1+vHy*R2)*BUMPK;gr*=min(1.,.38*abs(dt)/max(length(gr),1e-9));normal=normalize(abs(dt)*normal-gr);}`;
 const SURFACE = `
-      if(vKind>7.5){if(vKind<8.5){metalnessFactor=.85;roughnessFactor=.4;}else if(vKind<9.5){roughnessFactor=.2;metalnessFactor=.05;}else if(vKind<10.5)roughnessFactor=.62;else if(vKind<11.5)roughnessFactor=.46;else roughnessFactor=.92;}`;
+      if(vKind>7.5){if(vKind<8.5){metalnessFactor=.85;roughnessFactor=.4;}else if(vKind<9.5){roughnessFactor=.2;metalnessFactor=.05;}else if(vKind<10.5)roughnessFactor=.62;else if(vKind<11.5)roughnessFactor=.46;else if(vKind<13.5)roughnessFactor=.92;else roughnessFactor=.55;}`;
 export function detailed(m, { rim = 0, sway = 0 } = {}) {
   m.onBeforeCompile = s => {
     s.uniforms.uDetail = DETAIL; s.uniforms.uClock = CLOCK;
@@ -124,6 +125,8 @@ export class Build {
     if (g.index) for (let i = 0; i < g.index.count; i++) this.i.push(base + g.index.getX(i)); else for (let i = 0; i < P.count; i++) this.i.push(base + i);
     return this;
   }
+  // Fertiges Netz mit eigenen Farben und Mustern anhängen
+  geo2(g) { const base = this.p.length / 3, A = n => g.attributes[n], P = A('position'), N = A('normal'), c = A('color').array, e = A('edge').array, k = A('kind').array; N3.getNormalMatrix(this.top); for (let i = 0; i < P.count; i++) { V.fromBufferAttribute(P, i).applyMatrix4(this.top); this.p.push(V.x, V.y, V.z); V.fromBufferAttribute(N, i).applyMatrix3(N3).normalize(); this.n.push(V.x, V.y, V.z); this.c.push(c[i * 3], c[i * 3 + 1], c[i * 3 + 2]); this.e.push(e[i]); this.kd.push(k[i]); } for (let i = 0; i < g.index.count; i++) this.i.push(base + g.index.getX(i)); return this; }
   tri(a, b, c, color) {                       // einzelne Fläche, Normale aus der Reihenfolge
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = V.set(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]).normalize(), base = this.p.length / 3; C.set(color);
     for (const q of [a, b, c]) { this.p.push(...q); this.n.push(n.x, n.y, n.z); this.c.push(C.r, C.g, C.b); this.e.push(1); this.kd.push(this.kind); } this.i.push(base, base + 1, base + 2); return this;

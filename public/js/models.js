@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G, Build, toon, setFine, fine, ink, MAT, FIG, REAL, PAT } from './gfx.js';
 import { DRIVERS, KARTS, ITEM } from './sim.js';
+import { figure, hasFigure, NECK as NECK2 } from './figuren.js';
 
 const SKIN = [0xffc9a0, 0xf2b184, 0xc98457, 0x8d5a3a], WHITE = 0xffffff, DARK = 0x2a2a38, GOLD = 0xffc62e, WOOD = 0xc78a4e, WOOD2 = 0x9c6433, STEEL = 0xaebccb;
 const PI = Math.PI;
@@ -131,16 +132,17 @@ export function size(b) { let x = 0, y = 0; for (let i = 0; i < b.p.length; i +=
 // Einfaches Kart aus einem Stück für die Ferne. Gleiche Maße und Farben, viel weniger Dreiecke
 const farGeo = {};
 function far(driver, kart, twin, color, fit) {
-  return farGeo[`${driver},${kart},${twin},${REAL}`] ??= (() => { const f = fine(); setFine(.34); const L = LOOKS[driver], b = new Build(); b.as(PAT.gloss, () => BODIES[kart](b, color)); b.at(0, .62, -.98, 0, q => L.back(q), fit); b.at(0, .02, -.12, 0, q => { body(q, L.b); L.head(q); }); for (const s of [-1, 1]) for (const z of [.78, -.72]) { b.add(G.cyl(.36, .36, .28, 14), 0x2d2d3a, s * .69, .36, z, 0, 0, PI / 2); b.add(G.cyl(.18, .18, .3, 10), STEEL, s * .69, .36, z, 0, 0, PI / 2); } setFine(f); return b.geo(); })();
+  return farGeo[`${driver},${kart},${twin},${REAL}`] ??= (() => { const f = fine(); setFine(.34); const L = LOOKS[driver], b = new Build(); b.as(PAT.gloss, () => BODIES[kart](b, color)); b.at(0, .62, -.98, 0, q => L.back(q), fit); if (hasFigure(driver)) { const F = figure(driver, 5.5); b.at(0, .02, -.12, 0, q => { for (const k of ['head', 'torso', 'eyes']) q.geo2(F.g[k]); q.geo2(F.g.mouths[0]); }); } else b.at(0, .02, -.12, 0, q => { body(q, L.b); L.head(q); }); for (const s of [-1, 1]) for (const z of [.78, -.72]) { b.add(G.cyl(.36, .36, .28, 14), 0x2d2d3a, s * .69, .36, z, 0, 0, PI / 2); b.add(G.cyl(.18, .18, .3, 10), STEEL, s * .69, .36, z, 0, 0, PI / 2); } setFine(f); return b.geo(); })();
 }
 export function kartModel(driver, kart, twin = false, own = true) {
   const paint = twin ? new THREE.Color(DRIVERS[driver].color).offsetHSL(.42, .05, .04).getHex() : DRIVERS[driver].color, D = { ...DRIVERS[driver], color: paint }, L = LOOKS[driver], root = new THREE.Group(), car = new THREE.Group(), man = new THREE.Group(); root.add(car);
   // Gleiche Maße für alle: Das Gepäck passt immer in denselben Raum, und jede Figur ist gleich hoch.
   const probe = new Build(); L.back(probe); const bb = size(probe), fit = Math.min(1.05 / bb.y, 1.0 / bb.x, .8);
   const b = new Build(); b.as(PAT.gloss, () => BODIES[kart](b, D.color)); chassis(b, D.color); b.at(0, .62, -.98, 0, q => L.back(q), fit); car.add(b.figure());
-  const f = new Split(); body(f, L.b); L.head(f); const top = size(f.h).top, sy = HEIGHT / top, torso = f.t.figure(.03), head = new THREE.Group(), skull = f.h.figure(.03); torso.scale.y = sy; head.position.y = NECK * sy; skull.position.y = -NECK * sy; skull.scale.y = sy; head.add(skull); man.add(torso, head); man.position.set(0, .02, -.12); car.add(man);
+  const N = hasFigure(driver) && figure(driver, own ? (fine() > .9 ? 1.45 : 2) : fine() > .7 ? 2.2 : fine() > .5 ? 2.8 : 3.6), neck = N ? NECK2 : NECK, hold = g => { const r = new THREE.Group(), m = new THREE.Mesh(g, FIG); m.castShadow = m.receiveShadow = true; r.add(m); if (!REAL) r.add(new THREE.Mesh(g, ink(.018))); return r; };
+  const f = new Split(); if (!N) { body(f, L.b); L.head(f); } const top = N ? HEIGHT : size(f.h).top, sy = HEIGHT / top, torso = N ? hold(N.g.torso) : f.t.figure(.03), head = new THREE.Group(), skull = N ? hold(N.g.head) : f.h.figure(.03); torso.scale.y = sy; head.position.y = neck * sy; skull.position.y = -neck * sy; skull.scale.y = sy; head.add(skull); man.add(torso, head); man.position.set(0, .02, -.12); car.add(man);
   // Augen, Lider und Mund bewegen sich, das Kennzeichen sitzt am Heck
-  const F = face(L.b, driver), part = g => { const m = new THREE.Mesh(g, FIG); m.position.y = -NECK * sy; m.scale.y = sy; head.add(m); return m; }, eyes = part(F.eyes), lids = part(F.lids), mouths = F.mouths.map(part); lids.visible = mouths[1].visible = mouths[2].visible = false;
+  const F = N ? N.g : face(L.b, driver), part = g => { const m = new THREE.Mesh(g, FIG); m.position.y = -neck * sy; m.scale.y = sy; head.add(m); return m; }, eyes = part(F.eyes), lids = part(F.lids), mouths = F.mouths.map(part); lids.visible = mouths[1].visible = mouths[2].visible = false;
   const plate = new THREE.Mesh(PLATE, plateMat(driver)); plate.position.set(0, .33, -1.21); plate.rotation.y = PI; car.add(plate);
   const wheel = wheels[fine()] ??= wheelGeo(); const W = []; let sides;
   for (const [x, z, r] of [[-.68, .78, 1], [.68, .78, 1], [-.7, -.72, 1.12], [.7, -.72, 1.12]]) { const st = new THREE.Group(), w = withInk(wheel, .03); st.position.set(x, .35 * r, z); st.scale.setScalar(r); st.add(w); if (REAL) { const t = new THREE.Mesh(SIDE, sides ??= sideMat()); t.position.x = Math.sign(x) * .1465; t.rotation.y = Math.sign(x) * PI / 2; w.add(t); } root.add(st); W.push({ st, w, front: z > 0 }); }
