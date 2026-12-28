@@ -93,6 +93,8 @@ export const NEUTRAL = [0, 0];               // Eingabe: [Lenkung -100..100, Tas
 export const DREH = { von: .3, bis: .95, platz: .62, rein: .4, raus: .36, quer: .3 };
 // Lenkassistent: schaut zeit Sekunden voraus, hält rand Meter Abstand zum Gras und greift über weich Meter immer stärker ein
 export const ASSI = { zeit: .6, rand: 1.6, weich: 1.8, max: 1.3 };
+// Glatteis: Anteil der Rutschrichtung, der je Rechenschritt bleibt, und wie stark Lenken das Kart erst einmal nach außen trägt
+export const GLATT = { halt: .95, zug: .55 };
 export const DRIFT_T = [.85, 1.9, 3.1], DRIFT_B = [.65, 1.15, 1.8];
 export const CRANE_T = 2.5, R_KART = 1.15;
 
@@ -216,8 +218,10 @@ export class Race {
     if (k.air) w *= .55;
     k.yaw -= w * grip * DT;
     k.slip += ((k.dd || (k.air && b & DRIFT && Math.abs(st) > .25 && !k.trick ? Math.sign(st) * .5 : 0)) * DREH.quer - k.slip) * .12;
-    // Auf dem Wasser rutscht das Kart der Lenkung hinterher, bergab von der Welle wird es schneller. An Land ist glide immer 0
+    // Auf dem Wasser rutscht das Kart der Lenkung hinterher, bergab von der Welle wird es schneller. An Land ist glide sonst immer 0
     if (afloat && !k.air) { k.glide = k.glide * .945 + w * grip * DT * .8; k.v -= (surf(T, k.s + 1.5, k.d, k.clock * DT) - surf(T, k.s, k.d, k.clock * DT)) / 1.5 * 11 * DT; }
+    // Auf Glatteis ebenso, nur kürzer
+    else if (T.eis.length && !k.air && zone(T.eis, T, k.s)) k.glide = k.glide * GLATT.halt + w * grip * DT * GLATT.zug;
     else if (k.glide) k.glide = Math.abs(k.glide) < .002 ? 0 : k.glide * .8;
 
     // Bewegen

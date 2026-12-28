@@ -31,14 +31,15 @@ export const TRACKS = [
     oil: [{ at: 3.1, d: 3.5 }, { at: 9.3, d: -4 }, { at: 17.4, d: 3 }],
   },
   {
-    id: 'bayern', wide: 1.12, name: 'Bayern', ort: 'Schloss Neuschwanstein', info: 'Alpen, Schloss und Maibaum', tip: 'Enge Serpentinen. Driften lohnt sich, und Vorsicht vor den rollenden Fässern!', shoulder: 3.5,
-    pts: [[0, 0, 0, 8], [80, 0, 0, 8], [142, 1, 2, 8], [172, 36, 4, 8], [142, 71, 6, 8], [85, 72, 8, 7.5], [30, 75, 9, 7.5], [0, 110, 11, 8], [30, 145, 13, 8], [95, 146, 14, 7.5], [152, 150, 16, 8], [186, 190, 17, 8], [146, 226, 17, 8], [60, 226, 15, 8], [-30, 222, 12, 8], [-88, 196, 9, 8], [-108, 135, 6, 8], [-108, 65, 3, 8], [-94, 18, 1, 8], [-50, 0, 0, 8]],
-    ramps: [{ at: 12.7, len: 8, h: 2.2, from: -4.5, to: 4.5 }],
-    pads: [{ at: 0.5, d: 3 }, { at: 9.2, d: 0 }, { at: 16.4, d: -4 }],
-    boxes: [1.3, 5, 9.6, 14.2, 17.2],
-    stacks: [{ at: 5.5, d: 0 }, { at: 13.6, d: -4 }, { at: 13.9, d: 4 }, { at: 16.9, d: 3.5 }],
-    rollers: [{ at: 1.75, period: 5, phase: 0 }, { at: 8.6, period: 4.4, phase: 1 }, { at: 15.55, period: 4.8, phase: 2 }],
-    oil: [{ at: 10.4, d: -3.5 }],
+    id: 'bayern', name: 'Bayern', ort: 'Schloss Neuschwanstein', info: 'Festsaal, Marienbrücke und Alpsee', tip: 'In den Serpentinen lohnt sich Driften, und Vorsicht vor den rollenden Fässern! Oben geht es mitten durch den Festsaal.', shoulder: 4,
+    pts: [[0, 0, 0, 9], [80, 0, 0, 9], [160, 2, 0, 9], [224, 30, 2, 8.5], [240, 92, 5, 8.5], [204, 142, 8, 8.5], [140, 142, 10, 8.5], [78, 136, 12.4, 8.5], [40, 176, 15, 8.5], [74, 220, 17.6, 8.5], [136, 220, 20, 8.5], [196, 224, 22.4, 8.5], [230, 272, 24.6, 8.5], [196, 318, 26, 8.5], [130, 324, 26, 9], [66, 322, 26, 9], [2, 316, 26, 8.5], [-58, 298, 26, 8.5], [-118, 276, 24.4, 8.5], [-172, 238, 20.4, 8.5], [-188, 178, 15, 8.5], [-160, 124, 10, 8.5], [-184, 70, 5, 8.5], [-172, 12, 1.4, 8.5], [-120, -8, 0, 9], [-60, 0, 0, 9]],
+    tunnels: [{ at: 13.75, to: 15.35, style: 'schloss', h: 9.5 }],
+    ramps: [{ at: 1.9, len: 9, h: 2.2 }, { at: 19.35, len: 9, h: 2.4 }, { at: 23.4, len: 8, h: 2 }],
+    pads: [{ at: .4, d: 3 }, { at: 6.5, d: -3 }, { at: 10.6, d: 0 }, { at: 16.2, d: 0 }, { at: 21.5, d: 3 }, { at: 24.4, d: -4 }],
+    boxes: [1.1, 3.3, 5.5, 7.5, 9.6, 11.5, 14.6, 17, 20.4, 22.6, 24.7],
+    stacks: [{ at: 4.5, d: -4 }, { at: 9.2, d: 4 }, { at: 12.4, d: 4 }, { at: 18.6, d: -4 }],
+    rollers: [{ at: 2.6, period: 5, phase: 0 }, { at: 6.05, period: 4.4, phase: 1 }, { at: 10.2, period: 4.8, phase: 2 }, { at: 20.9, period: 4.6, phase: 3 }],
+    oil: [{ at: 3.8, d: 3 }, { at: 11.8, d: -3.5 }, { at: 22.2, d: -3 }],
   },
   {
     id: 'nrw', wide: 1.12, name: 'Nordrhein-Westfalen', ort: 'Zeche Zollverein', info: 'Zeche, Stahlwerk und Kölner Dom', tip: 'Die Schmiedehämmer schlagen im Takt zu. Achte auf die Lichter!', shoulder: 4,
@@ -138,6 +139,30 @@ export const TRACKS = [
     oil: [{ at: 2.8, d: 4 }, { at: 7.8, d: -3 }, { at: 18.9, d: 3 }],
   },
   {
+    id: 'bayern2', name: 'Bayern', ort: 'Volksfest in München', info: 'Festzelt, Marienplatz und Eisbachwelle', tip: 'Durch die Altstadt zum Eisbach, dort reitest du auf der Welle. Kurz vor dem Ziel geht es quer durchs Festzelt!', shoulder: 4.5,
+    pts: [[0, 0, 0, 9], [74, 0, 0, 9], [147, -4, 0, 9], [213, -20, 0, 9], [254, -70, 0, 8.5], [241, -129, 0, 8.5], [184, -156, 0, 8.5], [125, -151, 0, 8.5], [75, -175, 0, 8.5], [61, -228, 0, 9], [94, -276, 0, 9], [153, -289, 0, 9], [208, -313, 0, 8.5], [226, -366, .4, 8.5], [190, -412, 0, 9], [129, -421, -.8, 9.5], [70, -407, -1.2, 9.5], [13, -394, -1.2, 9.5], [-46, -405, -.6, 9.5], [-103, -392, .4, 8.5], [-149, -353, 1, 8.5], [-158, -296, 2, 8.5], [-123, -247, 2.4, 8.5], [-118, -188, 1.6, 8.5], [-164, -147, 1, 8.5], [-201, -98, .6, 8.5], [-182, -39, 0, 8.5], [-127, -6, 0, 9], [-63, 0, 0, 9]],
+    waters: [{ at: 14.75, to: 18.4 }],
+    tunnels: [{ at: 27, to: 28.2, style: 'festzelt', h: 9 }],
+    ramps: [{ at: 2.5, len: 9, h: 2.4 }, { at: 14.3, len: 9, h: 2.6 }, { at: 23.2, len: 8, h: 2.2 }],
+    pads: [{ at: .4, d: -3 }, { at: 6.5, d: 0 }, { at: 11.4, d: 3 }, { at: 16.4, d: -5 }, { at: 21.6, d: 0 }, { at: 26.4, d: 3 }],
+    boxes: [1.2, 3.4, 5.4, 7.4, 9.5, 11.8, 13.4, 16, 17.7, 19.6, 22.3, 24.4, 27.4],
+    stacks: [{ at: 4.3, d: 4 }, { at: 8.6, d: -4 }, { at: 12.5, d: 4 }, { at: 20.4, d: -4 }, { at: 25.4, d: 4 }],
+    rollers: [{ at: 1.7, period: 5, phase: 0 }, { at: 27.7, period: 4.8, phase: 2 }],
+    oil: [{ at: 5.8, d: -3 }, { at: 10.4, d: 3.5 }, { at: 24.8, d: -3 }],
+  },
+  {
+    id: 'bayern3', name: 'Bayern', ort: 'Zugspitze', info: 'Eishöhle, Gipfel und Sprungschanze', tip: 'Auf blankem Eis rutscht dein Kart weiter, als du lenkst. Vom Gipfel springst du über die Schanze ins Tal!', shoulder: 4.5,
+    pts: [[0, 0, 0, 9], [76, 0, 0, 9], [152, 0, 1, 9], [215, -25, 4, 8.5], [230, -86, 9, 8.5], [188, -131, 14, 8.5], [125, -133, 18, 8.5], [66, -152, 22, 8.5], [55, -211, 26, 8.5], [103, -251, 30, 8.5], [163, -256, 33, 9], [222, -281, 35, 9], [243, -340, 36, 9], [201, -386, 37, 9], [139, -390, 38, 9.5], [78, -382, 38, 9.5], [19, -384, 37, 9.5], [-40, -380, 29, 9.5], [-101, -365, 21, 9.5], [-152, -323, 15, 9], [-158, -262, 11, 8.5], [-122, -211, 8.6, 8.5], [-131, -152, 6, 8.5], [-182, -112, 3, 9], [-211, -59, .6, 9], [-177, -8, 0, 9], [-118, 4, 0, 9], [-57, 0, 0, 9]],
+    tunnels: [{ at: 9.7, to: 12.6, style: 'eis', h: 9 }],
+    eis: [{ at: 10.6, to: 15.6 }, { at: 18.3, to: 20.3 }, { at: 22.6, to: 24.6 }],
+    trains: [{ at: 6.6, phase: 1, look: 'zahnrad' }],
+    ramps: [{ at: 2.2, len: 9, h: 2.2 }, { at: 16.05, len: 13, h: 4 }, { at: 25.4, len: 8, h: 2 }],
+    pads: [{ at: .4, d: 3 }, { at: 4.5, d: 0 }, { at: 8.4, d: 3 }, { at: 15.7, d: 0 }, { at: 21.4, d: -3 }, { at: 26.4, d: 4 }],
+    boxes: [1.2, 3.4, 5.5, 7.5, 9.3, 11.6, 14.4, 17.6, 19.6, 21.8, 23.6, 26],
+    stacks: [{ at: 3.7, d: 4 }, { at: 8, d: -4 }, { at: 13.4, d: 4 }, { at: 20.6, d: 4 }, { at: 24.9, d: -4 }],
+    oil: [{ at: 5, d: 3 }, { at: 9, d: -3 }, { at: 22.2, d: 3 }],
+  },
+  {
     id: 'kirmes', arena: true, wide: 1, name: 'Kirmes', ort: 'Kirmesplatz', info: 'Kettenkarussell, Buden und Riesenrad', tip: 'Sammle Lebkuchenherzen und halte sie fest. Wer getroffen wird, verliert welche.', shoulder: 3,
     pts: KREIS,
     pads: [{ at: 1.5, d: -11 }, { at: 4.5, d: 13 }, { at: 7.5, d: -11 }, { at: 10.5, d: 13 }],
@@ -154,7 +179,7 @@ export const WIND = { period: 7, force: 8.5 };
 // Jedes Bundesland ist ein Cup mit drei Strecken an beliebten Orten. Ein Eintrag ist die Kennung einer Strecke oder der Name eines Ortes, der noch kommt.
 export const CUPS = [
   ['Hamburg', 'hamburg', 'hamburg2', 'hamburg3'], ['Berlin', 'berlin', 'berlin2', 'berlin3'],
-  ['Bayern', 'bayern', 'Volksfest in München', 'Zugspitze'], ['Nordrhein-Westfalen', 'Kölner Dom und Rhein', 'nrw', 'Drachenfels'],
+  ['Bayern', 'bayern', 'bayern2', 'bayern3'], ['Nordrhein-Westfalen', 'Kölner Dom und Rhein', 'nrw', 'Drachenfels'],
   ['Sachsen', 'sachsen'], ['Hessen', 'hessen'], ['Baden-Württemberg', 'bw'], ['Schleswig-Holstein', 'sh'], ['Niedersachsen'], ['Bremen'], ['Mecklenburg-Vorpommern'], ['Brandenburg'], ['Rheinland-Pfalz'], ['Saarland'], ['Thüringen'], ['Sachsen-Anhalt'],
 ].map(([name, ...orte]) => ({ name, land: 'Deutschland', places: orte.map(o => { const t = TRACKS.findIndex(q => q.id === o); return { name: t < 0 ? o : TRACKS[t].ort, track: t >= 0 && !TRACKS[t].soon ? t : -1 }; }) })).map(c => ({ ...c, tracks: c.places.map(p => p.track).filter(t => t >= 0) }));
 // Als ganzer Cup fahrbar, sobald alle drei Orte fertig sind. Einzelne fertige Orte gehen immer
@@ -194,9 +219,9 @@ export function buildTrack(index) {
   T.gears = (def.gears || []).map(p => ({ s: at(p.at), d: p.d, r: p.r, w: p.w }));
   T.tides = (def.tides || []).map(p => ({ s: at(p.at), len: p.len, phase: p.phase }));
   T.winds = (def.winds || []).map(p => ({ s: at(p.at), len: p.len, side: p.side, phase: p.phase }));
-  // Abschnitte mit eigenem Belag oder Dach. under: unter Wasser, sonst Fahrt auf den Wellen
+  // Abschnitte mit eigenem Belag oder Dach. under: unter Wasser, sonst Fahrt auf den Wellen. eis: Glatteis
   const span = z => { const s = at(z.at); return { ...z, s, len: mod(at(z.to) - s, total) }; };
-  T.waters = (def.waters || []).map(span); T.tunnels = (def.tunnels || []).map(z => ({ h: 7.5, ...span(z) }));
+  T.waters = (def.waters || []).map(span); T.eis = (def.eis || []).map(span); T.tunnels = (def.tunnels || []).map(z => ({ h: 7.5, ...span(z) }));
   T.gap = null;
   // Arena: freier Kreis in der Mitte und feste Plätze für die Lebkuchenherzen, drei Ringe gegeneinander versetzt
 T.herzen = [];
