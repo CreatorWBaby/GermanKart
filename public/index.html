@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GermanKart</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icon.svg">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud" hidden>
+  <div id="pos"><b></b><span></span></div>
+  <div id="slot"><i></i><kbd></kbd></div>
+  <div id="laps"><b></b><span></span></div>
+  <div id="splits"></div>
+  <div id="gap"></div>
+  <canvas id="map" width="360" height="360"></canvas>
+  <div id="speed"><b>0</b> km/h</div>
+  <div id="lights"><i></i><i></i><i></i></div>
+  <div id="call"></div>
+  <div id="warn" hidden><img alt=""><p></p><b></b></div>
+  <div id="hint"></div>
+</div>
+<div id="fps" hidden></div>
+<main id="ui"></main>
+<div id="keys" hidden></div>
+<div id="toast" role="status"></div>
+<div id="erfolg" role="status"></div>
+<div id="load"><p>Strecke wird aufgebaut</p></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

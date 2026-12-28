@@ -1,0 +1,12 @@
+// Prüft die Tondateien: Jede fahrbare Strecke hat ein Lied, Schleifen und Klänge liegen innerhalb ihrer Dateien,
+// und jedes Geräusch, das das Spiel abruft, gibt es auch.
+import { readFileSync } from 'node:fs'; import { TRACKS } from '../public/js/track.js'; import { KARTS } from '../public/js/sim.js';
+const A = new URL('../public/audio/', import.meta.url), lies = f => readFileSync(new URL(f, A)), quelle = f => readFileSync(new URL('../public/js/' + f, import.meta.url), 'utf8'); let bad = 0; const no = m => { bad++; console.log('FEHLER', m); };
+// Länge einer Ogg-Datei: Stand der letzten Seite geteilt durch die Abtastrate
+const dauer = f => { const b = lies(f), v = b.indexOf('\x01vorbis', 0, 'latin1'), s = b.lastIndexOf('OggS'); return Number(b.readBigInt64LE(s + 6)) / b.readUInt32LE(v + 12); };
+const L = JSON.parse(lies('musik/lieder.json')); for (const id of ['menu', ...TRACKS.filter(t => !t.soon).map(t => t.id)]) { if (!L[id]) { no(`${id}: kein Lied`); continue; } const d = dauer(`musik/${id}.ogg`), [a, e] = L[id]; if (!(a > 0 && e - a > 60 && e < d)) no(`${id}: Schleife ${a} bis ${e} bei ${d} s`); console.log(id.padEnd(9), Math.round(e - a), 's Schleife,', Math.round(lies(`musik/${id}.ogg`).length / 1024), 'KB'); }
+const K = JSON.parse(lies('klang.json')), da = new Set(); for (const [f, liste] of Object.entries(K)) { const d = dauer(f + '.ogg'); for (const [n, [a, l]] of Object.entries(liste)) { if (da.has(n)) no(n + ' doppelt'); da.add(n); if (!(a > 0 && l > .03 && a + l < d)) no(`${f}/${n}: ${a} + ${l} von ${d}`); } }
+const main = quelle('main.js'), audio = quelle('audio.js'), will = [...main.matchAll(/snd\.play\('(\w+)'/g)].map(m => m[1]).concat([...main.match(/const USE = \{([^}]*)\}/)[1].matchAll(/: '(\w+)'/g)].map(m => m[1]), 'use', 'win', 'end', 'up', 'down', 'tick', 'tack');
+for (const n of new Set(will)) if (!da.has(n) && !da.has(n + 1)) no(`Geräusch ${n} fehlt`); const M = audio.match(/const MOTOR = \{([^}]*)\}/)[1]; for (const k of KARTS) { const m = M.match(new RegExp(`'?${k.name}'?: '(\\w+)'`)); if (!m) no(`${k.name}: kein Motor`); else for (let i = 0; i < 5; i++) for (const l of 'ab') if (!da.has(m[1] + i + l)) no(m[1] + i + l + ' fehlt'); }
+for (const m of audio.match(/const ORT = \{([^}]*)\}/)[1].matchAll(/: '(\w+)'/g)) if (!da.has(m[1])) no(`Umgebung ${m[1]} fehlt`);
+if (bad) process.exit(1); console.log(da.size, 'Klänge, Musik in Ordnung');

@@ -1,0 +1,40 @@
+**GermanKart 1.4.0** mit Deutschland-Tour, Grand-World-Cup und Achievements.
+
+Neu in 1.4:
+- Deutschland-Tour: mehrere Bundesländer hintereinander, die Punkte zählen über die ganze Tour. Allein wählst du nach jedem Land das nächste, online stimmen alle ab
+- Im Moment hat die Tour vier Etappen, weil vier Länder fahrbar sind. Mit jedem neuen Land wächst sie, bis es fünf sind
+- Grand-World-Cup: alle fertigen Strecken hintereinander
+- Siegerehrung mit Podest, Pokal und Konfetti
+- 32 Achievements, zu sehen im Hauptmenü und im W-BABY-Launcher
+- Neue Rennauswahl: links die Art des Rennens, rechts Länder und Strecken
+
+Neu in 1.3:
+- 24 Berufe als Fahrer, alle im neuen, menschlicheren Aussehen mit eigener Kleidung, Frisur und Gepäck
+- 24 eigene Karts, vom Strandkorb bis zum Konzertflügel. In einem Rennen gibt es jeden Fahrer und jedes Kart nur einmal
+- Neue Auswahl mit Bildern. Im Online-Raum ist gesperrt, was schon jemand fährt
+- Zeitrennen: allein gegen die Uhr, mit Bestenliste je Strecke und Klasse und deinem eigenen Geist
+- Musik komplett neu eingespielt, jede Strecke hat ihren eigenen Stil. In der letzten Runde zieht sie an
+- Neue Geräusche: Motoren mit Gängen, Reifen, Untergrund, Umgebung, Publikum, Hall im Tunnel, dumpfer Klang unter Wasser
+- Fünf neue Items: Gartenzwerg, Umleitungsschild, Kuckucksuhr, Kaffee to go und Strafzettel
+- Im Hintergrund fahren Bahnen, Schiffe, Autos und mehr
+- Karts untereinander fairer abgestimmt
+
+Neu in 1.2.1:
+- Ruckler behoben: Alles, was im Rennen vorkommt, wird schon im Ladebildschirm vorbereitet. Das Laden dauert dafür etwas länger, beim ersten Start am längsten
+- Ruckler-Protokoll in den Einstellungen unter „Bild“, falls es doch noch ruckelt
+- Bäcker, Schornsteinfegerin und Tischler im neuen, menschlicheren Aussehen
+
+Neu in 1.2:
+- Hamburg-Cup mit drei langen Strecken: Hafen und Speicherstadt, Landungsbrücken mit Altem Elbtunnel, Reeperbahn bei Nacht
+- Fahren unter der Erde, auf dem Wasser und unter Wasser. Auf dem Wasser klappt ein Schwimmring mit Schraube aus
+- Klassen 50cc, 100cc und 150cc. 100cc ist das Tempo von bisher
+- Volles Feld: allein gegen 16 Gegner, online 24 Karts. Freie Plätze füllen CPU-Fahrer
+- Neue Grafik mit echtem Licht, Spiegelungen, Schatten, dichtem Laub und Figuren mit Mimik
+- Ein Marienkäfer bringt dich nach einem Sturz zurück auf die Strecke
+- Eigene Musik für die neuen Strecken
+
+Starten:
+1. `GermanKart-win-x64.zip` herunterladen und entpacken
+2. `GermanKart.exe` starten
+
+Warnt Windows, weil das Programm nicht signiert ist: „Weitere Informationen“, dann „Trotzdem ausführen“.
