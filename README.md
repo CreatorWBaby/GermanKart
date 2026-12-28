@@ -2,7 +2,7 @@
 
 Kart-Racer für den PC mit Strecken in ganz Deutschland. Dieser Zweig enthält die neue Fassung mit Unreal Engine 5.9. Das bisherige Spiel liegt im Zweig `main`.
 
-**Stand:** Eine Strecke (Reeperbahn bei Nacht) und ein Kart sind fahrbar. Gegner, Items und Online fehlen noch.
+**Stand:** Rennen über drei Runden auf der Reeperbahn bei Nacht gegen elf Gegner, mit acht Items und Zuschauern am Rand. Weitere Strecken, Fahrerwahl, Rennarten und Online folgen.
 
 ## Projekt holen
 
@@ -21,7 +21,7 @@ Danach startet ein Doppelklick auf `Fertig\Windows\GermanKart.exe` das Spiel. Li
 
 ## Steuerung
 
-WASD oder Pfeiltasten: fahren. Leertaste in der Kurve halten: driften, loslassen gibt Schub. R: zurück auf die Strecke. Q: nach hinten schauen. Esc: Menü.
+WASD oder Pfeiltasten: fahren. Leertaste in der Kurve halten: driften, loslassen gibt Schub. E, linke Umschalttaste oder linke Maustaste: Item benutzen (dabei bremsen wirft nach hinten). R: zurück auf die Strecke. Q: nach hinten schauen. Esc: Menü.
 
 ## Ordner
 
@@ -30,7 +30,7 @@ WASD oder Pfeiltasten: fahren. Leertaste in der Kurve halten: driften, loslassen
 | `Source` | Spielcode. `KartRechnung` ist die reine Fahrphysik ohne Grafik, damit später auch ein Server sie rechnen kann |
 | `Content` | Fertige Unreal-Inhalte |
 | `Import` | Aus dem bisherigen Spiel exportierte Netze, Bilder und Klänge |
-| `Werkzeug/export` | Holt Strecke und Kart aus dem bisherigen Spiel |
+| `Werkzeug/export` | Holt Strecke, Karts und Items aus dem bisherigen Spiel. `menschen.js` formt die Zuschauer |
 | `Werkzeug/unreal` | Import, Aufbau der Karte, Testfahrten, Verpacken |
 
 `GermanKart.uproject` ist das Spiel. `Inhalt.uproject` hat dieselben Inhalte ohne C++ und dient nur dem Import.
