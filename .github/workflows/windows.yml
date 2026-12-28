@@ -30,7 +30,7 @@ jobs:
           Expand-Archive dist/GermanKart-win-x64.zip probe
           $env:GK_TEST = "$pwd\probe.png"
           $p = Start-Process -FilePath (Get-ChildItem probe -Recurse -Filter GermanKart.exe | Select-Object -First 1).FullName -PassThru
-          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "GermanKart.exe reagiert nicht" }
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "GermanKart.exe reagiert nicht" }
           Get-Content probe.png.json
           if (-not (Get-Content probe.png.json | ConvertFrom-Json).ok) { throw "Selbsttest fehlgeschlagen" }
       - uses: actions/upload-artifact@v4

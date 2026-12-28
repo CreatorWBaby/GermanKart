@@ -28,10 +28,10 @@ export class Net {
 export class NetRace {
   constructor(net, { track, level, karts, you }) {
     this.net = net; this.race = new Race({ track, level, karts, authority: false }); this.me = this.race.karts[you];
-    this.hist = []; this.out = []; this.rate = 1; this.err = this.race.karts.map(() => ({ x: 0, y: 0, z: 0, yaw: 0 })); this.live = false;
+    this.hist = []; this.out = []; this.rate = this.race.pace; this.err = this.race.karts.map(() => ({ x: 0, y: 0, z: 0, yaw: 0 })); this.live = false;
   }
   // Der Server zählt schon, während "go" unterwegs ist. Um diese Zeit startet die eigene Uhr weiter vorn.
-  go() { this.live = true; const n = Math.min(90, Math.round(this.net.rtt / 1000 * HZ) + 2); for (const k of this.race.karts) k.clock = -COUNTDOWN + n; this.race.tick = -COUNTDOWN + n; }
+  go() { this.live = true; const n = Math.min(90, Math.round(this.net.rtt / 1000 * HZ * this.race.pace) + 2); for (const k of this.race.karts) k.clock = -COUNTDOWN + n; this.race.tick = -COUNTDOWN + n; }
   step(input) {
     if (!this.live) return; const R = this.race, me = this.me;
     this.advance(input);
@@ -47,9 +47,9 @@ export class NetRace {
   snap(m) {
     if (!this.live) return; const R = this.race, me = this.me, before = R.karts.map(k => [k.x, k.y, k.z, k.yaw]), clock = me.clock;
     R.unpack(m); const lag = m.tick - me.clock;
-    this.rate = me.fin ? 1 : 1 + Math.max(-.04, Math.min(.06, (lag - 1) * .01));
+    this.rate = R.pace * (me.fin ? 1 : 1 + Math.max(-.04, Math.min(.06, (lag - 1) * .01)));
     this.hist = this.hist.filter(h => h[0] > me.clock);
-    if (me.fin) { const n = Math.min(30, Math.round(this.net.rtt / 2000 * HZ)); for (let i = 0; i < n; i++) this.advance(null); }
+    if (me.fin) { const n = Math.min(30, Math.round(this.net.rtt / 2000 * HZ * R.pace)); for (let i = 0; i < n; i++) this.advance(null); }
     else for (const [c, inp] of this.hist) if (c === me.clock + 1) this.advance(inp);
     this.fix = clock - me.clock;
     R.karts.forEach((k, i) => {
