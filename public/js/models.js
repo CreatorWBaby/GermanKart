@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G, Build, toon, setFine, fine, ink, MAT, FIG, REAL, PAT } from './gfx.js';
 import { DRIVERS, KARTS, ITEM } from './sim.js';
+import { zwergBild, zwerg, schildBild, schildSteht, uhrBild, uhr, kaffeeBild, zettelBild, zettel } from './dinge.js';
 import { figure, hasFigure, NECK as NECK2 } from './figuren.js';
 
 const SKIN = [0xffc9a0, 0xf2b184, 0xc98457, 0x8d5a3a], WHITE = 0xffffff, DARK = 0x2a2a38, GOLD = 0xffc62e, WOOD = 0xc78a4e, WOOD2 = 0x9c6433, STEEL = 0xaebccb;
@@ -138,7 +139,7 @@ function far(driver, kart, twin, color, fit) {
 function shared(make) {
   const kept = new Map(); return (...a) => {
     const key = a.join() + '|' + fine() + REAL; let p = kept.get(key); if (!p) kept.set(key, p = make(...a)); const root = p.root.clone(), twin = new Map(), from = [], to = []; p.root.traverse(o => from.push(o)); root.traverse(o => to.push(o)); from.forEach((o, i) => twin.set(o, to[i]));
-    const same = v => v?.isObject3D ? twin.get(v) ?? v : Array.isArray(v) ? v.map(same) : v; return Object.fromEntries(Object.entries(p).map(([k, v]) => [k, same(v)]));
+    const same = v => v?.isObject3D ? twin.get(v) ?? v : Array.isArray(v) ? v.map(same) : v?.constructor === Object ? all(v) : v, all = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, same(v)])); return all(p);
   };
 }
 const extras = shared(() => {
@@ -146,7 +147,9 @@ const extras = shared(() => {
   const um = u.mesh(MAT); um.material = MAT.clone(); um.material.side = THREE.DoubleSide; um.position.set(0, 1.75, -.1); um.visible = false; root.add(um);
   const r = new Build(); r.add(G.cyl(.62, .62, 2.3, 24), 0xe22b26, 0, .8, 0, PI / 2); r.add(G.cone(.7, 1.0, 24), 0x2166d1, 0, .8, 1.6, PI / 2); for (const z of [-.8, 0, .8]) r.add(G.cyl(.635, .635, .22, 24), GOLD, 0, .8, z, PI / 2); r.add(G.cyl(.09, .09, 4.4, 8), WOOD, .55, .3, -1.6, PI / 2); for (let i = 0; i < 5; i++) r.add(G.cone(.16, .16, 5), WHITE, Math.cos(i * 1.3) * .62, .8 + Math.sin(i * 1.3) * .62, -.4 + (i % 2) * .8);
   const rocket = r.figure(.05); rocket.visible = false; root.add(rocket);
-  return { root, um, rocket };
+  // Kuckucksuhr auf dem Gepäck, Schild an der Seite, Strafzettel am Helm. Unsichtbar, bis sie gebraucht werden
+  const u2 = uhr(), sg = new Build(); schildSteht(sg); const sign = sg.figure(.03), tk = zettel(); u2.root.position.set(0, 1.86, -1.0); u2.root.rotation.y = PI; u2.root.scale.setScalar(.9); sign.position.set(0, .55, 1.05); sign.scale.setScalar(.62); for (const o of [u2.root, sign, tk]) { o.visible = false; root.add(o); }
+  return { root, um, rocket, uhr: u2, sign, tk };
 });
 export function kartModel(driver, kart, twin = false, own = true) {
   const paint = twin ? new THREE.Color(DRIVERS[driver].color).offsetHSL(.42, .05, .04).getHex() : DRIVERS[driver].color, D = { ...DRIVERS[driver], color: paint }, L = LOOKS[driver], root = new THREE.Group(), car = new THREE.Group(), man = new THREE.Group(); root.add(car);
@@ -164,7 +167,7 @@ export function kartModel(driver, kart, twin = false, own = true) {
   const extra = extras(), um = extra.um, rocket = extra.rocket; root.add(extra.root);
   const dist = new THREE.Mesh(far(driver, kart, twin, D.color, fit), FIG); dist.castShadow = true; dist.visible = false; root.add(dist);
   if (!own) root.traverse(o => { if (o.isMesh && o !== dist) o.castShadow = false; }); rocket.traverse(o => { o.castShadow = o.isMesh; });
-  return { root, car, own, dist, man, head, eyes, mouths, lids, W, umbrella: um, rocket, color: new THREE.Color(D.color) };
+  return { root, car, own, dist, man, head, eyes, mouths, lids, W, umbrella: um, rocket, uhr: extra.uhr, sign: extra.sign, ticket: extra.tk, color: new THREE.Color(D.color) };
 }
 
 // Marienkäfer: trägt ein gestürztes Kart an vier Seilen zurück auf die Strecke
@@ -206,7 +209,9 @@ const ITEM_BUILD = {
   [ITEM.SCHIRM]: b => { for (let i = 0; i < 8; i++) b.add(new THREE.SphereGeometry(.75, 5, 8, i * PI / 4, PI / 4, 0, 1.45), i % 2 ? WHITE : 0xe5344a, 0, -.1, 0, .25, 0, -.35); b.add(G.cyl(.045, .045, 1.2, 8), DARK, -.14, -.35, -.06, .25, 0, -.35); b.add(G.tor(.13, .045, 8, 14, PI), WOOD2, -.24, -.95, -.2, 0, 0, PI - .35); },
   [ITEM.BLITZER]: b => { b.add(G.rbox(.75, .95, .55, .1), 0xe4e9ef, 0, .12, 0); b.add(G.rbox(.76, .14, .56, .03), 0xff8a1f, 0, -.22, 0); b.add(G.cyl(.2, .2, .1, 20), DARK, 0, .3, .28, PI / 2); b.add(G.ball(.15), 0x5aa9ff, 0, .3, .32, 0, 0, 0, 1, 1, .5); b.add(G.rbox(.5, .14, .06, .03), 0xfff39a, 0, -.02, .28); b.add(G.cyl(.09, .11, .55, 12), 0x8c97a8, 0, -.6, 0); },
   [ITEM.RAKETE]: b => { b.add(G.cyl(.24, .24, .85, 20), 0xe22b26, .08, .1, 0, 0, 0, -.5); b.add(G.cone(.3, .42, 20), 0x2166d1, .385, .66, 0, 0, 0, -.5); for (const s of [-.24, .1]) b.add(G.cyl(.25, .25, .1, 20), GOLD, .08 + s * -.48 * -1, .1 + s * .88, 0, 0, 0, -.5); b.add(G.cyl(.035, .035, 1.3, 8), WOOD, -.32, -.35, .15, 0, 0, -.5); },
+  [ITEM.ZWERG]: zwergBild, [ITEM.SCHILD]: schildBild, [ITEM.UHR]: uhrBild, [ITEM.KAFFEE]: kaffeeBild, [ITEM.ZETTEL]: zettelBild,
 };
+export const runner = shared(zwerg), roadSign = shared(() => { const b = new Build(); schildSteht(b); const root = new THREE.Group(); root.add(b.figure(.04)); return { root }; });
 function brezel(b) { const c = 0xb8641f, d = 0xd98a35; b.add(G.tor(.33, .12, 10, 22, 4.4), c, -.3, .12, 0, 0, 0, .55); b.add(G.tor(.33, .12, 10, 22, 4.4), c, .3, .12, 0, 0, 0, -1.8); b.add(G.caps(.12, .62, 12), c, -.12, -.25, .05, 0, 0, .75); b.add(G.caps(.12, .62, 12), c, .12, -.25, -.05, 0, 0, -.75); b.add(G.ball(.16, 14, 10), d, 0, -.2, .02); for (let i = 0; i < 12; i++) b.add(G.box(.06, .06, .05), WHITE, Math.cos(i * 1.7) * .32 + (i % 2 ? .3 : -.3), .12 + Math.sin(i * 1.7) * .32, .11, i, i); }
 function barrel(b) { b.add(G.cyl(.45, .45, 1.0, 22), 0x2f6fb8, 0, 0, 0); for (const y of [-.48, -.17, .17, .48]) b.add(G.tor(.45, .045, 8, 24), 0x255a99, 0, y, 0, PI / 2); b.add(G.cyl(.46, .46, .22, 22), 0xffd43a, 0, 0, 0); b.add(G.ball(.12, 10, 8), 0x1c1c28, 0, 0, .43, 0, 0, 0, 1, 1.2, .4); b.add(G.cyl(.09, .09, .06, 12), GOLD, .2, .52, 0); }
 export function itemModel(id) { const b = new Build(); ITEM_BUILD[id](b); return b.figure(.04); }

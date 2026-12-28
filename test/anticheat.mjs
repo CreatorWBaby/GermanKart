@@ -1,7 +1,7 @@
 // Versucht zu schummeln und prüft, dass der Server nichts davon übernimmt.
 import { Room } from '../public/js/room.js';
 import { TRACKS } from '../public/js/track.js';
-import { DRIVERS, HZ, GAS } from '../public/js/sim.js';
+import { DRIVERS, HZ, GAS, ITEMS } from '../public/js/sim.js';
 import assert from 'node:assert/strict';
 let now = 0; const real = performance.now.bind(performance); performance.now = () => now; const si = globalThis.setInterval; globalThis.setInterval = () => 0;   // Zeit von Hand weiterdrehen
 function race(cheat) {
@@ -20,7 +20,7 @@ const tricks = {
   'zu viel lenken und verbotene Tasten': (R, id, c, k) => R.handle(id, { t: 'in', i: [[c, E(c, k, R)[1] * 1e6, E(c, k, R)[2] | 0xffe0]] }),
   'Müll senden': (R, id, c, k) => { for (const i of [null, 'x', [[NaN, 0, 1]], [[c, 'a', 1]], [[c, Infinity, 1]], [{}], Array(500).fill([c, 0, 1])]) R.handle(id, { t: 'in', i }); R.handle(id, { t: 'in', i: [E(c, k, R)] }); R.handle(id, { t: 'item', item: 7 }); },
 };
-for (const [n, f] of Object.entries(tricks)) { const r = race(f); assert(r.k.clock <= r.R.race.tick + 6, n + ': Uhr läuft vor'); assert(Number.isFinite(r.k.prog), n); assert(r.k.prog <= fair.k.prog + 12, `${n}: ${r.k.prog} statt höchstens ${fair.k.prog}`); assert.equal(r.k.item >= 0 && r.k.item <= 7, true); console.log('abgewehrt:', n.padEnd(38), r.k.prog.toFixed(1), 'm, ehrlich', fair.k.prog.toFixed(1), 'm'); }
+for (const [n, f] of Object.entries(tricks)) { const r = race(f); assert(r.k.clock <= r.R.race.tick + 6, n + ': Uhr läuft vor'); assert(Number.isFinite(r.k.prog), n); assert(r.k.prog <= fair.k.prog + 12, `${n}: ${r.k.prog} statt höchstens ${fair.k.prog}`); assert.equal(r.k.item >= 0 && r.k.item < ITEMS.length, true); console.log('abgewehrt:', n.padEnd(38), r.k.prog.toFixed(1), 'm, ehrlich', fair.k.prog.toFixed(1), 'm'); }
 // Nur der Gastgeber stellt den Raum ein, und unsinnige Werte bleiben ohne Wirkung
 const R = new Room('TEST', { tracks: 4, drivers: DRIVERS.length, onEmpty() {} }), a = R.add(() => {}, 'A', 999, -5), b = R.add(() => {}, '<b>\u202eBöse</b>', 'x', 2.5); R.handle(b, { t: 'set', track: 3 }); assert.equal(R.track, 0); R.handle(b, { t: 'start' }); assert.equal(R.state, 'lobby'); R.handle(a, { t: 'set', track: 99, level: -1, cup: 3 }); assert.deepEqual([R.track, R.level, R.cup], [0, 1, 0]); assert(!/[<>\u202e]/.test(R.players.get(b).name)); assert.equal(R.players.get(a).driver, 0);
 console.log('Raumrechte OK'); process.exit(0);
