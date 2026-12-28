@@ -27,15 +27,16 @@ else app.whenReady().then(async () => {
 app.on('window-all-closed', () => app.quit());
 
 async function selfTest(win) {
-  const js = c => win.webContents.executeJavaScript(c), wait = ms => new Promise(r => setTimeout(r, ms)), end = Date.now() + 120000; let out = {}, ok = false;
+  const js = c => win.webContents.executeJavaScript(c), wait = ms => new Promise(r => setTimeout(r, ms)), von = Date.now(), end = von + 240000, zeit = {}; let out = {}, ok = false;
   try {
     while (!await js('!!globalThis.__gk?.ready')) { if (Date.now() > end) throw Error('Menü kam nicht'); await wait(300); }
+    zeit.menue = Date.now() - von;
     // Ohne Grafikkarte rechnet der Prozessor das Bild, deshalb klein und schlicht. Das Tempo ohne Monitorbindung misst ein leerer Schirm.
     await js('__gk.cfg.quality=0;__gk.cfg.scale=.5;__gk.view.options({quality:0,scale:.5});__gk.pick.mode="one";__gk.pick.track=1;__gk.auto=true;__gk.go.startSolo().then(()=>1)');
-    const t = Date.now(), a = await js('__gk.frames'); let b = a, u = t;
+    const t = Date.now(), a = await js('__gk.frames'); let b = a, u = t; zeit.laden = t - von - zeit.menue;
     while (await js('__gk.game.race.karts[__gk.game.me].clock') < 300) { if (Date.now() > end) break; await wait(500); }
     b = await js('__gk.frames'); u = Date.now();
-    out = await js('({clock:__gk.game.race.karts[__gk.game.me].clock,prog:__gk.game.race.karts[__gk.game.me].prog,gpu:(()=>{const g=__gk.view.r.getContext(),e=g.getExtension("WEBGL_debug_renderer_info");return e&&g.getParameter(e.UNMASKED_RENDERER_WEBGL)})()})'); out.fps = Math.round((b - a) * 1000 / (u - t));
+    out = await js('({clock:__gk.game.race.karts[__gk.game.me].clock,prog:__gk.game.race.karts[__gk.game.me].prog,gpu:(()=>{const g=__gk.view.r.getContext(),e=g.getExtension("WEBGL_debug_renderer_info");return e&&g.getParameter(e.UNMASKED_RENDERER_WEBGL)})()})'); out.fps = Math.round((b - a) * 1000 / (u - t)); out.zeit = zeit;
     out.leer = await js('new Promise(ok=>{let n=0,t=performance.now();const f=x=>{n++;x-t>1000?ok(n):requestAnimationFrame(f)};__gk.halt=true;requestAnimationFrame(f)})');
     out.limit400 = await js('new Promise(ok=>{__gk.halt=false;const v=__gk.view,f=v.frame;v.frame=()=>{};__gk.cfg.fps=400;const a=__gk.frames,t=performance.now();setTimeout(()=>{v.frame=f;ok(Math.round((__gk.frames-a)*1000/(performance.now()-t)))},1500)})');
     await wait(500); fs.writeFileSync(TEST, (await win.webContents.capturePage()).toPNG()); ok = out.clock >= 300 && out.prog > 0;
