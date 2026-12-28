@@ -38,31 +38,6 @@ jobs:
         with: { name: Selbsttest, path: "probe.png*" }
       - uses: actions/upload-artifact@v4
         with: { name: GermanKart-win-x64, path: dist/GermanKart-win-x64.zip, compression-level: 0 }
-  # Testfassung für Apple-Chips, ohne Apple-Entwicklerkonto: nur selbst signiert, noch nicht Teil der Releases
-  mac:
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: npx electron-builder --mac dir --arm64 --publish never
-      - name: Selbst signieren und verpacken
-        run: |
-          codesign --force --deep --sign - dist/mac-arm64/GermanKart.app
-          codesign --verify --deep --strict dist/mac-arm64/GermanKart.app
-          ditto -c -k --keepParent dist/mac-arm64/GermanKart.app dist/GermanKart-mac-arm64.zip
-      - name: Probe starten
-        run: |
-          mkdir probe && ditto -x -k dist/GermanKart-mac-arm64.zip probe
-          GK_TEST="$PWD/probe.png" perl -e 'alarm 300; exec @ARGV' probe/GermanKart.app/Contents/MacOS/GermanKart
-          cat probe.png.json
-          node -e "process.exit(require('./probe.png.json').ok ? 0 : 1)"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: Selbsttest-Mac, path: "probe.png*" }
-      - uses: actions/upload-artifact@v4
-        with: { name: GermanKart-mac-arm64, path: dist/GermanKart-mac-arm64.zip, compression-level: 0 }
   release:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [test, windows]

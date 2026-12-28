@@ -23,7 +23,16 @@ const motor = b => {
 export const chassis = (b, c) => { const c2 = hell(c, .75);
   for (const [z, w] of [[.78, .68], [-.72, .7]]) beide(s => { for (const d of [-.11, .11]) b.add(G.cyl(.026, .026, .42, 8), GRAU, s * (w - .22), .34, z + d * .6, 0, s * d * 2.4, PI / 2); const x = s * (w - .2), t = s * -.42; b.add(G.cyl(.026, .026, .5, 8), STEEL, x - s * .02, .6, z, 0, 0, t); b.add(G.cyl(.05, .05, .2, 12), ANTHRA, x - s * .08, .74, z, 0, 0, t); for (let i = 0; i < 6; i++) b.add(G.tor(.062, .015, 7, 16), z > 0 ? 0x2f7fe0 : 0xe22b26, x + s * (.055 - i * .0185), .43 + i * .046, z, PI / 2 + .1, t * .9); b.add(G.ball(.055, 12, 8), GRAU, x + s * .09, .36, z); });
   b.as(PAT.gloss, () => { b.add(G.caps(.1, .78, 14), c2, 0, .34, 1.3, 0, 0, PI / 2, 1, 1, .8); b.add(G.caps(.045, .7, 10), c, 0, .345, 1.375, 0, 0, PI / 2); }); beide(s => { b.add(G.cyl(.04, .04, .03, 6), GRAU, s * .43, .34, 1.375, PI / 2); b.add(G.cyl(.03, .03, .3, 8), GRAU, s * .28, .36, 1.18, PI / 2); });
-  beide(s => { b.as(PAT.gloss, () => { b.add(G.cyl(.2, .2, .16, 26), c, s * .66, .5, .02, 0, 0, PI / 2); b.add(G.tor(.19, .03, 8, 26), c2, s * .735, .5, .02, 0, PI / 2); }); b.add(G.cyl(.05, .05, .05, 12), GOLD, s * .7, .71, .02); b.at(s * .752, .5, .02, s * PI / 2, q => brezel(q), .13); }); };
+  beide(s => { b.as(PAT.gloss, () => { b.add(G.cyl(.2, .2, .16, 26), c, s * .66, .5, .02, 0, 0, PI / 2); b.add(G.tor(.19, .03, 8, 26), c2, s * .735, .5, .02, 0, PI / 2); }); b.add(G.cyl(.05, .05, .05, 12), GOLD, s * .7, .71, .02); b.at(s * .752, .5, .02, s * PI / 2, q => brezel(q), .13); }); verkleidung(b, c, c2); };
+// Kotflügel, Schweller, Frontlippe und Doppelauspuff: an allen Karts gleich
+const verkleidung = (b, c, c2) => {
+  for (const [z, x, r] of [[.78, .69, 1], [-.72, .71, 1.12]]) beide(s => { const y = .35 * r;
+    b.as(PAT.gloss, () => { b.add(G.tor(.44 * r, .03, 8, 28, PI * .72), c, s * x, y, z, 0, PI / 2, PI * .14, 1, 1, 4.2); b.add(G.tor(.468 * r, .012, 6, 28, PI * .72), c2, s * x, y, z, 0, PI / 2, PI * .14); });
+    b.add(G.cyl(.018, .018, .24, 6), GRAU, s * (x - .13), y + .4 * r, z, 0, 0, PI / 2); });
+  beide(s => { b.as(PAT.gloss, () => b.add(G.caps(.085, .56, 12), c, s * .64, .27, .03, PI / 2, 0, 0, 1.1, 1, .8)); b.add(G.rbox(.03, .025, .66, .008, 1), GOLD, s * .735, .29, .03);
+    b.add(G.cyl(.065, .075, .34, 14), STEEL, s * .47, .27, -1.14, PI / 2 + .08); b.add(G.cyl(.048, .048, .02, 14), DARK, s * .47, .256, -1.315, PI / 2 + .08); });
+  b.add(G.rbox(.92, .045, .2, .018, 1), DARK, 0, .215, 1.34); b.as(PAT.glow, () => b.add(G.rbox(.5, .045, .025, .01, 1), 0xff5a4a, 0, .4, -1.19));
+};
 
 /* ---------- Aufbauten ---------- */
 const seifenkiste = (b, c) => { b.add(G.rbox(1.02, .4, 1.9, .16), c, 0, .46, -.1); b.add(G.ball(.5, 24, 16), c, 0, .48, .85, 0, 0, 0, 1, .48, .8); b.add(G.rbox(.24, .05, 1.0, .02), WHITE, 0, .67, .78, .12); b.add(G.ball(.24, 18, 12), WHITE, 0, .6, 1.12, 0, 0, 0, 1, .7, .6); beide(s => { b.add(G.rbox(.09, .16, 1.5, .05), WOOD, s * .53, .56, -.15); lampe(b, s * .33, .58, 1.16); }); b.add(G.caps(.07, .9, 10), WOOD2, 0, .36, 1.18, 0, 0, PI / 2); sitz(b, WOOD); };

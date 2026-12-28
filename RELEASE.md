@@ -1,4 +1,11 @@
-**GermanKart 1.10.0**: Reifen zum Kombinieren, animierte Lacke, ruhigeres Fahrgefühl und eine Deutschlandkarte.
+**GermanKart 1.11.0**: Unfälle mit Schleudern und Rauch, Räder, die sich mitdrehen, bewegte Lacke und schönere Karts.
+
+Neu in 1.11:
+- Beim Schleudern und beim 360 in der Luft drehen sich die Räder mit dem Kart. Farbstreifen auf den Reifen zeigen, dass sie rollen
+- Heftige Unfälle bringen das Kart ins Schleudern, mit dichtem Rauch von den Reifen. Kleine Rempler nicht
+- Galaxie, Chrom, Gold, Regenbogen und Lava bewegen sich jetzt deutlich sichtbar
+- Bayern: weniger Fässer, Reifenstapel und Ölflecken, vor allem in den Kurven. Abgelegte Fässer stauen sich auf keiner Strecke mehr
+- Alle Karts mit Kotflügeln, Seitenschwellern, Frontlippe und Doppelauspuff
 
 Neu in 1.10:
 - 6 Reifenarten, frei mit jedem Kart kombinierbar, jede mit Stärke und Schwäche: Allwetter, Slicks, Stollen, Leichtlauf, Walzen und Weißwand
