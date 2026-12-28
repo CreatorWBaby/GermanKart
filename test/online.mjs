@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { WebSocket } from 'ws';
 import { Net, NetRace } from '../public/js/net.js';
-import { HZ } from '../public/js/sim.js';
+import { HZ, HILFE } from '../public/js/sim.js';
 import { VERSION } from '../public/js/name.js';
 const ART = process.argv[2] ?? 'one', PORT = { one: 3987, ko: 3988, team: 3989, arena: 3990 }[ART], DELAY = +process.env.DELAY || 40, TRACK = +process.env.TRACK || 0, LEVEL = +(process.env.LEVEL ?? (ART === 'ko' ? 2 : 1));   // ms je Richtung
 const srv = spawn(process.execPath, ['server.mjs'], { env: { ...process.env, PORT }, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -13,12 +13,13 @@ class LagWS {                                 // verzögert beide Richtungen
 }
 const fail = m => { console.error('FEHLER:', m); srv.kill(); process.exit(1); };
 const wait = async (f, ms, what) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) fail('Zeit abgelaufen: ' + what); await new Promise(r => setTimeout(r, 10)); } };
+// Ben fährt mit Lenkassistent, Anna ohne
 function client(name, driver) {
   const c = { name, lobby: null, nr: null, result: null, errs: [], big: 0, snaps: 0 };
   c.net = new Net(m => {
     if (m.t === 'joined') c.code = m.code; if (m.t === 'err') c.error = m.x; if (m.t === 'lobby') c.lobby = m; if (m.t === 'result') c.result = m.res;
     if (m.t === 'load') { c.nr = new NetRace(c.net, m); c.net.send({ t: 'loaded' }); }
-    if (m.t === 'go') { c.nr.go(); let last = performance.now(), acc = 0; c.loop = setInterval(() => { const n = performance.now(); acc += (n - last) * c.nr.rate; last = n; while (acc > 1000 / HZ) { acc -= 1000 / HZ; const k = c.nr.me; c.nr.step(c.nr.race.think(k)); } }, 5); }
+    if (m.t === 'go') { c.nr.go(); let last = performance.now(), acc = 0; c.loop = setInterval(() => { const n = performance.now(); acc += (n - last) * c.nr.rate; last = n; while (acc > 1000 / HZ) { acc -= 1000 / HZ; const k = c.nr.me; const [s, t] = c.nr.race.think(k); c.nr.step([s, name === 'Ben' ? t | HILFE : t]); } }, 5); }
     if (m.t === 's' && c.nr) { const k = c.nr.me, x = k.x, z = k.z; c.nr.snap(m); const e = Math.hypot(k.x - x, k.z - z); c.snaps++; c.errs.push(e); if (e > 1) c.big++; }
   }, LagWS);
   c.join = async code => { await c.net.open(`ws://localhost:${PORT}/ws`); c.net.send(code ? { t: 'join', v: VERSION, code, name, driver, kart: 1 } : { t: 'create', v: VERSION, name, driver, kart: 0 }); };

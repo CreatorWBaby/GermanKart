@@ -1,6 +1,9 @@
-**GermanKart 1.6.0** mit dem Arena-Kampf auf der Kirmes.
+**GermanKart 1.6.0** mit neuem Driften, Lenkassistent und dem Arena-Kampf auf der Kirmes.
 
 Neu in 1.6:
+- Driften überarbeitet: Das Kart folgt jetzt der Kurve, statt sich hineinzudrehen und von der Bahn zu rutschen. Mit Lenken fährst du enger oder weiter
+- Drei Turbostufen mit deutlicheren Funken und einem Balken unter dem Kart. Beim Loslassen gibt es einen sichtbaren Feuerstoß
+- Lenkassistent: lenkt am Rand sanft zurück, damit du nicht von der Strecke abkommst. Ein und aus mit H, am Controller mit dem Steuerkreuz nach oben, in den Einstellungen oder bei der Kartauswahl
 - Arena-Kampf: 2:30 Minuten auf dem Kirmesplatz, ohne Runden und alle gegen alle. Wer am Ende die meisten Lebkuchenherzen hat, gewinnt
 - Ein Treffer kostet ein Drittel der Herzen, sie fallen auf den Boden und alle dürfen sie aufsammeln. Mit Schub rammen oder das Abschleppseil klaut dem anderen ein Herz. Alle 25 Sekunden erscheint ein goldenes Herz, es zählt fünf
 - Der Kirmesplatz mit Kettenkarussell, Riesenrad, Achterbahn, Autoscooter, Festzelt und 24 Buden, dazu ein eigenes Lied

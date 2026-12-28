@@ -1,10 +1,10 @@
 // Tastatur, Maus und Controller. Alle Belegungen sind änderbar, das zuletzt benutzte Gerät bestimmt die Tastensymbole.
 import { GAS, BRAKE, DRIFT, USE, RESET } from './sim.js';
 
-export const ACTIONS = [['gas', 'Gas'], ['brake', 'Bremsen und rückwärts'], ['left', 'Nach links'], ['right', 'Nach rechts'], ['drift', 'Springen und driften'], ['item', 'Item benutzen'], ['look', 'Nach hinten schauen'], ['cam', 'Kamera umschalten'], ['reset', 'Zurück auf die Strecke'], ['pause', 'Pause']];
+export const ACTIONS = [['gas', 'Gas'], ['brake', 'Bremsen und rückwärts'], ['left', 'Nach links'], ['right', 'Nach rechts'], ['drift', 'Springen und driften'], ['item', 'Item benutzen'], ['look', 'Nach hinten schauen'], ['cam', 'Kamera umschalten'], ['hilfe', 'Lenkassistent an und aus'], ['reset', 'Zurück auf die Strecke'], ['pause', 'Pause']];
 export const DEFAULTS = {
-  keys: { gas: ['KeyW', 'ArrowUp'], brake: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], drift: ['Space', 'Mouse2'], item: ['ShiftLeft', 'Mouse0'], look: ['KeyQ', 'Mouse1'], cam: ['KeyC'], reset: ['KeyR'], pause: ['Escape', 'KeyP'] },
-  pad: { gas: ['B7', 'B0'], brake: ['B6', 'B1'], left: ['A0-', 'B14'], right: ['A0+', 'B15'], drift: ['B5', 'B4'], item: ['B2'], look: ['B3'], cam: ['B11'], reset: ['B8'], pause: ['B9'] },
+  keys: { gas: ['KeyW', 'ArrowUp'], brake: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], drift: ['Space', 'Mouse2'], item: ['ShiftLeft', 'Mouse0'], look: ['KeyQ', 'Mouse1'], cam: ['KeyC'], hilfe: ['KeyH'], reset: ['KeyR'], pause: ['Escape', 'KeyP'] },
+  pad: { gas: ['B7', 'B0'], brake: ['B6', 'B1'], left: ['A0-', 'B14'], right: ['A0+', 'B15'], drift: ['B5', 'B4'], item: ['B2'], look: ['B3'], cam: ['B11'], hilfe: ['B12'], reset: ['B8'], pause: ['B9'] },
 };
 const PADN = { B0: 'A', B1: 'B', B2: 'X', B3: 'Y', B4: 'LB', B5: 'RB', B6: 'LT', B7: 'RT', B8: 'Ansicht', B9: 'Menü', B10: 'L3', B11: 'R3', B12: 'Kreuz hoch', B13: 'Kreuz runter', B14: 'Kreuz links', B15: 'Kreuz rechts', 'A0-': 'Stick links', 'A0+': 'Stick rechts' };
 const KEYN = { Space: 'Leertaste', ShiftLeft: 'Umschalt links', ShiftRight: 'Umschalt rechts', ControlLeft: 'Strg links', ControlRight: 'Strg rechts', AltLeft: 'Alt', Escape: 'Esc', Enter: 'Enter', ArrowUp: 'Pfeil hoch', ArrowDown: 'Pfeil runter', ArrowLeft: 'Pfeil links', ArrowRight: 'Pfeil rechts', Mouse0: 'Linke Maustaste', Mouse1: 'Mausrad drücken', Mouse2: 'Rechte Maustaste', Tab: 'Tab', Backspace: 'Rücktaste' };

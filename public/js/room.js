@@ -1,7 +1,7 @@
 // Ein Online-Raum. Läuft auf dem Server, der über Positionen, Treffer und Items entscheidet.
 import { TRACKS, ARENEN } from './track.js';
 import { Serie, ARTEN, EINZELN, WAHL_T, geht } from './serie.js';
-import { Race, FIELDS, HZ, COUNTDOWN, MAX_KARTS, KARTS, NEUTRAL, GAS, bots } from './sim.js';
+import { Race, FIELDS, HZ, COUNTDOWN, MAX_KARTS, KARTS, NEUTRAL, GAS, bots, TASTEN } from './sim.js';
 
 const int = (v, max, def = 0) => Number.isInteger(v) && v >= 0 && v < max ? v : def;
 const cleanName = v => String(v ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]/g, '').trim().slice(0, 14) || 'Fahrer';
@@ -89,7 +89,7 @@ export class Room {
     if (this.state !== 'race' || p.slot < 0 || !Array.isArray(m.i) || m.i.length > 12) return;
     for (const e of m.i) {
       if (!Array.isArray(e) || !Number.isInteger(e[0]) || !Number.isFinite(e[1]) || !Number.isInteger(e[2])) continue;
-      if (e[0] > p.seen && e[0] < this.race.tick + 240 && p.queue.length < 60) { p.seen = e[0]; p.queue.push([e[0], [Math.max(-100, Math.min(100, Math.round(e[1]))), e[2] & 31]]); }
+      if (e[0] > p.seen && e[0] < this.race.tick + 240 && p.queue.length < 60) { p.seen = e[0]; p.queue.push([e[0], [Math.max(-100, Math.min(100, Math.round(e[1]))), e[2] & TASTEN]]); }
     }
   }
   loop() {

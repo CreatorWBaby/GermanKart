@@ -14,6 +14,7 @@ Das Programm ist nicht signiert. Warnt Windows deshalb, hilft „Weitere Informa
 | Gas, Bremse | W, S oder Pfeile | RT, LT |
 | Lenken | A, D oder Pfeile | linker Stick |
 | Springen und driften | Leertaste oder rechte Maustaste | RB |
+| Lenkassistent an und aus | H | Steuerkreuz nach oben |
 | Item | Umschalt links oder linke Maustaste | X |
 | Nach hinten schauen | Q | Y |
 | Kamera umschalten | C | R3 |
@@ -25,7 +26,9 @@ Alles außer F11 lässt sich in den Einstellungen umbelegen.
 
 **Klassen:** 50cc ist ruhig, 100cc normal, 150cc sehr schnell mit starken Gegnern. Online wählt der Gastgeber.
 
-**Driften:** beim Lenken die Drifttaste drücken und halten. Die Funken werden hellblau, orange und pink. Je später du loslässt, desto länger der Schub. **Startschub:** Gas genau beim dritten roten Licht drücken und halten. **Sprünge:** in der Luft noch einmal die Drifttaste drücken, das gibt Schub bei der Landung.
+**Driften:** beim Lenken die Drifttaste drücken und halten. Das Kart hüpft kurz und folgt dann der Kurve, mit Lenken fährst du enger oder weiter. Die Funken werden hellblau, orange und pink, der Balken unten zeigt die drei Stufen. Je später du loslässt, desto länger der Schub. **Startschub:** Gas genau beim dritten roten Licht drücken und halten. **Sprünge:** in der Luft noch einmal die Drifttaste drücken, das gibt Schub bei der Landung.
+
+**Lenkassistent:** lenkt am Streckenrand sanft zurück, damit du nicht von der Bahn abkommst. Du schaltest ihn mit H, am Controller mit dem Steuerkreuz nach oben, in den Einstellungen oder bei der Kartauswahl an und aus. Schneller macht er nicht, und Abkürzungen durchs Gras gehen nur ohne ihn.
 
 **Rennarten:** Länder-Cup mit drei Rennen in einem Bundesland, Deutschland-Tour mit mehreren Ländern und Abstimmung über das nächste, Grand-World-Cup über alle Strecken, Einzelrennen und Zeitrennen. Im K.-o.-Rennen holt eine Kehrmaschine alle paar Sekunden den Letzten, im Team-Rennen fährt Nord gegen Süd. Beim Arena-Kampf sammeln alle auf dem Kirmesplatz Lebkuchenherzen und jagen sie sich gegenseitig ab.
 
@@ -48,7 +51,7 @@ Im selben Netzwerk geht das sofort. **Über das Internet** muss der PC des Gastg
 npm ci
 npm start       # Spiel im Browser: http://localhost:3000
 npm run play    # als Programm
-npm test        # Klang, Strecken, Fairness, Anti-Cheat, Zeitrennen, Serien, Achievements, K.-o. und Teams, Arena, ganze Rennen, Online-Rennen
+npm test        # Klang, Strecken, Fairness, Driften, Anti-Cheat, Zeitrennen, Serien, Achievements, K.-o. und Teams, Arena, ganze Rennen, Online-Rennen
 npm run exe     # Windows-ZIP bauen (auf Windows)
 ```
 

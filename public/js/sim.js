@@ -87,8 +87,12 @@ const ODDS = { 1: [1, 4, 8], 2: [4, 4, 1], 3: [0, 4, 4], 4: [5, 2, 0], 5: [6, 3,
 // Gartenzwerg: Tempo und Laufzeit. Schild: Flugzeit. Uhr: Sekunden bis zum Knall. Strafzettel: erst Anflug, dann Wirkung, danach ist der Erste eine Weile sicher
 export const DWARF = { v: 42, life: 9 }, SIGN = { fly: .8, life: 26, v: 40, time: 3 }, CLOCK_T = 9, TICKET = { all: 3.8, on: 2.4, safe: 16 };
 
-export const GAS = 1, BRAKE = 2, DRIFT = 4, USE = 8, RESET = 16;
+export const GAS = 1, BRAKE = 2, DRIFT = 4, USE = 8, RESET = 16, HILFE = 32, TASTEN = 63;   // HILFE: Lenkassistent ist an
 export const NEUTRAL = [0, 0];               // Eingabe: [Lenkung -100..100, Tasten]
+// Drift: grund ist die Drehung ohne Lenken (sie folgt der Kurve und bleibt in diesen Grenzen), rein und raus kommen beim Lenken dazu, alles als Anteil von turn
+export const DREH = { von: .3, bis: .95, platz: .62, rein: .4, raus: .36, quer: .3 };
+// Lenkassistent: schaut zeit Sekunden voraus, hält rand Meter Abstand zum Gras und greift über weich Meter immer stärker ein
+export const ASSI = { zeit: .6, rand: 1.6, weich: 1.8, max: 1.3 };
 export const DRIFT_T = [.85, 1.9, 3.1], DRIFT_B = [.65, 1.15, 1.8];
 export const CRANE_T = 2.5, R_KART = 1.15;
 
@@ -179,15 +183,15 @@ export class Race {
     // Driften: Sprungtaste mit Lenkung einrasten lassen, halten lädt auf, loslassen gibt Schub
     if (pressed & DRIFT && !out && !k.squash) {
       if (k.air) { if (!k.trick && k.y - ground(T, k.s, k.d, here) - surf(T, k.s, k.d, k.clock * DT) > .5) k.trick = 1; }
-      else { k.vy = 3.2; k.air = 1; k.y += .02; }
+      else { k.vy = 2.9; k.air = 1; k.y += .02; }
     }
     if (k.dd) {
-      const lost = k.v < 11 || out || k.squash > 0 || off && !k.boost;
+      const lost = k.v < (off && !k.boost ? 17 : 11) || out || k.squash > 0;   // ein Rad im Gras beendet den Drift noch nicht
       if (!(b & DRIFT) || lost) {
         if (!lost) for (let i = 2; i >= 0; i--) if (k.charge >= DRIFT_T[i]) { k.boost = Math.max(k.boost, DRIFT_B[i]); break; }
-        k.dd = 0; k.charge = 0;
+        k.dd = 0; k.charge = 0; k.yaw -= k.slip * .2; k.slip *= .8;           // herausfahren, wohin das Kart schaut
       } else if (!k.air) k.charge += DT * (1 + .45 * k.st * k.dd);
-    } else if (b & DRIFT && Math.abs(st) > .3 && k.v > 15 && !out && !k.squash && k.clock > 6) k.dd = Math.sign(st);
+    } else if (b & DRIFT && !k.air && Math.abs(st) > .25 && k.v > 14 && !out && !k.squash && k.clock > 6) k.dd = Math.sign(st);   // die Richtung steht erst nach dem Hüpfer fest
 
     // Tempo
     let vmax = k.vmax * k.vf, a = k.acc;
@@ -207,21 +211,43 @@ export class Race {
 
     // Lenken
     const grip = clamp(Math.abs(k.v) / 9, 0, 1) * (k.v < 0 ? -1 : 1);
-    let w = k.dd ? k.turn * (k.dd * .86 + k.st * .52) : k.turn * k.st * (off ? .85 : 1);
+    let w = k.turn * (k.dd ? this.drift(k) : k.st * (off ? .85 : 1));
+    k.lenkt = 0; if (b & HILFE && !T.arena && !out && k.v > 6) w = this.hilfe(k, w, here);
     if (k.air) w *= .55;
     k.yaw -= w * grip * DT;
-    k.slip += (k.dd * .42 - k.slip) * .12;
+    k.slip += ((k.dd || (k.air && b & DRIFT && Math.abs(st) > .25 && !k.trick ? Math.sign(st) * .5 : 0)) * DREH.quer - k.slip) * .12;
     // Auf dem Wasser rutscht das Kart der Lenkung hinterher, bergab von der Welle wird es schneller. An Land ist glide immer 0
     if (afloat && !k.air) { k.glide = k.glide * .945 + w * grip * DT * .8; k.v -= (surf(T, k.s + 1.5, k.d, k.clock * DT) - surf(T, k.s, k.d, k.clock * DT)) / 1.5 * 11 * DT; }
     else if (k.glide) k.glide = Math.abs(k.glide) < .002 ? 0 : k.glide * .8;
 
     // Bewegen
-    const dir = k.yaw + k.dd * .07 + k.glide;
+    const dir = k.yaw + k.glide;
     k.kx *= .92; k.kz *= .92;
     k.x += (Math.sin(dir) * k.v + k.kx) * DT; k.z += (Math.cos(dir) * k.v + k.kz) * DT;
     this.track1(k);
     this.contacts(k);
   }
+  // Lenkassistent: Nur wenn das Kart gleich ins Gras fahren würde, lenkt er zurück, sanft und nie stärker, als man es selbst könnte.
+  // Er macht nicht schneller. Reicht das Lenken nicht, nimmt er etwas Tempo weg
+  hilfe(k, w, here) {
+    const T = this.T, fx = Math.sin(k.yaw + k.glide), fz = Math.cos(k.yaw + k.glide), vor = fx * here.tx + fz * here.tz; if (vor < .25) return w;           // wer wendet, wird in Ruhe gelassen
+    const t = ASSI.zeit; let kr = 0, quer = k.v * (fz * here.tx - fx * here.tz); if (!(k.shield > 0)) for (const q of T.winds) if (within(T, q, k.s)) quer += gust(q, k.clock * DT) * WIND.force * q.side; for (const u of [.1, .35, .6]) kr += sample(T, k.s + k.v * u * vor).k / 3;
+    let rechts = Math.min(here.hw, sample(T, k.s + k.v * t).hw) - ASSI.rand, links = -rechts;
+    if (T.tides.some(f => (within(T, f, k.s) || within(T, f, k.s + k.v * t)) && tideAt(f, k.clock * DT + t) > .4)) { rechts = Math.min(rechts, TIDE.safe - .7); links = -rechts; }
+    // Vor der Lücke im Hafen auf die Seite mit dem Kran, außer es ist Schub für den Sprung da. Das Schubfeld davor bleibt erreichbar
+    if (T.gap && !k.air && !(k.boost > 0) && ![ITEM.WURST, ITEM.KAFFEE, ITEM.RAKETE].includes(k.item) && mod(T.gap.s0 - k.s, T.len) < 43) rechts = T.gap.split - 1.2;
+    const soll = k.v * kr, ziel = k.d + quer * t + .5 * k.v * (w - soll) * t * t, seite = ziel > rechts ? rechts : ziel < links ? links : null; if (seite === null) return w;
+    const a = clamp(Math.max(Math.abs(ziel - seite), (k.d - seite) * Math.sign(seite - (rechts + links) / 2) * 2) / ASSI.weich, 0, 1), grenze = k.turn * ASSI.max, need = soll + 2 * (seite - k.d - quer * t) / (Math.max(12, k.v) * t * t), n = clamp(need, -grenze, grenze);
+    k.lenkt = a; if (Math.abs(need) > grenze * 1.15 && k.v > 16) k.v -= 14 * a * DT; return w + (n - w) * a;
+  }
+  // Drehung im Drift als Anteil von turn, rechts positiv. Ohne Lenken folgt das Kart der Kurve, Lenken macht den Bogen enger oder weiter
+  driftBasis(k) {
+    const T = this.T; if (T.arena) return DREH.platz; let c = 0; for (const u of [.05, .25, .45]) c += sample(T, k.s + k.v * u).k / 3;
+    return clamp(c * k.dd * k.v / k.turn, DREH.von, DREH.bis);
+  }
+  drift(k) { const x = k.st * k.dd; return k.dd * (this.driftBasis(k) + x * (x > 0 ? DREH.rein : DREH.raus)); }
+  // Umkehrung für die CPU-Fahrer: welche Lenkung ergibt im Drift die Drehung w?
+  driftLenkung(k, w) { const x = w / k.turn * k.dd - this.driftBasis(k); return k.dd * x / (x > 0 ? DREH.rein : DREH.raus); }
   // Stelle auf der Strecke nachführen, Wände, Höhe
   track1(k) {
     const T = this.T, old = k.s, q = project(T, k.x, k.z, k.s), p = q.p; let ds = q.s - old;
@@ -505,11 +531,11 @@ export class Race {
     }
     const tx = p.x - p.tz * lane, tz = p.z + p.tx * lane, want = Math.atan2(tx - k.x, tz - k.z), diff = -(mod(want - k.yaw + Math.PI, 2 * Math.PI) - Math.PI);   // rechts positiv
     let st;
-    if (k.dd) { const w = diff * 3.2; st = (w / k.turn - k.dd * .86) / .52; } else st = diff * 2.9;
+    if (k.dd) st = this.driftLenkung(k, diff * 3.2); else st = diff * 2.9;
     if (k.wirr > 0 && k.wirr < SIGN.time - .7) st = -st;                   // kurz verwirrt, dann begriffen
     let bend = 0; for (let i = 1; i <= 5; i++) bend += sample(T, k.s + 4 + i * 6).k / 5;
     if (this.level > 0 || k.fin) {
-      if (k.dd) { if (bend * k.dd > .009 && !slow) b |= DRIFT; }
+      if (k.dd) { if (bend * k.dd > .009 && !slow) b |= DRIFT; } else if (k.air && k.prev & DRIFT && !k.trick) b |= DRIFT;   // im Hüpfer festhalten
       else if (!k.air && Math.abs(bend) > .023 && k.v > 19 && Math.sign(diff) === Math.sign(bend) && !slow) { b |= DRIFT; if (Math.abs(st) < .4) st = Math.sign(bend) * .4; }
     }
     if (Math.abs(diff) > .75 && k.v > 16) b = b & ~GAS | BRAKE;
@@ -553,12 +579,12 @@ export class Race {
     const meide = (x, z, R, weit) => { const ax = x - k.x, az = z - k.z, f = ax * fx + az * fz, q = az * fx - ax * fz; if (f > 0 && f < weit && Math.abs(q) < R) diff += (q > 0 ? -1 : 1) * (1 - f / weit) * 1.5; };   // q: rechts positiv
     for (const o of T.stacks) meide(o.x, o.z, 3.4, 9 + v * .45); for (const o of T.oil) meide(o.x, o.z, 3.2, 9 + v * .45);
     for (const o of this.shots) if (o.type === 1 || o.type === 3) meide(o.x, o.z, 2.8, 8 + v * .4); for (const o of this.karts) if (o.uhr && o !== k) meide(o.x, o.z, 3.5, 16);
-    let st = diff * 2.9; if (k.dd) st = (diff * 3.2 / k.turn - k.dd * .86) / .52; if (k.wirr > 0 && k.wirr < SIGN.time - .7) st = -st;
+    let st = diff * 2.9; if (k.dd) st = this.driftLenkung(k, diff * 3.2); if (k.wirr > 0 && k.wirr < SIGN.time - .7) st = -st;
     // Liegt das Ziel innerhalb des Wendekreises: vom Gas. Bei weiten Bögen lohnt sich ein Drift
     const kreis = 2 * v / k.turn * Math.abs(Math.sin(clamp(diff, -1.57, 1.57)));
     if (Math.abs(diff) > .5 && l < kreis && k.v > 11) b = k.v > 17 ? BRAKE : 0;
     if (eng && k.v > 15) b = BRAKE;
-    if (this.level > 0) { if (k.dd) { if (diff * k.dd > .06) b |= DRIFT; } else if (!k.air && Math.abs(diff) > .55 && l > kreis * .8 && k.v > 19 && b & GAS) { b |= DRIFT; if (Math.abs(st) < .4) st = Math.sign(diff) * .4; } }
+    if (this.level > 0) { if (k.dd) { if (diff * k.dd > .06) b |= DRIFT; } else if (k.air && k.prev & DRIFT && !k.trick) b |= DRIFT; else if (!k.air && Math.abs(diff) > .55 && l > kreis * .8 && k.v > 19 && b & GAS) { b |= DRIFT; if (Math.abs(st) < .4) st = Math.sign(diff) * .4; } }
     if (k.v < 3 && !k.spin && !k.squash) A.stuck += DT; else A.stuck = Math.max(0, A.stuck - DT * .5);
     if (A.stuck > .7) { A.stuck = 0; A.back = .7 + (k.id % 3) * .15; A.dreh = diff > 0 ? -90 : 90; A.denk = 0; }
     if (item) {
