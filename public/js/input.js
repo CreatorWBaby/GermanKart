@@ -39,7 +39,7 @@ export class Input {
   // Eingabe für einen Rechenschritt. Tasten lenken weich an, damit sie dem Stick nichts voraushaben.
   step() {
     const a = this.axis, stick = a !== 0, dig = (this.is('right') ? 1 : 0) - (this.is('left') ? 1 : 0), want = stick ? a : dig;
-    if (stick) this.st = a; else { const v = want === 0 ? .2 : .13 * this.cfg.steer; this.st += Math.max(-v, Math.min(v, want - this.st)); if (Math.sign(want) * Math.sign(this.st) < 0) this.st *= .5; }
+    if (stick) this.st = a; else { const v = want === 0 ? .14 : .085 * this.cfg.steer; this.st += Math.max(-v, Math.min(v, want - this.st)); if (Math.sign(want) * Math.sign(this.st) < 0) this.st *= .5; }
     let b = 0; for (const [n, bit] of [['gas', GAS], ['brake', BRAKE], ['drift', DRIFT], ['item', USE], ['reset', RESET]]) if (this.is(n) || this.hits(n)) b |= bit; this.hit.clear();
     return [Math.round(this.st * 100), b];
   }
