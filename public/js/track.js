@@ -45,14 +45,16 @@ export const TRACKS = [
     abk: [{ at: 8.65, d: -5.6, to: 10.35, d2: -4 }, { at: 4.65, d: 5.6, to: 6.3, d2: 4, finale: 1 }],
   },
   {
-    id: 'nrw', wide: 1.12, name: 'Nordrhein-Westfalen', ort: 'Zeche Zollverein', info: 'Zeche, Stahlwerk und Kölner Dom', tip: 'Die Schmiedehämmer schlagen im Takt zu. Achte auf die Lichter!', shoulder: 4,
-    pts: [[0, 0, 0, 8.5], [80, 0, 0, 8.5], [156, 0, 0, 8.5], [212, -28, 1, 8.5], [222, -92, 3, 8.5], [170, -132, 5, 8], [106, -122, 5, 8], [52, -150, 4, 8], [22, -204, 2, 8], [-42, -230, 0, 8], [-106, -206, 0, 8], [-122, -146, 0, 8], [-104, -98, 0, 8], [-134, -62, 0, 8.5], [-138, -22, 0, 8.5], [-110, 2, 0, 8.5], [-60, 0, 0, 8.5]],
-    ramps: [{ at: 7.5, len: 8, h: 2.2 }],
-    pads: [{ at: 2.35, d: 0 }, { at: 8.5, d: 0 }, { at: 11.4, d: 4 }],
-    boxes: [0.75, 4.4, 9.2, 12.3],
-    presses: [{ at: 1.3, side: -1, phase: 0 }, { at: 1.65, side: 1, phase: 2.3 }, { at: 5.45, side: 0, phase: 1.2 }, { at: 9.55, side: 1, phase: 0 }, { at: 9.85, side: -1, phase: 2.3 }],
-    stacks: [{ at: 6.6, d: -5 }],
-    oil: [{ at: 3.6, d: -4 }, { at: 11.8, d: 0 }],
+    id: 'nrw', name: 'Nordrhein-Westfalen', ort: 'Zeche Zollverein', info: 'Förderturm, Kokerei und Stollen', tip: 'Im Stollen schlagen die Hämmer im Takt. Achte auf die Lichter!', shoulder: 4,
+    weg: [{ ...g(260.8, 0, 9), frei: true }, k(90, 26, 0, 8.5), g(60, 0), k(90, 26), g(30), k(-90, 22, -2), g(60, -6), k(90, 22, -6), g(90, -6, 8.5), k(90, 40, -4), g(40, 0), k(-90, 26, 4), g(30, 6), k(90, 26, 4), { ...g(57.8, 1), frei: true }, k(90, 26, 0, 9)],
+    tunnels: [{ at: 6.3, to: 8.8, style: 'stollen', h: 9 }],
+    ramps: [{ at: 10.3, len: 9, h: 2.2 }],
+    pads: [{ at: .45, d: 3 }, { at: 4.3, d: 0 }, { at: 9.4, d: -3 }, { at: 14.3, d: 0 }],
+    boxes: [.6, 2.4, 4.6, 6.6, 8.5, 10.6, 12.4, 14.6],
+    presses: [{ at: 8.2, side: -1, phase: 0 }, { at: 8.55, side: 1, phase: 2.3 }, { at: 12.6, side: 0, phase: 1.2 }],
+    belts: [{ at: .55, len: 26, d: -5, v: 9 }, { at: .72, len: 26, d: 5, v: -6 }],
+    stacks: [{ at: 2.6, d: -4 }, { at: 9.8, d: 4 }, { at: 14.7, d: -4 }],
+    oil: [{ at: 4.7, d: 3 }, { at: 11.4, d: -3 }],
   },
   {
     id: 'sachsen', name: 'Sachsen', ort: 'Dresden und Bastei', soon: true, info: 'Dresden und Bastei', tip: 'Die Schmalspurbahn hat Vorfahrt. Blinkt das Licht, kommt gleich der Zug!', shoulder: 4,
@@ -177,6 +179,28 @@ export const TRACKS = [
     stacks: [{ at: .9, d: 12 }, { at: 2.2, d: -8 }, { at: 3.8, d: 5 }, { at: 5.2, d: -13 }, { at: 6.8, d: 14 }, { at: 8.2, d: -4 }, { at: 9.8, d: 9 }, { at: 11.2, d: -14 }],
     oil: [{ at: 2.6, d: 15 }, { at: 8.7, d: 15 }],
   },
+  {
+    id: 'nrw2', name: 'Nordrhein-Westfalen', ort: 'Kölner Dom und Rhein', info: 'Rheinufer, Hohenzollernbrücke und Dom', tip: 'Zweimal über den Rhein und dann mitten durch den Dom!', shoulder: 4,
+    weg: [{ ...g(102, 0, 9), frei: true }, k(90, 30, 1, 8.5), g(50, 8), g(150, 8, 9), k(90, 30, 4, 8.5), g(70, 1), k(90, 30, 3), g(150, 8, 9), k(-90, 28, 2, 8.5), g(80, 0), k(90, 28), g(90, 0, 8), k(90, 26, 0, 8.5), g(60), k(90, 24), { ...g(44.4), frei: true }, k(-90, 24, 0, 9)],
+    tunnels: [{ at: 11.15, to: 11.9, style: 'dom', h: 11 }],
+    ramps: [{ at: 5.45, len: 9, h: 2.2 }, { at: 13.3, len: 8, h: 2 }],
+    pads: [{ at: .5, d: 3 }, { at: 3.1, d: -4 }, { at: 7.6, d: 4 }, { at: 12.4, d: 0 }],
+    boxes: [.65, 2.6, 4.5, 6.5, 7.8, 9.5, 11.5, 13.5, 15.5],
+    stacks: [{ at: 3.6, d: 4 }, { at: 7.3, d: -4 }, { at: 9.7, d: 4 }],
+    oil: [{ at: 5.7, d: -3 }, { at: 13.7, d: 3 }],
+    rollers: [{ at: 9.3, period: 4.6, phase: 0 }],
+  },
+  {
+    id: 'nrw3', name: 'Nordrhein-Westfalen', ort: 'Drachenfels', info: 'Weinberge, Drachenburg und Zahnradbahn', tip: 'In Haarnadeln hinauf zur Ruine, durch die Drachenhöhle und dann mit Schwung ins Tal.', shoulder: 4,
+    weg: [g(100, 0, 9), k(-90, 40, 2, 8.5), g(60, 5), k(180, 22, 9, 8), g(60, 12), k(-180, 22, 16, 8), g(80, 19), k(180, 22, 23, 8), g(50, 26), k(-180, 22, 30, 8), g(110, 33, 8.5), k(-90, 30, 34), { ...g(113.8, 34, 9), frei: true }, k(45, 40, 34, 8.5), k(-90, 40, 32), k(45, 40, 30), g(60, 25), k(-90, 30, 20, 8), k(40, 45, 16), k(-80, 45, 11), k(40, 45, 7), { ...g(33.9, 1, 9), frei: true }, k(-90, 30, 0, 9)],
+    tunnels: [{ at: 14.0, to: 16.0, style: 'fels', h: 9 }],
+    trains: [{ at: 10.55, phase: 1, look: 'zahnrad' }],
+    ramps: [{ at: 12.55, len: 9, h: 2.2 }, { at: 21.5, len: 9, h: 2.4 }],
+    pads: [{ at: .4, d: 3 }, { at: 6.4, d: -3 }, { at: 12.2, d: 0 }, { at: 21.2, d: 0 }],
+    boxes: [.65, 2.5, 4.5, 6.5, 8.5, 10.35, 12.35, 16.4, 19.3, 21.3],
+    stacks: [{ at: 4.6, d: -4 }, { at: 12.8, d: 4 }, { at: 21.7, d: -4 }],
+    oil: [{ at: 1.5, d: 3 }, { at: 16.6, d: -3 }, { at: 21.15, d: 4 }],
+  },
 ];
 export const ARENEN = TRACKS.map((_, i) => i).filter(i => TRACKS[i].arena);
 // Fahrplan der Bahnübergänge, Gezeiten und Böen. Alles hängt nur an der Rennzeit, deshalb ist es überall gleich.
@@ -186,7 +210,7 @@ export const WIND = { period: 7, force: 8.5 };
 // Jedes Bundesland ist ein Cup mit drei Strecken an beliebten Orten. Ein Eintrag ist die Kennung einer Strecke oder der Name eines Ortes, der noch kommt.
 export const CUPS = [
   ['Hamburg', 'hamburg', 'hamburg2', 'hamburg3'], ['Berlin', 'berlin', 'berlin2', 'berlin3'],
-  ['Bayern', 'bayern', 'bayern2', 'bayern3'], ['Nordrhein-Westfalen', 'Kölner Dom und Rhein', 'nrw', 'Drachenfels'],
+  ['Bayern', 'bayern', 'bayern2', 'bayern3'], ['Nordrhein-Westfalen', 'nrw2', 'nrw', 'nrw3'],
   ['Sachsen', 'sachsen'], ['Hessen', 'hessen'], ['Baden-Württemberg', 'bw'], ['Schleswig-Holstein', 'sh'], ['Niedersachsen'], ['Bremen'], ['Mecklenburg-Vorpommern'], ['Brandenburg'], ['Rheinland-Pfalz'], ['Saarland'], ['Thüringen'], ['Sachsen-Anhalt'],
 ].map(([name, ...orte]) => ({ name, land: 'Deutschland', places: orte.map(o => { const t = TRACKS.findIndex(q => q.id === o); return { name: t < 0 ? o : TRACKS[t].ort, track: t >= 0 && !TRACKS[t].soon ? t : -1 }; }) })).map(c => ({ ...c, tracks: c.places.map(p => p.track).filter(t => t >= 0) }));
 // Als ganzer Cup fahrbar, sobald alle drei Orte fertig sind. Einzelne fertige Orte gehen immer

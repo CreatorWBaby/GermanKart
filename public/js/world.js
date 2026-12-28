@@ -10,7 +10,8 @@ import { LANDS as HAMBURG } from './hamburg.js';
 import { LANDS as BERLIN } from './berlin.js';
 import { LANDS as KIRMES } from './kirmes.js';
 import { LANDS as BAYERN, schmuck } from './bayern.js';
-const LANDS = { ...EICHEN, ...HAMBURG, ...BERLIN, ...BAYERN, ...KIRMES };
+import { LANDS as NRW } from './nrw.js';
+const LANDS = { ...EICHEN, ...HAMBURG, ...BERLIN, ...BAYERN, ...NRW, ...KIRMES };
 import { NAME } from './name.js';
 
 const PI = Math.PI, W = 0xffffff, DARK = 0x2a2a38, GOLD = 0xffc62e, STEEL = 0x9fb0c2, WIN = 0x4b86b4, LIT = 0xffe08a;
@@ -26,7 +27,6 @@ pat('plaster', 0xffd9a0, 0xf7a98c, 0xbfe3c8, 0xa9cdec, 0xfff0cf, 0xf2c4d6, 0xffc
 
 const THEMES = {
   hamburg: { sky: ['#1f8fe0', '#bfe9ff'], fog: 0xbfe6fb, sun: 0xfff0d0, sunDir: [.5, .8, .45], ground: 0x8fcf6a, ground2: 0x7bbf5c, verge: 0xc9c3b4, road: '#5d6472', wall: [0xe22b26, 0xffffff], hills: 3, water: -2.6, fir: .1, lamps: true, cars: true, mills: [[-60, 128], [10, 150], [90, 140]] },
-  nrw: { sky: ['#f2894a', '#ffe3a8'], fog: 0xffd9a6, sun: 0xffdf9e, sunDir: [-.7, .55, .3], ground: 0x8fc05a, ground2: 0x7aa84e, verge: 0xb9a58c, road: '#585b66', wall: [0xf2c230, 0x2a2a38], hills: 9, grass: true, fir: .25, lamps: true, cars: true, mills: [[-60, 150], [10, 175], [290, 60]] },
 };
 for (const id in LANDS) { THEMES[id] = LANDS[id].th; for (const k in LANDS[id].pats || {}) pat(k, ...LANDS[id].pats[k]); }
 function canvasTex(w, h, draw, rep = false) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
@@ -330,30 +330,6 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
     // Leuchtturm
     b.at(170, 0, -232, 0, q => { q.add(G.cyl(9, 11, 5, 20), 0x8c97a8, 0, -2.5, 0); for (let i = 0; i < 6; i++) q.add(G.cyl(3.1 - i * .25, 3.35 - i * .25, 4.4, 20), i % 2 ? W : 0xe22b26, 0, 2 + i * 4.4, 0); q.add(G.cyl(2.7, 2.7, .6, 20), DARK, 0, 26.6, 0); q.add(G.cyl(1.5, 1.5, 3, 16), LIT, 0, 28, 0); q.add(G.dome(2), 0xe22b26, 0, 29.4, 0); });
   }
-  nrw() {
-    const b = this.b, r = this.rnd, T = this.T, GR = 0x8d8496, GR2 = 0x746c80;
-    // Kölner Dom
-    this.block(-32, -118, 27); b.at(-32, -.4, -118, .25, q => {
-      q.add(G.box(13, 19, 38), GR, 0, 9.5, -8); q.add(G.prism(14, 9, 39), GR2, 0, 19, -8); q.add(G.box(34, 17, 9), GR, 0, 8.5, -14); q.add(G.prism(10, 8, 35), GR2, 0, 17, -14, 0, PI / 2); q.add(G.cone(1.3, 13, 8), GR2, 0, 33, -14);
-      for (const e of [-1, 1]) { const spire = (x, z, w, h, t) => { q.add(G.box(w, h, w), GR, x, h / 2, z); q.add(G.cone(w * .66, t, 8), GR2, x, h + t / 2, z); for (const a of [-1, 1]) for (const c of [-1, 1]) { q.add(G.cone(w * .12, w * .9, 4), GR, x + a * w * .46, h + w * .4, z + c * w * .46); } }; spire(e * 7, 13, 9.6, 34, 30); for (let f = 0; f < 3; f++) for (const s of [-2.2, 2.2]) { q.add(G.box(2, 7, .4), 0x3e3750, e * 7 + s, 7 + f * 10, 17.9); q.add(G.cone(1.4, 2.6, 4), 0x3e3750, e * 7 + s, 11.6 + f * 10, 17.9, 0, PI / 4, 0, 1, 1, .2); q.add(G.box(.4, 7, 2), 0x3e3750, e * 11.9, 7 + f * 10, 13 + s); } for (let i = 0; i < 4; i++) q.add(G.cyl(.35, .35, 2.2, 6), GOLD, e * 7, 65 + i * .1, 13); for (let i = 0; i < 6; i++) { q.add(G.box(1.2, 15, 2), GR2, e * 9.4, 7.5, 5 - i * 5); q.add(G.cone(.9, 5, 4), GR, e * 9.4, 17, 5 - i * 5); q.add(G.box(.4, 8, 2), i % 2 ? 0x54b9e8 : 0xf07aa0, e * 6.6, 11, 2.5 - i * 5); } }
-      q.add(G.cyl(3.2, 3.2, .6, 24), 0x54b9e8, 0, 22, 14, PI / 2); q.add(G.box(5, 9, .5), 0x5a3a2a, 0, 4.5, 14.2); });
-    // Zeche mit Doppelbock-Förderturm
-    this.block(78, -62, 21); b.at(78, -.4, -62, .5, q => { const R = 0xd8392c; for (const x of [-4.5, 4.5]) { for (const z of [-1, 1]) q.add(G.rbox(1.3, 40, 1.3, .15), R, x, 18, z * 9.5, z * -.42); for (const z of [-2.2, 2.2]) q.add(G.rbox(1, 34, 1, .15), R, x, 17, z); for (let i = 0; i < 5; i++) q.add(G.rbox(.7, .7, 5, .1), R, x, 5 + i * 6.5, 0); } for (const y of [10, 20, 34.5]) for (const z of [-2.2, 2.2]) q.add(G.rbox(10, .9, .9, .15), R, 0, y, z); q.add(G.rbox(12, 1, 9, .2), R, 0, 35.4, 0); for (const x of [-2.4, 2.4]) for (const z of [-2, 2]) { q.add(G.tor(3.1, .35, 8, 28), 0xb0271c, x, 39, z * .6, 0, PI / 2); for (let i = 0; i < 4; i++) q.add(G.cyl(.14, .14, 6, 6), 0xb0271c, x, 39, z * .6, i * PI / 4); } q.add(G.box(24, 11, 12), 0xb0533a, -22 + 16, 5, -19); q.add(G.box(24.4, .8, 12.4), DARK, -6, 10.8, -19); for (let i = 0; i < 6; i++) q.add(G.box(2, 6, .3), WIN, -16 + i * 4, 5.5, -12.9); });
-    // Hochofen, Schlote, Gasometer
-    const chim = (x, z, h) => { if (!this.free(x, z, 4)) return; this.block(x, z, 4); b.at(x, this.height(x, z) - .5, z, 0, q => { q.add(G.cyl(1.7, 2.8, h, 18), 0xb0533a, 0, h / 2, 0); q.add(G.cyl(1.85, 1.95, 2.4, 18), W, 0, h - 4, 0); q.add(G.cyl(1.9, 1.8, 1.1, 18), DARK, 0, h, 0); }); const s = new Build(); for (let i = 0; i < 4; i++) s.add(G.ball(1, 12, 9), i % 2 ? W : 0xf6efe6, i * 2.6, i * 2.7, 0, 0, 0, 0, 1.9 + i * .8); const g = s.mesh(toon({ vertexColors: true, emissive: 0x887766, emissiveIntensity: .3 }), { cast: false, get: false }); g.position.set(x, h + 3, z); this.root.add(g); this.tick.push(t => { g.scale.setScalar(1 + Math.sin(t * 1.1 + x) * .06); g.position.y = h + 3 + Math.sin(t * .8 + z) * .5; }); };
-    [[120, -66, 44], [130, -76, 38], [-168, -110, 46], [-172, -128, 40], [262, -60, 50], [-10, 46, 36], [90, -190, 44], [102, -196, 36]].forEach(a => chim(...a));
-    if (this.free(150, -190, 20)) { this.block(150, -190, 20); b.at(150, 0, -190, 0, q => { q.add(G.cyl(17, 17, 42, 32), 0x8a6a80, 0, 21, 0); for (let i = 0; i < 8; i++) q.add(G.tor(17.1, .4, 6, 36), 0x6e5066, 0, 3 + i * 5.4, 0, PI / 2); q.add(G.cyl(3, 17.4, 4, 32), 0x6e5066, 0, 44, 0); }); }
-    this.block(222, -168, 18); b.at(222, 0, -168, -.4, q => { q.add(G.lathe([[0, 0], [7, 0], [8.5, 9], [6, 22], [4, 30], [0, 30]]), 0x5b5f70, 0, 0, 0); for (let i = 0; i < 4; i++) q.add(G.tor(8 - i * 1.1, .5, 8, 26), 0xff8a1f, 0, 5 + i * 7, 0, PI / 2); q.add(G.cyl(1, 1, 26, 12), 0x8c97a8, 8, 24, 0, 0, 0, .5); q.add(G.box(22, 9, 14), 0x7c4a4a, 14, 4, 10); q.add(G.box(5, 5, .4), 0xffa32e, 0, 2.6, 8.2); q.add(G.box(1.4, 1.4, 34), 0x4b5060, -7, 17, 8, .7); });
-    // Zechensiedlung aus Backstein
-    const BR = [0xb0533a, 0xc4634a, 0x9c4632, 0xd07a55];
-    this.row(T.len - 60, T.len + 150, 1, 13.4, 12, (x, z, a) => this.house(x, z, a, 13, 10, 2 + (r() < .4), BR[r() * 4 | 0], { roof: 0x5a4652, trim: 0xfff2d6 }));
-    this.row(T.len - 40, T.len + 34, -1, 13.4, 22, (x, z, a) => this.house(x, z, a, 13, 10, 3, BR[r() * 4 | 0], { roof: 0x5a4652, trim: 0xfff2d6, shop: true }));
-    this.row(560, 760, 1, 13.4, 12, (x, z, a) => this.house(x, z, a, 11, 10, 3 + (r() * 2 | 0), [0xffd9a0, 0xf28b82, 0x9fd3e8, 0xfff0cf, 0xa9d9a0][r() * 5 | 0], { style: 'front', roof: 0x5a4652 }));
-    // Bogenbrücke über der Strecke
-    const s0 = 800; for (let k = 0; k < 3; k++) { const m = place(T, s0 + k * 0, 0); if (k) break; b.at(m.x, m.y, m.z, m.yaw, q => { for (const e of [-1, 1]) for (let a = 0; a < 3; a++) { q.add(G.tor(13, .7, 8, 26, PI), 0x3fa07c, e * 15, 0, (a - 1) * 26, 0, PI / 2); for (let i = -4; i <= 4; i++) q.add(G.cyl(.2, .2, Math.sqrt(169 - (i * 2.8) ** 2), 6), 0x3fa07c, e * 15, Math.sqrt(169 - (i * 2.8) ** 2) / 2, (a - 1) * 26 + i * 2.8); } for (let a = 0; a < 3; a++) q.add(G.rbox(30, .8, .8, .1), 0x3fa07c, 0, 12.8, (a - 1) * 26); }); }
-    // Halden
-    for (const [x, z, R] of [[-196, -30, 30], [40, 84, 34], [-190, -210, 34]]) if (this.free(x, z, R)) { this.block(x, z, R); b.at(x, -2, z, 0, q => { q.add(G.cyl(R * .3, R, 20, 26), 0x5b5563, 0, 10, 0); q.add(G.cyl(R * .28, R * .32, 1.2, 26), 0x7fb04e, 0, 20.4, 0); }); }
-  }
   nature() {
     const T = this.T, r = this.rnd, id = T.def.id, trees = n => { const fir = new Build(KINDS), oak = new Build(KINDS), few = n < 100, big = few ? 1.75 : 1;
     fir.add(G.cyl(.35, .5, 2, 8), 0x8a5630, 0, 1, 0); for (let i = 0; i < 3; i++) fir.add(G.cone(2.5 - i * .6, 3.6, 9), [0x2c8a4a, 0x33994f, 0x3daa58][i], 0, 3.2 + i * 1.9, 0);
@@ -401,7 +377,6 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
     { for (const [x, z] of this.th.mills || []) { const y = this.height(x, z); b.at(x, y - 1, z, 0, k => { k.add(G.cyl(.7, 1.5, 42, 14), W, 0, 21, 0); k.add(G.rbox(2, 2, 4.6, .5), W, 0, 42.6, .3); }); this.mover(k => { k.add(G.cone(1, 1.8, 14), W, 0, 0, .9, PI / 2); for (let i = 0; i < 3; i++) { const a = i * PI * 2 / 3; k.add(G.caps(.55, 15, 8), i ? W : 0xf6f8fb, Math.sin(a) * 8.6, Math.cos(a) * 8.6, 0, 0, 0, -a, 1, 1, .3); k.add(G.caps(.56, 1.6, 8), 0xe22b26, Math.sin(a) * 14.6, Math.cos(a) * 14.6, 0, 0, 0, -a, 1, 1, .32); } }, (m, t) => { m.position.set(x, y + 41.6, z + 3.2); m.rotation.z = -t * .9 + x; }); } }
     LANDS[id]?.life?.(this);
     if (/^(hamburg|berlin)/.test(id)) schmuck(this);
-    if (id === 'nrw') { b.add(G.box(420, .5, 5), 0x7d756c, 40, -.1, 40); for (let i = 0; i < 100; i++) b.add(G.box(.5, .3, 3.4), 0x8a5630, -168 + i * 4.2, .25, 40); for (const e of [-1, 1]) b.add(G.box(420, .25, .18), STEEL, 40, .5, 40 + e * .85); this.mover(k => { k.add(G.rbox(9, 3.6, 2.8, .35), 0xe22b26, 22, 2.6, 0); k.add(G.box(8, 1, 2.86), 0x35506b, 22, 3.4, 0); for (let i = 0; i < 6; i++) { k.add(G.rbox(7, 2.2, 2.7, .2), i % 2 ? 0x6b5a50 : 0x59616b, 13 - i * 7.6, 1.8, 0); for (let j = 0; j < 5; j++) k.add(G.ball(.95, 7, 5), 0x2b2b35, 10.6 - i * 7.6 + j * 1.2, 2.8, 0); for (const x of [-2.4, 2.4]) for (const e of [-1, 1]) k.add(G.cyl(.45, .45, .2, 12), DARK, 13 - i * 7.6 + x, .55, e * 1, PI / 2); } }, (m, t) => m.position.set(mod(t * 13, 520) - 230, .4, 40)); }
   }
   raw(b, [p, q, r], c) { const M = b.top, f = a => new THREE.Vector3(...a).applyMatrix4(M).toArray(); b.tri(f(p), f(q), f(r), c); }
 

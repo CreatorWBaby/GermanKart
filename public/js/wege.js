@@ -18,6 +18,7 @@ const STYLE = {
   schloss: { wall: [0xfdfaf2, 0xf1e8d8], kind: PAT.stone, stripe: 0x3f73b8, lamp: 0xffd9a0, gap: 7, out: 0xfdfaf2, outKind: PAT.stone },
   festzelt: { wall: [0xfff6e2, 0x2f6fd0], kind: PAT.cloth, stripe: 0xd93a32, lamp: 0xffd98a, lamp2: 0xfff0c0, gap: 5, out: 0xfff6e2, outKind: PAT.cloth },
   eis: { round: 1, rough: 1, wall: [0xbfe4f6, 0x9fd0ee], kind: 0, lamp: 0x8fe0ff, lamp2: 0xffffff, gap: 8, crystals: 1, out: 0xdfeaf4, outKind: 0 },
+  dom: { wall: [0x9a93a6, 0x8a8498], kind: PAT.stone, stripe: 0x6b4a8a, lamp: 0xffd9a0, gap: 6, out: 0x8a8296, outKind: PAT.stone },
   fels: { round: 1, rough: 1, wall: [0x8d8496, 0x7b7386], kind: 0, lamp: 0xffd08a, gap: 12, out: 0x868f96, outKind: 0 },
 };
 const noise = (a, b) => { const q = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return q - Math.floor(q); };

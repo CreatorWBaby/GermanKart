@@ -8,7 +8,7 @@ const PI = Math.PI, W = 0xffffff, DARK = 0x2a2a38, GOLD = 0xffc62e, STEEL = 0x9f
 const BLUETEN = [0xff4f6d, 0xffffff, 0xffcf1f, 0xe22b26, 0xc77bff, 0xff8a3a], HAUT = [0xffc9a0, 0xf2b184, 0xc98457, 0x8d5a3a], HAAR = [0x5a3018, 0xf3c64f, 0x1d1713, 0xb8482a, 0x8a5a30], BUNT = [RED, 0xffcf1f, BLAU, 0x37b34a, 0xff8a1f, 0xff6fa8];
 const PUTZ = [0xf7d9a6, 0xf2b39a, 0xcfe4c4, 0xbdd6ee, 0xf8ecd2, 0xf3cbd6, 0xf5c56a, 0xe9e1f2];
 const ring = (n, f) => { for (let i = 0; i < n; i++) f(i, i / n * PI * 2); };
-function bild(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; }
+export function bild(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; }
 
 /* ---------- Häuser mit Tiefe. Die Vorderseite liegt bei +z und zeigt zur Straße ---------- */
 const bluete = (q, x, y, z, i, s = 1) => { q.add(G.cone(.1 * s, .14 * s, 5), BLUETEN[i % 6], x, y, z, .5, i, 0); q.add(G.ball(.04 * s, 4, 3), GOLD, x, y + .07 * s, z + .03); };
@@ -39,7 +39,7 @@ function gelaender(q, x, y, z, br, tief, fein) {
 }
 const LAEDEN = [['Brezn Resi', '#8c3b1f'], ['Trachten Huber', '#1f5f46'], ['Café Isarblick', '#2b5fa8'], ['Spielzeug Zenzi', '#b3306a'], ['Metzgerei Loisl', '#a82a20'], ['Blumen Vroni', '#4b7a2a'], ['Uhren Wastl', '#3c3152'], ['Eisdiele Gustl', '#1f7fa8'], ['Bücher Lenz', '#6a4520'], ['Käse Alois', '#c07a10'], ['Kerzen Burgi', '#7a2f7f'], ['Hüte Ferdl', '#27505f']];
 const MARKISE = [RED, BLAU, 0x2f8a46, 0xe0932a, 0x8a3a8a];
-function haus(w, x, z, a, o = {}) {
+export function haus(w, x, z, a, o = {}) {
   const r = w.rnd, fein = o.fern ? 0 : w.q, br = o.br ?? 12, tf = o.tf ?? 9, st = o.st ?? 3, FH = 3.2, eg = 4.1, H = eg + st * FH, putz = PUTZ[r() * PUTZ.length | 0], y = w.height(x, z) - .35, stil = r() * 4 | 0;
   const dach = [0xb4472e, 0x8a4a38, 0x5a6472, 0x3f8f78][r() * 4 | 0], laden = [0x2f6f4f, 0x35608f, 0x8a3a30, 0x6a4a2c][r() * 4 | 0], giebel = r() * 3 | 0, F = tf / 2;
   w.block(x, z, Math.max(br, tf) * .5);
@@ -51,7 +51,7 @@ function haus(w, x, z, a, o = {}) {
     for (const [yy, h, t] of [[eg, .22, .7], [eg + .2, .14, .9], [H - .1, .25, .8], [H + .14, .16, 1.05]]) q.add(G.box(br + t * .5, h, t), STEIN, 0, yy, F);
     if (fein > 1) for (let i = 0; i < br / .55; i++) q.add(G.box(.2, .24, .3), STEIN2, -br / 2 + .3 + i * .55, H - .34, F + .3);
     // Laden: zurückgesetzte Schaufenster mit Auslage, Tür, Markise und Schild
-    const L = LAEDEN[r() * LAEDEN.length | 0], mk = MARKISE[r() * MARKISE.length | 0], tuer = r() < .5 ? -1 : 1, TX = tuer * (br / 2 - 1.3), SB = br - 3.6, SX = -tuer * 1.3;
+    const L = (o.laeden ?? LAEDEN)[r() * (o.laeden ?? LAEDEN).length | 0], mk = MARKISE[r() * MARKISE.length | 0], tuer = r() < .5 ? -1 : 1, TX = tuer * (br / 2 - 1.3), SB = br - 3.6, SX = -tuer * 1.3;
     q.kind = PAT.glow; q.add(G.box(SB, 2.25, .1), 0xffe6b0, SX, 1.85, F + .17); q.kind = 0;
     for (let k = 0; k <= 3; k++) q.add(G.box(.14, 2.45, .2), laden, SX - SB / 2 + k * SB / 3, 1.85, F + .3);
     for (const yy of [.66, 2.55, 3.06]) q.add(G.box(SB + .2, .14, .26), laden, SX, yy, F + .3);
@@ -78,13 +78,13 @@ function haus(w, x, z, a, o = {}) {
       for (const u of br > 10 ? [-br * .26, br * .26] : [0]) { q.add(G.box(1.5, 1.5, 1.7), putz, u, H + 1.3, tf * .28); fenster(q, u, H + 1.35, tf * .28 + .86, .8, .9, putz, r, 1, { giebel: 1 }); q.add(G.prism(1.95, .8, 2), dach, u, H + 2.15, tf * .28); }
       q.add(G.box(.85, 2.4, .85), 0xa4523c, br * .36, H + hd * .75, -tf * .1); q.add(G.box(1.05, .22, 1.05), STEIN2, br * .36, H + hd * .75 + 1.25, -tf * .1); }
   });
-  const nx = Math.sin(a), nz = Math.cos(a), L = LAEDEN[(Math.abs(Math.round(x * 3 + z * 7))) % LAEDEN.length];
+  const nx = Math.sin(a), nz = Math.cos(a), L = (o.laeden ?? LAEDEN)[(Math.abs(Math.round(x * 3 + z * 7))) % (o.laeden ?? LAEDEN).length];
   w.tafel(L[0], x + nx * (F + .5), y + 3.72, z + nz * (F + .5), a, br * .62, .72, L[1]);
 }
 
 /* ---------- Straßenschmuck ---------- */
 // Gusseiserne Laterne mit zwei Lampen, Blumenampeln und Fähnchen
-function laterne() {
+export function laterne() {
   const k = new Build(); k.add(G.lathe([[.34, 0], [.3, .25], [.17, .45], [.13, .9], [.09, 3.9], [.12, 4.1], [.06, 4.5]], 10), EISEN, 0, 0, 0);
   for (const e of [-1, 1]) { k.add(G.tor(.5, .045, 5, 14, PI), EISEN, e * .5, 4.2, 0); k.add(G.cyl(.14, .24, .45, 6), EISEN, e * 1, 4.12, 0); k.kind = PAT.glow; k.add(G.cyl(.2, .12, .36, 6), LICHT, e * 1, 3.8, 0); k.kind = 0; k.add(G.cyl(.02, .02, .5, 4), EISEN, e * .5, 3.55, 0); k.add(G.dome(.34, 10), HOLZ, e * .5, 3.3, 0, PI); for (let i = 0; i < 9; i++) { k.add(G.ball(.13, 5, 4), 0x44ab3f, e * .5 + Math.cos(i * 2.3) * .26, 3.32 + (i % 2) * .08, Math.sin(i * 2.3) * .26); bluete(k, e * .5 + Math.cos(i * 1.4) * .27, 3.46 + (i % 3) * .06, Math.sin(i * 1.4) * .27, i + e, 1.2); } }
   k.add(G.ball(.16, 8, 6), GOLD, 0, 4.62, 0); return k.geo();
@@ -95,7 +95,7 @@ function pflanzkuebel(n) {
   return k.geo();
 }
 // Besucher in Tracht: Lederhose mit Trägern oder Dirndl mit Schürze
-function mensch(i) {
+export function mensch(i) {
   const k = new Build(), haut = HAUT[i % 4], haar = HAAR[i % 5], dirndl = i % 2, c = [RED, 0x2f8a5a, BLAU, 0x8a3a8a, 0xb8432f, 0x27505f][i % 6];
   for (const e of [-1, 1]) { k.add(G.caps(.09, .34, 7), dirndl ? haut : haut, e * .12, .36, 0); k.add(G.rbox(.16, .12, .3, .04, 1), 0x4a2c1c, e * .12, .06, .04); k.add(G.cyl(.1, .1, .22, 7), W, e * .12, .24, 0); k.add(G.caps(.085, .3, 7), W, e * .34, 1.24, 0, 0, 0, e * -.5); k.add(G.caps(.06, .26, 6), haut, e * .47, 1.02, .05, -.4, 0, e * -.2); k.add(G.ball(.03, 5, 4), 0x1c1c28, e * .09, 1.67, .235); }
   if (dirndl) { k.add(G.cyl(.21, .46, .66, 14), c, 0, .77, 0); k.add(G.cyl(.215, .4, .6, 14, true), W, 0, .76, .07, 0, 0, 0, .7, 1, 1); k.add(G.caps(.2, .24, 10), c, 0, 1.18, 0); k.add(G.ball(.14, 8, 6), W, 0, 1.3, .1, 0, 0, 0, 1.3, .7, .8); k.add(G.tor(.2, .035, 5, 14), 0xffd24a, 0, 1.06, 0, PI / 2); for (const e of [-1, 1]) for (let j = 0; j < 4; j++) k.add(G.ball(.085 - j * .008, 6, 5), haar, e * (.25 + j * .015), 1.55 - j * .12, .02); }
@@ -256,29 +256,29 @@ const fest = {
 
 /* ---------- Gemeinsames für Schloss und Zugspitze ---------- */
 // Abschnitt (mit Nachkommastelle) in Metern auf der Strecke
-const meter = w => { const u = w.T.def.weg, gesamt = u.reduce((s, e) => s + e.l, 0); return v => { let s = 0; const i = Math.floor(v); for (let j = 0; j < i; j++) s += u[j].l; return (s + u[i].l * (v - i)) * w.T.len / gesamt; }; };
-const neben = (w, s, e, off) => { const p = place(w.T, s, e * (sample(w.T, s).hw + w.T.shoulder + off)); return { x: p.x, y: p.y, z: p.z, a: p.yaw + e * PI / 2 }; };
-const sanft = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const huegel = (x, z) => .5 + .3 * Math.sin(x * .021 + Math.sin(z * .013) * 2.2) + .2 * Math.sin(z * .034 - x * .011);
-const fern = (w, k) => w.root.add(k.mesh(toon({ vertexColors: true, fog: false }), { cast: false, get: false }));
+export const meter = w => { const u = w.T.def.weg, gesamt = u.reduce((s, e) => s + e.l, 0); return v => { let s = 0; const i = Math.floor(v); for (let j = 0; j < i; j++) s += u[j].l; return (s + u[i].l * (v - i)) * w.T.len / gesamt; }; };
+export const neben = (w, s, e, off) => { const p = place(w.T, s, e * (sample(w.T, s).hw + w.T.shoulder + off)); return { x: p.x, y: p.y, z: p.z, a: p.yaw + e * PI / 2 }; };
+export const sanft = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export const huegel = (x, z) => .5 + .3 * Math.sin(x * .021 + Math.sin(z * .013) * 2.2) + .2 * Math.sin(z * .034 - x * .011);
+export const fern = (w, k) => w.root.add(k.mesh(toon({ vertexColors: true, fog: false }), { cast: false, get: false }));
 // Gezackte Gipfel im Kreis um die Strecke, unten Wiese oder Fels, oben Schnee
-function gipfel(w, cx, cz, dunstfarbe, unten, mitte, d0 = 560) {
+export function gipfel(w, cx, cz, dunstfarbe, unten, mitte, d0 = 560) {
   const r = w.rnd, al = new Build(), Q = new THREE.Color(), D = new THREE.Color(dunstfarbe);
   for (let i = 0; i < 54; i++) { const a = i / 54 * PI * 2 + r() * .06, d = d0 + (i % 3) * 65, h = 90 + r() * 120, br = 75 + r() * 60, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d, n = 11, eck = Array.from({ length: n }, () => .7 + r() * .6), g = Array.from({ length: n }, () => .55 + r() * .22), dunst = .2 + (i % 3) * .18;
     const P = (k, u) => { const j = k % n, q = j / n * PI * 2, R = br * (1 - u) * (u ? .8 + .25 * eck[j] : eck[j]); return [x + Math.cos(q) * R, -14 + h * u * (u ? .86 + .2 * eck[j] : 1), z + Math.sin(q) * R]; }, F = (c, hell) => Q.set(c).multiplyScalar(hell).lerp(D, dunst).getHex();
     for (let k = 0; k < n; k++) { const hell = .88 + .24 * Math.sin(k * 1.9 + i), A = P(k, 0), B = P(k + 1, 0), M1 = P(k, .3), M2 = P(k + 1, .3), C = P(k + 1, g[(k + 1) % n]), E = P(k, g[k]), S = [x, h - 14, z]; al.quad(B, A, M1, M2, F(unten, hell)); al.quad(M2, M1, E, C, F(mitte, hell)); al.tri(C, E, S, F(0xf6fbff, .94 + .1 * hell)); } }
   fern(w, al);
 }
-function ballons(w, orte, hoch = 70) {
+export function ballons(w, orte, hoch = 70) {
   orte.forEach(([X, Z], i) => { const c = BUNT[i % 6]; w.mover(k => { k.add(G.ball(7, 20, 16), c, 0, 0, 0, 0, 0, 0, 1, 1.15, 1); for (let j = 0; j < 8; j++) k.add(G.tor(7.02, .22, 4, 24, PI), j % 2 ? W : GOLD, 0, 0, 0, 0, j * PI / 8, PI / 2, 1.15, 1, 1); k.add(G.cone(3.4, 4, 14), c, 0, -8.6, 0, PI); k.add(G.rbox(2.4, 1.7, 2.4, .3), HOLZ2, 0, -13, 0); for (const x of [-1, 1]) for (const z of [-1, 1]) k.add(G.cyl(.05, .05, 4, 5), DARK, x, -10.4, z); }, (m, t) => m.position.set(X + Math.sin(t * .05 + i) * 30, hoch + i * 8 + Math.sin(t * .3 + i) * 3, Z + Math.cos(t * .04 + i) * 25)); });
 }
 // Feuerwerk über einem Ort, sobald die letzte Runde läuft
-function feuerwerk(w, x, y, z, breit = 70) {
+export function feuerwerk(w, x, y, z, breit = 70) {
   const R = Array.from({ length: 7 }, (_, i) => { const k = new Build(), c = [0xff4f6d, 0xffe14a, 0x6fd0ff, 0x8cff7a, 0xd58bff, 0xff9a3a, 0xffffff][i]; k.kind = PAT.glow; for (let j = 0; j < 70; j++) { const v = 1 - 2 * (j + .5) / 70, q = Math.sqrt(1 - v * v), a = j * 2.39996; k.add(G.ball(.05, 4, 3), c, q * Math.cos(a), v, q * Math.sin(a)); k.add(G.ball(.025, 4, 3), c, q * Math.cos(a) * .82, v * .82 + .02, q * Math.sin(a) * .82); } const m = k.mesh(MAT, { cast: false, get: false }); m.frustumCulled = false; m.visible = false; w.root.add(m); return m; });
   w.tick.push(t => R.forEach((m, i) => { m.visible = !!w.finale; if (!m.visible) return; const u = mod(t * .55 + i * .31, 1), n = Math.floor(t * .55 + i * .31) + i * 3, gr = 16 * Math.sqrt(u) * (i % 2 ? 1 : .7); m.position.set(x + Math.sin(n * 2.7) * breit, y + Math.sin(n * 1.9) * 12 - u * u * 6, z + Math.cos(n * 3.1) * breit * .6); m.scale.setScalar(Math.max(.1, gr * (u > .8 ? 1 - (u - .8) * 2 : 1))); }));
 }
 // Grüppchen am Straßenrand
-function zuschauer(w, soll, art = mensch) {
+export function zuschauer(w, soll, art = mensch) {
   const T = w.T, r = w.rnd, leute = Array.from({ length: 12 }, () => []); let n = 0;
   for (let i = 0; i < 3000 && n < soll; i++) { const s = r() * T.len, e = r() < .5 ? -1 : 1; if (!w.open(s)) continue; const off = .7 + r() * (i % 4 ? .7 : 7), p = place(T, s, e * (sample(T, s).hw + T.shoulder + off)); if (off > 1.6 && !w.free(p.x, p.z, .6, .5) || w.near(p.x, p.z).e < .5) continue; const gr = 1 + (r() * 3 | 0); for (let j = 0; j < gr && n < soll; j++, n++) { const u = s + j * .85, q = place(T, u, e * (sample(T, u).hw + T.shoulder + off + r() * .4)), y = w.height(q.x, q.z); if (q.y - y > 2) continue; leute[r() * 12 | 0].push([q.x, y, q.z, .92 + r() * .18, q.yaw + e * PI / 2 + (r() - .5) * 1.1]); } }
   const f = fine(); leute.forEach((L, i) => { setFine(f); const nah = art(i); setFine(.3); const weit = art(i); w.scatter(nah, CROWD, L, false, weit); }); setFine(f);
@@ -302,13 +302,13 @@ function almhaus(w, x, z, a, o = {}) {
     q.kind = PAT.wood; for (let j = 0; j < 4; j++) for (let k = 0; k < 6; k++) q.add(G.cyl(.2, .2, 1.1, 7), k % 2 ? HOLZ2 : holz, br / 2 + .65, .5 + j * .36, -F + .8 + k * .42, 0, 0, PI / 2); q.kind = 0;
   });
 }
-function reihe(w, s0, s1, e, off, haus_, br = 11) {
+export function reihe(w, s0, s1, e, off, haus_, br = 11) {
   const at = w.at_; for (let s = at(s0); s < at(s1);) { const P = neben(w, s + br / 2, e, off + 4.8); if (w.free(P.x, P.z, br * .45, .4) && w.near(P.x, P.z).e > off + 2 && Math.abs(P.y - w.height(P.x, P.z)) < 4) haus_(w, P.x, P.z, P.a, { br: br - 1 + w.rnd() * 2 }); s += br + 1.5 + w.rnd() * 3; }
 }
 
 /* ---------- Schloss Neuschwanstein: Alpsee, Bergdorf, Marienbrücke und der Sängersaal ---------- */
 const WEISS = 0xfdfaf2, KALK = 0xece3d0, SCHIEFER = 0x3f73b8, SEE = [30, -105];
-function turm(q, x, y, z, R, h, dach = SCHIEFER, spitz = 4.2) {
+export function turm(q, x, y, z, R, h, dach = SCHIEFER, spitz = 4.2) {
   q.kind = PAT.stone; q.add(G.cyl(R, R * 1.06, h, 20), WEISS, x, y + h / 2, z); q.kind = 0;
   for (const u of [.34, .62]) q.add(G.tor(R * 1.01, .18, 5, 24), KALK, x, y + h * u, z, PI / 2);
   for (let i = 0; i < 8; i++) { const a = i * PI / 4; for (const u of [.2, .48, .76]) { q.add(G.box(.55, 1.5, .25), GLAS, x + Math.sin(a) * R * 1.02, y + h * u, z + Math.cos(a) * R * 1.02, 0, a); q.add(G.tor(.34, .1, 4, 8, PI), KALK, x + Math.sin(a) * R * 1.05, y + h * u + .75, z + Math.cos(a) * R * 1.05, 0, a); } }
