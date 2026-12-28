@@ -49,9 +49,9 @@ h2 { font-size: 2rem; font-weight: 700; margin: 1.4rem 0 .7rem; }
 .wahl button[aria-pressed=true] { background: var(--weiss); color: var(--blau); }
 
 /* Ortsschilder */
-.orte { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.1rem; }
+.orte { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.1rem; }
 .ort { position: relative; min-height: 10rem; background: var(--gelb); color: var(--schwarz); border-radius: 1rem; padding: 1.2rem; box-shadow: inset 0 0 0 .2rem var(--gelb), inset 0 0 0 .5rem var(--schwarz); text-align: center; display: flex; flex-direction: column; justify-content: center; gap: .3rem; }
-.ort b { font-size: 2.3rem; line-height: 1.08; hyphens: manual; }
+.ort b { font-size: 2rem; line-height: 1.08; hyphens: manual; }
 .ort span { font-size: 1.35rem; line-height: 1.2; }
 .ort[aria-pressed=true] { background: var(--weiss); box-shadow: inset 0 0 0 .2rem var(--weiss), inset 0 0 0 .7rem var(--rot); }
 .ort.zu { min-height: 5.6rem; background: #a9b6c6; box-shadow: inset 0 0 0 .2rem #a9b6c6, inset 0 0 0 .4rem #5f6e80; color: #38475a; }
@@ -102,7 +102,7 @@ td.r { text-align: right; }
 #hud > * { position: absolute; }
 #pos { left: 2.6rem; bottom: 1.6rem; display: flex; align-items: baseline; }
 #pos b { font: 12rem/1 Titan; -webkit-text-stroke: .55rem var(--schwarz); paint-order: stroke fill; } #pos span { margin-left: .5rem; font: 5rem/1 Titan; -webkit-text-stroke: .35rem var(--schwarz); paint-order: stroke fill; }
-#pos.p1 b { color: var(--gelb); } #pos.p2 b { color: #e3ecf5; } #pos.p3 b { color: #ffa257; }
+#pos.p1 b { color: var(--gelb); } #pos.p2 b { color: #e3ecf5; } #pos.p3 b { color: #ffa257; } #pos.p4 b, #pos.p5 b, #pos.p6 b { color: #8fd6ff; } #pos.p7 b, #pos.p8 b { color: #c3b4ff; }
 #pos.pop b { animation: pop .3s; } @keyframes pop { 40% { scale: 1.25; } }
 #slot { left: 2.6rem; top: 2.4rem; width: 12.5rem; height: 12.5rem; border-radius: 2.6rem; background: rgb(11 87 164 / .82); box-shadow: inset 0 0 0 .45rem var(--weiss), 0 .5rem 0 rgb(6 45 88 / .8); }
 #slot img { width: 100%; height: 100%; padding: .9rem; display: block; } #slot i { position: absolute; right: -.8rem; top: -.4rem; font: 3rem/1 Titan; color: var(--gelb); }

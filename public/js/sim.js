@@ -2,24 +2,25 @@
 // Alles rechnet in festen Schritten (60 pro Sekunde), unabhängig von der Bildrate.
 import { buildTrack, sample, place, project, ground, inGap, VOID, mod, clamp, pressDown, pressHits, rollerD, PRESS, TRAIN, TIDE, WIND, trainD, tideAt, gust, within, zone, surf } from './track.js';
 
-export const HZ = 60, DT = 1 / HZ, COUNTDOWN = 4 * HZ, MAX_KARTS = 8, LAPS = 3;
-export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
+export const HZ = 60, DT = 1 / HZ, COUNTDOWN = 4 * HZ, MAX_KARTS = 24, SOLO_KARTS = 17, LAPS = 3;
+export const POINTS = [30, 26, 23, 21, 19, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 2, 1, 1];
 
 // Fahrer unterscheiden sich nur im Aussehen, alle fahren gleich. Werte haben nur die Karts.
+// twin ist der Name des zweiten Fahrers im gleichen Beruf, damit 24 Karts zusammenkommen. Er sieht gleich aus und hat ein anders lackiertes Kart.
 // Neue Fahrer: hier eintragen und in models.js unter LOOKS anziehen.
 export const DRIVERS = [
-  { name: 'Bruno Brot', job: 'Bäcker', color: 0xf7b32b },
-  { name: 'Ronja Ruß', job: 'Schornsteinfegerin', color: 0x3b3f4c },
-  { name: 'Kalle Kohle', job: 'Bergmann', color: 0x7a5238 },
-  { name: 'Frieda Flut', job: 'Fischerin', color: 0xffd400 },
-  { name: 'Florian Funke', job: 'Feuerwehrmann', color: 0xe22b26 },
-  { name: 'Petra Blau', job: 'Polizistin', color: 0x2166d1 },
-  { name: 'Mörtel-Manni', job: 'Maurer', color: 0xff7a1a },
-  { name: 'Helga Hopfen', job: 'Brauerin', color: 0x2f9e4f },
-  { name: 'Timo Taste', job: 'IT-ler', color: 0x7b4fd6 },
-  { name: 'Hannes Heu', job: 'Bauer', color: 0x5d8f2f },
-  { name: 'Holger Hobel', job: 'Tischler', color: 0xc98a4b },
-  { name: 'Dr. Pia Puls', job: 'Ärztin', color: 0x19b5a5 },
+  { name: 'Bruno Brot', twin: 'Berta Brösel', job: 'Bäcker', color: 0xf7b32b },
+  { name: 'Ronja Ruß', twin: 'Rudi Rauch', job: 'Schornsteinfegerin', color: 0x3b3f4c },
+  { name: 'Kalle Kohle', twin: 'Grete Grube', job: 'Bergmann', color: 0x7a5238 },
+  { name: 'Frieda Flut', twin: 'Fiete Fisch', job: 'Fischerin', color: 0xffd400 },
+  { name: 'Florian Funke', twin: 'Flora Flamme', job: 'Feuerwehrmann', color: 0xe22b26 },
+  { name: 'Petra Blau', twin: 'Peter Pfiff', job: 'Polizistin', color: 0x2166d1 },
+  { name: 'Mörtel-Manni', twin: 'Kelle-Kathi', job: 'Maurer', color: 0xff7a1a },
+  { name: 'Helga Hopfen', twin: 'Moritz Malz', job: 'Brauerin', color: 0x2f9e4f },
+  { name: 'Timo Taste', twin: 'Tina Treiber', job: 'IT-ler', color: 0x7b4fd6 },
+  { name: 'Hannes Heu', twin: 'Stine Stroh', job: 'Bauer', color: 0x5d8f2f },
+  { name: 'Holger Hobel', twin: 'Sina Säge', job: 'Tischler', color: 0xc98a4b },
+  { name: 'Dr. Pia Puls', twin: 'Dr. Paul Pflaster', job: 'Ärztin', color: 0x19b5a5 },
 ];
 // Werte: Tempo, Beschleunigung, Lenkung, Gewicht (0 = mittel). Alle Karts sind gleich groß und haben dieselbe Trefferfläche.
 export const KARTS = [
@@ -28,6 +29,11 @@ export const KARTS = [
   { name: 'Bollerwagen', info: 'Zieht sofort los', stats: [-1, 2, 1, -2] },
   { name: 'Rasenmäher', info: 'Beißt sich in jede Kurve', stats: [-1, 0, 2, 0] },
 ];
+// Füllt ein Feld mit CPU-Fahrern auf. taken: schon vergebene Berufe, erst kommt jeder Beruf einmal, dann die zweiten Fahrer
+export function bots(n, taken = [], rnd = Math.random) {
+  const mix = a => a.map(v => [rnd(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]), all = DRIVERS.map((_, i) => i), used = new Set(taken), out = [...mix(all.filter(d => !used.has(d))).map(d => [d, 0]), ...mix(all).map(d => [d, 1]), ...mix(all).map(d => [d, 0])];
+  return out.slice(0, n).map(([driver, twin], i) => ({ name: DRIVERS[driver][twin ? 'twin' : 'name'], driver, twin: !!twin, kart: (driver + i) % KARTS.length, cpu: true }));
+}
 export const ITEM = { WURST: 1, BREZEL: 2, SEIL: 3, FASS: 4, SCHIRM: 5, BLITZER: 6, RAKETE: 7 };
 export const ITEMS = [null,
   { name: 'Currywurst', info: 'Extra scharf: kurzer, kräftiger Schub' },
@@ -61,13 +67,13 @@ export class Race {
   }
   rnd() { let t = this.seed = this.seed + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, 1 | t); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   makeKart(c, i) {
-    const k = { id: i, name: c.name, driver: c.driver, kart: c.kart, cpu: !!c.cpu };
+    const k = { id: i, name: c.name, driver: c.driver, kart: c.kart, twin: !!c.twin, cpu: !!c.cpu };
     for (const f of FIELDS) k[f] = 0;
-    const back = 7 + i * 4.2, d = i % 2 ? 3.4 : -3.4, p = place(this.T, -back, d);
+    const back = 6 + Math.floor(i / 4) * 6.4 + (i % 4) * 1.3, d = [-7.2, -2.4, 2.4, 7.2][i % 4], p = place(this.T, -back, d);
     Object.assign(k, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, s: this.T.len - back, d, prog: -back, safe: this.T.len - back, vf: 1, clock: -COUNTDOWN });
     const q = [0, 1, 2, 3].map(j => 1.5 * KARTS[c.kart].stats[j]);
     k.vmax = BASE_V * (1 + q[0] * .009); k.acc = 17 * (1 + q[1] * .06); k.turn = 1.5 * (1 + q[2] * .035); k.mass = 1 + q[3] * .12;
-    k.ai = { lane: ((i * 37) % 7 - 3) * .9, stuck: 0, wait: 0, back: 0 };
+    k.ai = { lane: ((i * 37) % 11 - 5) * 1.35, stuck: 0, wait: 0, back: 0 };
     this.keep(k); return k;
   }
   keep(k) { k.px = k.x; k.py = k.y; k.pz = k.z; k.pyaw = k.yaw; k.pslip = k.slip; }
@@ -294,7 +300,7 @@ export class Race {
         if (this.boxT[i] > 0) { this.boxT[i] = Math.max(0, this.boxT[i] - DT); continue; }
         const o = T.boxes[i];
         for (const k of K) if (!k.dead && Math.abs(k.x - o.x) < 1.9 && Math.abs(k.z - o.z) < 1.9 && k.y - o.y < 3) {
-          this.boxT[i] = 3.5; if (!k.item && !k.roul && !k.fin) { k.roul = 1.1; k.wants = 1; } break;
+          this.boxT[i] = 2.2; if (!k.item && !k.roul && !k.fin) { k.roul = 1.1; k.wants = 1; } break;
         }
       }
       for (const k of K) if (k.wants && !k.roul) { k.wants = 0; this.give(k); }
@@ -322,7 +328,7 @@ export class Race {
 
   // Wer beim Abpfiff noch fährt, bekommt eine hochgerechnete Zeit nach seinem bisherigen Schnitt
   results() {
-    return this.order.map((k, i) => ({ id: k.id, name: k.name, driver: k.driver, cpu: k.cpu, time: k.fin ? k.fin / HZ : k.gone || k.prog < this.T.len * .5 ? null : (k.clock * this.laps * this.T.len / k.prog) / HZ, points: POINTS[i] ?? 0 }));
+    return this.order.map((k, i) => ({ id: k.id, name: k.name, driver: k.driver, twin: k.twin, cpu: k.cpu, time: k.fin ? k.fin / HZ : k.gone || k.prog < this.T.len * .5 ? null : (k.clock * this.laps * this.T.len / k.prog) / HZ, points: POINTS[i] ?? 0 }));
   }
 
   // CPU-Fahrer: gibt dieselbe Art Eingabe zurück wie ein Mensch
@@ -334,7 +340,7 @@ export class Race {
     const rel = s => mod(s - k.s + T.len / 2, T.len) - T.len / 2, lim = p.hw - 1.2;
     let lane = clamp(A.lane + clamp((p.k + far.k) * 55, -4, 4), -lim, lim);
     if (T.gap) { const q = rel(T.gap.s0); if (q > -5 && q < 70) lane = k.item === ITEM.WURST && q > 25 ? lane : -4; }
-    if (!k.item && !k.roul) for (let i = 0; i < T.boxes.length; i++) { const o = T.boxes[i], q = rel(o.s); if (q > 6 && q < 40 && !this.boxT[i] && Math.abs(o.d - A.lane) < 3) lane = o.d; }
+    if (!k.item && !k.roul) for (let i = 0; i < T.boxes.length; i++) { const o = T.boxes[i], q = rel(o.s); if (q > 6 && q < 40 && !this.boxT[i] && Math.abs(o.d - A.lane) < 2) lane = o.d; }
     const avoid = (s, d, r, reach) => { const q = rel(s); if (q > -1 && q < reach && Math.abs(lane - d) < r) lane = d + (lane >= d ? 1 : -1) * r; if (Math.abs(lane) > p.hw + 1) lane = d - Math.sign(lane) * r; };
     for (const o of T.stacks) avoid(o.s, o.d, 4.2, 38);
     for (const o of T.oil) avoid(o.s, o.d, 3.8, 34);

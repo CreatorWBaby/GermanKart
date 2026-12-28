@@ -1,7 +1,7 @@
 // Ablauf des Spiels: Menüs, Einzelspieler, Online-Räume, Anzeige und Hauptschleife.
 import { NAME, VERSION } from './name.js';
 import { TRACKS, CUPS, cupReady, pressDown, mod, sample } from './track.js';
-import { Race, DRIVERS, KARTS, ITEMS, HZ, DT, COUNTDOWN, POINTS, DRIFT_T, LAPS, MAX_KARTS, BRAKE } from './sim.js';
+import { Race, DRIVERS, KARTS, ITEMS, HZ, DT, COUNTDOWN, POINTS, DRIFT_T, LAPS, SOLO_KARTS, BRAKE, bots } from './sim.js';
 import { View } from './view.js';
 import { Input, ACTIONS, DEFAULTS, keyName } from './input.js';
 import { Sound } from './audio.js';
@@ -37,8 +37,8 @@ async function demo() {
 }
 let pick = { mode: 'cup', cup: 0, track: 0 };
 function solo() {
-  const cups = CUPS.map((c, i) => { const ok = cupReady(i); return `<h2>${c.name}${ok ? '' : ', kommt noch'}</h2><div class="orte">${c.lands.map((l, j) => { const t = TRACKS[c.tracks[j]]; return t ? `<button class="ort" data-t="${c.tracks[j]}" data-cup="${i}" aria-pressed="${pick.mode === 'cup' ? pick.cup === i : pick.track === c.tracks[j]}"><b>${t.name.replace('-', '-&#8203;')}</b><span>${t.info}</span></button>` : `<div class="ort zu"><b>${l.replace('-', '-&#8203;')}</b></div>`; }).join('')}</div>`; }).join('');
-  show('solo', `<div class="board"><h1>Allein fahren</h1><div class="zwei" style="margin-bottom:.6rem"><div>${choice('mode', [['cup', 'Ganzer Cup'], ['one', 'Ein Rennen']], pick.mode)}</div><div>${choice('level', LEVELS.map((l, i) => [i, l]), cfg.level)}</div></div><div class="scroll">${cups}</div><p class="tipp">${pick.mode === 'cup' ? `${CUPS[pick.cup].tracks.length} Rennen, wer am Ende die meisten Punkte hat, gewinnt.` : TRACKS[pick.track].tip}</p><div class="fuss"><button class="btn still" id="b">Zurück</button><span class="mitte"></span><button class="btn" id="g">Fahrer und Kart</button><button class="btn los" id="go" data-first>Losfahren</button></div></div>`, home);
+  const wrap = s => s.replace(/-/g, '-&#8203;'), cups = CUPS.map((c, i) => !c.tracks.length ? '' : `<h2>${c.name}${cupReady(i) ? '' : ', noch nicht komplett'}</h2><div class="orte">${c.places.map(p => { const t = TRACKS[p.track]; return t ? `<button class="ort" data-t="${p.track}" data-cup="${i}" aria-pressed="${pick.mode === 'cup' ? pick.cup === i : pick.track === p.track}"><b>${wrap(p.name)}</b><span>${t.info}</span></button>` : `<div class="ort zu"><b>${wrap(p.name)}</b><span>kommt noch</span></div>`; }).join('')}</div>`).join('') + `<p class="tipp">Als Nächstes kommen ${CUPS.filter(c => !c.tracks.length).map(c => c.name).join(', ')}.</p>`;
+  show('solo', `<div class="board"><h1>Allein fahren</h1><div class="zwei" style="margin-bottom:.6rem"><div>${choice('mode', [['cup', 'Ganzer Cup'], ['one', 'Ein Rennen']], pick.mode)}</div><div>${choice('level', LEVELS.map((l, i) => [i, l]), cfg.level)}</div></div><div class="scroll">${cups}</div><p class="tipp">${pick.mode === 'cup' ? `${CUPS[pick.cup].name}: ${CUPS[pick.cup].tracks.length} Rennen, wer am Ende die meisten Punkte hat, gewinnt.` : TRACKS[pick.track].tip}</p><div class="fuss"><button class="btn still" id="b">Zurück</button><span class="mitte"></span><button class="btn" id="g">Fahrer und Kart</button><button class="btn los" id="go" data-first>Losfahren</button></div></div>`, home);
   on('[data-c=mode]', v => { pick.mode = v; solo(); }); on('[data-c=level]', v => { cfg.level = +v; save(); solo(); }); on('.ort[data-t]', (_, e) => { pick.track = +e.dataset.t; pick.cup = +e.dataset.cup; solo(); });
   on('#b', home); on('#g', () => garage(solo)); on('#go', () => startSolo());
 }
@@ -78,7 +78,7 @@ function online() {
 let ips = null;
 function room() {
   const L = lobby, host = L.host === myId, dis = host ? '' : 'disabled', links = !cfg.addr && ips?.ips.length ? ips.ips.map(i => `${i}:${ips.port}`) : cfg.addr ? [cfg.addr] : app ? [] : [location.host];
-  show('room', `<div class="board"><h1>Raum</h1><div class="zwei voll"><div class="scroll"><div class="raumcode">${L.code}</div>${links.length ? `<p>Adresse für deine Freunde: <span class="adr">${links.map(esc).join(' oder ')}</span></p>` : ''}<ul class="liste" style="margin-top:1rem">${L.players.map(p => `<li><img src="${pics.drivers[p.driver]}" alt="">${esc(p.name)}<small>${p.id === L.host ? 'Gastgeber' : KARTS[p.kart].name}</small></li>`).join('')}</ul></div><div class="scroll"><h2 style="margin-top:0">Was wird gefahren?</h2><div class="wahl">${CUPS.map((c, i) => cupReady(i) ? `<button ${dis} data-s="cup" data-v="${i + 1}" aria-pressed="${L.cup === i + 1}">${c.name}, ${c.tracks.length} Rennen</button>` : '').join('')}${TRACKS.map((t, i) => `<button ${dis} data-s="track" data-v="${i}" aria-pressed="${!L.cup && L.track === i}">${t.name}</button>`).join('')}</div><h2>CPU-Gegner</h2><div class="wahl"><button ${dis} data-s="cpus" data-v="1" aria-pressed="${!!L.cpus}">Auffüllen bis acht</button><button ${dis} data-s="cpus" data-v="0" aria-pressed="${!L.cpus}">Nur wir</button></div><h2>Stärke</h2><div class="wahl">${LEVELS.map((l, i) => `<button ${dis} data-s="level" data-v="${i}" aria-pressed="${L.level === i}">${l}</button>`).join('')}</div></div></div><div class="fuss"><button class="btn still" id="b">Raum verlassen</button><span class="mitte"></span><button class="btn" id="g">Fahrer und Kart</button>${host ? '<button class="btn los" id="go" data-first>Rennen starten</button>' : `<span>${L.state === 'lobby' ? 'Der Gastgeber startet das Rennen' : 'Rennen läuft, gleich geht es für dich weiter'}</span>`}</div></div>`, quitRoom);
+  show('room', `<div class="board"><h1>Raum</h1><div class="zwei voll"><div class="scroll"><div class="raumcode">${L.code}</div>${links.length ? `<p>Adresse für deine Freunde: <span class="adr">${links.map(esc).join(' oder ')}</span></p>` : ''}<ul class="liste" style="margin-top:1rem">${L.players.map(p => `<li><img src="${pics.drivers[p.driver]}" alt="">${esc(p.name)}<small>${p.id === L.host ? 'Gastgeber' : KARTS[p.kart].name}</small></li>`).join('')}</ul></div><div class="scroll"><h2 style="margin-top:0">Was wird gefahren?</h2><div class="wahl">${CUPS.map((c, i) => cupReady(i) ? `<button ${dis} data-s="cup" data-v="${i + 1}" aria-pressed="${L.cup === i + 1}">${c.name}, ${c.tracks.length} Rennen</button>` : '').join('')}${TRACKS.map((t, i) => t.soon ? '' : `<button ${dis} data-s="track" data-v="${i}" aria-pressed="${!L.cup && L.track === i}">${t.ort}</button>`).join('')}</div><h2>CPU-Gegner</h2><div class="wahl"><button ${dis} data-s="cpus" data-v="1" aria-pressed="${!!L.cpus}">Auffüllen bis 24</button><button ${dis} data-s="cpus" data-v="0" aria-pressed="${!L.cpus}">Nur wir</button></div><h2>Stärke</h2><div class="wahl">${LEVELS.map((l, i) => `<button ${dis} data-s="level" data-v="${i}" aria-pressed="${L.level === i}">${l}</button>`).join('')}</div></div></div><div class="fuss"><button class="btn still" id="b">Raum verlassen</button><span class="mitte"></span><button class="btn" id="g">Fahrer und Kart</button>${host ? '<button class="btn los" id="go" data-first>Rennen starten</button>' : `<span>${L.state === 'lobby' ? 'Der Gastgeber startet das Rennen' : 'Rennen läuft, gleich geht es für dich weiter'}</span>`}</div></div>`, quitRoom);
   on('[data-s]', (v, e) => { const s = { track: L.track, level: L.level, cpus: L.cpus, cup: L.cup, [e.dataset.s]: +v }; if (e.dataset.s === 'track') s.cup = 0; net.send({ t: 'set', ...s }); }); on('#go', () => net.send({ t: 'start' })); on('#g', () => garage(async () => { await demo(); room(); })); on('#b', quitRoom);
 }
 function quitRoom() { net.send({ t: 'leave' }); lobby = null; net.close(); home(); }
@@ -95,14 +95,14 @@ async function handle(m) {
 
 /* ---------- Rennen ---------- */
 let cup = null;
-async function startSolo() { cup = pick.mode === 'cup' ? { list: CUPS[pick.cup].tracks, i: 0, pts: {}, name: CUPS[pick.cup].name } : null; const rest = DRIVERS.map((_, i) => i).filter(i => i !== cfg.driver).sort(() => Math.random() - .5).slice(0, MAX_KARTS - 1); startSolo.field = rest.map((d, i) => ({ driver: d, kart: (d + i) % KARTS.length, cpu: true })); await soloRace(); }
+async function startSolo() { cup = pick.mode === 'cup' ? { list: CUPS[pick.cup].tracks, i: 0, pts: {}, name: CUPS[pick.cup].name } : null; startSolo.field = bots(SOLO_KARTS - 1, [cfg.driver]); await soloRace(); }
 async function soloRace() {
   const f = startSolo.field, me = cup && cup.i ? 0 : f.length, karts = [...f]; karts.splice(cup && cup.i ? 3 : f.length, 0, { name: cfg.name, driver: cfg.driver, kart: cfg.kart }); const id = karts.findIndex(k => !k.cpu);
   await busy(() => begin('solo', new Race({ track: cup ? cup.list[cup.i] : pick.track, level: cfg.level, seed: Date.now() & 0x7fffffff, karts }), id, { cup: !!cup, cupRace: cup?.i, total: cup?.list.length }));
 }
 function begin(kind, race, me, extra) {
   view.load(race, kind === 'net' ? race.karts.map((k, i) => i !== me && !k.cpu ? labelOf(k) : null) : []); game = { kind, race, me, acc: 0, was: {}, ...extra }; screen = 'race'; ui.innerHTML = ''; back = null; hud.hidden = false; mapBase(race.T); $('#lights').style.opacity = 1; $('#lights').className = ''; $('#lights').querySelectorAll('i').forEach(i => i.className = '');
-  const t = TRACKS[race.track]; call(extra.cup ? `${t.name}, Rennen ${extra.cupRace + 1} von ${extra.total}` : t.name); snd.song(t.id); hint(); lock(); document.activeElement?.blur();
+  const t = TRACKS[race.track]; call(extra.cup ? `${t.ort}, Rennen ${extra.cupRace + 1} von ${extra.total}` : t.ort); snd.song(t.id); hint(); lock(); document.activeElement?.blur();
 }
 function hint() { const L = (a, t) => `<span><kbd>${esc(input.label(a))}</kbd>${t}</span>`; $('#hint').innerHTML = L('gas', 'Gas') + L('drift', 'Driften') + L('item', 'Item') + L('cam', 'Kamera') + L('pause', 'Pause'); $('#hint').style.opacity = 1; $('#slot kbd').textContent = input.label('item'); hint.dev = input.device; }
 const lock = () => { if (cfg.free && screen === 'race') $('#view').requestPointerLock?.()?.catch?.(() => {}); };
@@ -124,7 +124,7 @@ function results(res, isCup, last) {
   on('#n', () => { if (net_) { if (isCup && last) { net.send({ t: 'back' }); } else net.send({ t: 'start' }); } else if (cup && !last) { cup.i++; soloRace(); } else startSolo(); });
 }
 function soloOver() {
-  const res = game.race.results(); if (cup) { for (const r of res) { const key = r.cpu ? 'c' + r.driver : 'me'; cup.pts[key] = (cup.pts[key] || 0) + r.points; r.total = cup.pts[key]; } } results(res, !!cup, !cup || cup.i >= cup.list.length - 1);
+  const res = game.race.results(); if (cup) { for (const r of res) { const key = r.cpu ? 'c' + r.name : 'me'; cup.pts[key] = (cup.pts[key] || 0) + r.points; r.total = cup.pts[key]; } } results(res, !!cup, !cup || cup.i >= cup.list.length - 1);
 }
 
 /* ---------- Anzeige ---------- */
@@ -136,7 +136,7 @@ function drawHud(now) {
   put(E.pos, k.rank); put(E.posn, '.'); const p = $('#pos'); if (p.__r !== k.rank) { p.className = `p${k.rank}`; void p.offsetWidth; p.classList.add('pop'); p.__r = k.rank; }
   put(E.lap, `Runde ${L}/${race.laps}`); put(E.time, time(Math.max(0, (k.fin || k.clock) / HZ))); put(E.spd, Math.round(Math.abs(k.v) * 3.1));
   const it = k.roul > 0 ? 1 + Math.floor(now / 80) % 7 : k.item; if (E.img.__v !== it) { E.img.__v = it; E.img.hidden = !it; if (it) E.img.src = pics.items[it]; } put(E.n, k.itemN > 1 ? '×' + k.itemN : '');
-  mc.clearRect(0, 0, 360, 360); mc.drawImage(base, 0, 0); for (const o of [...race.order].reverse()) { if (o.dead > 0) continue; const [x, z] = mapF(o.x, o.z), mine = o === k; mc.beginPath(); mc.arc(x, z, mine ? 15 : 10, 0, 7); mc.fillStyle = mine ? '#ffcf1f' : '#' + DRIVERS[o.driver].color.toString(16).padStart(6, '0'); mc.fill(); mc.lineWidth = mine ? 5 : 3.5; mc.strokeStyle = mine ? '#d8232a' : '#1d1d1b'; mc.stroke(); }
+  mc.clearRect(0, 0, 360, 360); mc.drawImage(base, 0, 0); for (const o of [...race.order].reverse()) { if (o.dead > 0) continue; const [x, z] = mapF(o.x, o.z), mine = o === k; mc.beginPath(); mc.arc(x, z, mine ? 15 : 8, 0, 7); mc.fillStyle = mine ? '#ffcf1f' : '#' + DRIVERS[o.driver].color.toString(16).padStart(6, '0'); mc.fill(); mc.lineWidth = mine ? 5 : 2.5; mc.strokeStyle = mine ? '#d8232a' : '#1d1d1b'; mc.stroke(); }
   if (hint.dev !== input.device && screen === 'race') hint(); if (k.clock > 5 * HZ) $('#hint').style.opacity = 0;
 }
 // Töne und Einblendungen aus dem Vergleich mit dem letzten Schritt

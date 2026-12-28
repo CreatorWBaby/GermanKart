@@ -7,10 +7,10 @@ export const PRESS = { period: 4.6, warn: 1.9, slam: 2.5, down: 2.68, up: 3.7 };
 // Eine neue Strecke braucht nur einen Eintrag hier, einen Platz in CUPS und eine Kulisse in world.js.
 export const TRACKS = [
   {
-    id: 'hamburg', name: 'Hamburg', info: 'Hafen, Elbe und Alter Elbtunnel', tip: 'Links hebt dich der Kran über die Elbe, rechts springst du mit Schub. Danach geht es durch und über das Wasser!', shoulder: 4,
-    pts: [[0, 0, 0, 9], [80, 0, 0, 9], [152, -10, 3, 8.5], [208, -50, 7, 8.5], [216, -118, 11, 8.5], [168, -170, 14, 9], [96, -186, 14, 10], [16, -194, 14, 10], [-60, -198, 13, 9], [-125, -200, 8, 9], [-185, -206, 0, 9], [-240, -212, -7, 10], [-295, -212, -8.5, 10], [-345, -216, -4.5, 11], [-400, -214, -2.5, 12], [-452, -190, -2.5, 12], [-474, -140, -1.6, 10], [-456, -84, 0, 8.5], [-405, -44, -1.2, 8.5], [-345, -34, -8, 8.5], [-280, -44, -10, 8.5], [-222, -30, -7, 8.5], [-165, -6, -.6, 8.5], [-115, 0, 0, 8.5], [-60, 0, 0, 9]],
+    id: 'hamburg', name: 'Hamburg', ort: 'Hafen und Speicherstadt', info: 'Kran, Elbe und Speicher', tip: 'Links hebt dich der Kran über die Elbe, rechts springst du mit Schub. Danach geht es durch und über das Wasser!', shoulder: 4,
+    pts: [[0, 0, 0, 9], [80, 0, 0, 9], [152, -10, 3, 8.5], [208, -50, 7, 8.5], [216, -118, 11, 8.5], [168, -170, 14, 9], [96, -186, 14, 10], [16, -194, 14, 10], [-60, -198, 13, 9], [-125, -200, 8, 9], [-185, -206, 0, 9], [-240, -212, -7, 10], [-295, -212, -8.5, 10], [-345, -216, -4.5, 11], [-400, -214, -2.5, 12], [-452, -190, -2.5, 12], [-474, -140, -1.6, 10], [-456, -84, 0, 8.5], [-405, -44, 0, 8.5], [-345, -34, 0, 8.5], [-280, -44, 0, 8.5], [-222, -30, 0, 8.5], [-165, -6, 0, 8.5], [-115, 0, 0, 8.5], [-60, 0, 0, 9]],
     waters: [{ at: 10.55, to: 12.95, under: 1 }, { at: 13.45, to: 15.75 }],
-    tunnels: [{ at: 18.3, to: 21.45, style: 'elbe', h: 7.6 }],
+    tunnels: [{ at: 18.75, to: 20.1, style: 'speicher', h: 8 }, { at: 20.55, to: 21.5, style: 'speicher', h: 8 }],
     ramps: [{ at: 1.4, len: 8, h: 2 }],
     pads: [{ at: 0.6, d: -3 }, { at: 6.05, d: 5.5 }, { at: 11.6, d: 0 }, { at: 14.2, d: -5 }, { at: 19.6, d: 3 }],
     boxes: [1, 3.5, 5.25, 8.6, 12.2, 15, 17.3, 20.4, 22.6],
@@ -19,7 +19,7 @@ export const TRACKS = [
     oil: [{ at: 2.6, d: 3 }, { at: 21.1, d: 3 }],
   },
   {
-    id: 'berlin', name: 'Berlin', info: 'Brandenburger Tor und Fernsehturm', tip: 'Breite Kurven und zwei Schanzen. Gut zum Reinkommen.', shoulder: 5,
+    id: 'berlin', name: 'Berlin', ort: 'Brandenburger Tor und Spree', info: 'Brandenburger Tor und Fernsehturm', tip: 'Breite Kurven und zwei Schanzen. Gut zum Reinkommen.', shoulder: 5,
     pts: [[0, 0, 0, 9], [80, 0, 0, 9], [150, 10, 0, 9], [192, 62, 2, 9], [172, 125, 5, 8], [110, 136, 6, 8], [66, 96, 4, 8], [16, 84, 2, 8], [-24, 122, 0, 8], [-76, 166, 0, 9], [-140, 146, 0, 9], [-162, 80, 0, 9], [-134, 18, 0, 9], [-70, 0, 0, 9]],
     ramps: [{ at: 1.5, len: 9, h: 2.4 }, { at: 9.55, len: 9, h: 2.8, from: -5, to: 5 }],
     pads: [{ at: 0.3, d: 0 }, { at: 6.5, d: -3.5 }, { at: 12.6, d: 4 }],
@@ -28,7 +28,7 @@ export const TRACKS = [
     oil: [{ at: 3.5, d: 4 }, { at: 11, d: -3 }],
   },
   {
-    id: 'bayern', name: 'Bayern', info: 'Alpen, Schloss und Maibaum', tip: 'Enge Serpentinen. Driften lohnt sich, und Vorsicht vor den rollenden Fässern!', shoulder: 3.5,
+    id: 'bayern', wide: 1.12, name: 'Bayern', ort: 'Schloss Neuschwanstein', info: 'Alpen, Schloss und Maibaum', tip: 'Enge Serpentinen. Driften lohnt sich, und Vorsicht vor den rollenden Fässern!', shoulder: 3.5,
     pts: [[0, 0, 0, 8], [80, 0, 0, 8], [142, 1, 2, 8], [172, 36, 4, 8], [142, 71, 6, 8], [85, 72, 8, 7.5], [30, 75, 9, 7.5], [0, 110, 11, 8], [30, 145, 13, 8], [95, 146, 14, 7.5], [152, 150, 16, 8], [186, 190, 17, 8], [146, 226, 17, 8], [60, 226, 15, 8], [-30, 222, 12, 8], [-88, 196, 9, 8], [-108, 135, 6, 8], [-108, 65, 3, 8], [-94, 18, 1, 8], [-50, 0, 0, 8]],
     ramps: [{ at: 12.7, len: 8, h: 2.2, from: -4.5, to: 4.5 }],
     pads: [{ at: 0.5, d: 3 }, { at: 9.2, d: 0 }, { at: 16.4, d: -4 }],
@@ -38,7 +38,7 @@ export const TRACKS = [
     oil: [{ at: 10.4, d: -3.5 }],
   },
   {
-    id: 'nrw', name: 'Nordrhein-Westfalen', info: 'Zeche, Stahlwerk und Kölner Dom', tip: 'Die Schmiedehämmer schlagen im Takt zu. Achte auf die Lichter!', shoulder: 4,
+    id: 'nrw', wide: 1.12, name: 'Nordrhein-Westfalen', ort: 'Zeche Zollverein', info: 'Zeche, Stahlwerk und Kölner Dom', tip: 'Die Schmiedehämmer schlagen im Takt zu. Achte auf die Lichter!', shoulder: 4,
     pts: [[0, 0, 0, 8.5], [80, 0, 0, 8.5], [156, 0, 0, 8.5], [212, -28, 1, 8.5], [222, -92, 3, 8.5], [170, -132, 5, 8], [106, -122, 5, 8], [52, -150, 4, 8], [22, -204, 2, 8], [-42, -230, 0, 8], [-106, -206, 0, 8], [-122, -146, 0, 8], [-104, -98, 0, 8], [-134, -62, 0, 8.5], [-138, -22, 0, 8.5], [-110, 2, 0, 8.5], [-60, 0, 0, 8.5]],
     ramps: [{ at: 7.5, len: 8, h: 2.2 }],
     pads: [{ at: 2.35, d: 0 }, { at: 8.5, d: 0 }, { at: 11.4, d: 4 }],
@@ -48,7 +48,7 @@ export const TRACKS = [
     oil: [{ at: 3.6, d: -4 }, { at: 11.8, d: 0 }],
   },
   {
-    id: 'sachsen', name: 'Sachsen', info: 'Dresden und Bastei', tip: 'Die Schmalspurbahn hat Vorfahrt. Blinkt das Licht, kommt gleich der Zug!', shoulder: 4,
+    id: 'sachsen', name: 'Sachsen', ort: 'Dresden und Bastei', soon: true, info: 'Dresden und Bastei', tip: 'Die Schmalspurbahn hat Vorfahrt. Blinkt das Licht, kommt gleich der Zug!', shoulder: 4,
     pts: [[0, 0, 0, 9], [80, 0, 0, 9], [150, -14, 1, 8.5], [196, -62, 5, 8.5], [178, -122, 10, 8.5], [118, -148, 14, 8], [50, -142, 16, 8], [-20, -150, 16, 8], [-84, -178, 13, 8.5], [-146, -150, 9, 8.5], [-162, -90, 5, 8.5], [-150, -34, 1, 8.5], [-106, -3, 0, 8.5], [-55, 0, 0, 9]],
     ramps: [{ at: 7.75, len: 9, h: 2.4 }],
     pads: [{ at: .5, d: 3.5 }, { at: 5.6, d: 0 }, { at: 10.7, d: -3.5 }],
@@ -58,7 +58,7 @@ export const TRACKS = [
     oil: [{ at: 8.6, d: 3 }],
   },
   {
-    id: 'hessen', name: 'Hessen', info: 'Frankfurt und Flughafen', tip: 'Grüne Laufbänder schieben dich an, rote bremsen dich aus. Such dir die richtige Spur!', shoulder: 4.5,
+    id: 'hessen', name: 'Hessen', ort: 'Frankfurt', soon: true, info: 'Frankfurt und Flughafen', tip: 'Grüne Laufbänder schieben dich an, rote bremsen dich aus. Such dir die richtige Spur!', shoulder: 4.5,
     pts: [[0, 0, 0, 9], [90, 0, 0, 9], [165, -6, 0, 9], [214, -50, 1, 9], [204, -114, 3, 8.5], [144, -138, 4, 8.5], [84, -112, 3, 8.5], [30, -76, 1, 8.5], [-30, -82, 0, 9], [-64, -128, 0, 9], [-72, -186, 0, 9], [-124, -224, 0, 9.5], [-184, -190, 0, 9.5], [-194, -124, 0, 9.5], [-184, -56, 0, 9.5], [-144, -10, 0, 9], [-75, 0, 0, 9]],
     ramps: [{ at: 5.75, len: 9, h: 2.4 }],
     pads: [{ at: 3.5, d: 4 }, { at: 9.6, d: -3 }],
@@ -68,7 +68,7 @@ export const TRACKS = [
     oil: [{ at: 6.6, d: 3.5 }],
   },
   {
-    id: 'bw', name: 'Baden-Württemberg', info: 'Schwarzwald und Kuckucksuhr', tip: 'Zahnräder drehen dich mit, und die Pendel der Kuckucksuhren schwingen quer über die Straße.', shoulder: 3.5,
+    id: 'bw', name: 'Baden-Württemberg', ort: 'Schwarzwald', soon: true, info: 'Schwarzwald und Kuckucksuhr', tip: 'Zahnräder drehen dich mit, und die Pendel der Kuckucksuhren schwingen quer über die Straße.', shoulder: 3.5,
     pts: [[0, 0, 0, 8.5], [80, 0, 0, 8.5], [142, -10, 2, 8], [178, -56, 5, 8], [150, -104, 8, 8], [92, -106, 10, 8], [38, -124, 12, 8], [30, -176, 15, 8], [78, -210, 17, 8], [142, -218, 18, 8], [180, -262, 18, 8], [142, -304, 16, 8], [70, -300, 14, 8], [0, -284, 12, 8], [-56, -242, 10, 8], [-72, -180, 8, 8], [-116, -134, 6, 8], [-136, -72, 3, 8], [-112, -18, 1, 8], [-55, 0, 0, 8.5]],
     ramps: [{ at: 14.75, len: 8, h: 2.2 }],
     pads: [{ at: .5, d: -3 }, { at: 8.6, d: 0 }, { at: 17.4, d: 3.5 }],
@@ -79,7 +79,7 @@ export const TRACKS = [
     oil: [{ at: 11.4, d: -3 }],
   },
   {
-    id: 'sh', name: 'Schleswig-Holstein', info: 'Wattenmeer und Holstentor', tip: 'Bei Flut ist nur die Mitte trocken. Böen drücken dich zur Seite, ein Regenschirm hält sie ab.', shoulder: 5,
+    id: 'sh', name: 'Schleswig-Holstein', ort: 'Wattenmeer', soon: true, info: 'Wattenmeer und Holstentor', tip: 'Bei Flut ist nur die Mitte trocken. Böen drücken dich zur Seite, ein Regenschirm hält sie ab.', shoulder: 5,
     pts: [[0, 0, 0, 9], [80, 0, 0, 9], [154, 14, 1, 9], [202, 66, 2, 9], [190, 132, 2, 8.5], [130, 160, 1, 8.5], [64, 144, 0, 9], [2, 152, 0, 9], [-44, 196, 0, 9], [-108, 208, 1, 9], [-160, 166, 2, 9], [-156, 102, 2, 9], [-178, 48, 1, 9], [-140, 4, 0, 9], [-70, 0, 0, 9]],
     ramps: [{ at: 11.3, len: 9, h: 2.5 }],
     pads: [{ at: .4, d: 0 }, { at: 5.4, d: 0 }, { at: 13.5, d: -4 }],
@@ -89,19 +89,42 @@ export const TRACKS = [
     stacks: [{ at: 1.8, d: 5 }, { at: 12.5, d: -4.5 }],
     oil: [{ at: 4.2, d: -4 }],
   },
+  {
+    id: 'hamburg2', name: 'Hamburg', ort: 'Landungsbrücken', info: 'Alter Elbtunnel und Werft', tip: 'Über die Elbe rutscht dein Kart, also früh einlenken. Zurück geht es tief unter dem Fluss durch den Elbtunnel.', shoulder: 4,
+    pts: [[0, 0, 0, 9], [80, 0, 0, 9], [160, -2, 0, 9], [226, -30, 0, 9], [256, -86, -1.2, 10], [250, -146, -2.5, 12], [206, -190, -2.5, 12], [146, -186, -2.5, 12], [92, -204, -2.5, 12], [76, -256, -2.4, 11], [62, -312, -.4, 9], [20, -352, 1, 8.5], [-44, -362, 5, 8.5], [-108, -350, 8, 8.5], [-168, -362, 5, 8.5], [-226, -348, 0, 8.5], [-262, -300, -6.5, 8.5], [-256, -236, -13, 8.5], [-262, -170, -14.5, 8.5], [-252, -104, -12, 8.5], [-232, -44, -6, 8.5], [-186, -7, -.8, 8.5], [-122, 0, 0, 8.5], [-60, 0, 0, 9]],
+    waters: [{ at: 4.35, to: 9.6 }],
+    tunnels: [{ at: 15.75, to: 20.55, style: 'elbe', h: 7.6 }],
+    ramps: [{ at: 1.5, len: 9, h: 2.4 }, { at: 13.35, len: 9, h: 2.6 }],
+    pads: [{ at: .4, d: 3 }, { at: 7, d: 5 }, { at: 8.6, d: -5 }, { at: 12, d: 0 }, { at: 19.2, d: -3.5 }],
+    boxes: [1.15, 3.2, 6, 8.1, 11.2, 14.6, 17.6, 19.8, 22.2],
+    stacks: [{ at: 2.6, d: -4.5 }, { at: 6.6, d: 0 }, { at: 17, d: 4 }, { at: 18.6, d: -4 }],
+    oil: [{ at: 11.7, d: 3.5 }, { at: 18.1, d: 3 }],
+  },
+  {
+    id: 'hamburg3', name: 'Hamburg', ort: 'Reeperbahn bei Nacht', info: 'Lichter, Hamburger Dom und S-Bahn', tip: 'Im Bahnhof unter der Erde kreuzt ein Zug die Straße. Blinkt das Licht, brems lieber ab!', shoulder: 4.5,
+    pts: [[0, 0, 0, 9], [90, 0, 0, 9], [180, -4, 0, 9], [240, -40, 1, 8.5], [246, -104, 3, 8.5], [198, -146, 5, 8.5], [130, -136, 5, 8.5], [76, -164, 4, 8.5], [70, -222, 2, 8.5], [24, -266, 0, 9], [-44, -266, -.3, 10], [-104, -232, -1.8, 11], [-156, -198, -1.8, 12], [-216, -202, -1.8, 11], [-268, -168, -.4, 9], [-290, -108, 0, 8.5], [-300, -50, -5, 8.5], [-268, -2, -10, 8.5], [-206, 8, -10.4, 9], [-146, 2, -5.8, 8.5], [-92, 0, -.8, 8.5], [-46, 0, 0, 9]],
+    waters: [{ at: 10.75, to: 13.5 }],
+    tunnels: [{ at: 15.75, to: 17.1, style: 'ubahn', h: 7.4 }, { at: 17.1, to: 18.35, style: 'halle', h: 9, name: 'Reeperbahn' }, { at: 18.35, to: 19.55, style: 'ubahn', h: 7.4 }],
+    trains: [{ at: 18.6, phase: 0, look: 'metro' }],
+    ramps: [{ at: 6.3, len: 9, h: 2.6 }, { at: 9.7, len: 8, h: 2.2, from: -5, to: 5 }],
+    pads: [{ at: .45, d: -3 }, { at: 4.4, d: 0 }, { at: 12.4, d: 5 }, { at: 16.4, d: 3 }],
+    boxes: [1.2, 3.5, 5.6, 8.4, 11.6, 14.4, 17.3, 19.7],
+    stacks: [{ at: 2.5, d: 4.5 }, { at: 8, d: -4 }, { at: 15.2, d: 3.5 }],
+    oil: [{ at: 7.3, d: 3 }, { at: 14.9, d: -3 }],
+  },
 ];
 // Fahrplan der Bahnübergänge, Gezeiten und Böen. Alles hängt nur an der Rennzeit, deshalb ist es überall gleich.
 export const TRAIN = { period: 9, warn: 2.4, speed: 24, len: 17, from: -31, half: 1.7 };
 export const TIDE = { period: 12, rise: 5.6, high: 7.2, fall: 10.6, dry: 11.8, safe: 3.4 };
 export const WIND = { period: 7, force: 8.5 };
-// Alle 16 Bundesländer. Fahrbar ist, was es oben als Strecke gibt.
+// Jedes Bundesland ist ein Cup mit drei Strecken an beliebten Orten. Ein Eintrag ist die Kennung einer Strecke oder der Name eines Ortes, der noch kommt.
 export const CUPS = [
-  { name: 'Adler-Cup', lands: ['hamburg', 'berlin', 'bayern', 'nrw'] },
-  { name: 'Eichen-Cup', lands: ['sachsen', 'hessen', 'bw', 'sh'] },
-  { name: 'Küsten-Cup', lands: ['Niedersachsen', 'Bremen', 'Mecklenburg-Vorpommern', 'Brandenburg'] },
-  { name: 'Burgen-Cup', lands: ['Rheinland-Pfalz', 'Saarland', 'Thüringen', 'Sachsen-Anhalt'] },
-].map(c => ({ ...c, tracks: c.lands.map(l => TRACKS.findIndex(t => t.id === l)) }));
-export const cupReady = i => !!CUPS[i] && CUPS[i].tracks.every(t => t >= 0);
+  ['Hamburg', 'hamburg', 'hamburg2', 'hamburg3'], ['Berlin', 'berlin', 'Alexanderplatz und U-Bahn', 'Olympiastadion und Grunewald'],
+  ['Bayern', 'bayern', 'Volksfest in München', 'Zugspitze'], ['Nordrhein-Westfalen', 'Kölner Dom und Rhein', 'nrw', 'Drachenfels'],
+  ['Sachsen', 'sachsen'], ['Hessen', 'hessen'], ['Baden-Württemberg', 'bw'], ['Schleswig-Holstein', 'sh'], ['Niedersachsen'], ['Bremen'], ['Mecklenburg-Vorpommern'], ['Brandenburg'], ['Rheinland-Pfalz'], ['Saarland'], ['Thüringen'], ['Sachsen-Anhalt'],
+].map(([name, ...orte]) => ({ name, land: 'Deutschland', places: orte.map(o => { const t = TRACKS.findIndex(q => q.id === o); return { name: t < 0 ? o : TRACKS[t].ort, track: t >= 0 && !TRACKS[t].soon ? t : -1 }; }) })).map(c => ({ ...c, tracks: c.places.map(p => p.track).filter(t => t >= 0) }));
+// Als ganzer Cup fahrbar, sobald alle drei Orte fertig sind. Einzelne fertige Orte gehen immer
+export const cupReady = i => !!CUPS[i] && CUPS[i].tracks.length === 3;
 
 const cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
 export const mod = (a, n) => ((a % n) + n) % n;
@@ -120,17 +143,17 @@ export function buildTrack(index) {
   for (let i = 0, j = 0; i < N; i++) {
     const s = i * step; while (acc[j + 1] < s) j++;
     const f = (s - acc[j]) / (acc[j + 1] - acc[j]), a = raw[j], b = raw[(j + 1) % raw.length];
-    x.push(a[0] + (b[0] - a[0]) * f); z.push(a[1] + (b[1] - a[1]) * f); y.push(a[2] + (b[2] - a[2]) * f); hw.push(a[3] + (b[3] - a[3]) * f);
+    x.push(a[0] + (b[0] - a[0]) * f); z.push(a[1] + (b[1] - a[1]) * f); y.push(a[2] + (b[2] - a[2]) * f); hw.push((a[3] + (b[3] - a[3]) * f) * (def.wide ?? 1.3));   // Platz für 24 Karts
   }
   for (let i = 0; i < N; i++) { const a = mod(i - 1, N), b = (i + 1) % N, l = Math.hypot(x[b] - x[a], z[b] - z[a]); tx.push((x[b] - x[a]) / l); tz.push((z[b] - z[a]) / l); }
   for (let i = 0; i < N; i++) { const a = mod(i - 2, N), b = (i + 2) % N; k.push(((tx[b] - tx[a]) * -tz[i] + (tz[b] - tz[a]) * tx[i]) / (4 * step)); }   // rechts positiv
   const T = { def, index, N, step, len: total, x, y, z, hw, tx, tz, k, shoulder: def.shoulder };
   const at = u => { const i = Math.floor(u); return mod(acc[i % n * SUB] + (acc[(i % n) * SUB + SUB] - acc[i % n * SUB]) * (u - i), total); };
   T.ramps = (def.ramps || []).map(r => ({ s: at(r.at), len: r.len, h: r.h, from: r.from ?? -99, to: r.to ?? 99 }));
-  T.pads = (def.pads || []).map(p => ({ s: at(p.at), d: p.d, len: 6, w: 2.2 }));
-  T.stacks = (def.stacks || []).map(p => ({ s: at(p.at), d: p.d, r: 1.5 }));
-  T.oil = (def.oil || []).map(p => ({ s: at(p.at), d: p.d, r: 1.9 }));
-  T.rollers = (def.rollers || []).map(p => ({ s: at(p.at), period: p.period, phase: p.phase, r: 1.5, amp: 8, look: p.look }));
+  T.pads = (def.pads || []).map(p => ({ s: at(p.at), d: p.d * 1.3, len: 6, w: 2.2 }));
+  T.stacks = (def.stacks || []).map(p => ({ s: at(p.at), d: p.d * 1.3, r: 1.5 }));
+  T.oil = (def.oil || []).map(p => ({ s: at(p.at), d: p.d * 1.3, r: 1.9 }));
+  T.rollers = (def.rollers || []).map(p => ({ s: at(p.at), period: p.period, phase: p.phase, r: 1.5, amp: 10, look: p.look }));
   T.presses = (def.presses || []).map(p => ({ s: at(p.at), side: p.side, phase: p.phase, half: 3.2 }));
   T.trains = (def.trains || []).map(p => ({ s: at(p.at), phase: p.phase }));
   T.belts = (def.belts || []).map(p => ({ s: at(p.at), len: p.len, d: p.d, w: 3.4, v: p.v }));
@@ -146,7 +169,7 @@ export function buildTrack(index) {
     T.ramps.push({ s: s0 - def.gap.ramp.len, len: def.gap.ramp.len, h: def.gap.ramp.h, from: 2, to: 99 });
   }
   T.boxes = [];
-  for (const u of def.boxes) { const s = at(u), w = sample(T, s).hw; for (let i = 0; i < 5; i++) T.boxes.push({ s, d: (i - 2) * (w * .38) }); }
+  for (const u of def.boxes) { const s = at(u), w = sample(T, s).hw; for (let i = 0; i < 7; i++) T.boxes.push({ s, d: (i - 3) * (w * .27) }); }
   for (const o of [...T.pads, ...T.stacks, ...T.oil, ...T.gears, ...T.boxes]) { const p = place(T, o.s, o.d); o.x = p.x; o.z = p.z; o.y = ground(T, o.s, o.d); }
   return T;
 }

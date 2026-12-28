@@ -34,7 +34,7 @@ const rooms = new Map();
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ';     // ohne I und O, die verwechselt man
 function newCode() { let c; do c = Array.from({ length: 4 }, () => ABC[randomInt(ABC.length)]).join(''); while (rooms.has(c)); return c; }
 
-const wss = new WebSocketServer({ noServer: true, maxPayload: 8192 });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 8192, perMessageDeflate: { threshold: 600, zlibDeflateOptions: { level: 3, memLevel: 7 } } });
 wss.on('connection', ws => {
   let room = null, id = null, budget = 120, last = Date.now();
   ws.alive = true; ws.on('pong', () => ws.alive = true); ws.on('error', () => {});
@@ -56,7 +56,7 @@ wss.on('connection', ws => {
         if (!room) return send({ t: 'err', x: 'Diesen Raum gibt es nicht. Stimmt der Code?' });
       }
       id = room.add(send, m.name, m.driver, m.kart);
-      if (!id) { room = null; send({ t: 'err', x: 'Der Raum ist voll (8 Spieler).' }); }
+      if (!id) { room = null; send({ t: 'err', x: 'Der Raum ist voll (24 Spieler).' }); }
     } else if (m.t === 'leave') leave();
     else if (room) room.handle(id, m);
   });

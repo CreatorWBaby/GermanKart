@@ -1,9 +1,8 @@
 // Ein Online-Raum. Läuft auf dem Server, der über Positionen, Treffer und Items entscheidet.
 import { CUPS, cupReady } from './track.js';
-import { Race, FIELDS, HZ, COUNTDOWN, MAX_KARTS, KARTS, NEUTRAL, GAS, POINTS } from './sim.js';
+import { Race, FIELDS, HZ, COUNTDOWN, MAX_KARTS, KARTS, NEUTRAL, GAS, bots } from './sim.js';
 
 const int = (v, max, def = 0) => Number.isInteger(v) && v >= 0 && v < max ? v : def;
-const shuffled = n => { const a = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const cleanName = v => String(v ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]/g, '').trim().slice(0, 14) || 'Fahrer';
 const LAG_MAX = 40, AHEAD_MAX = 6;           // in Schritten: wie weit ein Kart der Serverzeit nach- oder vorlaufen darf
 const LOAD_MAX = 15000;                      // so lange wartet der Start höchstens auf langsame Rechner
@@ -45,11 +44,10 @@ export class Room {
     if (this.state === 'lobby') { this.points = {}; this.cupRace = 0; if (this.cup) this.track = CUPS[this.cup - 1].tracks[0]; }
     else if (this.cup) { this.cupRace++; if (this.cupRace >= CUPS[this.cup - 1].tracks.length) { this.stop(); this.lobby(); return; } this.track = CUPS[this.cup - 1].tracks[this.cupRace]; }
     const ps = [...this.players.values()], karts = ps.map((p, i) => { p.slot = i; p.queue = []; p.last = NEUTRAL; p.ready = false; p.seen = -COUNTDOWN; return { name: p.name, driver: p.driver, kart: p.kart, key: 'p' + p.id }; });
-    const used = new Set(ps.map(p => p.driver));
-    if (this.cpus) for (const d of shuffled(this.drivers)) if (!used.has(d) && karts.length < MAX_KARTS) karts.push({ name: null, driver: d, kart: (d * 3 + 1) % KARTS.length, cpu: true, key: 'c' + d });
+    if (this.cpus) for (const c of this.cup && this.cupRace && this.field ? this.field : this.field = bots(MAX_KARTS, ps.map(p => p.driver))) if (karts.length < MAX_KARTS) karts.push({ ...c, key: 'c' + c.name });
     this.karts = karts; this.state = 'load'; this.race = null;
     const seed = Math.random() * 2 ** 31 | 0; this.seed = seed;
-    for (const p of ps) p.send({ t: 'load', track: this.track, level: this.level, karts: karts.map(k => ({ name: k.name, driver: k.driver, kart: k.kart, cpu: k.cpu })), you: p.slot, cup: this.cup, cupRace: this.cupRace });
+    for (const p of ps) p.send({ t: 'load', track: this.track, level: this.level, karts: karts.map(k => ({ name: k.name, driver: k.driver, kart: k.kart, twin: k.twin, cpu: k.cpu })), you: p.slot, cup: this.cup, cupRace: this.cupRace });
     this.lobby(); this.wait = setTimeout(() => this.go(), LOAD_MAX);
   }
   tryGo() { if ([...this.players.values()].every(p => p.ready || p.slot < 0)) this.go(); }

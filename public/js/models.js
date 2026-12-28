@@ -1,6 +1,6 @@
 // Figuren, Karts und Items, alle aus runden Grundformen gebaut. Vorne ist +z, y = 0 ist der Boden.
 import * as THREE from 'three';
-import { G, Build, toon, ink, MAT, FIG, REAL, PAT } from './gfx.js';
+import { G, Build, toon, setFine, fine, ink, MAT, FIG, REAL, PAT } from './gfx.js';
 import { DRIVERS, KARTS, ITEM } from './sim.js';
 
 const SKIN = [0xffc9a0, 0xf2b184, 0xc98457, 0x8d5a3a], WHITE = 0xffffff, DARK = 0x2a2a38, GOLD = 0xffc62e, WOOD = 0xc78a4e, WOOD2 = 0x9c6433, STEEL = 0xaebccb;
@@ -128,8 +128,13 @@ function plateMat(d) {
 }
 export const HEIGHT = 2.32;
 export function size(b) { let x = 0, y = 0; for (let i = 0; i < b.p.length; i += 3) { x = Math.max(x, Math.abs(b.p[i])); y = Math.max(y, b.p[i + 1]); } return { x: 2 * x, y, top: y }; }
-export function kartModel(driver, kart) {
-  const D = DRIVERS[driver], L = LOOKS[driver], root = new THREE.Group(), car = new THREE.Group(), man = new THREE.Group(); root.add(car);
+// Einfaches Kart aus einem Stück für die Ferne. Gleiche Maße und Farben, viel weniger Dreiecke
+const farGeo = {};
+function far(driver, kart, twin, color, fit) {
+  return farGeo[`${driver},${kart},${twin},${REAL}`] ??= (() => { const f = fine(); setFine(.34); const L = LOOKS[driver], b = new Build(); b.as(PAT.gloss, () => BODIES[kart](b, color)); b.at(0, .62, -.98, 0, q => L.back(q), fit); b.at(0, .02, -.12, 0, q => { body(q, L.b); L.head(q); }); for (const s of [-1, 1]) for (const z of [.78, -.72]) { b.add(G.cyl(.36, .36, .28, 14), 0x2d2d3a, s * .69, .36, z, 0, 0, PI / 2); b.add(G.cyl(.18, .18, .3, 10), STEEL, s * .69, .36, z, 0, 0, PI / 2); } setFine(f); return b.geo(); })();
+}
+export function kartModel(driver, kart, twin = false) {
+  const paint = twin ? new THREE.Color(DRIVERS[driver].color).offsetHSL(.42, .05, .04).getHex() : DRIVERS[driver].color, D = { ...DRIVERS[driver], color: paint }, L = LOOKS[driver], root = new THREE.Group(), car = new THREE.Group(), man = new THREE.Group(); root.add(car);
   // Gleiche Maße für alle: Das Gepäck passt immer in denselben Raum, und jede Figur ist gleich hoch.
   const probe = new Build(); L.back(probe); const bb = size(probe), fit = Math.min(1.05 / bb.y, 1.0 / bb.x, .8);
   const b = new Build(); b.as(PAT.gloss, () => BODIES[kart](b, D.color)); chassis(b, D.color); b.at(0, .62, -.98, 0, q => L.back(q), fit); car.add(b.figure());
@@ -144,7 +149,8 @@ export function kartModel(driver, kart) {
   const um = u.mesh(MAT); um.material = MAT.clone(); um.material.side = THREE.DoubleSide; um.position.set(0, 1.75, -.1); um.visible = false; root.add(um);
   const r = new Build(); r.add(G.cyl(.62, .62, 2.3, 24), 0xe22b26, 0, .8, 0, PI / 2); r.add(G.cone(.7, 1.0, 24), 0x2166d1, 0, .8, 1.6, PI / 2); for (const z of [-.8, 0, .8]) r.add(G.cyl(.635, .635, .22, 24), GOLD, 0, .8, z, PI / 2); r.add(G.cyl(.09, .09, 4.4, 8), WOOD, .55, .3, -1.6, PI / 2); for (let i = 0; i < 5; i++) r.add(G.cone(.16, .16, 5), WHITE, Math.cos(i * 1.3) * .62, .8 + Math.sin(i * 1.3) * .62, -.4 + (i % 2) * .8);
   const rocket = r.figure(.05); rocket.visible = false; root.add(rocket);
-  return { root, car, man, head, eyes, mouths, lids, W, umbrella: um, rocket, color: new THREE.Color(D.color) };
+  const dist = new THREE.Mesh(far(driver, kart, twin, D.color, fit), FIG); dist.castShadow = true; dist.visible = false; root.add(dist);
+  return { root, car, dist, man, head, eyes, mouths, lids, W, umbrella: um, rocket, color: new THREE.Color(D.color) };
 }
 
 // Items: fürs Rennen und als Bild in der Anzeige
