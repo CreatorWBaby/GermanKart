@@ -153,6 +153,36 @@ export function kartModel(driver, kart, twin = false) {
   return { root, car, dist, man, head, eyes, mouths, lids, W, umbrella: um, rocket, color: new THREE.Color(D.color) };
 }
 
+// Marienkäfer: trägt ein gestürztes Kart an vier Seilen zurück auf die Strecke
+export function ladybug() {
+  const root = new THREE.Group(), b = new Build(), RED = 0xe0281e, INK = 0x23222e, wing = [];
+  b.as(PAT.gloss, () => {
+    b.add(G.ball(.62, 26, 18), INK, 0, 0, -.12, 0, 0, 0, 1, .72, 1.12);
+    b.add(G.ball(.4, 24, 16), INK, 0, .1, .68); for (const s of [-1, 1]) { b.add(G.ball(.13, 14, 10), WHITE, s * .3, .2, .84, 0, 0, 0, 1, 1, .6); b.add(G.caps(.025, .34, 6), INK, s * .16, .56, .82, .35, 0, -s * .35); b.add(G.ball(.075, 12, 8), GOLD, s * .24, .76, .9); }
+  });
+  b.add(G.ball(.31, 22, 14), 0xffd9b0, 0, .03, .86, 0, 0, 0, 1, .82, .8);
+  for (const s of [-1, 1]) { b.add(G.ball(.1, 16, 12), WHITE, s * .12, .12, 1.08, 0, 0, 0, .9, 1.15, .5); b.add(G.ball(.055, 12, 8), INK, s * .11, .12, 1.13, 0, 0, 0, 1, 1.25, .5); b.add(G.ball(.018, 8, 6), WHITE, s * .11 + .02, .155, 1.155); b.add(G.ball(.06, 10, 8), 0xff9a8a, s * .21, -.04, 1.03, 0, 0, 0, 1, .7, .4); }
+  b.add(G.tor(.1, .022, 8, 14, PI), 0x8c2f22, 0, -.04, 1.1, 0, 0, PI);
+  for (const s of [-1, 1]) for (const z of [-.5, 0, .42]) { b.add(G.caps(.05, .34, 8), INK, s * .42, -.5, z, 0, 0, s * .5); b.add(G.ball(.09, 10, 8), GOLD, s * .54, -.72, z); }
+  root.add(b.figure(.03));
+  // Deckflügel stehen offen, darunter schwirren die durchsichtigen Flügel
+  for (const s of [-1, 1]) {
+    const c = new Build(); c.as(PAT.gloss, () => { c.add(new THREE.SphereGeometry(.68, 18, 14, s > 0 ? PI / 2 : -PI / 2, PI, 0, PI * .55), RED, 0, 0, -.5, 0, 0, 0, 1, .82, 1.18); for (const [x, y, z] of [[.3, .5, -.9], [.44, .4, -.45], [.24, .5, -.1]]) c.add(G.ball(.12, 14, 8), INK, s * x, y - .02, z, z * .6, 0, -s * x * 1.2, 1, .3, 1); });
+    const e = new THREE.Mesh(c.geo(), FIG.clone()); e.material.side = THREE.DoubleSide; e.castShadow = true; e.position.set(s * .08, .12, .42); e.rotation.set(-.18, 0, s * .42); root.add(e);
+    const w = new THREE.Mesh(new THREE.CircleGeometry(.62, 22).rotateX(-PI / 2).scale(1.15, 1, .5).translate(s * .72, 0, 0), new THREE.MeshBasicMaterial({ color: 0xe6f4ff, transparent: true, opacity: .5, side: THREE.DoubleSide, depthWrite: false })); w.position.set(s * .15, .42, -.1); root.add(w); wing.push([w, s]);
+  }
+  const L = new Build(); for (const [x, z] of [[-.62, .8], [.62, .8], [-.62, -.9], [.62, -.9]]) { const A = new THREE.Vector3(x, -2.5, z), B = new THREE.Vector3(x * .7, -.7, z * .5), d = B.clone().sub(A), q = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())), m = A.lerp(B, .5); L.add(G.cyl(.028, .028, d.length(), 6), 0xe9c98e, m.x, m.y, m.z, q.x, q.y, q.z); L.add(G.tor(.07, .025, 6, 12), 0x9fb0c2, x, -2.5, z); }
+  const ropes = L.mesh(MAT); root.add(ropes); return { root, wing, ropes };
+}
+// Schwimmring mit Schraube, klappt bei jeder Wasserfahrt aus
+export function swimRing() {
+  const root = new THREE.Group(), b = new Build(), R = .92, N = 12, prop = new THREE.Group(), p = new Build();
+  b.as(PAT.gloss, () => { for (let i = 0; i < N; i++) b.add(new THREE.TorusGeometry(R, .24, 12, 6, PI * 2 / N), i % 2 ? WHITE : 0xff6a2a, 0, 0, 0, PI / 2, 0, i * PI * 2 / N, 1, 1.42, 1); });
+  for (const s of [-1, 1]) b.add(G.rbox(.1, .05, .22, .02), 0x9fb0c2, s * R, .25, .3); b.add(G.cyl(.05, .05, .5, 8), 0x9fb0c2, 0, -.05, -1.5, PI / 2); root.add(b.figure(.02));
+  for (let i = 0; i < 3; i++) p.add(G.ball(.16, 12, 8), GOLD, Math.cos(i * 2.094) * .17, Math.sin(i * 2.094) * .17, 0, .5, 0, i * 2.094, 1.2, .55, .2); p.add(G.ball(.08, 10, 8), 0xe22b26, 0, 0, -.03); prop.add(p.mesh(MAT)); prop.position.set(0, -.05, -1.78); root.add(prop);
+  return { root, prop };
+}
+
 // Items: fürs Rennen und als Bild in der Anzeige
 const ITEM_BUILD = {
   [ITEM.WURST]: b => { b.add(G.rbox(1.5, .22, .85, .08), WHITE, 0, -.42, 0); for (let i = 0; i < 6; i++) b.add(G.cyl(.21, .21, .17, 16), i % 2 ? 0xb8552a : 0xa3441f, -.52 + i * .21, -.13, (i % 2) * .14 - .07, 0, 0, PI / 2 + .25); b.add(G.ball(.4, 18, 12), 0xd92b1c, 0, .06, 0, 0, 0, 0, 1.45, .35, .75); for (let i = 0; i < 7; i++) b.add(G.ball(.05, 6, 5), 0xffb52e, -.42 + i * .14, .17, Math.sin(i * 2) * .16); b.add(G.caps(.03, .6, 6), 0xe9c98e, .35, .4, 0, 0, 0, -.35); },

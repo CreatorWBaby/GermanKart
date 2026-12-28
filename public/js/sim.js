@@ -53,7 +53,8 @@ export const DRIFT_T = [.85, 1.9, 3.1], DRIFT_B = [.65, 1.15, 1.8];
 export const CRANE_T = 2.5, R_KART = 1.15;
 
 // Diese Felder beschreiben ein Kart vollständig und gehen so übers Netz.
-export const FIELDS = ['clock', 'x', 'y', 'z', 'yaw', 'v', 'kx', 'kz', 'vy', 's', 'd', 'prog', 'air', 'dd', 'charge', 'slip', 'st', 'boost', 'spin', 'squash', 'inv', 'shield', 'item', 'itemN', 'roul', 'rocket', 'crane', 'craneS', 'craneD', 'dead', 'safe', 'trick', 'pull', 'slow', 'emp', 'held', 'stall', 'fin', 'vf', 'prev', 'inS', 'glide'];
+export const FIELDS = ['clock', 'x', 'y', 'z', 'yaw', 'v', 'kx', 'kz', 'vy', 's', 'd', 'prog', 'air', 'dd', 'charge', 'slip', 'st', 'boost', 'spin', 'squash', 'inv', 'shield', 'item', 'itemN', 'roul', 'rocket', 'crane', 'craneS', 'craneD', 'dead', 'safe', 'trick', 'pull', 'slow', 'emp', 'held', 'stall', 'fin', 'vf', 'prev', 'inS', 'glide', 'lift'];
+export const LIFT_T = 1.1, LIFT_H = 4.2;   // Marienkäfer setzt das Kart ab: Dauer und Höhe, für alle gleich
 const BASE_V = 29.5;
 
 export class Race {
@@ -94,6 +95,11 @@ export class Race {
     if (k.dead > 0) {
       k.dead -= DT;
       if (k.dead <= 0) this.respawn(k);
+      return;
+    }
+    if (k.lift > 0) {
+      k.lift = Math.max(0, k.lift - DT); const u = k.lift / LIFT_T;
+      k.y = ground(this.T, k.s, 0) + surf(this.T, k.s, 0, k.clock * DT) + LIFT_H * u * u * (3 - 2 * u) + .05;
       return;
     }
     if (pressed & RESET && !k.crane && !k.rocket) { this.die(k, .5); return; }
@@ -233,7 +239,7 @@ export class Race {
   die(k, time) { k.dead = time; k.v = 0; k.boost = 0; k.dd = 0; k.charge = 0; k.spin = 0; k.trick = 0; k.rocket = 0; k.pull = 0; }
   respawn(k) {
     const T = this.T, p = place(T, k.safe, 0); let ds = k.safe - k.s; if (ds > T.len / 2) ds -= T.len; if (ds < -T.len / 2) ds += T.len;
-    k.prog += ds; Object.assign(k, { dead: 0, s: k.safe, d: 0, x: p.x, z: p.z, y: p.y + 2.5, yaw: p.yaw, v: 0, vy: 0, kx: 0, kz: 0, air: 1, inv: 2, slip: 0, st: 0, glide: 0 });
+    k.prog += ds; Object.assign(k, { dead: 0, s: k.safe, d: 0, x: p.x, z: p.z, y: p.y + LIFT_H, lift: LIFT_T, yaw: p.yaw, v: 0, vy: 0, kx: 0, kz: 0, air: 1, inv: 2 + LIFT_T, slip: 0, st: 0, glide: 0 });
   }
   setOnTrack(k, s, d, y) {
     const T = this.T, p = place(T, s, d); let ds = mod(s, T.len) - k.s; if (ds > T.len / 2) ds -= T.len; if (ds < -T.len / 2) ds += T.len;
@@ -273,7 +279,7 @@ export class Race {
   world() {
     const T = this.T, K = this.karts; this.tick++;
     if (this.tick > 0) for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) {
-      const a = K[i], b = K[j]; if (a.dead > 0 || b.dead > 0 || a.crane || b.crane || Math.abs(a.y - b.y) > 1.8) continue;
+      const a = K[i], b = K[j]; if (a.dead > 0 || b.dead > 0 || a.lift || b.lift || a.crane || b.crane || Math.abs(a.y - b.y) > 1.8) continue;
       let dx = b.x - a.x, dz = b.z - a.z; const l = Math.hypot(dx, dz), R = 2 * R_KART; if (l >= R || l < 1e-6) continue; dx /= l; dz /= l;
       if (a.rocket > 0 !== b.rocket > 0) { const o = a.rocket > 0 ? b : a; if (this.authority) this.hit(o); continue; }
       const ma = b.mass / (a.mass + b.mass), mb = 1 - ma, p = R - l;
@@ -293,13 +299,13 @@ export class Race {
     }
     if (this.authority) {
       for (const o of this.shots) for (const k of K) {
-        if (o.life <= 0 || k.dead > 0 || k.crane || o.own === k.id && (o.type ? 39.4 : 4.1) < o.life) continue;
+        if (o.life <= 0 || k.dead > 0 || k.lift || k.crane || o.own === k.id && (o.type ? 39.4 : 4.1) < o.life) continue;
         if (Math.hypot(o.x - k.x, o.z - k.z) < 1.9 && k.y - sample(T, o.s).y < 2.2) { this.hit(k); o.life = 0; }
       }
       for (let i = 0; i < this.boxT.length; i++) {
         if (this.boxT[i] > 0) { this.boxT[i] = Math.max(0, this.boxT[i] - DT); continue; }
         const o = T.boxes[i];
-        for (const k of K) if (!k.dead && Math.abs(k.x - o.x) < 1.9 && Math.abs(k.z - o.z) < 1.9 && k.y - o.y < 3) {
+        for (const k of K) if (!k.dead && !k.lift && Math.abs(k.x - o.x) < 1.9 && Math.abs(k.z - o.z) < 1.9 && k.y - o.y < 3) {
           this.boxT[i] = 2.2; if (!k.item && !k.roul && !k.fin) { k.roul = 1.1; k.wants = 1; } break;
         }
       }
@@ -335,7 +341,7 @@ export class Race {
   think(k) {
     const T = this.T, A = k.ai, t = k.clock * DT; let b = GAS;
     if (k.clock <= 0) return [0, k.clock > -(30 + (k.id * 13) % 50) ? GAS : 0];
-    if (k.dead > 0 || k.crane) return [0, GAS];
+    if (k.dead > 0 || k.lift || k.crane) return [0, GAS];
     const v = Math.max(6, k.v), look = 7 + v * .42, p = sample(T, k.s + look), far = sample(T, k.s + look + 14);
     const rel = s => mod(s - k.s + T.len / 2, T.len) - T.len / 2, lim = p.hw - 1.2;
     let lane = clamp(A.lane + clamp((p.k + far.k) * 55, -4, 4), -lim, lim);

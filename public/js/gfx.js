@@ -33,7 +33,7 @@ const EMIT = 'if(vKind>12.5)outgoingLight=diffuseColor.rgb*2.1;\n';
 const BUMP = `
       if(uDetail>.5&&abs(vHx)+abs(vHy)>.00001){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),R1=cross(sy,normal),R2=cross(normal,sx);float dt=dot(sx,R1);vec3 gr=sign(dt)*(vHx*R1+vHy*R2)*BUMPK;gr*=min(1.,.38*abs(dt)/max(length(gr),1e-9));normal=normalize(abs(dt)*normal-gr);}`;
 const SURFACE = `
-      if(vKind>7.5){if(vKind<8.5){metalnessFactor=.92;roughnessFactor=.24;}else if(vKind<9.5){roughnessFactor=.2;metalnessFactor=.05;}else if(vKind<10.5)roughnessFactor=.62;else if(vKind<11.5)roughnessFactor=.46;else roughnessFactor=.92;}`;
+      if(vKind>7.5){if(vKind<8.5){metalnessFactor=.85;roughnessFactor=.4;}else if(vKind<9.5){roughnessFactor=.2;metalnessFactor=.05;}else if(vKind<10.5)roughnessFactor=.62;else if(vKind<11.5)roughnessFactor=.46;else roughnessFactor=.92;}`;
 export function detailed(m, { rim = 0, sway = 0 } = {}) {
   m.onBeforeCompile = s => {
     s.uniforms.uDetail = DETAIL; s.uniforms.uClock = CLOCK;
@@ -44,7 +44,7 @@ export function detailed(m, { rim = 0, sway = 0 } = {}) {
       #endif`);
     s.fragmentShader = s.fragmentShader.replace('void main() {', `varying float vKind;varying vec3 vP,vNo;uniform float uDetail;float vHx=0.,vHy=0.;${PATTERN}\nfloat lum(vec3 c){return dot(c,vec3(1.));}\nvoid main() {`).replace('#include <color_fragment>', `#include <color_fragment>
       if(uDetail>.5&&vKind>.5){vec3 c0=diffuseColor.rgb;diffuseColor.rgb=pattern(c0,floor(vKind+.5),vP,vNo);${FINE ? 'if(vKind<7.5||vKind>11.5){float hb=lum(c0)+.05,h0=lum(diffuseColor.rgb);vHx=clamp((lum(pattern(c0,floor(vKind+.5),vP+dFdx(vP),vNo))-h0)/hb,-1.,1.);vHy=clamp((lum(pattern(c0,floor(vKind+.5),vP+dFdy(vP),vNo))-h0)/hb,-1.,1.);}' : ''}}`)
-      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>${SURFACE}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${FINE ? BUMP.replace('BUMPK', '.035') : ''}`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>${SURFACE}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${FINE ? BUMP.replace('BUMPK', '.02') : ''}`)
       .replace('#include <opaque_fragment>', EMIT + '#include <opaque_fragment>').replace('#include <opaque_fragment>', rim ? REAL ? `float fr=1.-max(0.,dot(normal,normalize(vViewPosition)));outgoingLight+=.1*smoothstep(.6,1.,fr)*vec3(.85,.93,1.);
       #include <opaque_fragment>` : `vec3 vd=normalize(vViewPosition);float fr=1.-max(0.,dot(normal,vd));outgoingLight+=${rim.toFixed(2)}*smoothstep(.55,.95,fr)*vec3(.85,.93,1.);
       if(uDetail>.5){float gl=max(0.,dot(normal,normalize(vd+vec3(.25,.75,.35))));outgoingLight+=.2*smoothstep(.955,.975,gl);}
@@ -84,9 +84,9 @@ export function roadMaterial(map) {
       float grain=(a-.5)*.34*e+(b-.5)*.4*e2+(c-.5)*.3*e;${FINE ? 'float h0=rh(g,e,e2);vHx=rh(g+dFdx(g),e,e2)-h0;vHy=rh(g+dFdy(g),e,e2)-h0;' : ''}
       diffuseColor.rgb=diffuseColor.rgb*vec3(1.2,1.13,1.04)+.012;diffuseColor.rgb*=.86+.22*big+.12*(mid-.5)+grain;
       vec2 cell=floor(g*19.);float rnd=h21(cell+3.7);vec2 f=fract(g*19.)-.5;float tw=fract(rnd*57.+dot(normalize(vViewPosition),vec3(3.1,5.7,2.3))*2.2);
-      glit=step(.955,rnd)*smoothstep(.32,.05,length(f))*smoothstep(.6,1.,tw)*(1.-smoothstep(.03,.1,w));}`)
+      glit=step(.988,rnd)*smoothstep(.32,.05,length(f))*smoothstep(.6,1.,tw)*(1.-smoothstep(.03,.1,w));}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor-.22*vn(vP.xz*.35)-.1*vn(vP.xz*3.),.3,1.);')
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${FINE ? BUMP.replace('BUMPK', '.012') : ''}`).replace('#include <opaque_fragment>', 'outgoingLight+=glit*vec3(.95,1.,1.1)*1.1;\n#include <opaque_fragment>');
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${FINE ? BUMP.replace('BUMPK', '.007') : ''}`).replace('#include <opaque_fragment>', 'outgoingLight+=glit*vec3(.95,1.,1.1)*1.1;\n#include <opaque_fragment>');
   }; const key = `road${FINE}`; m.customProgramCacheKey = () => key; return m;
 }
 
@@ -95,16 +95,16 @@ const inks = {}; export const ink = (w = .035) => inks[w] ??= INK(w);
 
 const cache = {}; const geo = (key, make) => cache[key] ??= make();
 // Rundungen gröber rechnen: spart auf niedrigen Grafikstufen viele Dreiecke
-let fine = 1; export const setFine = v => { fine = v; };
-const seg = n => n <= 8 ? n : Math.max(8, Math.round(n * fine / 2) * 2);
+let fineV = 1; export const setFine = v => { fineV = v; }, fine = () => fineV;
+const seg = n => n <= 8 ? n : Math.max(8, Math.round(n * fineV / 2) * 2);
 export const G = {
   box: (w, h, d) => geo(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d)),
-  rbox: (w, h, d, r = .08, n = 3, m = Math.max(1, Math.round(n * fine))) => geo(`r${w},${h},${d},${r},${m}`, () => new RoundedBoxGeometry(w, h, d, m, r)),
-  ball: (r, a = 20, b = 14) => geo(`s${r},${seg(a)},${b}`, () => new THREE.SphereGeometry(r, seg(a), Math.max(6, Math.round(b * fine)))),
-  dome: (r, a = 20) => geo(`d${r},${seg(a)}`, () => new THREE.SphereGeometry(r, seg(a), Math.max(5, Math.round(10 * fine)), 0, Math.PI * 2, 0, Math.PI / 2)),
+  rbox: (w, h, d, r = .08, n = 3, m = Math.max(1, Math.round(n * fineV))) => geo(`r${w},${h},${d},${r},${m}`, () => new RoundedBoxGeometry(w, h, d, m, r)),
+  ball: (r, a = 20, b = 14) => geo(`s${r},${seg(a)},${b}`, () => new THREE.SphereGeometry(r, seg(a), Math.max(6, Math.round(b * fineV)))),
+  dome: (r, a = 20) => geo(`d${r},${seg(a)}`, () => new THREE.SphereGeometry(r, seg(a), Math.max(5, Math.round(10 * fineV)), 0, Math.PI * 2, 0, Math.PI / 2)),
   cyl: (a, b, h, n = 20, open = false) => geo(`c${a},${b},${h},${seg(n)},${open}`, () => new THREE.CylinderGeometry(a, b, h, seg(n), 1, open)),
   cone: (r, h, n = 16) => geo(`k${r},${h},${n}`, () => new THREE.ConeGeometry(r, h, n)),
-  caps: (r, l, n = 14) => geo(`p${r},${l},${seg(n)}`, () => new THREE.CapsuleGeometry(r, l, fine < .9 ? 4 : 6, seg(n))),
+  caps: (r, l, n = 14) => geo(`p${r},${l},${seg(n)}`, () => new THREE.CapsuleGeometry(r, l, fineV < .9 ? 4 : 6, seg(n))),
   tor: (R, r, a = 10, b = 24, arc = Math.PI * 2) => geo(`t${R},${r},${seg(a)},${seg(b)},${arc}`, () => new THREE.TorusGeometry(R, r, seg(a), seg(b), arc)),
   prism: (w, h, d) => geo(`g${w},${h},${d}`, () => { const s = new THREE.Shape([[-w / 2, 0], [w / 2, 0], [0, h]].map(p => new THREE.Vector2(...p))); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); return g; }),
   lathe: (pts, n = 24) => geo(`l${pts},${seg(n)}`, () => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg(n))),

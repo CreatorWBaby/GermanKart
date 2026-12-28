@@ -1,11 +1,11 @@
 // 3D-Ansicht: Kamera, Licht, Karts, Effekte. Liest den Rennzustand nur, ändert ihn nie.
 import * as THREE from 'three';
 import { World } from './world.js';
-import { kartModel, itemModel } from './models.js';
+import { kartModel, itemModel, ladybug, swimRing } from './models.js';
 import { G, Build, toon, MAT, DETAIL, CLOCK, REAL, setFine, setStyle } from './gfx.js';
 import { Post } from './post.js';
-import { sample, place, project, ground, surf, VOID, clamp, inGap } from './track.js';
-import { DRIFT_T, ITEM, DT, HZ, DRIVERS } from './sim.js';
+import { sample, place, project, ground, surf, zone, VOID, clamp, inGap } from './track.js';
+import { DRIFT_T, ITEM, DT, HZ, DRIVERS, LIFT_T } from './sim.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const SPARK = [0x9fe8ff, 0xffb02e, 0xff4fd8];      // Farben der drei Driftstufen
@@ -97,9 +97,15 @@ export class View {
     m.man.rotation.z = -k.st * .12 - k.dd * .14; m.man.rotation.y = m.flip ? m.flip : -k.st * .18; m.man.position.y = m.flip ? .35 : .02;
     const ouch = k.spin > 0 || k.squash > 0 || k.dead > 0 || k.stall > 0, joy = k.boost > 0 || k.rocket > 0 || k.fin || k.trick, look = clamp(-k.st * .45 - k.dd * .3, -.7, .7); m.head.rotation.y = lerp(m.head.rotation.y, ouch ? Math.sin(t * 22) * .3 : look, Math.min(1, dt * 9)); m.head.rotation.z = k.st * .07 + k.dd * .09; m.head.rotation.x = joy ? -.08 : 0; m.eyes.position.x = clamp(look * .035, -.022, .022); [!ouch && !joy, !ouch && joy, ouch].forEach((v, i) => { m.mouths[i].visible = !!v; });
     for (const w of m.W) { w.w.rotation.x += k.v * dt / .4; if (w.front) w.st.rotation.y = -k.st * .42 - k.dd * .1; }
-    m.umbrella.visible = k.shield > 0 && (k.shield > 1.5 || Math.sin(t * 24) > 0); m.umbrella.rotation.y = t * 3; m.rocket.visible = k.rocket > 0; m.car.visible = !(k.rocket > 0); if (k.rocket > 0) m.rocket.rotation.z = t * 5;
+    m.umbrella.visible = k.shield > 0 && !k.lift && (k.shield > 1.5 || Math.sin(t * 24) > 0); m.umbrella.rotation.y = t * 3; m.rocket.visible = k.rocket > 0; m.car.visible = !(k.rocket > 0); if (k.rocket > 0) m.rocket.rotation.z = t * 5;
     const away = Math.hypot(x - this.cam.position.x, z - this.cam.position.z) > [16, 24, 34, 48][this.opt.quality] && !mine && k.rocket <= 0; m.dist.visible = away; if (away) { m.dist.rotation.copy(m.car.rotation); m.car.visible = false; } for (const w of m.W) w.st.visible = !away;
     if (m.tag) { m.tag.visible = R.visible; m.tag.position.set(x, y + 3.5, z); }
+    // Marienkäfer: hält das Kart an Seilen, lässt los und fliegt weg
+    if (k.lift > 0 && !m.bug) { m.bug = ladybug(); this.scene.add(m.bug.root); }
+    if (m.bug) { const B = m.bug; if (k.lift > 0) { B.away = 0; B.root.position.set(x, y + 3.15 + Math.sin(t * 9) * .06, z); B.root.rotation.set(0, yaw, Math.sin(t * 5) * .06); } else B.away += dt; B.root.visible = B.away < 1.3; B.ropes.visible = B.away === 0; if (B.away > 0) { B.root.position.y += dt * (3 + B.away * 14); B.root.position.x += Math.sin(yaw) * dt * 5; B.root.position.z += Math.cos(yaw) * dt * 5; B.root.rotation.x = -.35; B.root.rotation.y += dt * 2; } for (const [w, s] of B.wing) w.rotation.z = s * (.45 + Math.sin(t * 95) * .55); }
+    // Wasserfahrt: Schwimmring, Gischt und Kielwasser, unter Wasser Luftblasen
+    const wz = this.T.waters.length && !k.dead ? zone(this.T.waters, this.T, k.s) : null, swim = !!wz && !wz.under && !away && k.rocket <= 0; if (swim && !m.ring) { m.ring = swimRing(); m.ring.sc = .01; R.add(m.ring.root); }
+    if (m.ring) { m.ring.sc = lerp(m.ring.sc, swim ? 1 : 0, Math.min(1, dt * 9)); m.ring.root.visible = m.ring.sc > .04; m.ring.root.scale.setScalar(Math.max(.01, m.ring.sc)); m.ring.root.position.y = .42; m.ring.prop.rotation.z += dt * (6 + spd * 2); }
     // Effekte
     const s = Math.sin(yaw - slip), c = Math.cos(yaw - slip), at = (lx, ly, lz) => [x + c * lx + s * lz, y + ly, z - s * lx + c * lz], some = n => rnd() < n * dt;
     if (m.glow) { const lv = k.dd && !k.air ? DRIFT_T.filter(q => k.charge >= q).length : 0, f = k.boost > 0 || k.rocket > 0, on = lv ? .55 + lv * .15 : f ? .7 : 0; m.gl = lerp(m.gl || 0, on, Math.min(1, dt * 12)); m.glow.visible = m.gl > .02 && R.visible; if (on) m.glow.material.color.set(lv ? SPARK[lv - 1] : 0xff8a2e); m.glow.material.opacity = m.gl * (.85 + rnd() * .3); m.glow.position.set(...at(0, .07, f && !lv ? -2 : -1)); m.glow.rotation.set(-Math.PI / 2 + m.pitch * 0, 0, 0); m.glow.scale.setScalar(lv ? 5.6 : 5); }
@@ -108,6 +114,8 @@ export class View {
     if (k.boost > 0 || k.rocket > 0) for (const e2 of [-1, 1]) if (some(k.rocket ? 90 : 60)) { const p = at(e2 * .3, .58, k.rocket ? -2 : -1.4); fx.add(...p, -s * 7 + (rnd() - .5) * 2, rnd() * 1.4, -c * 7 + (rnd() - .5) * 2, .5 + rnd() * .3, .28, [0xffe45c, 0xff8a1f, 0xff4a2e][rnd() * 3 | 0], 0, -1, 2.6); }
     const p0 = sample(this.T, k.s), off = Math.abs(k.d) > p0.hw + .9; if (off && !k.air && spd > 6 && some(30)) fx.add(...at((rnd() - .5) * 1.4, .1, -.9), (rnd() - .5) * 2, 2 + rnd() * 2, (rnd() - .5) * 2, .4, .5, this.world.th.verge, 6, .8);
     if (k.clock < 0 && k.prev & 1 && some(24)) fx.add(...at(rnd() < .5 ? -.3 : .3, .55, -1.4), (rnd() - .5), 1.2, (rnd() - .5), .4, .6, 0xe8edf3, 0, 1);
+    if (wz && !wz.under && !k.air && spd > 5 && !away) for (const e2 of [-1, 1]) { if (some(26)) fx.add(...at(e2 * 1.0, .15, .7), c * e2 * (2 + spd * .08) + (rnd() - .5) * 2, 2.5 + rnd() * spd * .12, -s * e2 * (2 + spd * .08) + (rnd() - .5) * 2, .32, .5, rnd() < .5 ? 0xffffff : 0xcfeeff, 12); if (some(16)) fx.add(...at(e2 * .55, .08, -1.7), (rnd() - .5), .3, (rnd() - .5), .5, .8, 0xe9f7ff, .5, .9); }
+    if (wz && wz.under && !away && some(14)) fx.add(...at((rnd() - .5) * .8, 1.6, -.4), (rnd() - .5) * .8, 2.4 + rnd() * 1.6, (rnd() - .5) * .8, .12 + rnd() * .16, 1.4, 0xd8f6ff, -1);
     if (k.stall > 0 && some(30)) fx.add(...at(0, 1, .4), (rnd() - .5) * 2, 3, (rnd() - .5) * 2, .6, .7, 0x4a4a58, 0, 1.4);
     if (k.spin > 0 && some(26)) { const q = t * 7 + rnd(); fx.add(x + Math.cos(q) * .7, y + 2.5, z + Math.sin(q) * .7, 0, .6, 0, .38, .35, 0xffe45c); }
     const burst = (n, cols, v, size) => { for (let i = 0; i < n; i++) { const q = rnd() * 6.28, u = rnd() * v; fx.add(x, y + 1, z, Math.cos(q) * u, 2 + rnd() * v * .8, Math.sin(q) * u, size * (.6 + rnd() * .7), .7, cols[rnd() * cols.length | 0], 14); } };
