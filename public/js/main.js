@@ -8,6 +8,8 @@ import { Sound } from './audio.js';
 import { Net, NetRace, wsUrl } from './net.js';
 import { Ruckler } from './ruckler.js';
 import { Fahrt, zeiten, geist, eintragen, MERKE } from './geist.js';
+import { Serie, LAENDER, ETAPPEN, weltStrecken, geht, serienName, stand, tabelle } from './serie.js';
+import { Erfolge, Fahrtenbuch, ERFOLGE } from './erfolge.js';
 
 const $ = s => document.querySelector(s), ui = $('#ui'), hud = $('#hud'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const LEVELS = CLASSES.map(c => c.name), BASE = { name: 'Fahrer', driver: 0, kart: 0, level: 1, fps: 400, showFps: false, quality: 2, scale: 1, free: false, geist: true, camSpeed: 1, invX: false, invY: false, shake: true, dead: .15, steer: 1, rumble: true, sfx: .8, music: .5, addr: '' };
@@ -22,8 +24,11 @@ const applyView = () => view.options({ quality: cfg.quality, scale: cfg.scale, f
 const labelOf = k => k.name || DRIVERS[k.driver].name;
 const time = s => s === null || s === undefined ? 'nicht im Ziel' : `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`.replace('.', ',');
 const diff = s => (s < 0 ? '−' : '+') + Math.abs(s).toFixed(2).replace('.', ','), laenge = i => laenge[i] ??= buildTrack(i).len, liste = (i, l = cfg.level) => zeiten(TRACKS[i].id, l, laenge(i));
-let toastT; function toast(x) { const t = $('#toast'); t.textContent = x; t.classList.add('zeig'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('zeig'), 4200); }
-const busy = fn => { $('#load').classList.add('zeig'); return new Promise(ok => setTimeout(async () => { try { ok(await fn()); } finally { $('#load').classList.remove('zeig'); } }, 40)); };
+let toastT; function toast(x, info = false) { const t = $('#toast'); t.textContent = x; t.classList.toggle('info', info); t.classList.add('zeig'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('zeig'), 4200); }
+// Achievements: Einblendung, sobald eins geholt ist. Das Windows-Programm legt den Stand für den Launcher ab
+const erfolge = new Erfolge(localStorage, { neu: e => { neue.push(e); if (neue.length === 1) zeigeErfolg(); }, geaendert: () => globalThis.achievementDatei?.schreiben(erfolge.liste()) }), neue = [];
+function zeigeErfolg() { const e = neue[0], b = $('#erfolg'); if (!e) return; b.className = e.stufe; b.innerHTML = `<i>${e.zeichen}</i><p>Achievement geschafft<b>${e.name}</b></p>`; void b.offsetWidth; b.classList.add('zeig'); snd.play('erfolg'); setTimeout(() => { b.classList.remove('zeig'); setTimeout(() => { neue.shift(); zeigeErfolg(); }, 350); }, 3600); }
+const busy = (fn, text = 'Strecke wird aufgebaut') => { $('#load p').textContent = text; $('#load').classList.add('zeig'); return new Promise(ok => setTimeout(async () => { try { ok(await fn()); } finally { $('#load').classList.remove('zeig'); } }, 40)); };
 
 /* ---------- Menüs ---------- */
 function show(name, html, onBack) { const same = screen === name, at = same ? [...ui.querySelectorAll('button,input')].indexOf(document.activeElement) : -1, sc = same ? ui.querySelector('.scroll')?.scrollTop : 0; screen = name; back = onBack; ui.innerHTML = html; if (sc) ui.querySelector('.scroll').scrollTop = sc; const all = [...ui.querySelectorAll('button:not([disabled]),input')]; (at >= 0 && [...ui.querySelectorAll('button,input')][at] || ui.querySelector('[data-first]') || all[0])?.focus({ preventScroll: true }); }
@@ -32,19 +37,36 @@ const choice = (id, list, val) => `<div class="wahl">${list.map(([v, t]) => `<bu
 
 async function home() {
   leave(); if (game?.kind !== 'demo') await demo(); snd.song('menu');
-  show('home', `<div class="home"><h1 class="logo">${NAME}</h1><button class="weg" data-first id="solo">Allein fahren</button><button class="weg" id="net">Mit Freunden</button><button class="weg" id="gar">Fahrer und Kart</button><button class="weg klein" id="set">Einstellungen</button>${app ? '<button class="weg klein" id="quit">Beenden</button>' : ''}</div>`, null);
-  on('#solo', solo); on('#net', online); on('#gar', () => garage(home)); on('#set', () => settings(home)); on('#quit', () => window.close());
+  show('home', `<div class="home"><h1 class="logo">${NAME}</h1><button class="weg" data-first id="solo">Allein fahren</button><button class="weg" id="net">Mit Freunden</button><button class="weg" id="gar">Fahrer und Kart</button><button class="weg klein" id="erf">Achievements</button><button class="weg klein" id="set">Einstellungen</button>${app ? '<button class="weg klein" id="quit">Beenden</button>' : ''}</div>`, null);
+  on('#solo', solo); on('#net', online); on('#gar', () => garage(home)); on('#erf', achievements); on('#set', () => settings(home)); on('#quit', () => window.close());
+}
+function achievements() {
+  const L = erfolge.liste(), da = L.filter(e => e.freigeschaltet), rang = { gold: 0, silber: 1, bronze: 2 }, karte = e => { const zu = e.geheim && !e.freigeschaltet, f = e.fortschritt; return `<button class="${e.stufe}${e.freigeschaltet ? '' : ' offen'}"><i>${zu ? '❔' : e.zeichen}</i><div><b>${zu ? 'Geheim' : e.name}</b><span>${zu ? 'Was das wohl ist?' : e.beschreibung}</span>${f.ziel > 1 && !e.freigeschaltet && !zu ? `<u style="--w:${f.ist / f.ziel * 100}%"></u>` : ''}</div>${f.ziel > 1 && !e.freigeschaltet && !zu ? `<small>${f.ist} von ${f.ziel}</small>` : ''}</button>`; };
+  show('erfolge', `<div class="board gross"><h1>Achievements</h1><p class="unter">${da.length} von ${L.length} geschafft${app ? '. Du siehst sie auch im Launcher' : ''}</p><div class="scroll voll"><div class="erfolge">${[...L].sort((a, b) => !a.freigeschaltet - !b.freigeschaltet || rang[a.stufe] - rang[b.stufe]).map(karte).join('')}</div></div><div class="fuss"><button class="btn los" id="b" data-first>Fertig</button></div></div>`, home); on('#b', home);
 }
 async function demo() {
   const order = [1, 0, 2, 3], track = order[(demo.n = (demo.n ?? -1) + 1) % 4];
   await busy(async () => { game = null; const race = new Race({ track, level: 1, laps: 99, seed: Date.now(), karts: bots(8) }); race.quiet = true; for (let i = 0; i < 1100; i++) race.step({}); view.load(race); await view.warm(); game = { kind: 'demo', race, me: race.order[3].id, acc: 0 }; });
 }
 let pick = { mode: 'cup', cup: 0, track: 0 };
+const MODI = [['cup', 'Länder-Cup'], ['tour', 'Deutschland-Tour'], ['welt', 'Grand-World-Cup'], ['one', 'Einzelrennen'], ['zeit', 'Zeitrennen']];
+const wrap = x => x.replace(/-/g, '-&#8203;');
+// Ortsschild für ein ganzes Land
+const landSchild = (i, { ok, an, extra = '' }) => { const c = CUPS[i], t = c.places.filter(p => p.track >= 0).map(p => p.name); return ok ? `<button class="ort" data-land="${i}" aria-pressed="${!!an}"><b>${wrap(c.name)}</b><span>${wrap(t.join(', '))}</span>${extra}</button>` : `<div class="ort zu"><b>${wrap(c.name)}</b><span>${t.length ? 'noch nicht komplett' : 'kommt noch'}</span></div>`; };
+const TIPP = {
+  cup: () => `${CUPS[pick.cup].name}-Cup: Wer nach drei Rennen die meisten Punkte hat, gewinnt.`,
+  tour: () => `Start in ${CUPS[pick.cup].name}. Nach jedem Land wählst du das nächste. ${ETAPPEN < 5 ? `Im Moment sind es ${ETAPPEN} Etappen, später fünf.` : ''}`,
+  welt: () => `${weltStrecken(() => 0).length} Rennen quer durch alle Länder. Wer die meisten Punkte sammelt, holt den Pokal.`,
+  one: () => TRACKS[pick.track].tip, zeit: () => 'Allein gegen die Uhr, ohne Kisten und mit drei Currywürsten. Dein Geist zeigt dir deine beste Fahrt.',
+};
 function solo() {
-  const zeit = pick.mode === 'zeit', best = i => { const z = liste(i)[0]; return z ? `Bestzeit ${time(z.s)}` : 'noch keine Zeit'; }, info = pick.mode === 'cup' ? `${CUPS[pick.cup].name}: ${CUPS[pick.cup].tracks.length} Rennen, wer am Ende die meisten Punkte hat, gewinnt.` : zeit ? 'Du fährst allein gegen die Uhr, ohne Kisten und mit drei Currywürsten. Dein Geist zeigt dir deine beste Fahrt.' : TRACKS[pick.track].tip;
-  const wrap = s => s.replace(/-/g, '-&#8203;'), cups = CUPS.map((c, i) => !c.tracks.length ? '' : `<h2>${c.name}${cupReady(i) ? '' : ', noch nicht komplett'}</h2><div class="orte">${c.places.map(p => { const t = TRACKS[p.track]; return t ? `<button class="ort" data-t="${p.track}" data-cup="${i}" aria-pressed="${pick.mode === 'cup' ? pick.cup === i : pick.track === p.track}"><b>${wrap(p.name)}</b><span>${zeit ? best(p.track) : t.info}</span></button>` : `<div class="ort zu"><b>${wrap(p.name)}</b><span>kommt noch</span></div>`; }).join('')}</div>`).join('') + `<p class="tipp">Als Nächstes kommen ${CUPS.filter(c => !c.tracks.length).map(c => c.name).join(', ')}.</p>`;
-  show('solo', `<div class="board"><h1>Allein fahren</h1><div class="zwei" style="margin-bottom:.6rem"><div>${choice('mode', [['cup', 'Ganzer Cup'], ['one', 'Ein Rennen'], ['zeit', 'Zeitrennen']], pick.mode)}</div><div>${choice('level', LEVELS.map((l, i) => [i, l]), cfg.level)}</div></div><div class="scroll">${cups}</div><p class="tipp">${zeit ? '' : `${LEVELS[cfg.level]}: ${CLASSES[cfg.level].info}. `}${info}</p><div class="fuss"><button class="btn still" id="b">Zurück</button><span class="mitte"></span>${zeit ? choice('geist', [[true, 'Mit Geist'], [false, 'Ohne Geist']], cfg.geist) : ''}<button class="btn" id="g">Fahrer und Kart</button><button class="btn los" id="go" data-first>Losfahren</button></div></div>`, home);
-  on('[data-c=mode]', v => { pick.mode = v; solo(); }); on('[data-c=level]', v => { cfg.level = +v; save(); solo(); }); on('[data-c=geist]', v => { cfg.geist = v === 'true'; save(); solo(); }); on('.ort[data-t]', (_, e) => { pick.track = +e.dataset.t; pick.cup = +e.dataset.cup; solo(); });
+  const M = pick.mode, zeit = M === 'zeit', laender = M === 'cup' || M === 'tour', best = i => { const z = liste(i)[0]; return z ? `Bestzeit ${time(z.s)}` : 'noch keine Zeit'; }; if (laender && !geht(M, pick.cup)) pick.cup = 0;
+  const inhalt = laender ? `<div class="orte">${CUPS.map((_, i) => i).sort((a, b) => geht(M, b) - geht(M, a) || a - b).map(i => landSchild(i, { ok: geht(M, i), an: pick.cup === i })).join('')}</div>`
+    : M === 'welt' ? `<ol class="route">${weltStrecken(() => 0).map(i => `<li><b>${TRACKS[i].ort}</b><span>${CUPS.find(c => c.tracks.includes(i)).name}</span></li>`).join('')}</ol>`
+    : CUPS.map((c, i) => !c.tracks.length ? '' : `<h2>${c.name}</h2><div class="orte">${c.places.map(p => { const t = TRACKS[p.track]; return t ? `<button class="ort" data-t="${p.track}" aria-pressed="${pick.track === p.track}"><b>${wrap(p.name)}</b><span>${zeit ? best(p.track) : t.info}</span></button>` : `<div class="ort zu"><b>${wrap(p.name)}</b><span>kommt noch</span></div>`; }).join('')}</div>`).join('') + `<p class="tipp">Als Nächstes kommen ${CUPS.filter(c => !c.tracks.length).map(c => c.name).join(', ')}.</p>`;
+  show('solo', `<div class="board gross"><h1>Allein fahren</h1><div class="auswahl voll"><div class="modi">${MODI.map(([id, n]) => `<button data-m="${id}" aria-pressed="${M === id}">${n}</button>`).join('')}</div><div class="rechts"><div class="scroll">${inhalt}</div><p class="tipp">${TIPP[M]()}</p></div></div><div class="fuss"><button class="btn still" id="b">Zurück</button><div class="wahl">${LEVELS.map((l, i) => `<button data-c="level" data-v="${i}" aria-pressed="${cfg.level === i}" title="${CLASSES[i].info}">${l}</button>`).join('')}</div>${zeit ? choice('geist', [[true, 'Mit Geist'], [false, 'Ohne Geist']], cfg.geist) : ''}<span class="mitte"></span><button class="btn" id="g">Fahrer und Kart</button><button class="btn los" id="go" data-first>Losfahren</button></div></div>`, home);
+  on('[data-m]', (_, e) => { pick.mode = e.dataset.m; solo(); }); on('[data-c=level]', v => { cfg.level = +v; save(); solo(); }); on('[data-c=geist]', v => { cfg.geist = v === 'true'; save(); solo(); });
+  on('[data-t]', (_, e) => { pick.track = +e.dataset.t; solo(); }); on('[data-land]', (_, e) => { pick.cup = +e.dataset.land; solo(); });
   on('#b', home); on('#g', () => garage(solo)); on('#go', () => startSolo());
 }
 // Werkstatt: links die Auswahl mit Bildern, rechts dreht sich das fertige Kart. Im Raum ist gesperrt, was schon jemand fährt
@@ -99,26 +121,33 @@ function online() {
   on('#new', () => go({ t: 'create' })); on('#join', () => { const c = $('#code').value.trim(); c.length === 4 ? go({ t: 'join', code: c }) : toast('Der Raumcode hat vier Buchstaben.'); }); on('#b', home); on('#g', () => garage(online)); $('#code').addEventListener('keydown', e => { if (e.key === 'Enter') { e.stopPropagation(); $('#join').click(); } });
 }
 let ips = null;
+// Was der Gastgeber zur gewählten Art noch einstellt: Strecke, Land oder Startland der Tour
+function raumZiel(L, dis) {
+  const land = (t, list) => `<h2>${t}</h2><div class="wahl">${list.map(i => `<button ${dis} data-s="land" data-v="${i}" aria-pressed="${L.land === i}">${CUPS[i].name}</button>`).join('')}</div>`;
+  return L.art === 'cup' ? land('Bundesland', LAENDER.filter(cupReady)) : L.art === 'tour' ? `${land('Los geht es in', LAENDER)}<p class="tipp">Nach jedem Land stimmt ihr ab, wohin es weitergeht. Die Tour hat ${ETAPPEN} Etappen.</p>` : L.art === 'welt' ? `<p class="tipp">${weltStrecken(() => 0).length} Rennen, jede Strecke einmal.</p>`
+    : `<h2>Strecke</h2><div class="wahl">${LAENDER.flatMap(i => CUPS[i].tracks).map(i => `<button ${dis} data-s="track" data-v="${i}" aria-pressed="${L.track === i}">${TRACKS[i].ort}</button>`).join('')}</div>`;
+}
 function room() {
   const L = lobby, host = L.host === myId, dis = host ? '' : 'disabled', links = !cfg.addr && ips?.ips.length ? ips.ips.map(i => `${i}:${ips.port}`) : cfg.addr ? [cfg.addr] : app ? [] : [location.host];
-  show('room', `<div class="board"><h1>Raum</h1><div class="zwei voll"><div class="scroll"><div class="raumcode">${L.code}</div>${links.length ? `<p>Adresse für deine Freunde: <span class="adr">${links.map(esc).join(' oder ')}</span></p>` : ''}<ul class="liste" style="margin-top:1rem">${L.players.map(p => `<li><img src="${pics.drivers[p.driver]}" alt="">${esc(p.name)}<small>${p.id === L.host ? 'Gastgeber' : KARTS[p.kart].name}</small></li>`).join('')}</ul></div><div class="scroll"><h2 style="margin-top:0">Was wird gefahren?</h2><div class="wahl">${CUPS.map((c, i) => cupReady(i) ? `<button ${dis} data-s="cup" data-v="${i + 1}" aria-pressed="${L.cup === i + 1}">${c.name}, ${c.tracks.length} Rennen</button>` : '').join('')}${CUPS.flatMap(c => c.tracks).map(i => [TRACKS[i], i]).map(([t, i]) => t.soon ? '' : `<button ${dis} data-s="track" data-v="${i}" aria-pressed="${!L.cup && L.track === i}">${t.ort}</button>`).join('')}</div><h2>CPU-Gegner</h2><div class="wahl"><button ${dis} data-s="cpus" data-v="1" aria-pressed="${!!L.cpus}">Auffüllen bis 24</button><button ${dis} data-s="cpus" data-v="0" aria-pressed="${!L.cpus}">Nur wir</button></div><h2>Klasse</h2><div class="wahl">${LEVELS.map((l, i) => `<button ${dis} data-s="level" data-v="${i}" aria-pressed="${L.level === i}">${l}</button>`).join('')}</div></div></div><div class="fuss"><button class="btn still" id="b">Raum verlassen</button><span class="mitte"></span><button class="btn" id="g">Fahrer und Kart</button>${host ? '<button class="btn los" id="go" data-first>Rennen starten</button>' : `<span>${L.state === 'lobby' ? 'Der Gastgeber startet das Rennen' : 'Rennen läuft, gleich geht es für dich weiter'}</span>`}</div></div>`, quitRoom);
-  on('[data-s]', (v, e) => { const s = { track: L.track, level: L.level, cpus: L.cpus, cup: L.cup, [e.dataset.s]: +v }; if (e.dataset.s === 'track') s.cup = 0; net.send({ t: 'set', ...s }); }); on('#go', () => net.send({ t: 'start' })); on('#g', () => garage(async () => { await demo(); room(); })); on('#b', quitRoom);
+  show('room', `<div class="board"><h1>Raum</h1><div class="zwei voll"><div class="scroll"><div class="raumcode">${L.code}</div>${links.length ? `<p>Adresse für deine Freunde: <span class="adr">${links.map(esc).join(' oder ')}</span></p>` : ''}<ul class="liste" style="margin-top:1rem">${L.players.map(p => `<li><img src="${pics.drivers[p.driver]}" alt="">${esc(p.name)}<small>${p.id === L.host ? 'Gastgeber' : KARTS[p.kart].name}</small></li>`).join('')}</ul></div><div class="scroll"><h2 style="margin-top:0">Was wird gefahren?</h2><div class="wahl">${MODI.filter(m => m[0] !== 'zeit').map(([id, n]) => `<button ${dis} data-s="art" data-v="${id}" aria-pressed="${L.art === id}">${n}</button>`).join('')}</div>${raumZiel(L, dis)}<h2>CPU-Gegner</h2><div class="wahl"><button ${dis} data-s="cpus" data-v="1" aria-pressed="${!!L.cpus}">Auffüllen bis 24</button><button ${dis} data-s="cpus" data-v="0" aria-pressed="${!L.cpus}">Nur wir</button></div><h2>Klasse</h2><div class="wahl">${LEVELS.map((l, i) => `<button ${dis} data-s="level" data-v="${i}" aria-pressed="${L.level === i}">${l}</button>`).join('')}</div></div></div><div class="fuss"><button class="btn still" id="b">Raum verlassen</button><span class="mitte"></span><button class="btn" id="g">Fahrer und Kart</button>${host ? '<button class="btn los" id="go" data-first>Rennen starten</button>' : `<span>${L.state === 'lobby' ? 'Der Gastgeber startet das Rennen' : 'Rennen läuft, gleich geht es für dich weiter'}</span>`}</div></div>`, quitRoom);
+  on('[data-s]', (v, e) => { const w = e.dataset.s, s = { track: L.track, level: L.level, cpus: L.cpus, art: L.art, land: L.land, [w]: w === 'art' ? v : +v }; if (!geht(s.art, s.land)) s.land = 0; net.send({ t: 'set', ...s }); }); on('#go', () => net.send({ t: 'start' })); on('#g', () => garage(async () => { await demo(); room(); })); on('#b', quitRoom);
 }
 function quitRoom() { net.send({ t: 'leave' }); raumEnde(); net.close(); home(); }
 async function handle(m) {
   if (m.t === 'err') { toast(m.x); if (!lobby) net.close(); }
   else if (m.t === 'closed') { if (lobby) { raumEnde(); toast('Die Verbindung zum Raum ist weg.'); home(); } }
   else if (m.t === 'joined') { myId = m.id; wish = 0; if (!cfg.addr) fetch('/adressen').then(r => r.json()).then(j => { ips = j; if (screen === 'room') room(); }).catch(() => {}); }
-  else if (m.t === 'lobby') { lobby = m; zuteilen(); if (m.state === 'lobby' && game?.kind === 'net') { await demo(); room(); } else if (screen === 'room' || screen === 'online') room(); else if (screen === 'garage') garage(garage.ret); }
-  else if (m.t === 'load') { await busy(async () => { const nr = new NetRace(net, m); await begin('net', nr.race, m.you, { nr, cupRace: m.cupRace, cup: m.cup, total: m.cup ? CUPS[m.cup - 1].tracks.length : 1 }); }); net.send({ t: 'loaded' }); }
+  else if (m.t === 'lobby') { lobby = m; zuteilen(); if (m.state === 'lobby' && (game?.kind === 'net' || screen === 'wahl')) { await demo(); room(); } else if (screen === 'room' || screen === 'online') room(); else if (screen === 'garage') garage(garage.ret); }
+  else if (m.t === 'load') { await busy(async () => { const nr = new NetRace(net, m); await begin('net', nr.race, m.you, { nr, serie: m.serie }); }); net.send({ t: 'loaded' }); }
   else if (m.t === 'go') { game?.nr?.go(); }
   else if (m.t === 's') game?.nr?.snap(m);
-  else if (m.t === 'result' && game?.kind === 'net') results(m.res, m.cup, m.last);
+  else if (m.t === 'result' && game?.kind === 'net') results(m.res, m.serie);
+  else if (m.t === 'wahl') wahl(m);
 }
 
 /* ---------- Rennen ---------- */
-let cup = null;
-async function startSolo() { if (pick.mode === 'zeit') { cup = null; return soloRace(); } cup = pick.mode === 'cup' ? { list: CUPS[pick.cup].tracks, i: 0, pts: {}, name: CUPS[pick.cup].name } : null; startSolo.field = bots(SOLO_KARTS - 1, [[cfg.driver, cfg.kart]]); await soloRace(); }
+let serie = null;
+async function startSolo() { const M = pick.mode; serie = M === 'zeit' || M === 'one' ? null : new Serie(M, pick.cup); if (M !== 'zeit') startSolo.field = bots(SOLO_KARTS - 1, [[cfg.driver, cfg.kart]]); await soloRace(); }
 // Zeitrennen: allein gegen die Uhr und den eigenen Geist
 async function zeitRennen() {
   const race = new Race({ track: pick.track, level: cfg.level, solo: true, seed: 1, karts: [{ name: cfg.name, driver: cfg.driver, kart: cfg.kart }] }), id = TRACKS[pick.track].id, g = cfg.geist ? geist(id, cfg.level, race) : null;
@@ -126,12 +155,12 @@ async function zeitRennen() {
 }
 async function soloRace() {
   if (pick.mode === 'zeit') return zeitRennen();
-  const f = startSolo.field, me = cup && cup.i ? 0 : f.length, karts = [...f]; karts.splice(cup && cup.i ? 3 : f.length, 0, { name: cfg.name, driver: cfg.driver, kart: cfg.kart }); const id = karts.findIndex(k => !k.cpu);
-  await busy(() => begin('solo', new Race({ track: cup ? cup.list[cup.i] : pick.track, level: cfg.level, seed: Date.now() & 0x7fffffff, karts }), id, { cup: !!cup, cupRace: cup?.i, total: cup?.list.length }));
+  const f = startSolo.field, karts = [...f]; karts.splice(serie && !serie.erstes ? 3 : f.length, 0, { name: cfg.name, driver: cfg.driver, kart: cfg.kart }); const id = karts.findIndex(k => !k.cpu);
+  await busy(() => begin('solo', new Race({ track: serie ? serie.track : pick.track, level: cfg.level, seed: Date.now() & 0x7fffffff, karts }), id, { serie: serie?.info() }));
 }
 async function begin(kind, race, me, extra) {
-  const id = TRACKS[race.track].id, lied = snd.vorladen(id); game = null; view.load(race, kind === 'net' ? race.karts.map((k, i) => i !== me && !k.cpu ? labelOf(k) : null) : [], me, extra.zeit?.geist); await view.warm(); await Promise.race([lied, new Promise(ok => setTimeout(ok, 3000))]); snd.rennen(id, view.world.th.cobble); snd.leise(false); log.begin(`${TRACKS[race.track].ort}, ${LEVELS[race.level] ?? ''}, ${kind === 'net' ? 'online' : 'allein'}, ${race.karts.length} Karts, Grafik ${['niedrig', 'mittel', 'hoch', 'sehr hoch'][cfg.quality]}, Bild ${view.r.domElement.width} x ${view.r.domElement.height}, Limit ${cfg.fps > 1000 ? 'ohne' : cfg.fps}`); game = { kind, race, me, acc: 0, was: {}, ...extra }; screen = 'race'; ui.innerHTML = ''; back = null; hud.hidden = false; hud.classList.toggle('zeit', !!race.solo); $('#splits').innerHTML = extra.zeit?.best ? `<p>Bestzeit <b>${time(extra.zeit.best.s)}</b></p>` : ''; E.gap = undefined; $('#gap').textContent = ''; mapBase(race.T); $('#lights').style.opacity = 1; $('#lights').className = ''; $('#lights').querySelectorAll('i').forEach(i => i.className = '');
-  const t = TRACKS[race.track]; call(extra.cup ? `${t.ort}, Rennen ${extra.cupRace + 1} von ${extra.total}` : t.ort); snd.song(t.id); hint(); lock(); document.activeElement?.blur();
+  const id = TRACKS[race.track].id, lied = snd.vorladen(id); game = null; view.load(race, kind === 'net' ? race.karts.map((k, i) => i !== me && !k.cpu ? labelOf(k) : null) : [], me, extra.zeit?.geist); await view.warm(); await Promise.race([lied, new Promise(ok => setTimeout(ok, 3000))]); snd.rennen(id, view.world.th.cobble); snd.leise(false); log.begin(`${TRACKS[race.track].ort}, ${LEVELS[race.level] ?? ''}, ${kind === 'net' ? 'online' : 'allein'}, ${race.karts.length} Karts, Grafik ${['niedrig', 'mittel', 'hoch', 'sehr hoch'][cfg.quality]}, Bild ${view.r.domElement.width} x ${view.r.domElement.height}, Limit ${cfg.fps > 1000 ? 'ohne' : cfg.fps}`); game = { kind, race, me, acc: 0, was: {}, buch: new Fahrtenbuch(erfolge, race, me, { menschen: race.karts.filter(k => !k.cpu).length }), ...extra }; screen = 'race'; ui.innerHTML = ''; back = null; hud.hidden = false; hud.classList.toggle('zeit', !!race.solo); $('#splits').innerHTML = extra.zeit?.best ? `<p>Bestzeit <b>${time(extra.zeit.best.s)}</b></p>` : ''; E.gap = undefined; $('#gap').textContent = ''; mapBase(race.T); $('#lights').style.opacity = 1; $('#lights').className = ''; $('#lights').querySelectorAll('i').forEach(i => i.className = '');
+  const t = TRACKS[race.track]; call(t.ort); const S = extra.serie; if (S) toast(`${serienName(S)}: ${stand(S)}`, true); snd.song(t.id); hint(); lock(); document.activeElement?.blur();
 }
 function hint() { const L = (a, t) => `<span><kbd>${esc(input.label(a))}</kbd>${t}</span>`; $('#hint').innerHTML = L('gas', 'Gas') + L('drift', 'Driften') + L('item', 'Item') + L('cam', 'Kamera') + L('pause', 'Pause'); $('#hint').style.opacity = 1; $('#slot kbd').textContent = input.label('item'); hint.dev = input.device; }
 const lock = () => { if (cfg.free && screen === 'race') $('#view').requestPointerLock?.()?.catch?.(() => {}); };
@@ -144,26 +173,42 @@ function pause() {
   on('#w', resume); on('#n', soloRace); on('#s', () => settings(pause)); on('#x', () => net_ ? quitRoom() : home());
 }
 function resume() { screen = 'race'; snd.leise(false); ui.innerHTML = ''; back = null; input.hit.clear(); document.activeElement?.blur(); lock(); hint(); }
-function results(res, isCup, last) {
-  if (screen === 'results') return; const rows = res.map((r, i) => `<tr class="${r.id === game.me ? 'ich' : ''}"><td>${i + 1}</td><td style="width:6rem"><img src="${pics.drivers[r.driver]}" alt=""></td><td>${esc(labelOf(r))}</td><td class="r">${time(r.time)}</td><td class="r">+${r.points}</td>${isCup ? `<td class="r">${r.total}</td>` : ''}</tr>`).join(''), place = res.findIndex(r => r.id === game.me) + 1, net_ = game.kind === 'net', host = !net_ || lobby?.host === myId;
-  let end = ''; if (isCup && last) { const o = [...res].sort((a, b) => b.total - a.total); end = `<h2 style="margin-top:0">Gesamtwertung: ${o.slice(0, 3).map((r, i) => `${i + 1}. ${esc(labelOf(r))} (${r.total})`).join(', ')}</h2>`; }
+let wertung = null;
+function results(res, S) {
+  if (screen === 'results') return; const net_ = game.kind === 'net', host = !net_ || lobby?.host === myId, place = res.findIndex(r => r.id === game.me) + 1; wertung = S ? { lauf: res, res: tabelle(res), me: game.me } : null; game.buch?.ende(res, S, wertung?.res); game.buch = null;
+  const rows = res.map((r, i) => `<tr class="${r.id === game.me ? 'ich' : ''}"><td>${i + 1}</td><td style="width:6rem"><img src="${pics.drivers[r.driver]}" alt=""></td><td>${esc(labelOf(r))}</td><td class="r">${time(r.time)}</td>${S ? `<td class="r">+${r.points}</td>` : ''}</tr>`).join('');
+  const weiter = !S ? 'Noch einmal' : S.ende ? 'Siegerehrung' : S.block ? 'Nächstes Land wählen' : 'Nächstes Rennen', knopf = host || S?.ende;
   if (document.pointerLockElement) { screen = 'results'; document.exitPointerLock(); }
-  show('results', `<div class="board"><h1>${place === 1 ? 'Gewonnen' : `Platz ${place}`}${isCup ? ` in Rennen ${game.cupRace + 1} von ${game.total}` : ''}</h1><div class="scroll">${end}<table>${rows}</table></div><div class="fuss"><button class="btn still" id="x">${net_ ? 'Raum verlassen' : 'Zum Hauptmenü'}</button><span class="mitte"></span>${host ? `${net_ ? '<button class="btn" id="l">Zurück in den Raum</button>' : ''}<button class="btn los" id="n" data-first>${isCup && !last ? 'Nächstes Rennen' : 'Noch einmal'}</button>` : '<span>Der Gastgeber macht weiter</span>'}</div></div>`, () => net_ ? quitRoom() : home());
+  show('results', `<div class="board${S ? ' gross' : ''}"><h1>${place === 1 ? 'Gewonnen' : `Platz ${place}`}</h1>${S ? `<p class="unter">${serienName(S)}, ${stand(S)}</p><div class="zwei voll"><div class="scroll"><h2 style="margin-top:0">Dieses Rennen</h2><table>${rows}</table></div><div class="scroll">${punkte()}</div></div>` : `<div class="scroll"><table>${rows}</table></div>`}<div class="fuss"><button class="btn still" id="x">${net_ ? 'Raum verlassen' : 'Zum Hauptmenü'}</button><span class="mitte"></span>${net_ && host ? '<button class="btn" id="l">Zurück in den Raum</button>' : ''}${knopf ? `<button class="btn los" id="n" data-first>${weiter}</button>` : '<span>Der Gastgeber macht weiter</span>'}</div></div>`, () => net_ ? quitRoom() : home());
   hud.hidden = true; snd.stille(); snd.song('menu'); on('#x', back); on('#l', () => net.send({ t: 'back' }));
-  $('tr.ich')?.scrollIntoView({ block: 'center' });
-  on('#n', () => { if (net_) { if (isCup && last) { net.send({ t: 'back' }); } else net.send({ t: 'start' }); } else if (cup && !last) { cup.i++; soloRace(); } else startSolo(); });
+  ui.querySelectorAll('tr.ich').forEach(e => e.scrollIntoView({ block: 'center' }));
+  on('#n', () => { if (S?.ende) return ehrung(S); if (net_) return net.send({ t: 'start' }); if (!serie) return startSolo(); if (serie.weiter() === 'wahl') wahl({ offen: serie.offen, stimmen: [] }); else soloRace(); });
+}
+const punkte = (titel = 'Gesamtwertung') => `<h2 style="margin-top:0">${titel}</h2><table>${wertung.res.map((r, i) => `<tr class="${r.id === wertung.me ? 'ich' : ''}"><td>${i + 1}</td><td style="width:6rem"><img src="${pics.drivers[r.driver]}" alt=""></td><td>${esc(labelOf(r))}</td><td class="r">${r.total}</td></tr>`).join('')}</table>`;
+// Deutschland-Tour: das nächste Land. Allein entscheidest du, im Raum gewinnen die meisten Stimmen
+function wahl(m) {
+  const net_ = !!lobby, da = Number.isInteger(m.land), meine = m.stimmen.find(e => e[0] === myId)?.[1], wer = i => m.stimmen.filter(e => e[1] === i).map(e => lobby.players.find(p => p.id === e[0])).filter(Boolean).map(p => `<img src="${pics.drivers[p.driver]}" alt="${esc(p.name)}">`).join('');
+  if (net_ && !wahl.bis) { wahl.bis = performance.now() + m.zeit * 1000; wahl.uhr = setInterval(() => { const e = $('#rest'); if (screen !== 'wahl') { clearInterval(wahl.uhr); wahl.bis = 0; } else if (e) e.textContent = Math.max(0, Math.ceil((wahl.bis - performance.now()) / 1000)); }, 200); }
+  show('wahl', `<div class="board gross"><h1>${da ? `Auf nach ${CUPS[m.land].name}!` : 'Wohin geht es als Nächstes?'}</h1><p class="unter">${da ? 'Gleich geht es los.' : net_ ? `Die meisten Stimmen gewinnen. Noch <b id="rest">${m.zeit}</b> Sekunden` : 'Du entscheidest, welches Land als Nächstes kommt.'}</p><div class="zwei voll breitlinks"><div class="scroll"><div class="orte">${m.offen.map(i => landSchild(i, { ok: true, an: da ? m.land === i : meine === i, extra: net_ ? `<span class="stimmen">${wer(i)}</span>` : '' })).join('')}</div></div><div class="scroll">${wertung ? punkte('Zwischenstand') : ''}</div></div></div>`, () => net_ ? quitRoom() : home());
+  $('.breitlinks tr.ich')?.scrollIntoView({ block: 'center' }); on('[data-land]', (_, e) => { const land = +e.dataset.land; if (da) return; if (net_) net.send({ t: 'stimme', land }); else if (serie.waehle(land)) { wahl({ ...m, land }); soloRace(); } });
+}
+// Siegerehrung am Startplatz der letzten Strecke
+async function ehrung(S) {
+  const net_ = game.kind === 'net', top = wertung.res.slice(0, 3), place = wertung.res.findIndex(r => r.id === wertung.me) + 1; await busy(async () => { view.openPodest(top, S.art); await view.warm(); }, 'Siegerehrung');
+  show('sieger', `<div class="ehrung"><h1>${serienName(S)}</h1><div class="treppe">${[1, 0, 2].filter(i => top[i]).map(i => `<div class="p${i + 1}"><b>${i + 1}. ${esc(labelOf(top[i]))}</b><span>${top[i].total} Punkte</span></div>`).join('')}</div><div class="fuss"><button class="btn" id="w">Wertung</button><span class="mitte">${place > 3 ? `Du bist ${place}. von ${wertung.res.length}` : ''}</span>${net_ ? lobby?.host === myId ? '<button class="btn los" id="n" data-first>Zurück in den Raum</button>' : '<button class="btn los" id="n" data-first>Raum verlassen</button>' : '<button class="btn los" id="n" data-first>Zum Hauptmenü</button>'}</div></div>`, () => net_ ? quitRoom() : home());
+  snd.song(null); snd.play('ehrung'); on('#w', () => results(wertung.lauf, S)); on('#n', () => net_ && lobby?.host === myId ? net.send({ t: 'back' }) : back());
 }
 // Ergebnis im Zeitrennen: Runden im Vergleich zur alten Bestzeit und die Bestenliste
 function zeitOver() {
   const { fahrt, best, alt } = game.zeit, R = fahrt.runden, id = TRACKS[game.race.track].id, i = eintragen(id, game.race.level, fahrt, { name: cfg.name, driver: cfg.driver, kart: cfg.kart }), L = liste(game.race.track, game.race.level), s = R.at(-1), rund = (r, j) => r[j] - (r[j - 1] ?? 0), kurz = Math.min(...R.map((_, j) => rund(R, j)));
-  if (document.pointerLockElement) { screen = 'results'; document.exitPointerLock(); }
+  game.buch?.zeit(!!best && i === 0); if (document.pointerLockElement) { screen = 'results'; document.exitPointerLock(); }
   const runden = R.map((_, j) => `<tr class="${rund(R, j) === kurz ? 'gut' : ''}"><td>${j + 1}</td><td>${time(rund(R, j))}</td><td class="r">${best ? diff(rund(R, j) - rund(best.r, j)) : ''}</td></tr>`).join(''), tafel = L.map((z, j) => `<tr class="${j === i ? 'ich' : ''}"><td>${j + 1}</td><td style="width:6rem"><img src="${pics.drivers[z.driver]}" alt=""></td><td>${time(z.s)}</td><td class="r"><small>${KARTS[z.kart]?.name ?? ''}</small></td></tr>`).join('');
   show('results', `<div class="board"><h1>${!alt.length ? 'Erste Zeit' : i === 0 ? 'Neue Bestzeit' : 'Im Ziel'}: ${time(s)}${best ? ` (${diff(s - best.s)})` : ''}</h1><div class="zwei voll"><div class="scroll"><h2 style="margin-top:0">Deine Runden</h2><table>${runden}</table></div><div class="scroll"><h2 style="margin-top:0">${TRACKS[game.race.track].ort}, ${LEVELS[game.race.level]}</h2><table>${tafel}</table></div></div><div class="fuss"><button class="btn still" id="x">Zum Hauptmenü</button><span class="mitte"></span><button class="btn" id="o">Andere Strecke</button><button class="btn los" id="n" data-first>Noch einmal</button></div></div>`, home);
   hud.hidden = true; snd.stille(); snd.song('menu'); on('#x', home); on('#n', soloRace); on('#o', async () => { leave(); await demo(); solo(); });
 }
 function soloOver() {
   if (game.zeit) return zeitOver();
-  const res = game.race.results(); if (cup) { for (const r of res) { const key = r.cpu ? 'c' + r.name : 'me'; cup.pts[key] = (cup.pts[key] || 0) + r.points; r.total = cup.pts[key]; } } results(res, !!cup, !cup || cup.i >= cup.list.length - 1);
+  const res = game.race.results(); results(serie ? serie.werte(res, r => r.cpu ? 'c' + r.name : 'me') : res, serie?.info());
 }
 
 /* ---------- Anzeige ---------- */
@@ -237,15 +282,15 @@ addEventListener('pointerdown', () => snd.start());
 /* ---------- Hauptschleife ---------- */
 // Chromium hebt die 60-FPS-Grenze nur auf, wenn sich auch neben der 3D-Fläche etwas ändert. Dafür flackert ein unsichtbarer Punkt.
 const tick = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'tick' })); let odd = false;
-let lastT = performance.now(), next = 0, fc = 0, ft = 0; const stats = globalThis.__gk = { cfg, view, input, snd, get game() { return game; }, get screen() { return screen; }, get lobby() { return lobby; }, go: { home, solo, startSolo, garage, settings, online, room, handle, results, demo }, pick, frames: 0 };
+let lastT = performance.now(), next = 0, fc = 0, ft = 0; const stats = globalThis.__gk = { cfg, view, input, snd, get game() { return game; }, get screen() { return screen; }, get lobby() { return lobby; }, go: { home, solo, startSolo, garage, settings, online, room, handle, results, demo, ehrung, wahl, achievements }, erfolge, pick, frames: 0 };
 function frame(now) {
   requestAnimationFrame(frame); if (app) tick.style.opacity = (odd = !odd) ? '.99' : '1'; if (stats.halt) return; const gap = 1000 / cfg.fps; if (now < next - .15) return; next = Math.max(next + gap, now - gap); const span = now - lastT, real = Math.min(.25, span / 1000); lastT = now; stats.frames++;
   if (++fc && now - ft > 500) { if (cfg.showFps) $('#fps').textContent = Math.round(fc * 1000 / (now - ft)) + ' FPS'; fc = 0; ft = now; }
-  input.active = screen === 'race'; input.poll(real); if (screen === 'garage') return view.frameGarage(real); if (!game) return;
+  input.active = screen === 'race'; input.poll(real); if (screen === 'garage') return view.frameGarage(real); if (view.podest && screen !== 'race') return view.framePodest(real); if (!game) return;
   const t0 = performance.now(), g = game, still = g.kind === 'solo' && (screen === 'pause' || screen === 'settings'), demo_ = g.kind === 'demo'; if (still) return;
-  g.acc += real * (g.nr?.rate ?? g.race.pace); while (g.acc >= DT) { g.acc -= DT; if (demo_) { g.race.step({}); continue; } const i = screen === 'race' ? (stats.auto && g.race.karts[g.me].clock > -80 ? (input.step(), g.race.think(g.race.karts[g.me])) : input.step()) : [0, 0]; if (g.nr) g.nr.step(i); else g.race.step({ [g.me]: i }); if (g.zeit) runde(g); if (!g.nr || g.nr.live) react(); }
+  g.acc += real * (g.nr?.rate ?? g.race.pace); while (g.acc >= DT) { g.acc -= DT; if (demo_) { g.race.step({}); continue; } const i = screen === 'race' ? (stats.auto && g.race.karts[g.me].clock > -80 ? (input.step(), g.race.think(g.race.karts[g.me])) : input.step()) : [0, 0]; if (g.nr) g.nr.step(i); else g.race.step({ [g.me]: i }); if (g.zeit) runde(g); if (!g.nr || g.nr.live) { g.buch?.step(); react(); } }
   const t1 = performance.now(), rec = !demo_ && screen === 'race' && !document.hidden; if (rec) log.gpuStart(); view.frame(real, g.race, g.acc / DT, g.me, { err: g.nr?.err, back: !demo_ && screen === 'race' && input.is('look'), demo: demo_ }); log.gpuEnd(); if (!demo_ && !hud.hidden) drawHud(now); if (rec) log.frame(span, t1 - t0, performance.now() - t1, () => { const k = g.race.karts[g.me]; return `Runde ${Math.max(1, Math.floor(k.prog / g.race.T.len) + 1)} bei ${Math.round(k.s / g.race.T.len * 100)} % der Strecke`; }); else if (log.run) log.run.skip = 5;
   if (g.kind === 'solo' && g.endAt && screen === 'race' && (g.race.over && now > g.endAt)) { g.endAt = 0; soloOver(); }
 }
 addEventListener('resize', () => view.resize());
-(async () => { await Promise.all(['64px Titan', '700 40px Barlow', '500 40px Barlow'].map(f => document.fonts.load(f))); applyView(); $('#fps').hidden = !cfg.showFps; pics = view.pictures(); stats.pics = pics; E.imgs = pics.items.map(u => { if (!u) return null; const i = new Image(); i.src = u; i.alt = ''; i.hidden = true; $('#slot').prepend(i); return i; }); await Promise.all(E.imgs.map(i => i?.decode().catch(() => {}))); await home(); if (app) snd.start(); else snd.laden(); if (new URLSearchParams(location.search).get('raum')) online(); requestAnimationFrame(frame); stats.ready = true; })();
+(async () => { await Promise.all(['64px Titan', '700 40px Barlow', '500 40px Barlow'].map(f => document.fonts.load(f))); applyView(); $('#fps').hidden = !cfg.showFps; pics = view.pictures(); stats.pics = pics; E.imgs = pics.items.map(u => { if (!u) return null; const i = new Image(); i.src = u; i.alt = ''; i.hidden = true; $('#slot').prepend(i); return i; }); await Promise.all(E.imgs.map(i => i?.decode().catch(() => {}))); if (globalThis.achievementDatei) erfolge.abgleich(await achievementDatei.lesen().catch(() => null)); await home(); if (app) snd.start(); else snd.laden(); if (new URLSearchParams(location.search).get('raum')) online(); requestAnimationFrame(frame); stats.ready = true; })();

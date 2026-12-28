@@ -27,6 +27,10 @@ Alles außer F11 lässt sich in den Einstellungen umbelegen.
 
 **Driften:** beim Lenken die Drifttaste drücken und halten. Die Funken werden hellblau, orange und pink. Je später du loslässt, desto länger der Schub. **Startschub:** Gas genau beim dritten roten Licht drücken und halten. **Sprünge:** in der Luft noch einmal die Drifttaste drücken, das gibt Schub bei der Landung.
 
+**Rennarten:** Länder-Cup mit drei Rennen in einem Bundesland, Deutschland-Tour mit mehreren Ländern und Abstimmung über das nächste, Grand-World-Cup über alle Strecken, Einzelrennen und Zeitrennen.
+
+**Achievements** stehen im Hauptmenü. Das Windows-Programm legt sie zusätzlich unter `%APPDATA%\W-BABY\Achievements\germankart.json` ab, dort liest sie der Launcher.
+
 **Zeitrennen:** allein gegen die Uhr, ohne Kisten und mit drei Currywürsten. Deine beste Fahrt je Strecke und Klasse fährt als Geist mit.
 
 ## Mit Freunden
@@ -44,7 +48,7 @@ Im selben Netzwerk geht das sofort. **Über das Internet** muss der PC des Gastg
 npm ci
 npm start       # Spiel im Browser: http://localhost:3000
 npm run play    # als Programm
-npm test        # Klang, Strecken, Fairness, Anti-Cheat, Zeitrennen, ganze Rennen, Online-Rennen
+npm test        # Klang, Strecken, Fairness, Anti-Cheat, Zeitrennen, Serien, Achievements, ganze Rennen, Online-Rennen
 npm run exe     # Windows-ZIP bauen (auf Windows)
 ```
 
@@ -59,6 +63,8 @@ npm run exe     # Windows-ZIP bauen (auf Windows)
 | `public/js/figuren.js`, `berufe.js`, `kleidung.js` | die 24 Fahrer |
 | `public/js/karts.js`, `gepaeck.js` | die 24 Karts und das Gepäck der Fahrer |
 | `public/js/models.js`, `dinge.js` | setzt Fahrer und Kart zusammen, Aussehen der Items |
+| `public/js/serie.js`, `podest.js` | Cup, Deutschland-Tour, Grand-World-Cup und Siegerehrung |
+| `public/js/erfolge.js`, `desktop/achievements.cjs` | Achievements und die Datei für den Launcher |
 | `public/js/geist.js` | Bestzeiten und Geist im Zeitrennen |
 | `public/js/audio.js` | Musik, Motoren, Umgebung und Geräusche mischen |
 | `werkzeug/klang` | Lieder und Geräusche bauen (Python, FluidSynth) |

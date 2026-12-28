@@ -1,5 +1,6 @@
 // Ein Online-Raum. Läuft auf dem Server, der über Positionen, Treffer und Items entscheidet.
-import { CUPS, cupReady } from './track.js';
+import { TRACKS } from './track.js';
+import { Serie, ARTEN, WAHL_T, geht } from './serie.js';
 import { Race, FIELDS, HZ, COUNTDOWN, MAX_KARTS, KARTS, NEUTRAL, GAS, bots } from './sim.js';
 
 const int = (v, max, def = 0) => Number.isInteger(v) && v >= 0 && v < max ? v : def;
@@ -9,14 +10,14 @@ const LOAD_MAX = 40000;                      // so lange wartet der Start höchs
 
 export class Room {
   constructor(code, { tracks, drivers, onEmpty }) {
-    Object.assign(this, { code, tracks, drivers, onEmpty, players: new Map(), nextId: 1, host: null, state: 'lobby', track: 0, level: 1, cpus: 1, cup: 0, points: {}, race: null, timer: null });
+    Object.assign(this, { code, tracks, drivers, onEmpty, players: new Map(), nextId: 1, host: null, state: 'lobby', track: 0, level: 1, cpus: 1, art: 'one', land: 0, serie: null, race: null, timer: null });
   }
   all(m) { for (const p of this.players.values()) p.send(m); }
   add(send, name, driver, kart) {
     if (this.players.size >= MAX_KARTS) return null;
     const id = this.nextId++, d = this.free('driver', int(driver, this.drivers), this.drivers), k = this.free('kart', int(kart, KARTS.length), KARTS.length);
     this.players.set(id, { id, send, name: cleanName(name), driver: d, kart: k, wish: 0, ready: false, slot: -1, queue: [], last: NEUTRAL, seen: 0 });
-    this.host ??= id; send({ t: 'joined', code: this.code, id }); this.lobby();
+    this.host ??= id; send({ t: 'joined', code: this.code, id }); this.lobby(); if (this.state === 'wahl') send(this.wahlStand());
     return id;
   }
   // Wer zuerst wählt, bekommt Fahrer und Kart. Ist der Wunsch weg, gibt es das nächste freie
@@ -28,30 +29,46 @@ export class Room {
     if (this.race && p.slot >= 0) { const k = this.race.karts[p.slot]; k.gone = true; k.cpu = true; k.vf = 1; }
     if (this.host === id) this.host = this.players.keys().next().value ?? null;
     if (!this.players.size) { this.stop(); this.onEmpty(); return; }
-    this.lobby(); if (this.state === 'load') this.tryGo();
+    this.lobby(); if (this.state === 'load') this.tryGo(); else if (this.state === 'wahl') { this.stimmen.delete(id); this.abgestimmt(); }
   }
   lobby() {
-    this.all({ t: 'lobby', code: this.code, host: this.host, state: this.state, track: this.track, level: this.level, cpus: this.cpus, cup: this.cup, players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, driver: p.driver, kart: p.kart, w: p.wish, playing: p.slot >= 0 })) });
+    this.all({ t: 'lobby', code: this.code, host: this.host, state: this.state, track: this.track, level: this.level, cpus: this.cpus, art: this.art, land: this.land, players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, driver: p.driver, kart: p.kart, w: p.wish, playing: p.slot >= 0 })) });
   }
   handle(id, m) {
     const p = this.players.get(id); if (!p) return; const host = id === this.host;
     if (m.t === 'in') return this.input(p, m);
     if (m.t === 'me') { p.name = cleanName(m.name); const d = int(m.driver, this.drivers, p.driver), k = int(m.kart, KARTS.length, p.kart); if (!this.taken('driver', d, p)) p.driver = d; if (!this.taken('kart', k, p)) p.kart = k; p.wish = int(m.w, 1e6, p.wish); this.lobby(); }
-    else if (m.t === 'set' && host && this.state === 'lobby') { this.track = int(m.track, this.tracks, this.track); this.level = int(m.level, 3, this.level); this.cpus = m.cpus ? 1 : 0; this.cup = cupReady(m.cup - 1) ? m.cup : 0; this.lobby(); }
+    else if (m.t === 'set' && host && this.state === 'lobby') this.set(m);
     else if (m.t === 'start' && host && (this.state === 'lobby' || this.state === 'result')) this.start();
+    else if (m.t === 'stimme' && this.state === 'wahl' && !this.gewaehlt && this.serie.offen.includes(m.land)) { this.stimmen.set(id, m.land); this.abgestimmt(); }
     else if (m.t === 'loaded' && this.state === 'load') { p.ready = true; this.tryGo(); }
     else if (m.t === 'back' && host && this.state !== 'lobby') { this.stop(); this.lobby(); }
   }
+  set(m) {
+    const t = int(m.track, this.tracks, this.track); if (!TRACKS[t].soon) this.track = t; this.level = int(m.level, 3, this.level); this.cpus = m.cpus ? 1 : 0;
+    if (ARTEN.includes(m.art) && Number.isInteger(m.land) && geht(m.art, m.land)) { this.art = m.art; this.land = m.land; } this.lobby();
+  }
   start() {
     clearInterval(this.timer); clearTimeout(this.wait);
-    if (this.state === 'lobby') { this.points = {}; this.cupRace = 0; if (this.cup) this.track = CUPS[this.cup - 1].tracks[0]; }
-    else if (this.cup) { this.cupRace++; if (this.cupRace >= CUPS[this.cup - 1].tracks.length) { this.stop(); this.lobby(); return; } this.track = CUPS[this.cup - 1].tracks[this.cupRace]; }
+    if (this.state === 'lobby') { this.serie = this.art === 'one' ? null : new Serie(this.art, this.land); if (this.serie) this.track = this.serie.track; }
+    else if (this.serie) { const w = this.serie.weiter(); if (w === 'ende') { this.stop(); this.lobby(); return; } if (w === 'wahl') return this.wahl(); this.track = this.serie.track; }
+    this.laden();
+  }
+  // Deutschland-Tour: Alle im Raum stimmen über das nächste Land ab
+  wahl() { this.state = 'wahl'; this.stimmen = new Map(); this.gewaehlt = 0; this.bis = performance.now() + WAHL_T * 1000; this.lobby(); this.all(this.wahlStand()); this.wait = setTimeout(() => this.wahlEnde(), WAHL_T * 1000); }
+  wahlStand(land) { return { t: 'wahl', offen: this.serie.offen, stimmen: [...this.stimmen], zeit: Math.max(0, Math.round((this.bis - performance.now()) / 1000)), land }; }
+  abgestimmt() { if (this.gewaehlt) return; this.all(this.wahlStand()); if (this.stimmen.size >= this.players.size) { clearTimeout(this.wait); this.wahlEnde(); } }
+  wahlEnde() {
+    if (this.state !== 'wahl' || this.gewaehlt) return; this.gewaehlt = 1; const land = this.serie.auszaehlen(this.stimmen.values()); this.all(this.wahlStand(land));
+    this.serie.waehle(land); this.track = this.serie.track; this.wait = setTimeout(() => { if (this.state === 'wahl') this.laden(); }, 2500);
+  }
+  laden() {
     const ps = [...this.players.values()], karts = ps.map((p, i) => { p.slot = i; p.queue = []; p.last = NEUTRAL; p.ready = false; p.seen = -COUNTDOWN; return { name: p.name, driver: p.driver, kart: p.kart, key: 'p' + p.id }; });
-    // Bots nehmen, was übrig ist. Im Cup bleiben sie dieselben, außer jemand hat ihren Fahrer oder ihr Kart gewählt
-    if (this.cpus) { const mine = ps.map(p => [p.driver, p.kart]), stay = (this.cup && this.cupRace && this.field || []).filter(c => !mine.some(([d, k]) => d === c.driver || k === c.kart)).slice(0, MAX_KARTS - ps.length); this.field = [...stay, ...bots(MAX_KARTS - ps.length - stay.length, [...mine, ...stay.map(c => [c.driver, c.kart])])]; for (const c of this.field) karts.push({ ...c, key: 'c' + c.name }); }
+    // Bots nehmen, was übrig ist. In einer Serie bleiben sie dieselben, außer jemand hat ihren Fahrer oder ihr Kart gewählt
+    if (this.cpus) { const mine = ps.map(p => [p.driver, p.kart]), stay = (this.serie && !this.serie.erstes && this.field || []).filter(c => !mine.some(([d, k]) => d === c.driver || k === c.kart)).slice(0, MAX_KARTS - ps.length); this.field = [...stay, ...bots(MAX_KARTS - ps.length - stay.length, [...mine, ...stay.map(c => [c.driver, c.kart])])]; for (const c of this.field) karts.push({ ...c, key: 'c' + c.name }); }
     this.karts = karts; this.state = 'load'; this.race = null;
     const seed = Math.random() * 2 ** 31 | 0; this.seed = seed;
-    for (const p of ps) p.send({ t: 'load', track: this.track, level: this.level, karts: karts.map(k => ({ name: k.name, driver: k.driver, kart: k.kart, cpu: k.cpu })), you: p.slot, cup: this.cup, cupRace: this.cupRace });
+    for (const p of ps) p.send({ t: 'load', track: this.track, level: this.level, karts: karts.map(k => ({ name: k.name, driver: k.driver, kart: k.kart, cpu: k.cpu })), you: p.slot, serie: this.serie?.info() });
     this.lobby(); this.wait = setTimeout(() => this.go(), LOAD_MAX);
   }
   tryGo() { if ([...this.players.values()].every(p => p.ready || p.slot < 0)) this.go(); }
@@ -103,8 +120,8 @@ export class Room {
   }
   finish() {
     clearInterval(this.timer); this.snapshot(); this.state = 'result';
-    const res = this.race.results().map(r => { const key = this.karts[r.id].key; this.points[key] = (this.points[key] || 0) + r.points; return { ...r, total: this.points[key] }; });
-    this.all({ t: 'result', res, cup: this.cup, last: !this.cup || this.cupRace >= CUPS[this.cup - 1].tracks.length - 1, cupRace: this.cupRace }); this.race = null; this.lobby();
+    let res = this.race.results(); if (this.serie) res = this.serie.werte(res, r => this.karts[r.id].key);
+    this.all({ t: 'result', res, serie: this.serie?.info() }); this.race = null; this.lobby();
   }
-  stop() { clearInterval(this.timer); clearTimeout(this.wait); this.race = null; this.state = 'lobby'; for (const p of this.players.values()) { p.slot = -1; p.queue = []; } }
+  stop() { clearInterval(this.timer); clearTimeout(this.wait); this.race = this.serie = null; this.state = 'lobby'; for (const p of this.players.values()) { p.slot = -1; p.queue = []; } }
 }
