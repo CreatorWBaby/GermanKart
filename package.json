@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.mjs",
     "play": "electron .",
-    "test": "node test/musik.mjs && node test/karte.mjs && node test/fair.mjs && node test/anticheat.mjs && node test/rennen.mjs && node test/online.mjs",
+    "test": "node test/musik.mjs && node test/karte.mjs && node test/fair.mjs && node test/anticheat.mjs && node test/zeit.mjs && node test/rennen.mjs && node test/online.mjs",
     "exe": "electron-builder --win zip --x64 --publish never"
   },
   "engines": {

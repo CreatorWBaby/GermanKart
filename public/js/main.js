@@ -1,15 +1,16 @@
 // Ablauf des Spiels: Menüs, Einzelspieler, Online-Räume, Anzeige und Hauptschleife.
 import { NAME, VERSION } from './name.js';
-import { TRACKS, CUPS, cupReady, pressDown, mod, sample } from './track.js';
+import { TRACKS, CUPS, cupReady, buildTrack, pressDown, mod, sample } from './track.js';
 import { Race, DRIVERS, KARTS, ITEM, ITEMS, HZ, DT, COUNTDOWN, POINTS, DRIFT_T, LAPS, SOLO_KARTS, BRAKE, bots, CLASSES, TICKET, CLOCK_T } from './sim.js';
 import { View } from './view.js';
 import { Input, ACTIONS, DEFAULTS, keyName } from './input.js';
 import { Sound } from './audio.js';
 import { Net, NetRace, wsUrl } from './net.js';
 import { Ruckler } from './ruckler.js';
+import { Fahrt, zeiten, geist, eintragen, MERKE } from './geist.js';
 
 const $ = s => document.querySelector(s), ui = $('#ui'), hud = $('#hud'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const LEVELS = CLASSES.map(c => c.name), BASE = { name: 'Fahrer', driver: 0, kart: 0, level: 1, fps: 400, showFps: false, quality: 2, scale: 1, free: false, camSpeed: 1, invX: false, invY: false, shake: true, dead: .15, steer: 1, rumble: true, sfx: .8, music: .5, addr: '' };
+const LEVELS = CLASSES.map(c => c.name), BASE = { name: 'Fahrer', driver: 0, kart: 0, level: 1, fps: 400, showFps: false, quality: 2, scale: 1, free: false, geist: true, camSpeed: 1, invX: false, invY: false, shake: true, dead: .15, steer: 1, rumble: true, sfx: .8, music: .5, addr: '' };
 const clone = o => JSON.parse(JSON.stringify(o)); let saved = {}; try { saved = JSON.parse(localStorage.getItem('germankart') || '{}'); } catch { /* neu anfangen */ }
 const cfg = { ...BASE, ...saved, keys: { ...clone(DEFAULTS.keys), ...saved.keys }, pad: { ...clone(DEFAULTS.pad), ...saved.pad } }; cfg.driver = DRIVERS[cfg.driver] ? cfg.driver : 0; cfg.kart = KARTS[cfg.kart] ? cfg.kart : 0;
 const save = () => localStorage.setItem('germankart', JSON.stringify(cfg));
@@ -19,7 +20,8 @@ const view = new View($('#view')), input = new Input(cfg), snd = new Sound(cfg),
 const NOTES = { box: 'Kiste', boost: 'Schub', hit: 'Treffer', slam: 'Aufprall', flash: 'Blitzer', bug: 'Marienkäfer', splash: 'Sturz ins Wasser', lap: 'neue Runde', last: 'letzte Runde', charge: 'Driftstufe', hop: 'Driftsprung', use: 'Item benutzt', item: 'Item bekommen', roul: 'Item wird ausgelost', up: 'überholt', down: 'überholt worden', count: 'Start', go: 'Start', win: 'Ziel', end: 'Ziel' };
 const applyView = () => view.options({ quality: cfg.quality, scale: cfg.scale, free: cfg.free, shake: cfg.shake });
 const labelOf = k => k.name || DRIVERS[k.driver].name;
-const time = s => s === null || s === undefined ? 'nicht im Ziel' : `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
+const time = s => s === null || s === undefined ? 'nicht im Ziel' : `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`.replace('.', ',');
+const diff = s => (s < 0 ? '−' : '+') + Math.abs(s).toFixed(2).replace('.', ','), laenge = i => laenge[i] ??= buildTrack(i).len, liste = (i, l = cfg.level) => zeiten(TRACKS[i].id, l, laenge(i));
 let toastT; function toast(x) { const t = $('#toast'); t.textContent = x; t.classList.add('zeig'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('zeig'), 4200); }
 const busy = fn => { $('#load').classList.add('zeig'); return new Promise(ok => setTimeout(async () => { try { ok(await fn()); } finally { $('#load').classList.remove('zeig'); } }, 40)); };
 
@@ -39,9 +41,10 @@ async function demo() {
 }
 let pick = { mode: 'cup', cup: 0, track: 0 };
 function solo() {
-  const wrap = s => s.replace(/-/g, '-&#8203;'), cups = CUPS.map((c, i) => !c.tracks.length ? '' : `<h2>${c.name}${cupReady(i) ? '' : ', noch nicht komplett'}</h2><div class="orte">${c.places.map(p => { const t = TRACKS[p.track]; return t ? `<button class="ort" data-t="${p.track}" data-cup="${i}" aria-pressed="${pick.mode === 'cup' ? pick.cup === i : pick.track === p.track}"><b>${wrap(p.name)}</b><span>${t.info}</span></button>` : `<div class="ort zu"><b>${wrap(p.name)}</b><span>kommt noch</span></div>`; }).join('')}</div>`).join('') + `<p class="tipp">Als Nächstes kommen ${CUPS.filter(c => !c.tracks.length).map(c => c.name).join(', ')}.</p>`;
-  show('solo', `<div class="board"><h1>Allein fahren</h1><div class="zwei" style="margin-bottom:.6rem"><div>${choice('mode', [['cup', 'Ganzer Cup'], ['one', 'Ein Rennen']], pick.mode)}</div><div>${choice('level', LEVELS.map((l, i) => [i, l]), cfg.level)}</div></div><div class="scroll">${cups}</div><p class="tipp">${LEVELS[cfg.level]}: ${CLASSES[cfg.level].info}. ${pick.mode === 'cup' ? `${CUPS[pick.cup].name}: ${CUPS[pick.cup].tracks.length} Rennen, wer am Ende die meisten Punkte hat, gewinnt.` : TRACKS[pick.track].tip}</p><div class="fuss"><button class="btn still" id="b">Zurück</button><span class="mitte"></span><button class="btn" id="g">Fahrer und Kart</button><button class="btn los" id="go" data-first>Losfahren</button></div></div>`, home);
-  on('[data-c=mode]', v => { pick.mode = v; solo(); }); on('[data-c=level]', v => { cfg.level = +v; save(); solo(); }); on('.ort[data-t]', (_, e) => { pick.track = +e.dataset.t; pick.cup = +e.dataset.cup; solo(); });
+  const zeit = pick.mode === 'zeit', best = i => { const z = liste(i)[0]; return z ? `Bestzeit ${time(z.s)}` : 'noch keine Zeit'; }, info = pick.mode === 'cup' ? `${CUPS[pick.cup].name}: ${CUPS[pick.cup].tracks.length} Rennen, wer am Ende die meisten Punkte hat, gewinnt.` : zeit ? 'Du fährst allein gegen die Uhr, ohne Kisten und mit drei Currywürsten. Dein Geist zeigt dir deine beste Fahrt.' : TRACKS[pick.track].tip;
+  const wrap = s => s.replace(/-/g, '-&#8203;'), cups = CUPS.map((c, i) => !c.tracks.length ? '' : `<h2>${c.name}${cupReady(i) ? '' : ', noch nicht komplett'}</h2><div class="orte">${c.places.map(p => { const t = TRACKS[p.track]; return t ? `<button class="ort" data-t="${p.track}" data-cup="${i}" aria-pressed="${pick.mode === 'cup' ? pick.cup === i : pick.track === p.track}"><b>${wrap(p.name)}</b><span>${zeit ? best(p.track) : t.info}</span></button>` : `<div class="ort zu"><b>${wrap(p.name)}</b><span>kommt noch</span></div>`; }).join('')}</div>`).join('') + `<p class="tipp">Als Nächstes kommen ${CUPS.filter(c => !c.tracks.length).map(c => c.name).join(', ')}.</p>`;
+  show('solo', `<div class="board"><h1>Allein fahren</h1><div class="zwei" style="margin-bottom:.6rem"><div>${choice('mode', [['cup', 'Ganzer Cup'], ['one', 'Ein Rennen'], ['zeit', 'Zeitrennen']], pick.mode)}</div><div>${choice('level', LEVELS.map((l, i) => [i, l]), cfg.level)}</div></div><div class="scroll">${cups}</div><p class="tipp">${zeit ? '' : `${LEVELS[cfg.level]}: ${CLASSES[cfg.level].info}. `}${info}</p><div class="fuss"><button class="btn still" id="b">Zurück</button><span class="mitte"></span>${zeit ? choice('geist', [[true, 'Mit Geist'], [false, 'Ohne Geist']], cfg.geist) : ''}<button class="btn" id="g">Fahrer und Kart</button><button class="btn los" id="go" data-first>Losfahren</button></div></div>`, home);
+  on('[data-c=mode]', v => { pick.mode = v; solo(); }); on('[data-c=level]', v => { cfg.level = +v; save(); solo(); }); on('[data-c=geist]', v => { cfg.geist = v === 'true'; save(); solo(); }); on('.ort[data-t]', (_, e) => { pick.track = +e.dataset.t; pick.cup = +e.dataset.cup; solo(); });
   on('#b', home); on('#g', () => garage(solo)); on('#go', () => startSolo());
 }
 // Werkstatt: links die Auswahl mit Bildern, rechts dreht sich das fertige Kart. Im Raum ist gesperrt, was schon jemand fährt
@@ -115,13 +118,19 @@ async function handle(m) {
 
 /* ---------- Rennen ---------- */
 let cup = null;
-async function startSolo() { cup = pick.mode === 'cup' ? { list: CUPS[pick.cup].tracks, i: 0, pts: {}, name: CUPS[pick.cup].name } : null; startSolo.field = bots(SOLO_KARTS - 1, [[cfg.driver, cfg.kart]]); await soloRace(); }
+async function startSolo() { if (pick.mode === 'zeit') { cup = null; return soloRace(); } cup = pick.mode === 'cup' ? { list: CUPS[pick.cup].tracks, i: 0, pts: {}, name: CUPS[pick.cup].name } : null; startSolo.field = bots(SOLO_KARTS - 1, [[cfg.driver, cfg.kart]]); await soloRace(); }
+// Zeitrennen: allein gegen die Uhr und den eigenen Geist
+async function zeitRennen() {
+  const race = new Race({ track: pick.track, level: cfg.level, solo: true, seed: 1, karts: [{ name: cfg.name, driver: cfg.driver, kart: cfg.kart }] }), id = TRACKS[pick.track].id, g = cfg.geist ? geist(id, cfg.level, race) : null;
+  await busy(() => begin('solo', race, 0, { zeit: { fahrt: new Fahrt(race), geist: g, best: liste(pick.track)[0], alt: liste(pick.track) } }));
+}
 async function soloRace() {
+  if (pick.mode === 'zeit') return zeitRennen();
   const f = startSolo.field, me = cup && cup.i ? 0 : f.length, karts = [...f]; karts.splice(cup && cup.i ? 3 : f.length, 0, { name: cfg.name, driver: cfg.driver, kart: cfg.kart }); const id = karts.findIndex(k => !k.cpu);
   await busy(() => begin('solo', new Race({ track: cup ? cup.list[cup.i] : pick.track, level: cfg.level, seed: Date.now() & 0x7fffffff, karts }), id, { cup: !!cup, cupRace: cup?.i, total: cup?.list.length }));
 }
 async function begin(kind, race, me, extra) {
-  game = null; view.load(race, kind === 'net' ? race.karts.map((k, i) => i !== me && !k.cpu ? labelOf(k) : null) : [], me); await view.warm(); log.begin(`${TRACKS[race.track].ort}, ${LEVELS[race.level] ?? ''}, ${kind === 'net' ? 'online' : 'allein'}, ${race.karts.length} Karts, Grafik ${['niedrig', 'mittel', 'hoch', 'sehr hoch'][cfg.quality]}, Bild ${view.r.domElement.width} x ${view.r.domElement.height}, Limit ${cfg.fps > 1000 ? 'ohne' : cfg.fps}`); game = { kind, race, me, acc: 0, was: {}, ...extra }; screen = 'race'; ui.innerHTML = ''; back = null; hud.hidden = false; mapBase(race.T); $('#lights').style.opacity = 1; $('#lights').className = ''; $('#lights').querySelectorAll('i').forEach(i => i.className = '');
+  game = null; view.load(race, kind === 'net' ? race.karts.map((k, i) => i !== me && !k.cpu ? labelOf(k) : null) : [], me, extra.zeit?.geist); await view.warm(); log.begin(`${TRACKS[race.track].ort}, ${LEVELS[race.level] ?? ''}, ${kind === 'net' ? 'online' : 'allein'}, ${race.karts.length} Karts, Grafik ${['niedrig', 'mittel', 'hoch', 'sehr hoch'][cfg.quality]}, Bild ${view.r.domElement.width} x ${view.r.domElement.height}, Limit ${cfg.fps > 1000 ? 'ohne' : cfg.fps}`); game = { kind, race, me, acc: 0, was: {}, ...extra }; screen = 'race'; ui.innerHTML = ''; back = null; hud.hidden = false; hud.classList.toggle('zeit', !!race.solo); $('#splits').innerHTML = extra.zeit?.best ? `<p>Bestzeit <b>${time(extra.zeit.best.s)}</b></p>` : ''; E.gap = undefined; $('#gap').textContent = ''; mapBase(race.T); $('#lights').style.opacity = 1; $('#lights').className = ''; $('#lights').querySelectorAll('i').forEach(i => i.className = '');
   const t = TRACKS[race.track]; call(extra.cup ? `${t.ort}, Rennen ${extra.cupRace + 1} von ${extra.total}` : t.ort); snd.song(t.id); hint(); lock(); document.activeElement?.blur();
 }
 function hint() { const L = (a, t) => `<span><kbd>${esc(input.label(a))}</kbd>${t}</span>`; $('#hint').innerHTML = L('gas', 'Gas') + L('drift', 'Driften') + L('item', 'Item') + L('cam', 'Kamera') + L('pause', 'Pause'); $('#hint').style.opacity = 1; $('#slot kbd').textContent = input.label('item'); hint.dev = input.device; }
@@ -144,7 +153,16 @@ function results(res, isCup, last) {
   $('tr.ich')?.scrollIntoView({ block: 'center' });
   on('#n', () => { if (net_) { if (isCup && last) { net.send({ t: 'back' }); } else net.send({ t: 'start' }); } else if (cup && !last) { cup.i++; soloRace(); } else startSolo(); });
 }
+// Ergebnis im Zeitrennen: Runden im Vergleich zur alten Bestzeit und die Bestenliste
+function zeitOver() {
+  const { fahrt, best, alt } = game.zeit, R = fahrt.runden, id = TRACKS[game.race.track].id, i = eintragen(id, game.race.level, fahrt, { name: cfg.name, driver: cfg.driver, kart: cfg.kart }), L = liste(game.race.track, game.race.level), s = R.at(-1), rund = (r, j) => r[j] - (r[j - 1] ?? 0), kurz = Math.min(...R.map((_, j) => rund(R, j)));
+  if (document.pointerLockElement) { screen = 'results'; document.exitPointerLock(); }
+  const runden = R.map((_, j) => `<tr class="${rund(R, j) === kurz ? 'gut' : ''}"><td>${j + 1}</td><td>${time(rund(R, j))}</td><td class="r">${best ? diff(rund(R, j) - rund(best.r, j)) : ''}</td></tr>`).join(''), tafel = L.map((z, j) => `<tr class="${j === i ? 'ich' : ''}"><td>${j + 1}</td><td style="width:6rem"><img src="${pics.drivers[z.driver]}" alt=""></td><td>${time(z.s)}</td><td class="r"><small>${KARTS[z.kart]?.name ?? ''}</small></td></tr>`).join('');
+  show('results', `<div class="board"><h1>${!alt.length ? 'Erste Zeit' : i === 0 ? 'Neue Bestzeit' : 'Im Ziel'}: ${time(s)}${best ? ` (${diff(s - best.s)})` : ''}</h1><div class="zwei voll"><div class="scroll"><h2 style="margin-top:0">Deine Runden</h2><table>${runden}</table></div><div class="scroll"><h2 style="margin-top:0">${TRACKS[game.race.track].ort}, ${LEVELS[game.race.level]}</h2><table>${tafel}</table></div></div><div class="fuss"><button class="btn still" id="x">Zum Hauptmenü</button><span class="mitte"></span><button class="btn" id="o">Andere Strecke</button><button class="btn los" id="n" data-first>Noch einmal</button></div></div>`, home);
+  hud.hidden = true; snd.engine(0, 0, 0, false); snd.song('menu'); on('#x', home); on('#n', soloRace); on('#o', async () => { leave(); await demo(); solo(); });
+}
 function soloOver() {
+  if (game.zeit) return zeitOver();
   const res = game.race.results(); if (cup) { for (const r of res) { const key = r.cpu ? 'c' + r.name : 'me'; cup.pts[key] = (cup.pts[key] || 0) + r.points; r.total = cup.pts[key]; } } results(res, !!cup, !cup || cup.i >= cup.list.length - 1);
 }
 
@@ -163,25 +181,32 @@ function drawHud(now) {
   put(E.pos, k.rank); put(E.posn, '.'); const p = $('#pos'); if (p.__r !== k.rank) { p.className = `p${k.rank}`; void p.offsetWidth; p.classList.add('pop'); p.__r = k.rank; }
   put(E.lap, `Runde ${L}/${race.laps}`); put(E.time, time(Math.max(0, (k.fin || k.clock) / HZ / race.pace))); put(E.spd, Math.round(Math.abs(k.v) * 3.1 * race.pace));
   const it = k.roul > 0 ? 1 + Math.floor(now / 80) % (ITEMS.length - 1) : k.item; if (E.v !== it) { if (E.v) E.imgs[E.v].hidden = true; if (it) E.imgs[it].hidden = false; E.v = it; } put(E.n, k.itemN > 1 ? '×' + k.itemN : '');
+  const Z = game.zeit;
   const w = danger(race, k), D = E.warn ??= { el: $('#warn'), img: $('#warn img'), p: $('#warn p'), b: $('#warn b') }, wk = w ? w[0] * 2 + w[3] : 0; if (D.k !== wk) { D.k = wk; D.el.hidden = !w; if (w) { D.img.src = pics.items[w[0]]; D.el.classList.toggle('eilig', w[3]); } } if (w) { put(D.p, w[1]); put(D.b, w[2]); }
   mc.clearRect(0, 0, 360, 360); mc.drawImage(base, 0, 0); for (const o of [...race.order].reverse()) { if (o.dead > 0) continue; const [x, z] = mapF(o.x, o.z), mine = o === k; mc.beginPath(); mc.arc(x, z, mine ? 15 : 8, 0, 7); mc.fillStyle = mine ? '#ffcf1f' : '#' + DRIVERS[o.driver].color.toString(16).padStart(6, '0'); mc.fill(); mc.lineWidth = mine ? 5 : 2.5; mc.strokeStyle = mine ? '#d8232a' : '#1d1d1b'; mc.stroke(); }
+  if (Z?.geist && Z.geist.at(k.clock, E.g ??= {})) { const [x, z] = mapF(E.g.x, E.g.z); mc.beginPath(); mc.arc(x, z, 11, 0, 7); mc.fillStyle = 'rgba(150,205,255,.75)'; mc.fill(); mc.lineWidth = 3; mc.strokeStyle = '#fff'; mc.stroke(); }
   if (hint.dev !== input.device && screen === 'race') hint(); if (k.clock > 5 * HZ) $('#hint').style.opacity = 0;
 }
 // Töne und Einblendungen aus dem Vergleich mit dem letzten Schritt
 function react() {
   const { race, me, was: W } = game, k = race.karts[me], up = (f, m = .05) => k[f] > (W[f] || 0) + m;
   if (k.clock <= 0) { const n = Math.ceil(-k.clock / HZ), l = $('#lights'); if (n <= 3 && n > 0 && W.n !== n) { l.children[3 - n].classList.add('an'); snd.play('count'); } W.n = n; } else if (!W.go) { W.go = 1; if (k.clock < 90) { $('#lights').className = 'gruen'; snd.play('go'); call('Los!'); } setTimeout(() => $('#lights').style.opacity = 0, 900); }
-  if (up('boost', .3)) { snd.play('boost'); input.rumble(.5, 180); } if (up('spin', .2)) { snd.play('hit'); input.rumble(1, 350); } if (up('squash', .2)) { snd.play('slam'); input.rumble(1, 500); } race.boxT.forEach((v, i) => { const b = race.T.boxes[i], fresh = v > 0 && !(W.boxT?.[i] > 0); if (!fresh || k.clock < (W.popped?.[i] ?? 0)) return; const r = Math.hypot(b.x - k.x, b.z - k.z); if (r > 45) return; (W.popped ??= {})[i] = k.clock + 40; snd.play('box', r < 5 ? 1 : .35 * (1 - r / 45)); if (r < 5) input.rumble(.3, 90); }); W.boxT = [...race.boxT]; if (k.item && !W.item) snd.play('item'); if (k.item !== W.item && !k.item && W.item || k.itemN < W.itemN) snd.play('use'); if (k.roul > 0 && k.clock % 5 === 0) snd.play('roul');
+  if (up('boost', .3)) { snd.play('boost'); input.rumble(.5, 180); } if (up('spin', .2)) { snd.play('hit'); input.rumble(1, 350); } if (up('squash', .2)) { snd.play('slam'); input.rumble(1, 500); } if (!race.solo) race.boxT.forEach((v, i) => { const b = race.T.boxes[i], fresh = v > 0 && !(W.boxT?.[i] > 0); if (!fresh || k.clock < (W.popped?.[i] ?? 0)) return; const r = Math.hypot(b.x - k.x, b.z - k.z); if (r > 45) return; (W.popped ??= {})[i] = k.clock + 40; snd.play('box', r < 5 ? 1 : .35 * (1 - r / 45)); if (r < 5) input.rumble(.3, 90); }); W.boxT = [...race.boxT]; if (k.item && !W.item) snd.play('item'); if (k.item !== W.item && !k.item && W.item || k.itemN < W.itemN) snd.play('use'); if (k.roul > 0 && k.clock % 5 === 0) snd.play('roul');
   const lv = k.dd ? DRIFT_T.filter(q => k.charge >= q).length : 0; if (lv > (W.lv || 0)) snd.play('charge', lv); if (k.dd && !W.dd) snd.play('hop'); if (k.dead > 0 && !(W.dead > 0) && k.y < sample(race.T, k.s).y - 8) snd.play('splash'); if (k.lift > 0 && !(W.lift > 0)) snd.play('bug'); if (k.crane && !W.crane) call('Festhalten!'); if (k.trick && !W.trick) snd.play('charge', 2);
   if (k.slow > (W.slow || 0) + .2) call('Du hängst am Seil!'); if (k.wirr > (W.wirr || 0) + .2) { call('Umleitung!'); snd.play('wirr'); input.rumble(.6, 250); } if (k.zettel > (W.zettel || 0) + .2) snd.play('zettel'); if (k.zettel > 0 && k.zettel <= TICKET.on && W.zettel > TICKET.on) { call('Strafzettel!'); snd.play('stempel'); input.rumble(.5, 200); }
   // Gartenzwerge trippeln, Uhren ticken und knallen, je nach Entfernung lauter
   const far = (x, z, r) => Math.max(0, 1 - Math.hypot(x - k.x, z - k.z) / r); for (const o of race.shots) if (o.type === 2) { const v = far(o.x, o.z, 55); if (!(o.id <= (W.dwarf || 0))) { W.dwarf = o.id; if (v) snd.play('zwerg', v); } if (v && (k.clock + o.id * 3) % 8 === 0) snd.play('schritt', v); }
   for (const o of race.karts) { const v = o === k ? 1 : far(o.x, o.z, 40), u = o.__u ??= {}, n = o.uhr ? Math.floor(view.tack(o, o.uhr) * 2) : 0; if (o.uhr && !u.uhr && v) snd.play('gib', v); else if (o.uhr && n !== u.n && v) snd.play(n % 2 ? 'tack' : 'tick', v * (o.uhr < 2.2 ? 1.5 : 1)); if (u.uhr && !o.uhr && !(o.uhrS > 0) && !o.fin) { const q = o === k ? 1 : far(o.x, o.z, 90); if (q) snd.play('knall', q); if (o === k) input.rumble(1, 600); } u.uhr = o.uhr; u.n = n; } const lap = Math.floor(k.prog / race.T.len); if (lap > (W.lap ?? 0) && lap > 0 && !k.fin && k.clock > 0) { if (lap === race.laps - 1) { call('Letzte Runde!'); snd.play('last'); snd.song(TRACKS[race.track].id, true); } else snd.play('lap'); } W.lap = Math.max(W.lap ?? 0, lap);
-  if (W.rank && k.rank !== W.rank && k.clock > 60 && !k.fin) snd.play(k.rank < W.rank ? 'up' : 'down'); if (k.fin && !W.fin) { call(k.rank === 1 ? 'Sieg!' : `${k.rank}. Platz`); snd.song(null); snd.play(k.rank <= 3 ? 'win' : 'end'); game.endAt = performance.now() + 3200; }
+  if (W.rank && k.rank !== W.rank && k.clock > 60 && !k.fin) snd.play(k.rank < W.rank ? 'up' : 'down'); if (k.fin && !W.fin) { call(race.solo ? 'Im Ziel!' : k.rank === 1 ? 'Sieg!' : `${k.rank}. Platz`); snd.song(null); snd.play(k.rank <= 3 ? 'win' : 'end'); game.endAt = performance.now() + 3200; }
   for (const o of race.karts) { if (o === k) continue; const d = Math.hypot(o.x - k.x, o.z - k.z), w = o.__w ??= {}; if (d < 45) { const v = 1 - d / 45; if (o.spin > (w.spin || 0) + .2) snd.play('hit', v * .6); if (o.squash > (w.squash || 0) + .2) snd.play('slam', v); if (o.emp > (w.emp || 0) + .2) snd.play('flash', v); } w.spin = o.spin; w.squash = o.squash; w.emp = o.emp; } if (up('emp', .2)) snd.play('flash');
   race.T.presses.forEach((p, i) => { const h = pressDown(p, k.clock * DT), q = Math.abs(mod(p.s - k.s + race.T.len / 2, race.T.len) - race.T.len / 2); if (h >= 1 && !(W['p' + i] >= 1) && q < 55) snd.play('slam', .7 * (1 - q / 55)); W['p' + i] = h; });
   for (const f of ['boost', 'spin', 'squash', 'roul', 'item', 'itemN', 'dd', 'dead', 'lift', 'crane', 'slow', 'rank', 'fin', 'emp', 'trick', 'wirr', 'zettel']) W[f] = k[f]; W.lv = lv; snd.engine(Math.abs(k.v), k.boost > 0, k.dd && !k.air, !k.fin && !hud.hidden);
   const dx = Math.sin(k.yaw), p = sample(race.T, k.s); if (dx * p.tx + Math.cos(k.yaw) * p.tz < -.4 && k.v > 5 && !k.spin && !k.fin) { if ((W.wrong = (W.wrong || 0) + 1) % 120 === 50) call('Falsche Richtung!'); } else W.wrong = 0;
+}
+
+// Zeitrennen: Fahrt mitschreiben und nach jeder Runde die Zeit mit der Bestzeit vergleichen
+function runde(g) {
+  const Z = g.zeit, k = g.race.karts[g.me], n = Z.fahrt.step(k); if (Z.geist && k.clock > 0 && !k.fin && k.clock % 12 === 0) { const d = Z.geist.abstand(k), e = $('#gap'); e.textContent = diff(d); e.className = d <= 0 ? 'vorn' : 'hinten'; } if (!n) return; const R = Z.fahrt.runden, B = Z.best?.r, d = B ? R[n - 1] - B[n - 1] : null, p = document.createElement('p'); p.innerHTML = `Runde ${n} <b>${time(R[n - 1] - (R[n - 2] ?? 0))}</b>${d === null ? '' : ` <i class="${d <= 0 ? 'vorn' : 'hinten'}">${diff(d)}</i>`}`; $('#splits').append(p);
 }
 
 /* ---------- Bedienung der Menüs mit Tastatur und Controller ---------- */
@@ -215,7 +240,7 @@ function frame(now) {
   if (++fc && now - ft > 500) { if (cfg.showFps) $('#fps').textContent = Math.round(fc * 1000 / (now - ft)) + ' FPS'; fc = 0; ft = now; }
   input.active = screen === 'race'; input.poll(real); if (screen === 'garage') return view.frameGarage(real); if (!game) return;
   const t0 = performance.now(), g = game, still = g.kind === 'solo' && (screen === 'pause' || screen === 'settings'), demo_ = g.kind === 'demo'; if (still) return;
-  g.acc += real * (g.nr?.rate ?? g.race.pace); while (g.acc >= DT) { g.acc -= DT; if (demo_) { g.race.step({}); continue; } const i = screen === 'race' ? (stats.auto && g.race.karts[g.me].clock > -80 ? (input.step(), g.race.think(g.race.karts[g.me])) : input.step()) : [0, 0]; if (g.nr) g.nr.step(i); else g.race.step({ [g.me]: i }); if (!g.nr || g.nr.live) react(); }
+  g.acc += real * (g.nr?.rate ?? g.race.pace); while (g.acc >= DT) { g.acc -= DT; if (demo_) { g.race.step({}); continue; } const i = screen === 'race' ? (stats.auto && g.race.karts[g.me].clock > -80 ? (input.step(), g.race.think(g.race.karts[g.me])) : input.step()) : [0, 0]; if (g.nr) g.nr.step(i); else g.race.step({ [g.me]: i }); if (g.zeit) runde(g); if (!g.nr || g.nr.live) react(); }
   const t1 = performance.now(), rec = !demo_ && screen === 'race' && !document.hidden; if (rec) log.gpuStart(); view.frame(real, g.race, g.acc / DT, g.me, { err: g.nr?.err, back: !demo_ && screen === 'race' && input.is('look'), demo: demo_ }); log.gpuEnd(); if (!demo_ && !hud.hidden) drawHud(now); if (rec) log.frame(span, t1 - t0, performance.now() - t1, () => { const k = g.race.karts[g.me]; return `Runde ${Math.max(1, Math.floor(k.prog / g.race.T.len) + 1)} bei ${Math.round(k.s / g.race.T.len * 100)} % der Strecke`; }); else if (log.run) log.run.skip = 5;
   if (g.kind === 'solo' && g.endAt && screen === 'race' && (g.race.over && now > g.endAt)) { g.endAt = 0; soloOver(); }
 }

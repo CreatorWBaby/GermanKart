@@ -112,6 +112,8 @@ td.r { text-align: right; }
 #slot kbd { position: absolute; left: 50%; bottom: -1.5rem; transform: translateX(-50%); white-space: nowrap; }
 kbd { font: 700 1.35rem/1 Barlow; background: var(--weiss); color: var(--schwarz); border-radius: .5rem; padding: .4rem .8rem; text-shadow: none; box-shadow: 0 .25rem 0 rgb(0 0 0 / .45); display: inline-block; }
 #laps { right: 2.8rem; top: 2rem; text-align: right; } #laps b { font: 3.6rem/1.1 Titan; display: block; -webkit-text-stroke: .35rem var(--schwarz); paint-order: stroke fill; } #laps span { font-size: 2.2rem; font-variant-numeric: tabular-nums; }
+#splits { right: 2.8rem; top: 10.4rem; text-align: right; font-size: 1.9rem; font-variant-numeric: tabular-nums; } #splits p { margin: 0 0 .3rem; } #splits b { font-size: 2.1rem; } #splits i, #gap { font-style: normal; } .vorn { color: #7dffa0; } .hinten { color: #ff9d8a; }
+#gap { left: 50%; top: 2.2rem; transform: translateX(-50%); font: 4rem/1 Titan; -webkit-text-stroke: .35rem var(--schwarz); paint-order: stroke fill; font-variant-numeric: tabular-nums; } #hud:not(.zeit) :is(#splits, #gap), #hud.zeit #pos { display: none; } tr.gut td { color: var(--gelb); } td small { font-size: 1.4rem; font-weight: 500; }
 #map { right: 2.4rem; bottom: 6rem; width: 21rem; height: 21rem; }
 #speed { right: 2.8rem; bottom: 2rem; font-size: 1.8rem; } #speed b { font: 3.4rem/1 Titan; font-variant-numeric: tabular-nums; }
 #lights { left: 50%; top: 11vh; transform: translateX(-50%); display: flex; gap: 1.3rem; background: var(--schwarz); padding: 1.3rem 1.6rem; border-radius: 1.8rem; box-shadow: 0 0 0 .4rem var(--weiss); transition: opacity .4s; }

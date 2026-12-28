@@ -1,7 +1,7 @@
 // 3D-Ansicht: Kamera, Licht, Karts, Effekte. Liest den Rennzustand nur, ändert ihn nie.
 import * as THREE from 'three';
 import { World } from './world.js';
-import { kartModel, itemModel, ladybug, swimRing, runner, roadSign } from './models.js';
+import { kartModel, far, itemModel, ladybug, swimRing, runner, roadSign } from './models.js';
 import { G, Build, toon, MAT, FIG, DETAIL, CLOCK, REAL, setFine, setStyle } from './gfx.js';
 import { Post } from './post.js';
 import { sample, place, project, ground, surf, zone, VOID, clamp, inGap } from './track.js';
@@ -50,9 +50,10 @@ export class View {
   clear() { this.seen = null; if (this.scene) { this.world?.dispose(); this.free(this.scene); this.sun?.shadow.map?.dispose(); this.scene = null; } this.world = null; this.K = []; this.garage = null; }
   // Gibt den Speicher auf der Grafikkarte frei. Gemeinsam genutzte Netze lädt Three.js beim nächsten Zeichnen von selbst neu
   free(root) { root.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); } }); }
-  load(race, labels = [], me = -1) {
+  load(race, labels = [], me = -1, geist = null) {
     this.clear(); const s = this.scene = new THREE.Scene(); this.T = race.T; const q = this.opt.quality; setStyle(q); setFine([.45, .6, .8, 1][q]); this.world = new World(race.T, q); setFine([.55, .75, 1, 1][q]); s.add(this.world.root); s.fog = new THREE.Fog(this.world.th.fog, REAL ? 70 : 160, REAL ? 640 : 760); this.lights(s, this.world.th, 62); if (REAL) this.surround(s, this.world.dome, this.world.th.ground);
-    this.K = race.karts.map((k, i) => { const own = i === me; setFine([.45, .6, own ? 1 : .6, own ? 1 : .75][q]); const m = kartModel(k.driver, k.kart, own); s.add(m.root); m.pitch = 0; m.spin = 0; m.was = {}; m.sq = 1; m.roll = 0; if (REAL) { this.gtex ??= (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })(); m.glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.gtex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.glow.visible = false; s.add(m.glow); } if (labels[i]) { m.tag = this.tag(labels[i]); s.add(m.tag); } return m; });
+    this.K = race.karts.map((k, i) => { const own = i === me; setFine([.45, .6, own ? 1 : .6, own ? 1 : .75][q]); const m = kartModel(k.driver, k.kart, own); s.add(m.root); m.pitch = 0; m.spin = 0; m.was = {}; m.sq = 1; m.roll = 0; if (REAL) { this.gtex ??= (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.3, 'rgba(255,255,255,.45)'); g.addColorStop(.6, 'rgba(255,255,255,.12)'); g.addColorStop(.82, 'rgba(255,255,255,.025)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })(); m.glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.gtex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.glow.visible = false; s.add(m.glow); } if (labels[i]) { m.tag = this.tag(labels[i]); s.add(m.tag); } return m; });
+    this.geist = geist && this.spuk(s, geist); if (race.solo) this.world.boxes.weg();
     this.lamp = null; if (race.T.tunnels.length) { this.lamp = [0, 1].map(() => { const l = new THREE.PointLight(0xffffff, 0, 46, 1.1); s.add(l); return l; }); } this.fogC = new THREE.Color(this.world.th.fog); this.gl = 0; this.wetV = 0;
     this.fx = new Particles(1800); this.fx.m.material.uniforms.h.value = this.h * this.pr; s.add(this.fx.m); this.world.boxes.onPop = (b, c) => { for (let i = 0; i < 12; i++) { const q = Math.random() * 6.28, u = 2 + Math.random() * 6; this.fx.add(b.x, b.y + 1.4, b.z, Math.cos(q) * u, 1 + Math.random() * 5, Math.sin(q) * u, .28, .5, i % 3 ? 0xffffff : c, 8); } };
     const proto = []; this.shots = [10, 12, 4, 12].map((n, t) => Array.from({ length: n }, () => { const e = t === 2 ? runner() : t === 3 ? roadSign() : null, m = e ? e.root : (proto[t] ??= itemModel(t ? ITEM.FASS : ITEM.BREZEL)).clone(); m.scale.setScalar([1.25, 1.35, 1.15, 1.25][t]); m.visible = false; m.parts = e; s.add(m); return m; }));
@@ -78,6 +79,11 @@ export class View {
     keep.forEach(([o, v, f, c]) => { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = c; }); this.K.forEach((m, i) => { m.dist.material = dist[i]; }); this.fx.g.setDrawRange(0, n); if (this.world.was) this.world.was = null;
     const gl = r.getContext(); r.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // wartet, bis die Grafikkarte wirklich fertig ist
   }
+  // Der Geist im Zeitrennen: erst nur die Tiefe, dann die Farbe. So sieht man durch ihn hindurch, aber nicht in ihn hinein
+  spuk(s, ist) {
+    const g = far(ist.driver, ist.kart), root = new THREE.Group(), stoff = c => { const t = FIG.clone(); t.onBeforeCompile = FIG.onBeforeCompile; if (Object.hasOwn(FIG, 'customProgramCacheKey')) t.customProgramCacheKey = FIG.customProgramCacheKey; t.transparent = true; t.colorWrite = c; t.color.set(0xd6ecff); t.emissive?.set(0x4f9dff); t.emissiveIntensity = .75; return t; }, farbe = stoff(true);
+    [stoff(false), farbe].forEach((t, i) => { const q = new THREE.Mesh(g, t); q.renderOrder = 4 + i; root.add(q); }); farbe.depthWrite = false; root.visible = false; s.add(root); return { root, farbe, ist, o: {} };
+  }
   // Reifenspuren: ein Ringpuffer aus kurzen Streifen
   marks(s) { const n = this.mn = this.opt.quality ? 900 : 1, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 18), 3).setUsage(THREE.DynamicDrawUsage)); this.mk = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x14141f, transparent: true, opacity: .34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })); this.mk.frustumCulled = false; this.mi = 0; s.add(this.mk); }
   mark(m, i, a, b) { const L = m.trail ??= [], o = L[i]; if (!a) { L[i] = null; return; } if (o && Math.hypot(a[0] - o[0][0], a[2] - o[0][2]) < .5) return; L[i] = [a, b]; if (!o || this.mn < 2 || Math.hypot(a[0] - o[0][0], a[2] - o[0][2]) > 4) return; const P = this.mk.geometry.attributes.position, k = this.mi = (this.mi + 1) % this.mn; [o[0], o[1], b, o[0], b, a].forEach((v, j) => P.setXYZ(k * 6 + j, v[0], v[1], v[2])); P.addUpdateRange(k * 18, 18); P.needsUpdate = true; }
@@ -91,6 +97,7 @@ export class View {
     race.karts.forEach((k, i) => this.kart(k, this.K[i], a, dt, err?.[i], race, i === me && !demo));
     this.world.eye = this.cam.position; this.world.update((mk.clock - 1 + a) * DT, real, race);
     this.throws(race, a, real, dt);
+    if (this.geist) { const G = this.geist, r = G.root, o = G.o, d = G.ist.at(mk.clock - 1 + a, o); r.visible = d; if (d) { r.position.set(o.x, o.y, o.z); G.neig = lerp(G.neig || 0, o.neig, 1 - Math.exp(-dt * 12)); r.rotation.set(G.neig, o.yaw, 0, 'YXZ'); G.farbe.opacity = clamp(.1 + (r.position.distanceTo(this.cam.position) - 5) / 22, .1, .8) * clamp(mk.clock / 60 + 1, 0, 1); } }
     if (this.world.grabs) this.world.grabs.forEach((g, i) => { const k = race.karts[i], m = this.K[i]; g.visible = !!k && k.crane > 0; if (g.visible) { g.position.copy(m.root.position); g.rotation.y = m.root.rotation.y; } });
     this.fx.step(dt); if (demo) this.demoCam(dt, race, me); else this.chase(dt, mk, this.K[me], back);
     // Karts direkt vor der Linse ausblenden, damit niemand die Sicht verdeckt

@@ -101,8 +101,9 @@ const BASE_V = 29.5;
 
 export class Race {
   // karts: [{ name, driver, kart, cpu }], authority: Server oder Einzelspieler (entscheidet über Items und Treffer)
-  constructor({ track = 0, laps = LAPS, karts, level = 1, seed = 1, authority = true }) {
-    this.T = buildTrack(track); this.track = track; this.laps = laps; this.level = level; this.pace = CLASSES[level]?.pace ?? 1; this.authority = authority;
+  // solo: Zeitrennen ohne Kisten, dafür mit drei Currywürsten ab dem Start
+  constructor({ track = 0, laps = LAPS, karts, level = 1, seed = 1, authority = true, solo = false }) {
+    this.T = buildTrack(track); this.track = track; this.laps = laps; this.level = level; this.pace = CLASSES[level]?.pace ?? 1; this.authority = authority; this.solo = solo;
     this.tick = -COUNTDOWN; this.seed = seed >>> 0 || 1; this.shots = []; this.shotId = 1; this.over = false; this.firstFin = 0;
     this.boxT = this.T.boxes.map(() => 0);
     this.karts = karts.map((c, i) => this.makeKart(c, i));
@@ -112,8 +113,8 @@ export class Race {
   makeKart(c, i) {
     const k = { id: i, name: c.name, driver: c.driver, kart: c.kart, cpu: !!c.cpu };
     for (const f of FIELDS) k[f] = 0;
-    const back = 6 + Math.floor(i / 4) * 6.4 + (i % 4) * 1.3, d = [-7.2, -2.4, 2.4, 7.2][i % 4], p = place(this.T, -back, d);
-    Object.assign(k, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, s: this.T.len - back, d, prog: -back, safe: this.T.len - back, vf: 1, clock: -COUNTDOWN });
+    const back = 6 + Math.floor(i / 4) * 6.4 + (i % 4) * 1.3, d = this.solo ? 0 : [-7.2, -2.4, 2.4, 7.2][i % 4], p = place(this.T, -back, d);
+    Object.assign(k, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, s: this.T.len - back, d, prog: -back, safe: this.T.len - back, vf: 1, clock: -COUNTDOWN }); if (this.solo) { k.item = ITEM.WURST; k.itemN = 3; }
     const q = [0, 1, 2, 3].map(j => 1.5 * KARTS[c.kart].stats[j]);
     k.vmax = BASE_V * (1 + q[0] * .0055); k.acc = 17 * (1 + q[1] * .08); k.turn = 1.5 * (1 + q[2] * .035); k.mass = 1 + q[3] * .12;
     k.ai = { lane: ((i * 37) % 11 - 5) * 1.35, stuck: 0, wait: 0, back: 0 };
@@ -383,7 +384,7 @@ export class Race {
       }
       for (const o of this.shots) if (o.type === 2) for (const q of this.shots) if (q.type !== 3 && q !== o && q.life > 0 && o.life > 0 && q.own !== o.own && Math.hypot(o.x - q.x, o.z - q.z) < 1.6) o.life = q.life = 0;   // Fass oder Brezel stoppen den Zwerg
       for (const k of K) if (k.uhr > 0) { if (k.fin) k.uhr = 0; else if (k.uhr <= DT) this.boom(k); }
-      for (let i = 0; i < this.boxT.length; i++) {
+      if (!this.solo) for (let i = 0; i < this.boxT.length; i++) {
         if (this.boxT[i] > 0) { this.boxT[i] = Math.max(0, this.boxT[i] - DT); continue; }
         const o = T.boxes[i];
         for (const k of K) if (!k.dead && !k.lift && Math.abs(k.x - o.x) < 1.9 && Math.abs(k.z - o.z) < 1.9 && k.y - o.y < 3) {

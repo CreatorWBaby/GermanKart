@@ -34,7 +34,7 @@ const luggage = (b, d) => { const probe = new Build(); GEPAECK[d](probe); const 
 const aufbau = (b, kart, color) => b.as(PAT.gloss, () => BODIES[kart](b, color));
 // Einfaches Kart aus einem Stück für die Ferne. Gleiche Maße und Farben, viel weniger Dreiecke
 const farGeo = {};
-function far(driver, kart) {
+export function far(driver, kart) {
   return farGeo[`${driver},${kart},${REAL}`] ??= (() => {
     const f = fine(); setFine(.25); const b = new Build(null, .075), F = figure(driver, 8); aufbau(b, kart, DRIVERS[driver].color); luggage(b, driver); b.at(0, .02, -.12, 0, q => { for (const k of ['head', 'torso', 'eyes']) q.geo2(F.g[k]); q.geo2(F.g.mouths[0]); });
     for (const s of [-1, 1]) for (const z of [.78, -.72]) { b.add(G.cyl(.36, .36, .28, 14), 0x2d2d3a, s * .69, .36, z, 0, 0, PI / 2); b.add(G.cyl(.18, .18, .3, 10), STEEL, s * .69, .36, z, 0, 0, PI / 2); } setFine(f); return b.geo();

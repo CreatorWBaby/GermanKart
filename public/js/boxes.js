@@ -56,7 +56,10 @@ this.marks = Array.from({ length: MARKS }, () => ({ life: 0 })); this.nm = 0;
     for (let k = 0; k < PER_BOX; k++) { const j = this.nb = (this.nb + 1) % SHARDS, a = R() * PI * 2, v = 3 + R() * 6; Object.assign(this.bits[j], { life: .9, x: b.x + Math.cos(a) * .6, y: y + R() - .5, z: b.z + Math.sin(a) * .6, vx: Math.cos(a) * v, vy: 3 + R() * 6, vz: Math.sin(a) * v, r: R() * 6, w: 6 + R() * 12, s: .6 + R() * .9, floor: b.y + .08 }); this.shards.setColorAt(j, k % 2 ? c : COLORS[R() * 5 | 0]); } this.shards.instanceColor.needsUpdate = true;
     const m = this.marks[this.nm = (this.nm + 1) % MARKS]; Object.assign(m, { life: .75, x: b.x, y, z: b.z }); this.onPop?.(b, c.getHex());
   }
+  // Im Zeitrennen gibt es keine Kisten
+  weg() { this.leer = true; for (const m of [this.glass, this.mark, this.markInk]) m.visible = false; }
   update(real, race, eye) {
+    if (this.leer) return;
     const dt = Math.min(.05, Math.max(0, real - (this.last ?? real))), o = this.o, T = this.T; this.last = real; this.glassMat.uniforms.t.value = real; const face = (x, z) => eye ? Math.atan2(eye.x - x, eye.z - z) : 0, put = j => { o.updateMatrix(); this.mark.setMatrixAt(j, o.matrix); this.markInk.setMatrixAt(j, o.matrix); };
     T.boxes.forEach((b, i) => {
       const on = !(race && race.boxT[i] > 0); this.cool[i] -= dt; if (!on && this.on[i] && this.cool[i] <= 0) { this.pop(i); this.cool[i] = .6; } this.on[i] = on;
