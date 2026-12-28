@@ -4,7 +4,7 @@ import { WebSocket } from 'ws';
 import { Net, NetRace } from '../public/js/net.js';
 import { HZ } from '../public/js/sim.js';
 import { VERSION } from '../public/js/name.js';
-const PORT = 3987, DELAY = +process.env.DELAY || 40, TRACK = +process.env.TRACK || 0, LEVEL = +(process.env.LEVEL ?? 1);   // ms je Richtung
+const ART = process.argv[2] ?? 'one', PORT = { one: 3987, ko: 3988, team: 3989 }[ART], DELAY = +process.env.DELAY || 40, TRACK = +process.env.TRACK || 0, LEVEL = +(process.env.LEVEL ?? (ART === 'ko' ? 2 : 1));   // ms je Richtung
 const srv = spawn(process.execPath, ['server.mjs'], { env: { ...process.env, PORT }, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise(r => srv.stdout.once('data', r));
 class LagWS {                                 // verzögert beide Richtungen
@@ -31,13 +31,15 @@ await old.net.open(`ws://localhost:${PORT}/ws`); old.net.send({ t: 'create', v: 
 await b.join(a.code.toLowerCase()); await wait(() => a.lobby?.players.length === 2 && b.lobby?.players.length === 2, 3000, 'zwei Spieler in der Lobby');
 b.net.send({ t: 'start' }); await new Promise(r => setTimeout(r, 300)); if (a.nr) fail('Nur der Gastgeber darf starten');
 await new Promise(r => setTimeout(r, 1200));
-a.net.send({ t: 'set', track: TRACK, level: LEVEL, cpus: 1, art: 'one', land: 0 }); a.net.send({ t: 'start' });
+a.net.send({ t: 'set', track: TRACK, level: LEVEL, cpus: 1, art: ART, land: 0 }); if (ART === 'team') { const team = c => a.lobby.players.find(p => p.name === c.name).team; if (team(a) === team(b)) fail('Zwei Spieler landen in einem Team'); b.net.send({ t: 'team', team: team(a) }); await wait(() => team(b) === team(a), 3000, 'Team wechseln'); }
+a.net.send({ t: 'start' });
 await wait(() => a.result && b.result, 240000, 'Rennende');
 for (const c of [a, b]) {
   const s = c.errs.sort((p, q) => p - q); console.log(c.name, 'Korrekturen beim eigenen Kart: Median', s[s.length >> 1].toFixed(4), 'm, 99 %', s[Math.floor(s.length * .99)].toFixed(2), 'm, über 1 m:', c.big, 'von', c.snaps);
-  const me = c.result.find(r => r.name === c.name); if (!me || me.time === null) fail(c.name + ' kam nicht ins Ziel');
+  const me = c.result.find(r => r.name === c.name); if (!me || (ART === 'ko' ? !me.raus && c.result[0] !== me && c.result.filter(r => !r.raus).length < 2 : me.time === null)) fail(c.name + ' kam nicht ins Ziel');
   if (s[s.length >> 1] > .05) fail('Vorhersage und Server laufen auseinander');
 }
+if (ART === 'team') { const t = [0, 0]; for (const r of a.result) t[r.team]++; if (t[0] !== 12 || t[1] !== 12) fail('Teams ungleich ' + t); } if (ART === 'ko' && a.nr.race.koNoch !== a.result.filter(r => !r.raus).length) fail('Client weiß nicht, wer raus ist');
 if (JSON.stringify(a.result) !== JSON.stringify(b.result)) fail('Ergebnisse verschieden');
-console.log(a.result.map((r, i) => `${i + 1}. ${r.name ?? 'CPU ' + r.driver} ${r.time?.toFixed(2) ?? '-'}`).join('\n')); console.log('Online-Rennen OK, Ping etwa', 2 * DELAY, 'ms');
+console.log(a.result.map((r, i) => `${i + 1}. ${r.name ?? 'CPU ' + r.driver} ${ART === 'ko' ? r.raus ? 'raus nach ' + r.raus.toFixed(1) : 'dabei' : r.time?.toFixed(2) ?? '-'}`).join('\n')); console.log('Online-Rennen OK, Ping etwa', 2 * DELAY, 'ms');
 a.net.close(); b.net.close(); srv.kill(); process.exit(0);

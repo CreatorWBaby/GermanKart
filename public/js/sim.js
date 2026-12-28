@@ -93,16 +93,23 @@ export const DRIFT_T = [.85, 1.9, 3.1], DRIFT_B = [.65, 1.15, 1.8];
 export const CRANE_T = 2.5, R_KART = 1.15;
 
 // Diese Felder beschreiben ein Kart vollständig und gehen so übers Netz.
-export const FIELDS = ['clock', 'x', 'y', 'z', 'yaw', 'v', 'kx', 'kz', 'vy', 's', 'd', 'prog', 'air', 'dd', 'charge', 'slip', 'st', 'boost', 'spin', 'squash', 'inv', 'shield', 'item', 'itemN', 'roul', 'rocket', 'crane', 'craneS', 'craneD', 'dead', 'safe', 'trick', 'pull', 'slow', 'emp', 'held', 'stall', 'fin', 'vf', 'prev', 'inS', 'glide', 'lift', 'wirr', 'uhr', 'uhrS', 'zettel', 'zettelS'];
+export const FIELDS = ['clock', 'x', 'y', 'z', 'yaw', 'v', 'kx', 'kz', 'vy', 's', 'd', 'prog', 'air', 'dd', 'charge', 'slip', 'st', 'boost', 'spin', 'squash', 'inv', 'shield', 'item', 'itemN', 'roul', 'rocket', 'crane', 'craneS', 'craneD', 'dead', 'safe', 'trick', 'pull', 'slow', 'emp', 'held', 'stall', 'fin', 'vf', 'prev', 'inS', 'glide', 'lift', 'wirr', 'uhr', 'uhrS', 'zettel', 'zettelS', 'raus'];
 // Klassen: Die ganze Rechnung läuft im Takt der Klasse. Sprünge, Kurven und Items passen dadurch in jeder Klasse. level wählt auch die Stärke der CPU-Fahrer
 export const CLASSES = [{ name: '50cc', pace: .82, info: 'ruhig, die Gegner lassen dir Luft' }, { name: '100cc', pace: 1, info: 'das normale Tempo' }, { name: '150cc', pace: 1.2, info: 'sehr schnell, mit starken Gegnern' }];
 export const LIFT_T = 1.1, LIFT_H = 4.2;   // Marienkäfer setzt das Kart ab: Dauer und Höhe, für alle gleich
 const BASE_V = 29.5;
+// K.-o.-Rennen: Die Kehrmaschine holt alle paar Sekunden den Letzten. start: Sekunden bis zum ersten Mal, dauer: von da an bis zum Letzten
+export const KO = { start: 24, dauer: 140, min: 5, max: 11 };
+export const koTakt = n => clamp(KO.dauer / Math.max(1, n - 1), KO.min, KO.max);
+// Team-Rennen: Nord gegen Süd, die Punkte einer Mannschaft zählen zusammen
+export const TEAMS = [{ name: 'Nord', color: 0x1f7fe0, css: '#1f7fe0' }, { name: 'Süd', color: 0xff8a1f, css: '#ff8a1f' }];
+export const REGELN = ['', 'ko', 'team'];
 
 export class Race {
   // karts: [{ name, driver, kart, cpu }], authority: Server oder Einzelspieler (entscheidet über Items und Treffer)
   // solo: Zeitrennen ohne Kisten, dafür mit drei Currywürsten ab dem Start
-  constructor({ track = 0, laps = LAPS, karts, level = 1, seed = 1, authority = true, solo = false }) {
+  constructor({ track = 0, laps = LAPS, karts, level = 1, seed = 1, authority = true, solo = false, regel = '' }) {
+    this.regel = regel; if (regel === 'ko') laps = 99;
     this.T = buildTrack(track); this.track = track; this.laps = laps; this.level = level; this.pace = CLASSES[level]?.pace ?? 1; this.authority = authority; this.solo = solo;
     this.tick = -COUNTDOWN; this.seed = seed >>> 0 || 1; this.shots = []; this.shotId = 1; this.over = false; this.firstFin = 0;
     this.boxT = this.T.boxes.map(() => 0);
@@ -111,7 +118,7 @@ export class Race {
   }
   rnd() { let t = this.seed = this.seed + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, 1 | t); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   makeKart(c, i) {
-    const k = { id: i, name: c.name, driver: c.driver, kart: c.kart, cpu: !!c.cpu };
+    const k = { id: i, name: c.name, driver: c.driver, kart: c.kart, cpu: !!c.cpu, team: c.team ?? 0 };
     for (const f of FIELDS) k[f] = 0;
     const back = 6 + Math.floor(i / 4) * 6.4 + (i % 4) * 1.3, d = this.solo ? 0 : [-7.2, -2.4, 2.4, 7.2][i % 4], p = place(this.T, -back, d);
     Object.assign(k, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, s: this.T.len - back, d, prog: -back, safe: this.T.len - back, vf: 1, clock: -COUNTDOWN }); if (this.solo) { k.item = ITEM.WURST; k.itemN = 3; }
@@ -140,6 +147,7 @@ export class Race {
       if (k.clock === 0) { if (k.held > .25 && k.held < 1.05) k.boost = 1.1; else if (k.held > 2.1) k.stall = .8; k.held = 0; }
       return;
     }
+    if (k.raus) return;                                                    // von der Kehrmaschine geholt
     if (k.dead > 0) {
       k.dead -= DT;
       if (k.dead <= 0) this.respawn(k);
@@ -328,17 +336,19 @@ export class Race {
     const fx0 = Math.sin(k.yaw), fz0 = Math.cos(k.yaw), drop = { id: this.shotId, own: k.id, x: k.x - fx0 * 3.4, z: k.z - fz0 * 3.4, s: k.s, vx: 0, vz: 0, n: 0 };
     if (it === ITEM.ZWERG) { const o = this.ahead(k, 160); this.shots.push({ ...drop, type: 2, x: k.x + fx0 * 2.8, z: k.z + fz0 * 2.8, vx: fx0 * DWARF.v, vz: fz0 * DWARF.v, life: DWARF.life, n: o ? o.id : -1 }); this.shotId++; }
     if (it === ITEM.SCHILD) { this.shots.push(b & BRAKE ? { ...drop, type: 3, life: SIGN.life } : { ...drop, type: 3, x: k.x + fx0 * 2, z: k.z + fz0 * 2, life: SIGN.life + SIGN.fly, n: k.v + SIGN.v }); this.shotId++; }
-    if (it === ITEM.ZETTEL) { const o = this.order.find(o => o !== k && !o.fin && !o.zettelS); if (o) { o.zettel = TICKET.all; o.zettelS = TICKET.safe; } }
+    if (it === ITEM.ZETTEL) { const o = this.order.find(o => this.gegen(o, k) && !o.fin && !o.raus && !o.zettelS); if (o) { o.zettel = TICKET.all; o.zettelS = TICKET.safe; } }
     if (it === ITEM.BREZEL) { const back = b & BRAKE ? -1 : 1, fx = Math.sin(k.yaw) * back, fz = Math.cos(k.yaw) * back, v = back > 0 ? Math.max(50, k.v + 18) : 34; this.shots.push({ id: this.shotId++, type: 0, own: k.id, x: k.x + fx * 2.6, z: k.z + fz * 2.6, s: k.s, vx: fx * v, vz: fz * v, life: 4.5, n: 0 }); }
     if (it === ITEM.FASS) this.shots.push({ id: this.shotId++, type: 1, own: k.id, x: k.x - Math.sin(k.yaw) * 3.4, z: k.z - Math.cos(k.yaw) * 3.4, s: k.s, vx: 0, vz: 0, life: 40, n: 0 });
-    if (it === ITEM.BLITZER) for (const o of this.karts) if (o !== k && Math.hypot(o.x - k.x, o.z - k.z) < 24) this.hit(o);
+    if (it === ITEM.BLITZER) for (const o of this.karts) if (this.gegen(o, k) && Math.hypot(o.x - k.x, o.z - k.z) < 24) this.hit(o);
     if (it === ITEM.SEIL) {
       const best = this.ahead(k, 90);
       k.pull = 2.6; if (best) { if (best.shield > 0) best.shield = 0; else if (!best.inv && !best.rocket) best.slow = 2.6; }
     }
   }
-  // Der nächste Fahrer vor einem Kart, höchstens reach Meter entfernt
-  ahead(k, reach) { let best = null; for (const o of this.karts) { const g = o.prog - k.prog; if (o !== k && g > 0 && g < reach && !o.fin && (!best || o.prog < best.prog)) best = o; } return best; }
+  // Sind die beiden Gegner? In einer Mannschaft trifft man sich nicht
+  gegen(a, b) { return a !== b && (this.regel !== 'team' || a.team !== b.team); }
+  // Der nächste Gegner vor einem Kart, höchstens reach Meter entfernt
+  ahead(k, reach) { let best = null; for (const o of this.karts) { const g = o.prog - k.prog; if (g > 0 && g < reach && !o.fin && !o.raus && this.gegen(o, k) && (!best || o.prog < best.prog)) best = o; } return best; }
   // Gartenzwerg: läuft die Strecke entlang und auf den letzten Metern direkt auf sein Ziel zu
   dwarf(o) {
     const T = this.T, t = this.karts[o.n], q = t ? mod(t.s - o.s + T.len / 2, T.len) - T.len / 2 : 1e3; if (t && q < -9) { o.life = 0; return; }
@@ -346,7 +356,7 @@ export class Race {
     o.vx += ((tx - o.x) / l * DWARF.v - o.vx) * .16; o.vz += ((tz - o.z) / l * DWARF.v - o.vz) * .16;
   }
   boom(k) {
-    k.uhr = 0; for (const o of this.karts) if (o !== k && Math.hypot(o.x - k.x, o.z - k.z) < 5 && Math.abs(o.y - k.y) < 3) this.hit(o, .8);
+    k.uhr = 0; for (const o of this.karts) if (this.gegen(o, k) && Math.hypot(o.x - k.x, o.z - k.z) < 5 && Math.abs(o.y - k.y) < 3) this.hit(o, .8);
     this.hit(k, 1.4);
   }
   // Alles, was mehrere Karts betrifft: einmal pro Schritt
@@ -355,8 +365,8 @@ export class Race {
     if (this.tick > 0) for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) {
       const a = K[i], b = K[j]; if (a.dead > 0 || b.dead > 0 || a.lift || b.lift || a.crane || b.crane || Math.abs(a.y - b.y) > 1.8) continue;
       let dx = b.x - a.x, dz = b.z - a.z; const l = Math.hypot(dx, dz), R = 2 * R_KART; if (l >= R || l < 1e-6) continue; dx /= l; dz /= l;
-      if (a.rocket > 0 !== b.rocket > 0) { const o = a.rocket > 0 ? b : a; if (this.authority) this.hit(o); continue; }
-      if (this.authority && !a.uhr !== !b.uhr) { const [u, o] = a.uhr ? [a, b] : [b, a]; if (!u.uhrS && !o.uhrS && !o.fin && !o.rocket) { o.uhr = Math.max(u.uhr, 1.5); u.uhr = 0; u.uhrS = o.uhrS = .9; } }
+      if (a.rocket > 0 !== b.rocket > 0) { const o = a.rocket > 0 ? b : a; if (this.authority && this.gegen(a, b)) this.hit(o); continue; }
+      if (this.authority && !a.uhr !== !b.uhr && this.gegen(a, b)) { const [u, o] = a.uhr ? [a, b] : [b, a]; if (!u.uhrS && !o.uhrS && !o.fin && !o.rocket) { o.uhr = Math.max(u.uhr, 1.5); u.uhr = 0; u.uhrS = o.uhrS = .9; } }
       const ma = b.mass / (a.mass + b.mass), mb = 1 - ma, p = R - l;
       const va = Math.sin(a.yaw) * a.v * dx + Math.cos(a.yaw) * a.v * dz, vb = Math.sin(b.yaw) * b.v * dx + Math.cos(b.yaw) * b.v * dz, rel = Math.max(0, va - vb) * .55 + 2.5;
       a.x -= dx * p * ma; a.z -= dz * p * ma; b.x += dx * p * mb; b.z += dz * p * mb;
@@ -379,7 +389,7 @@ export class Race {
     }
     if (this.authority) {
       for (const o of this.shots) for (const k of K) {
-        if (o.life <= 0 || k.dead > 0 || k.lift || k.crane || o.own === k.id && [4.1, 39.4, 0, SIGN.life - .6][o.type] < o.life || o.type === 3 && o.life > SIGN.life) continue;
+        if (o.life <= 0 || k.dead > 0 || k.lift || k.crane || o.own === k.id && [4.1, 39.4, 0, SIGN.life - .6][o.type] < o.life || o.type === 3 && o.life > SIGN.life || o.own !== k.id && this.karts[o.own] && !this.gegen(this.karts[o.own], k)) continue;
         if (Math.hypot(o.x - k.x, o.z - k.z) < 1.9 && k.y - sample(T, o.s).y < 2.2) { if (o.type === 3) this.divert(k); else this.hit(k); o.life = 0; }
       }
       for (const o of this.shots) if (o.type === 2) for (const q of this.shots) if (q.type !== 3 && q !== o && q.life > 0 && o.life > 0 && q.own !== o.own && Math.hypot(o.x - q.x, o.z - q.z) < 1.6) o.life = q.life = 0;   // Fass oder Brezel stoppen den Zwerg
@@ -393,24 +403,35 @@ export class Race {
       }
       for (const k of K) if (k.wants && !k.roul) { k.wants = 0; this.give(k); }
       for (const k of K) if (!k.fin && k.prog >= this.laps * T.len) { k.fin = k.clock - (k.prog - this.laps * T.len) / Math.max(5, k.v) * HZ; if (!this.firstFin) this.firstFin = this.tick; }
-      const humans = K.filter(k => !k.cpu), lead = Math.max(...(humans.length ? humans : K).map(k => k.prog));
+      if (this.regel === 'ko') this.fegen();
+      const humans = K.filter(k => !k.cpu), da = humans.filter(k => !k.raus), lead = Math.max(...(da.length ? da : K.filter(k => !k.raus)).map(k => k.prog));
       if (this.tick % 15 === 0) for (const k of K) if (k.cpu) k.vf = [.87, .935, .985][this.level] * (1 - clamp((k.prog - lead) / 90, -1, 1) * (this.level === 2 ? .035 : .06)) + (k.id % 4) * .006;
-      if (!this.over && (humans.length ? humans : K).every(k => k.fin || k.gone)) this.over = true;
+      if (!this.over && (humans.length ? humans : K).every(k => k.fin || k.gone || k.raus)) this.over = true;
       if (!this.over && this.firstFin && K.some(k => k.fin && !k.cpu) && this.tick - Math.max(this.firstFin, Math.min(...humans.filter(k => k.fin).map(k => k.fin))) > 45 * HZ) this.over = true;
     }
     this.shots = this.shots.filter(o => o.life > 0);
     this.ranks();
   }
+  // K.-o.: Wann kommt die Kehrmaschine das nächste Mal, und wen holt sie?
+  get koNoch() { return this.karts.reduce((n, k) => n + !k.raus, 0); }
+  get koZeit() { const n = this.karts.length; return (KO.start + (n - this.koNoch) * koTakt(n)) - this.tick * DT; }
+  get letzter() { return this.order.findLast(k => !k.raus); }
+  fegen() {
+    if (this.koNoch > 1 && this.koZeit <= 0) { const k = this.letzter; Object.assign(k, { raus: this.tick, dead: 1e9, v: 0, kx: 0, kz: 0, boost: 0, spin: 0, squash: 0, rocket: 0, crane: 0, lift: 0, item: 0, itemN: 0, roul: 0, wants: 0, uhr: 0, zettel: 0, shield: 0, pull: 0, slow: 0, dd: 0, charge: 0 }); this.ranks(); }
+    if (this.koNoch === 1) { const k = this.order[0]; if (!k.fin) { k.fin = k.clock; this.firstFin ||= this.tick; } }
+  }
+  // Team-Rennen: Punkte beider Mannschaften nach dem Stand gerade
+  teamPunkte() { const p = [0, 0]; this.order.forEach((k, i) => p[k.team] += POINTS[i] ?? 0); return p; }
   give(k) {
     const u = this.karts.length > 1 ? (k.rank - 1) / (this.karts.length - 1) : .5; let sum = 0; const w = [];
     // Manche Items gibt es nur begrenzt oft gleichzeitig, damit es vorne nicht dauernd kracht
-    const held = it => this.karts.reduce((n, o) => n + (o.item === it), 0), lead = this.order.find(o => !o.fin), full = it => it === ITEM.ZETTEL ? held(it) > 0 || lead?.zettelS > 6 : it === ITEM.UHR ? held(it) + this.karts.reduce((n, o) => n + (o.uhr > 0), 0) > 1 : it === ITEM.ZWERG && held(it) + this.shots.reduce((n, o) => n + (o.type === 2), 0) > 2;
+    const held = it => this.karts.reduce((n, o) => n + (o.item === it), 0), lead = this.order.find(o => !o.fin && !o.raus), full = it => it === ITEM.ZETTEL ? held(it) > 0 || lead?.zettelS > 6 : it === ITEM.UHR ? held(it) + this.karts.reduce((n, o) => n + (o.uhr > 0), 0) > 1 : it === ITEM.ZWERG && held(it) + this.shots.reduce((n, o) => n + (o.type === 2), 0) > 2;
     for (let i = 1; i < ITEMS.length; i++) { const o = ODDS[i], v = full(i) ? 0 : u < .5 ? o[0] + (o[1] - o[0]) * u * 2 : o[1] + (o[2] - o[1]) * (u - .5) * 2; w.push(v); sum += v; }
     let r = this.rnd() * sum, i = 0; while (i < w.length - 1 && (r -= w[i]) > 0) i++;
     k.item = i + 1; k.itemN = k.item === ITEM.KAFFEE || k.item === ITEM.WURST && u > .6 ? 3 : 1;
   }
   ranks() {
-    this.order = [...this.karts].sort((a, b) => (a.fin || 1e9) - (b.fin || 1e9) || b.prog - a.prog || a.id - b.id);
+    this.order = [...this.karts].sort((a, b) => b.raus - a.raus && (!a.raus ? -1 : !b.raus ? 1 : b.raus - a.raus) || (a.fin || 1e9) - (b.fin || 1e9) || b.prog - a.prog || a.id - b.id);
     this.order.forEach((k, i) => k.rank = i + 1);
   }
   // Einzelspieler und Tests: alle Karts einen Schritt weiter. inputs[id] nur für Menschen.
@@ -418,7 +439,7 @@ export class Race {
 
   // Wer beim Abpfiff noch fährt, bekommt eine hochgerechnete Zeit nach seinem bisherigen Schnitt
   results() {
-    return this.order.map((k, i) => ({ id: k.id, name: k.name, driver: k.driver, kart: k.kart, cpu: k.cpu, time: k.fin ? k.fin / HZ / this.pace : k.gone || k.prog < this.T.len * .5 ? null : (k.clock * this.laps * this.T.len / k.prog) / HZ / this.pace, points: POINTS[i] ?? 0 }));
+    return this.order.map((k, i) => ({ id: k.id, name: k.name, driver: k.driver, kart: k.kart, cpu: k.cpu, team: k.team, raus: k.raus ? k.raus / HZ / this.pace : 0, time: k.fin ? k.fin / HZ / this.pace : k.gone || k.prog < this.T.len * .5 ? null : (k.clock * this.laps * this.T.len / k.prog) / HZ / this.pace, points: POINTS[i] ?? 0 }));
   }
 
   // CPU-Fahrer: gibt dieselbe Art Eingabe zurück wie ein Mensch
@@ -436,7 +457,7 @@ export class Race {
     for (const o of T.oil) avoid(o.s, o.d, 3.8, 34);
     for (const o of this.shots) if (o.type === 1 || o.type === 3 && o.life < SIGN.life) { const q = project(T, o.x, o.z, o.s); avoid(q.s, q.d, 3.2, 26); }
     // Mit der Kuckucksuhr an Bord wird der Nächste gerammt, alle anderen halten Abstand
-    if (k.uhr) { let o = null, g = 22; for (const q of this.karts) { const d = q === k || q.fin ? 99 : Math.abs(rel(q.s) - 4); if (d < g) { g = d; o = q; } } if (o) lane = clamp(o.d, -lim, lim); }
+    if (k.uhr) { let o = null, g = 22; for (const q of this.karts) { const d = q.fin || q.raus || !this.gegen(q, k) ? 99 : Math.abs(rel(q.s) - 4); if (d < g) { g = d; o = q; } } if (o) lane = clamp(o.d, -lim, lim); }
     else for (const o of this.karts) if (o.uhr && o !== k) avoid(o.s, o.d, 3.4, 12);
     for (const r of T.rollers) { const q = rel(r.s); if (q > 0 && q < 40) avoid(r.s, rollerD(r, t + q / v), 4.6, 40); }
     let slow = false;
@@ -468,8 +489,8 @@ export class Race {
     if (k.item && !k.fin) {
       if ((A.wait -= DT) < -8) A.wait = 1 + (k.id * 7 + (k.clock >> 5)) % 4;
       if (A.wait <= 0 && !(k.prev & USE)) {
-        const ahead = this.karts.some(o => o !== k && !o.dead && o.prog - k.prog > 4 && o.prog - k.prog < 35 && Math.abs(o.d - k.d) < 3), behind = this.karts.some(o => k.prog - o.prog > 3 && k.prog - o.prog < 25);
-        const near = this.karts.some(o => o !== k && Math.hypot(o.x - k.x, o.z - k.z) < 16), straight = Math.abs(bend) < .008;
+        const ahead = this.karts.some(o => this.gegen(o, k) && !o.dead && o.prog - k.prog > 4 && o.prog - k.prog < 35 && Math.abs(o.d - k.d) < 3), behind = this.karts.some(o => this.gegen(o, k) && !o.dead && k.prog - o.prog > 3 && k.prog - o.prog < 25);
+        const near = this.karts.some(o => this.gegen(o, k) && !o.dead && Math.hypot(o.x - k.x, o.z - k.z) < 16), straight = Math.abs(bend) < .008;
         const go = [0, straight, ahead && straight || behind && A.wait < -5, k.rank > 1, behind || A.wait < -5, behind || A.wait < -4, near, 1, !!this.ahead(k, 120), behind || this.karts.some(o => o.prog - k.prog > 8 && o.prog - k.prog < 45), near, straight && !k.boost, 1][k.item];
         if (go) { b |= USE; A.wait = 1.5 + (k.id % 3); if (k.item === ITEM.BREZEL && !ahead || k.item === ITEM.SCHILD && behind) b |= BRAKE; if (k.item === ITEM.KAFFEE && k.itemN > 1) A.wait = .9; }
       }

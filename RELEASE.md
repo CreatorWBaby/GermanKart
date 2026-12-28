@@ -1,4 +1,10 @@
-**GermanKart 1.4.0** mit Deutschland-Tour, Grand-World-Cup und Achievements.
+**GermanKart 1.5.0** mit K.-o.-Rennen und Team-Rennen.
+
+Neu in 1.5:
+- K.-o.-Rennen: Eine Kehrmaschine fährt dem Letzten hinterher und fegt ihn alle paar Sekunden von der Straße. Wer übrig bleibt, gewinnt. Online schaust du danach dem Führenden zu
+- Team-Rennen: Nord gegen Süd. Jeder Platz bringt Punkte für die Mannschaft, Mitspieler treffen sich nicht. Allein und online wählst du dein Team selbst
+- Fahnen an den Karts, Punktestand während der Fahrt und Teamwertung am Ende
+- Vier neue Achievements
 
 Neu in 1.4:
 - Deutschland-Tour: mehrere Bundesländer hintereinander, die Punkte zählen über die ganze Tour. Allein wählst du nach jedem Land das nächste, online stimmen alle ab
