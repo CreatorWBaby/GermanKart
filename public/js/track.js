@@ -35,7 +35,14 @@ export const TRACKS = [
     id: 'bayern', name: 'Bayern', ort: 'Schloss Neuschwanstein', info: 'Festsaal, Marienbrücke und Alpsee', tip: 'In den Serpentinen lohnt sich Driften. Oben geht es durch den Festsaal und über die Marienbrücke, dann kreist du unter ihr hindurch.', shoulder: 4,
     weg: [g(120, 0, 9), k(-90, 32, 2, 8.5), g(44, 5), k(-90, 24, 7), g(66, 11), k(180, 21, 13, 8), g(72, 17), k(-180, 21, 19, 8), g(78, 23), k(180, 21, 25, 8), g(34, 26), k(-90, 22, 26, 8.5), g(76, 26, 9), k(-90, 26, 26, 8.5), g(168, 26), k(270, 27, 17, 8), g(62, 14, 8.5), k(90, 20, 12.4, 8), g(38, 11), k(-180, 21, 9.5, 8), g(38, 8.6), k(90, 20, 7.6), g(40, 6.4, 8.5), k(90, 26, 5), f(50, 4), k(-90, 30, 3), f(50, 1.4), k(-90, 50, 0, 9), g(80, 0, 9)],
     bruecken: [{ at: 14.55, to: 15.2, look: 'stein' }],
-    pads: [], boxes: [],
+    tunnels: [{ at: 12.1, to: 12.9, style: 'schloss', h: 9.5 }],
+    ramps: [{ at: 4.35, len: 9, h: 2.2 }, { at: 16.4, len: 9, h: 2.4 }, { at: 26.3, len: 8, h: 2 }],
+    pads: [{ at: .4, d: 3 }, { at: 6.5, d: -3 }, { at: 12.93, d: 0 }, { at: 16.15, d: 0 }, { at: 24.4, d: 3 }, { at: 28.3, d: -4 }],
+    boxes: [.75, 2.5, 4.6, 6.6, 8.3, 10.5, 12.5, 14.3, 16.7, 20.5, 24.6, 26.7, 28.5],
+    stacks: [{ at: 4.7, d: -4 }, { at: 8.15, d: 4 }, { at: 14.25, d: 4 }, { at: 18.5, d: -4 }, { at: 26.6, d: -4 }],
+    rollers: [{ at: 2.5, period: 5, phase: 0 }, { at: 6.7, period: 4.4, phase: 1 }, { at: 10.5, period: 4.8, phase: 2 }, { at: 20.8, period: 4.6, phase: 3 }],
+    oil: [{ at: 1.5, d: 3 }, { at: 14.8, d: -3.5 }, { at: 22.5, d: -3 }, { at: 28.6, d: 3 }],
+    abk: [{ at: 8.65, d: -5.6, to: 10.35, d2: -4 }, { at: 4.65, d: 5.6, to: 6.3, d2: 4, finale: 1 }],
   },
   {
     id: 'nrw', wide: 1.12, name: 'Nordrhein-Westfalen', ort: 'Zeche Zollverein', info: 'Zeche, Stahlwerk und Kölner Dom', tip: 'Die Schmiedehämmer schlagen im Takt zu. Achte auf die Lichter!', shoulder: 4,
@@ -146,12 +153,21 @@ export const TRACKS = [
     stacks: [{ at: 4.5, d: 4 }, { at: 8.4, d: -4 }, { at: 14.3, d: 4 }, { at: 20.5, d: -4 }, { at: 24.9, d: 4 }],
     rollers: [{ at: 22.75, period: 5, phase: 0 }, { at: 29.65, period: 4.8, phase: 2 }],
     oil: [{ at: 6.5, d: -3 }, { at: 18.5, d: 3.5 }, { at: 25.3, d: -3 }],
+    abk: [{ at: 22.55, d: -5.6, to: 24.2, d2: -4 }],
   },
   {
     id: 'bayern3', name: 'Bayern', ort: 'Zugspitze', info: 'Kehrtunnel, Eishöhle und Skischanze', tip: 'Auf blankem Eis rutscht dein Kart weiter, als du lenkst. Vom Gipfel springst du über die Schanze ins Tal!', shoulder: 4.5,
     weg: [g(110, 0, 9), k(-50, 50, 1, 9), k(100, 38, 3.6, 8.5), k(-140, 38, 7, 8.5), g(50, 8.6), k(-270, 28, 18.4, 8), g(82, 21.6, 8.5), k(-90, 30, 24), g(50, 27), k(-90, 30, 29), k(-40, 50, 30.4), k(80, 45, 32.6), k(-40, 50, 34), k(90, 24, 35.4, 8), g(16, 36), k(-90, 24, 37, 8.5), g(96, 38, 9), g(120, 26, 9.5), k(-90, 40, 23, 9), g(30, 21), k(-90, 20, 19.4, 8), g(26, 18.4), k(180, 21, 15.6, 8), g(26, 14.4), k(-90, 20, 13, 8), g(30, 11.4, 8.5), k(90, 24, 9), f(40, 7), k(-90, 24, 5), f(40, 2.4), k(-90, 44, 0, 9), g(135, 0, 9)],
     bruecken: [{ at: 5.7, to: 6.75, look: 'stein' }],
-    pads: [], boxes: [],
+    tunnels: [{ at: 16.1, to: 16.9, style: 'eis', h: 9 }],
+    eis: [{ at: 15, to: 17.5 }, { at: 19, to: 21 }, { at: 25, to: 27 }],
+    trains: [{ at: 8.5, phase: 1, look: 'zahnrad' }],
+    ramps: [{ at: 4.3, len: 9, h: 2.2 }, { at: 17.55, len: 13, h: 4 }, { at: 31.6, len: 8, h: 2 }],
+    pads: [{ at: .4, d: 3 }, { at: 4.1, d: 0 }, { at: 10.5, d: -3 }, { at: 17.35, d: 0 }, { at: 24.3, d: -3 }, { at: 31.3, d: 4 }],
+    boxes: [.7, 2.5, 4.55, 6.5, 8.3, 10.4, 12.5, 16.5, 18.3, 20.4, 23.5, 27.4, 29.5, 31.45],
+    stacks: [{ at: 3.5, d: 4 }, { at: 8.8, d: -4 }, { at: 15.4, d: 4 }, { at: 25.4, d: -4 }, { at: 29.3, d: 4 }],
+    oil: [{ at: 1.6, d: 3 }, { at: 12.6, d: -3 }, { at: 28.5, d: 3 }],
+    abk: [{ at: 21.4, d: 5.6, to: 23.5, d2: 4, finale: 1 }],
   },
   {
     id: 'kirmes', arena: true, wide: 1, name: 'Kirmes', ort: 'Kirmesplatz', info: 'Kettenkarussell, Buden und Riesenrad', tip: 'Sammle Lebkuchenherzen und halte sie fest. Wer getroffen wird, verliert welche.', shoulder: 3,
@@ -240,6 +256,8 @@ T.herzen = [];
     const s0 = at(def.gap.at); T.gap = { s0, s1: s0 + def.gap.len, split: 1.5, grab: 9 };
     T.ramps.push({ s: s0 - def.gap.ramp.len, len: def.gap.ramp.len, h: def.gap.ramp.h, from: 2, to: 99 });
   }
+  // Abkürzungen: eine goldene Schanze am Rand, die nur mit Schub trägt. finale: öffnet erst in der letzten Runde, dann für alle
+  T.abk = (def.abk || []).map(a => { const s0 = at(a.at), s1 = at(a.to), d0 = a.d * 1.3, d1 = a.d2 * 1.3, p = place(T, s0, d0), q = place(T, s1, d1), weit = Math.hypot(q.x - p.x, q.z - p.z); return { s0, s1, d0, d1, finale: !!a.finale, x: p.x, y: p.y, z: p.z, x1: q.x, y1: q.y, z1: q.z, dauer: weit / 34, hoch: 4 + weit * .08 }; });
   T.boxes = [];
   for (const u of def.boxes) { const s = at(u), w = sample(T, s).hw; for (let i = 0; i < 7; i++) T.boxes.push({ s, d: (i - 3) * (w * .27) }); }
   for (const o of [...T.pads, ...T.stacks, ...T.oil, ...T.gears, ...T.boxes, ...T.herzen]) { const p = place(T, o.s, o.d); o.x = p.x; o.z = p.z; o.y = ground(T, o.s, o.d); }

@@ -99,7 +99,7 @@ export const DRIFT_T = [.85, 1.9, 3.1], DRIFT_B = [.65, 1.15, 1.8];
 export const CRANE_T = 2.5, R_KART = 1.15;
 
 // Diese Felder beschreiben ein Kart vollständig und gehen so übers Netz.
-export const FIELDS = ['clock', 'x', 'y', 'z', 'yaw', 'v', 'kx', 'kz', 'vy', 's', 'd', 'prog', 'air', 'dd', 'charge', 'slip', 'st', 'boost', 'spin', 'squash', 'inv', 'shield', 'item', 'itemN', 'roul', 'rocket', 'crane', 'craneS', 'craneD', 'dead', 'safe', 'trick', 'pull', 'slow', 'emp', 'held', 'stall', 'fin', 'vf', 'prev', 'inS', 'glide', 'lift', 'wirr', 'uhr', 'uhrS', 'zettel', 'zettelS', 'raus', 'herz', 'herzS'];
+export const FIELDS = ['clock', 'x', 'y', 'z', 'yaw', 'v', 'kx', 'kz', 'vy', 's', 'd', 'prog', 'air', 'dd', 'charge', 'slip', 'st', 'boost', 'spin', 'squash', 'inv', 'shield', 'item', 'itemN', 'roul', 'rocket', 'crane', 'craneS', 'craneD', 'dead', 'safe', 'trick', 'pull', 'slow', 'emp', 'held', 'stall', 'fin', 'vf', 'prev', 'inS', 'glide', 'lift', 'wirr', 'uhr', 'uhrS', 'zettel', 'zettelS', 'raus', 'herz', 'herzS', 'flug', 'flugN', 'flugS', 'fx', 'fy', 'fz'];
 // Klassen: Die ganze Rechnung läuft im Takt der Klasse. Sprünge, Kurven und Items passen dadurch in jeder Klasse. level wählt auch die Stärke der CPU-Fahrer
 export const CLASSES = [{ name: '50cc', pace: .82, info: 'ruhig, die Gegner lassen dir Luft' }, { name: '100cc', pace: 1, info: 'das normale Tempo' }, { name: '150cc', pace: 1.2, info: 'sehr schnell, mit starken Gegnern' }];
 export const LIFT_T = 1.1, LIFT_H = 4.2;   // Marienkäfer setzt das Kart ab: Dauer und Höhe, für alle gleich
@@ -169,8 +169,9 @@ export class Race {
       k.y = ground(this.T, k.s, 0) + surf(this.T, k.s, 0, k.clock * DT) + LIFT_H * u * u * (3 - 2 * u) + .05;
       return;
     }
-    if (pressed & RESET && !k.crane && !k.rocket) { this.die(k, .5); return; }
+    if (pressed & RESET && !k.crane && !k.flug && !k.rocket) { this.die(k, .5); return; }
     if (k.crane > 0) { this.stepCrane(k); return; }
+    if (k.flug > 0) { this.stepFlug(k); return; }
 
     if (pressed & USE && k.item && !k.spin && !k.squash) this.use(k, b);
     if (k.rocket > 0) { if (!T.arena) { this.stepRocket(k); return; } k.boost = .3; k.spin = k.squash = 0; if (k.rocket < DT * 1.5) k.inv = 1; }   // auf dem Platz lenkst du die Rakete selbst
@@ -292,6 +293,7 @@ export class Race {
       const q = mod(T.gap.s0 - k.s, T.len);
       if (q < T.gap.grab && k.d < T.gap.split) { k.crane = DT; k.craneS = k.s; k.craneD = k.d; k.dd = 0; k.charge = 0; k.spin = 0; return; }
     }
+    if (!k.air) for (let i = 0; i < T.abk.length; i++) { const a = T.abk[i]; if (near(a.s0, 3.5) && Math.abs(k.d - a.d0) < 3.6 && k.v > 8 && (a.finale ? this.finale : k.boost > 0)) { k.flug = DT; k.flugN = i; k.flugS = k.s; k.fx = k.x; k.fy = k.y; k.fz = k.z; k.dd = 0; k.charge = 0; k.spin = 0; return; } }
     if (!k.air) for (const p of T.pads) if (near(p.s, p.len / 2) && Math.abs(k.d - p.d) < p.w) k.boost = Math.max(k.boost, 1);
     for (const o of T.stacks) if (near(o.s, 4) && k.y - o.y < 2) this.bump(k, o.x, o.z, o.r + R_KART, 9);
     if (!k.air) for (const o of T.oil) if (near(o.s, 4) && Math.hypot(k.x - o.x, k.z - o.z) < o.r + .3) this.hit(k, .9);
@@ -326,7 +328,7 @@ export class Race {
     if (into > 0) k.v *= 1 - .6 * into;
   }
   hit(k, time = 1.1) {
-    if (k.inv > 0 || k.rocket > 0 || k.crane || k.dead > 0) return false;
+    if (k.inv > 0 || k.rocket > 0 || k.crane || k.flug || k.dead > 0) return false;
     if (k.shield > 0) { k.shield = 0; k.inv = 1.2; return false; }
     if (this.T.arena && this.authority) this.verliere(k); k.spin = time; k.inv = time + 1.4; k.dd = 0; k.charge = 0; k.boost = 0; k.v *= .6; k.pull = 0; return true;
   }
@@ -352,7 +354,7 @@ export class Race {
   get rest() { return clamp(this.dauer - this.tick * DT, 0, this.dauer); }
   // Umleitung: kein Dreher, aber links und rechts sind eine Weile vertauscht
   divert(k) {
-    if (k.inv > 0 || k.rocket > 0 || k.crane || k.dead > 0) return;
+    if (k.inv > 0 || k.rocket > 0 || k.crane || k.flug || k.dead > 0) return;
     if (k.shield > 0) { k.shield = 0; k.inv = 1.2; } else k.wirr = SIGN.time;
   }
   die(k, time) { k.dead = time; k.v = 0; k.boost = 0; k.dd = 0; k.charge = 0; k.spin = 0; k.trick = 0; k.rocket = 0; k.pull = 0; }
@@ -370,6 +372,13 @@ export class Race {
     const s = k.craneS + (g.s1 + 7 - mod(k.craneS - g.s0 + 50, this.T.len) + 50 - g.s0) * e;
     this.setOnTrack(k, s, k.craneD, sample(this.T, s).y + Math.sin(Math.PI * u) * 7.5);
     if (u >= 1) { k.crane = 0; k.v = 23; k.vy = 0; k.air = 0; k.inv = Math.max(k.inv, .8); }
+  }
+  // Flug über eine Abkürzung: ein Bogen von der Schanze zur anderen Fahrbahn, der Fortschritt zählt dabei mit
+  stepFlug(k) {
+    const T = this.T, a = T.abk[k.flugN], alt = Math.min(1, k.flug / a.dauer); k.flug += DT; const u = Math.min(1, k.flug / a.dauer);
+    k.x = k.fx + (a.x1 - k.fx) * u; k.z = k.fz + (a.z1 - k.fz) * u; k.y = k.fy + (a.y1 - k.fy) * u + Math.sin(Math.PI * u) * a.hoch; k.yaw += (mod(Math.atan2(a.x1 - k.fx, a.z1 - k.fz) - k.yaw + Math.PI, 2 * Math.PI) - Math.PI) * .25;
+    k.prog += mod(a.s1 - k.flugS, T.len) * (u - alt); k.slip *= .85; k.st *= .85; k.kx = k.kz = k.glide = 0; k.air = 1;
+    if (u >= 1) { const p = place(T, a.s1, a.d1); k.flug = 0; k.air = 0; k.vy = 0; k.s = a.s1; k.d = a.d1; k.y = a.y1; k.yaw = p.yaw; k.v = 26; k.boost = Math.max(k.boost, .5); k.inv = Math.max(k.inv, .8); }
   }
   stepRocket(k) {
     k.v = Math.min(52, k.v + 60 * DT); k.boost = .3; k.dd = 0; k.charge = 0; k.spin = 0; k.squash = 0; k.air = 0; k.vy = 0; k.trick = 0;
@@ -423,7 +432,7 @@ export class Race {
   world() {
     const T = this.T, K = this.karts; this.tick++;
     if (this.tick > 0) for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) {
-      const a = K[i], b = K[j]; if (a.dead > 0 || b.dead > 0 || a.lift || b.lift || a.crane || b.crane || Math.abs(a.y - b.y) > 1.8) continue;
+      const a = K[i], b = K[j]; if (a.dead > 0 || b.dead > 0 || a.lift || b.lift || a.crane || b.crane || a.flug || b.flug || Math.abs(a.y - b.y) > 1.8) continue;
       let dx = b.x - a.x, dz = b.z - a.z; const l = Math.hypot(dx, dz), R = 2 * R_KART; if (l >= R || l < 1e-6) continue; dx /= l; dz /= l;
       if (a.rocket > 0 !== b.rocket > 0) { const o = a.rocket > 0 ? b : a; if (this.authority && this.gegen(a, b)) this.hit(o); continue; }
       if (T.arena && this.authority && !a.boost !== !b.boost) { const [r, o] = a.boost ? [a, b] : [b, a], vor = r === a ? 1 : -1; if ((Math.sin(r.yaw) * dx + Math.cos(r.yaw) * dz) * vor > .5 && r.v > 18 && this.gegen(a, b)) this.klau(r, o); }
@@ -451,7 +460,7 @@ export class Race {
     }
     if (this.authority) {
       for (const o of this.shots) if (o.type !== 4) for (const k of K) {
-        if (o.life <= 0 || k.dead > 0 || k.lift || k.crane || o.own === k.id && [4.1, 39.4, 0, SIGN.life - .6][o.type] < o.life || o.type === 3 && o.life > SIGN.life || o.own !== k.id && this.karts[o.own] && !this.gegen(this.karts[o.own], k)) continue;
+        if (o.life <= 0 || k.dead > 0 || k.lift || k.crane || k.flug || o.own === k.id && [4.1, 39.4, 0, SIGN.life - .6][o.type] < o.life || o.type === 3 && o.life > SIGN.life || o.own !== k.id && this.karts[o.own] && !this.gegen(this.karts[o.own], k)) continue;
         if (Math.hypot(o.x - k.x, o.z - k.z) < 1.9 && Math.abs(k.y - sample(T, o.s).y) < 2.2) { if (o.type === 3) this.divert(k); else this.hit(k); o.life = 0; }
       }
       for (const o of this.shots) if (o.type === 2) for (const q of this.shots) if (q.type < 3 && q !== o && q.life > 0 && o.life > 0 && q.own !== o.own && Math.hypot(o.x - q.x, o.z - q.z) < 1.6) o.life = q.life = 0;   // Fass oder Brezel stoppen den Zwerg
@@ -497,7 +506,7 @@ export class Race {
     this.order.forEach((k, i) => k.rank = i + 1);
   }
   // Einzelspieler und Tests: alle Karts einen Schritt weiter. inputs[id] nur für Menschen.
-  step(inputs) { for (const k of this.karts) this.stepKart(k, k.cpu || k.fin || k.gone ? this.think(k) : inputs[k.id] || NEUTRAL); this.world(); }
+  step(inputs) { this.finale = !this.T.arena && this.laps > 1 && this.karts.some(k => k.prog >= (this.laps - 1) * this.T.len); for (const k of this.karts) this.stepKart(k, k.cpu || k.fin || k.gone ? this.think(k) : inputs[k.id] || NEUTRAL); this.world(); }
 
   // Wer beim Abpfiff noch fährt, bekommt eine hochgerechnete Zeit nach seinem bisherigen Schnitt
   results() {
@@ -508,7 +517,9 @@ export class Race {
   think(k) {
     const T = this.T, A = k.ai, t = k.clock * DT; let b = GAS; if (T.arena && k.clock > 0 && !k.dead && !k.lift) return this.jage(k);
     if (k.clock <= 0) return [0, k.clock > -(30 + (k.id * 13) % 50) ? GAS : 0];
-    if (k.dead > 0 || k.lift || k.crane) return [0, GAS];
+    if (k.dead > 0 || k.lift || k.crane || k.flug) return [0, GAS];
+    // Hängt ein CPU-Kart drei Sekunden an einer Wand fest, holt es der Marienkäfer
+    if ((A.fest = k.v < 7 && !k.spin ? (A.fest || 0) + 1 : 0) > 3 * HZ) { A.fest = 0; return [0, RESET]; }
     const v = Math.max(6, k.v), look = 7 + v * .42, p = sample(T, k.s + look), far = sample(T, k.s + look + 14);
     const rel = s => mod(s - k.s + T.len / 2, T.len) - T.len / 2, lim = p.hw - 1.2;
     let lane = clamp(A.lane + clamp((p.k + far.k) * 55, -4, 4), -lim, lim);
@@ -523,6 +534,7 @@ export class Race {
     else for (const o of this.karts) if (o.uhr && o !== k) avoid(o.s, o.d, 3.4, 12);
     for (const r of T.rollers) { const q = rel(r.s); if (q > 0 && q < 40) avoid(r.s, rollerD(r, t + q / v), 4.6, 40); }
     let slow = false;
+    if (this.level > 0 || k.fin) for (const a of T.abk) { const q = rel(a.s0); if (q > 0 && q < 34 && Math.abs(k.d - a.d0) < 2 + q * .25 && (a.finale ? this.finale : k.boost > q / v)) lane = a.d0; }
     for (const l of T.belts) { const q = rel(l.s); if (l.v > 0 && q < 26 && q > -l.len + 4) lane = l.d; }
     for (const g of T.gears) if (this.level > 0) avoid(g.s, g.d, g.r + 1.2, 34);
     if (T.tides.some(w => { const q = rel(w.s); return q < 30 && q > -w.len && tideAt(w, t + .8) > .1; })) lane = clamp(lane, -1.8, 1.8);

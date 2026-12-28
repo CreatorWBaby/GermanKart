@@ -200,7 +200,7 @@ const SZENEN = {
   },
   berlin2(L) { L.bahn({ margin: 30, over: .6, color: 0xffcf1f, trains: 7, cars: 3, v: 13, stop: 6, deck: 0x8fa3b8 }); L.verkehr(L.strasse(50), 1.5); },
   berlin3(L) { L.bahn({ margin: 30, over: 4, color: 0xc8362a, trains: 5, cars: 4, v: 18, stop: 5, deck: 0xb8ae9c }); L.verkehr(L.strasse(54), .8); L.boote([['segel', -95, -432, 120, 26, 3, 7, [W, 0xffcf1f, RED, 0x9fd3e8]], ['boot', -95, -440, 100, 14, 4, 1, HH[0]]]); L.herde('eber', [[-186, -128, 8], [196, -214, 9], [120, -270, 8], [-296, -170, 8]], 6, [0x5a4030, 0x4a3426, 0x6b4d38]); L.vogel = [[-95, 22, -400, 80], [214, 58, -300, 40], [10, 46, -50, 80]]; },
-  bayern(L) { L.bahn({ margin: 26, over: .7, color: RED, trains: 4, cars: 4, v: 16, deck: 0xb8ae9c }); L.verkehr(L.strasse(52), .6); L.seilbahn([-30, 130], [-150, 345], 14, 0x2f8fe0); L.herde('kuh', [[20, 175, 9], [150, 70, 8], [-60, 60, 7], [230, 150, 10]], 6, FELL); L.vogel = [[40, 60, 110, 70]]; },
+  bayern(L) { L.vogel = [[30, 40, -105, 60]]; }, bayern2(L) { L.verkehr(L.strasse(46), .7); L.vogel = [[0, 45, 60, 90]]; }, bayern3(L) { L.vogel = [[80, 70, -135, 40]]; },
   nrw(L) { L.bahn({ margin: 26, over: 11.5, art: 'schwebe', color: 0x2f8fe0, trains: 9, cars: 2, v: 13, stop: 5 }); L.verkehr(L.strasse(50), 1.1); L.vogel = [[40, 40, -90, 70]]; },
   sachsen(L) { L.bahn({ margin: 26, over: 7.6, color: GOLD, trains: 4, cars: 4, v: 16, stop: 5, deck: 0xd9c28e }); L.verkehr(L.strasse(50), .8); },
   hessen(L) { L.bahn({ margin: 26, over: 7.6, color: 0x2f9a8a, trains: 5, cars: 5, v: 19, stop: 5 }); L.verkehr(L.strasse(50), 1.3); L.planes = 3; },
@@ -208,7 +208,7 @@ const SZENEN = {
   kirmes(L) { L.bahn({ margin: 128, over: 7.6, color: RED, trains: 4, cars: 4, v: 16, stop: 5 }); L.vogel = [[60, 34, 40, 60], [-60, 40, -30, 70]]; },
   sh(L) { L.bahn({ margin: 34, over: .7, art: 'gueter', color: 0x1f5a8a, trains: 2, cars: 9, v: 14 }); L.verkehr(L.strasse(62), .5); },
 };
-const FLAGGE = { hamburg2: 'hamburg', hamburg3: 'hamburg', berlin2: 'berlin', berlin3: 'berlin' };
+const FLAGGE = { hamburg2: 'hamburg', hamburg3: 'hamburg', berlin2: 'berlin', berlin3: 'berlin', bayern2: 'bayern', bayern3: 'bayern' };
 export function belebe(w) {
   const L = new Leben(w), id = w.T.def.id, T = w.T, q = w.q; if (!q) return L; for (const [x, z] of w.th.mills || []) w.block(x, z, 5); (SZENEN[id] ?? (l => l.verkehr(l.strasse(30))))(L);
   for (const [i, [x, y, z, a, c]] of (w.b.krane ?? []).entries()) L.kran(x, y, z, a, 34, y + 30, PAINT[(i * 3 + 1) % 7], i * 1.7);
