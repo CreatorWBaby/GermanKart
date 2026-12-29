@@ -44,20 +44,21 @@ void AKartSteuerung::BeginPlay()
 	WahlCup = GK::Ablauf().Cup; WahlOrt = GK::Ablauf().bCup ? 0 : GK::Ablauf().Lauf; if (GK::Ablauf().bTitel) { bMenue = true; Zeige(ESeite::Titel); }
 }
 void AKartSteuerung::Uebernehmen() { UGameUserSettings* E = GEngine->GetGameUserSettings(); E->ApplySettings(false); E->SaveSettings(); GConfig->Flush(false, GGameUserSettingsIni); }
-void AKartSteuerung::Zeige(ESeite S) { Seite = S; Zeile = 0; }
+void AKartSteuerung::Zeige(ESeite S) { if (AKartFigur* K = Cast<AKartFigur>(GetPawn())) K->Werkstatt(S == ESeite::Werkstatt); Seite = S; Zeile = 0; }
 TArray<AKartSteuerung::FZeile> AKartSteuerung::Zeilen() const
 {
 	static const TCHAR* GEGNER[] = { TEXT("Leicht"), TEXT("Mittel"), TEXT("Stark") }; const AKartFigur* Kf = Cast<AKartFigur>(GetPawn()); const FZeile Geg{ EPunkt::Gegner, TEXT("Gegner"), GEGNER[Kf ? Kf->Staerke : 1] }, Land{ EPunkt::WahlCup, TEXT("Cup"), GK::Cups()[WahlCup].Land };
 	switch (Seite)
 	{
-	case ESeite::Titel: return { { EPunkt::Cup, TEXT("Cup fahren") }, { EPunkt::Einzeln, TEXT("Einzelrennen") }, { EPunkt::Einstellungen, TEXT("Einstellungen") }, { EPunkt::Beenden, TEXT("Spiel beenden") } };
+	case ESeite::Titel: return { { EPunkt::Cup, TEXT("Cup fahren") }, { EPunkt::Einzeln, TEXT("Einzelrennen") }, { EPunkt::Werkstatt, TEXT("Werkstatt") }, { EPunkt::Einstellungen, TEXT("Einstellungen") }, { EPunkt::Beenden, TEXT("Spiel beenden") } };
+	case ESeite::Werkstatt: { const GK::FStarter& I = GK::Ablauf().Ich; return { { EPunkt::Fahrer, TEXT("Fahrer"), GK::AlleFahrer()[I.Fahrer].Name }, { EPunkt::Kart, TEXT("Kart"), GK::AlleKarts()[I.Kart].Name }, { EPunkt::Reifen, TEXT("Reifen"), GK::AlleReifen()[I.Reifen].Name }, { EPunkt::Lack, TEXT("Lack"), GK::AlleLacke()[I.Lack] }, { EPunkt::Zurueck, TEXT("Fertig") } }; }
 	case ESeite::Einzeln: return { Land, { EPunkt::WahlOrt, TEXT("Strecke"), GK::Cups()[WahlCup].Orte[WahlOrt].Titel }, Geg, { EPunkt::Los, TEXT("Losfahren") }, { EPunkt::Zurueck, TEXT("Zurück") } };
 	case ESeite::Cup: return { Land, Geg, { EPunkt::Los, TEXT("Cup starten") }, { EPunkt::Zurueck, TEXT("Zurück") } };
 	case ESeite::Pause: return { { EPunkt::Weiterfahren, TEXT("Weiterfahren") }, { EPunkt::Neustart, TEXT("Rennen neu starten") }, Geg, { EPunkt::Einstellungen, TEXT("Einstellungen") }, { EPunkt::Titel, TEXT("Zum Hauptmenü") }, { EPunkt::Beenden, TEXT("Spiel beenden") } };
 	default: break;
 	}
 	const UGameUserSettings* E = GEngine->GetGameUserSettings(); const FIntPoint A = E->GetScreenResolution(); const int32 Q = E->GetOverallScalabilityLevel(), F = FMath::RoundToInt32(E->GetFrameRateLimit()); const EWindowMode::Type W = E->GetFullscreenMode(); const float S = E->GetResolutionScaleNormalized() * 100;
-	return { { EPunkt::Grafik, TEXT("Grafik"), Q >= 0 && Q < 4 ? STUFEN[Q] : TEXT("Eigene") }, { EPunkt::Fenster, TEXT("Fenster"), W == EWindowMode::Fullscreen ? TEXT("Vollbild") : W == EWindowMode::WindowedFullscreen ? TEXT("Randlos") : TEXT("Fenster") }, { EPunkt::Aufloesung, TEXT("Auflösung"), FString::Printf(TEXT("%d x %d"), A.X, A.Y) }, { EPunkt::Schaerfe, TEXT("Renderschärfe"), S <= 0 ? FString(TEXT("Auto")) : FString::Printf(TEXT("%.0f%%"), S) }, { EPunkt::Fps, TEXT("FPS-Limit"), F <= 0 ? FString(TEXT("Aus")) : FString::FromInt(F) }, { EPunkt::VSync, TEXT("VSync"), E->IsVSyncEnabled() ? TEXT("An") : TEXT("Aus") }, { EPunkt::Zurueck, TEXT("Zurück") } };
+	return { { EPunkt::Grafik, TEXT("Grafik"), Q >= 0 && Q < 4 ? STUFEN[Q] : TEXT("Eigene") }, { EPunkt::Fenster, TEXT("Fenster"), W == EWindowMode::Fullscreen ? TEXT("Vollbild") : W == EWindowMode::WindowedFullscreen ? TEXT("Randlos") : TEXT("Fenster") }, { EPunkt::Aufloesung, TEXT("Auflösung"), FString::Printf(TEXT("%d x %d"), A.X, A.Y) }, { EPunkt::Schaerfe, TEXT("Renderschärfe"), S <= 0 ? FString(TEXT("Auto")) : FString::Printf(TEXT("%.0f%%"), S) }, { EPunkt::Fps, TEXT("FPS-Limit"), F <= 0 ? FString(TEXT("Aus")) : FString::FromInt(F) }, { EPunkt::VSync, TEXT("VSync"), E->IsVSyncEnabled() ? TEXT("An") : TEXT("Aus") }, { EPunkt::Lenkhilfe, TEXT("Lenkhilfe"), GK::Ablauf().bHilfe ? TEXT("An") : TEXT("Aus") }, { EPunkt::Zurueck, TEXT("Zurück") } };
 }
 void AKartSteuerung::Oeffnen(bool bAuf) { bMenue = bAuf; Zeige(ESeite::Pause); SetPause(bAuf); }
 void AKartSteuerung::Zurueck() { if (Seite == ESeite::Einstellungen) Zeige(Vorige); else if (Seite == ESeite::Pause) Oeffnen(false); else Zeige(ESeite::Titel); }
@@ -74,7 +75,7 @@ void AKartSteuerung::Waehlen()
 	const auto L = Zeilen(); if (!L.IsValidIndex(Zeile)) return; AKartFigur* K = Cast<AKartFigur>(GetPawn()); GK::FAblauf& A = GK::Ablauf();
 	switch (L[Zeile].Punkt)
 	{
-	case EPunkt::Einzeln: Zeige(ESeite::Einzeln); break; case EPunkt::Cup: Zeige(ESeite::Cup); break; case EPunkt::Einstellungen: Vorige = Seite; Zeige(ESeite::Einstellungen); break;
+	case EPunkt::Einzeln: Zeige(ESeite::Einzeln); break; case EPunkt::Cup: Zeige(ESeite::Cup); break; case EPunkt::Werkstatt: Zeige(ESeite::Werkstatt); break; case EPunkt::Einstellungen: Vorige = Seite; Zeige(ESeite::Einstellungen); break;
 	case EPunkt::Beenden: UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false); break; case EPunkt::Zurueck: Zurueck(); break; case EPunkt::Weiterfahren: Oeffnen(false); break;
 	case EPunkt::Neustart: Oeffnen(false); if (K) K->Neustart(); break; case EPunkt::Titel: A.bTitel = true; A.bCup = false; Wechsle(K ? K->Ort : FString(TEXT("Reeperbahn"))); break;
 	case EPunkt::Los: if (Seite == ESeite::Cup) A.CupStart(WahlCup); else A.Einzeln(WahlCup, WahlOrt); Wechsle(GK::Cups()[A.Cup].Orte[A.Lauf].Name); break;
@@ -88,6 +89,12 @@ void AKartSteuerung::Aendern(int32 R)
 	{
 	case EPunkt::WahlCup: WahlCup = (WahlCup + R + C) % C; WahlOrt = 0; return; case EPunkt::WahlOrt: { const int32 n = GK::Cups()[WahlCup].Orte.Num(); WahlOrt = (WahlOrt + R + n) % n; return; }
 	case EPunkt::Gegner: if (AKartFigur* K = Cast<AKartFigur>(GetPawn())) { K->Staerke = (K->Staerke + R + 3) % 3; K->Rennen.Staerke = K->Staerke; GConfig->SetInt(*TEIL, TEXT("Gegner"), K->Staerke, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni); } return;
+	case EPunkt::Fahrer: case EPunkt::Kart: case EPunkt::Reifen: case EPunkt::Lack:
+	{
+		GK::FStarter& I = GK::Ablauf().Ich; const EPunkt P = Alle[Zeile].Punkt; int32& w = P == EPunkt::Fahrer ? I.Fahrer : P == EPunkt::Kart ? I.Kart : P == EPunkt::Reifen ? I.Reifen : I.Lack; const int32 n = P == EPunkt::Fahrer ? GK::AlleFahrer().Num() : P == EPunkt::Kart ? GK::AlleKarts().Num() : P == EPunkt::Reifen ? GK::AlleReifen().Num() : GK::AlleLacke().Num();
+		w = (w + R + n) % n; GK::Ablauf().Merken(); if (AKartFigur* K = Cast<AKartFigur>(GetPawn())) K->Ankleiden(); return;
+	}
+	case EPunkt::Lenkhilfe: GK::Ablauf().bHilfe = !GK::Ablauf().bHilfe; GK::Ablauf().Merken(); if (AKartFigur* K = Cast<AKartFigur>(GetPawn())) K->Rennen.K[0].Hilfe = GK::Ablauf().bHilfe && !K->bVorfuehrung; return;
 	case EPunkt::Grafik: E->SetOverallScalabilityLevel(((FMath::Clamp(E->GetOverallScalabilityLevel(), 0, 3) + R) % 4 + 4) % 4); break;
 	case EPunkt::Fenster: { const EWindowMode::Type L[] = { EWindowMode::Fullscreen, EWindowMode::WindowedFullscreen, EWindowMode::Windowed }; int32 i = 0; while (i < 2 && L[i] != E->GetFullscreenMode()) i++; i = (i + R + 3) % 3; E->SetFullscreenMode(L[i]); if (i == 1) E->SetScreenResolution(E->GetDesktopResolution()); else if (i == 2) E->SetScreenResolution(E->GetDesktopResolution() * 3 / 4); break; }
 	case EPunkt::Aufloesung: { TArray<FIntPoint> L; UKismetSystemLibrary::GetSupportedFullscreenResolutions(L); if (!L.Num()) return; int32 i = L.IndexOfByKey(E->GetScreenResolution()); i = i == INDEX_NONE ? L.Num() - 1 : (i + R + L.Num()) % L.Num(); if (E->GetFullscreenMode() == EWindowMode::WindowedFullscreen) E->SetFullscreenMode(EWindowMode::Fullscreen); E->SetScreenResolution(L[i]); break; }
@@ -106,7 +113,8 @@ void AKartSteuerung::PlayerTick(float Dt)
 	static int32 Schon = 0; if (Probe > 0)
 	{
 		Probe++; const int32 p = Probe; if (Schon) { if (p == 300) Foto(TEXT("M6")); if (p == 330) Tippe(EKeys::Escape); if (p == 360) Foto(TEXT("M7")); if (p == 400) FPlatformMisc::RequestExit(false); }
-		else { if (p == 200) Foto(TEXT("M1")); if (p == 230) Tippe(EKeys::Enter); if (p == 240) Tippe(EKeys::Right); if (p == 270) Foto(TEXT("M2")); if (p == 300) Tippe(EKeys::Escape); if (p == 310 || p == 316) Tippe(EKeys::Down); if (p == 320) Tippe(EKeys::Enter); if (p == 350) Foto(TEXT("M3")); if (p == 380) Tippe(EKeys::Escape); if (p == 390) Tippe(EKeys::Down); if (p == 400) Tippe(EKeys::Enter); if (p == 410) Tippe(EKeys::Right); if (p == 416) Tippe(EKeys::Down); if (p == 422) Tippe(EKeys::Right); if (p == 450) Foto(TEXT("M4")); if (p == 480 || p == 486) Tippe(EKeys::Down); if (p == 500) { Schon = 1; Tippe(EKeys::Enter); } }
+		else { if (p == 100 || p == 106) Tippe(EKeys::Down); if (p == 112) Tippe(EKeys::Enter); if (p == 120 || p == 134 || p == 140) Tippe(EKeys::Right); if (p == 127) Tippe(EKeys::Down); if (p == 180) Foto(TEXT("M0")); if (p == 190) Tippe(EKeys::Escape); if (p == 200) Foto(TEXT("M1")); if (p == 230) Tippe(EKeys::Enter); if (p == 240) Tippe(EKeys::Right); if (p == 270) Foto(TEXT("M2")); if (p == 300) Tippe(EKeys::Escape); if (p == 306 || p == 310 || p == 316) Tippe(EKeys::Down); if (p == 320) Tippe(EKeys::Enter); if (p == 350) Foto(TEXT("M3")); if (p == 380) Tippe(EKeys::Escape); if (p == 390) Tippe(EKeys::Down); if (p == 400) Tippe(EKeys::Enter); if (p == 410) Tippe(EKeys::Right); if (p == 416) Tippe(EKeys::Down); if (p == 422) Tippe(EKeys::Right); if (p == 450) Foto(TEXT("M4")); if (p == 480 || p == 486) Tippe(EKeys::Down); if (p == 500) { Schon = 1; Tippe(EKeys::Enter); } }
+		static const bool bWerk = FParse::Param(FCommandLine::Get(), TEXT("GKWerkstatt")); if (bWerk && p < 2000) { Probe = p < 1000 ? 1000 : Probe; const int32 q = Probe - 1000, w = q / 100; if (q == 150) { bMenue = true; Zeige(ESeite::Werkstatt); } if (w >= 2 && w < 10 && q % 100 == 0) { GK::FStarter& I = GK::Ablauf().Ich; const int32 v = w - 2; I = { (v * 5 + 1) % 24, (v * 7 + 2) % 24, v % 6, v % 6 }; Zeile = v % 4; if (AKartFigur* K = Cast<AKartFigur>(GetPawn())) K->Ankleiden(); } if (w >= 2 && w < 10 && q % 100 == 80) Foto(*FString::Printf(TEXT("W%d"), w - 2)); if (q > 990) FPlatformMisc::RequestExit(false); return; }
 	}
 	auto N = [&](std::initializer_list<FKey> L) { for (const FKey& k : L) if (WasInputKeyJustPressed(k)) return true; return false; };
 	if (!bMenue)
@@ -146,7 +154,7 @@ void AKartAnzeige::Bild(const FString& Ort, float X, float Y, float B, float H, 
 }
 void AKartAnzeige::Menue(const AKartSteuerung& S)
 {
-	using ES = AKartSteuerung::ESeite; const float B = Canvas->ClipX, H = Canvas->ClipY; const bool Wahl = S.Seite == ES::Einzeln || S.Seite == ES::Cup; Kasten(0, 0, B, H, FLinearColor(.005f, .003f, .02f, S.Seite == ES::Titel ? .30f : .62f)); Text(TEXT("GermanKart"), B / 2, H * (Wahl ? .045f : .1f), (S.Seite == ES::Titel ? 120 : 84) * M, FLinearColor::White, .5f); const auto L = S.Zeilen(); float Y = H * (S.Seite == ES::Titel ? .34f : .24f);
+	using ES = AKartSteuerung::ESeite; if (S.Seite == ES::Werkstatt) { Werkstatt(S); return; } const float B = Canvas->ClipX, H = Canvas->ClipY; const bool Wahl = S.Seite == ES::Einzeln || S.Seite == ES::Cup; Kasten(0, 0, B, H, FLinearColor(.005f, .003f, .02f, S.Seite == ES::Titel ? .30f : .62f)); Text(TEXT("GermanKart"), B / 2, H * (Wahl ? .045f : .1f), (S.Seite == ES::Titel ? 120 : 84) * M, FLinearColor::White, .5f); const auto L = S.Zeilen(); float Y = H * (S.Seite == ES::Titel ? .34f : .24f);
 	if (Wahl)
 	{
 		const GK::FCup& C = GK::Cups()[S.WahlCup]; const float b = 520 * M, h = b * 9 / 16, X0 = B / 2 - 1.5f * b - 40 * M; Y = H * .17f;
@@ -156,17 +164,25 @@ void AKartAnzeige::Menue(const AKartSteuerung& S)
 	for (int32 i = 0; i < L.Num(); i++) { const bool An = i == S.Zeile; if (An) Kasten(B / 2 - 560 * M, Y - 12 * M, 1120 * M, 64 * M, FLinearColor(1, .32f, .02f, .85f)); if (L[i].Wert.IsEmpty()) Text(L[i].Name, B / 2, Y, 40 * M, FLinearColor::White, .5f); else { Text(L[i].Name, B / 2 - 520 * M, Y, 40 * M); Text(TEXT("< ") + L[i].Wert + TEXT(" >"), B / 2 + 520 * M, Y, 40 * M, FLinearColor::White, 1); } Y += 72 * M; }
 	Text(TEXT("Pfeiltasten: auswählen und ändern   Enter: OK   Esc: zurück"), B / 2, H * .945f, 26 * M, FLinearColor(.8f, .82f, 1), .5f);
 }
+void AKartAnzeige::Werkstatt(const AKartSteuerung& S)
+{
+	const float H = Canvas->ClipY, X = 70 * M, W = 860 * M; const GK::FStarter& I = GK::Ablauf().Ich; const auto L = S.Zeilen(); Kasten(0, 0, W + 2 * X, H, FLinearColor(.005f, .003f, .02f, .66f)); Text(TEXT("Werkstatt"), X, H * .08f, 84 * M); float Y = H * .24f;
+	for (int32 i = 0; i < L.Num(); i++) { if (i == S.Zeile) Kasten(X - 20 * M, Y - 12 * M, W + 40 * M, 64 * M, FLinearColor(1, .32f, .02f, .85f)); if (L[i].Wert.IsEmpty()) Text(L[i].Name, X, Y, 40 * M); else { Text(L[i].Name, X, Y, 40 * M); Text(TEXT("< ") + L[i].Wert + TEXT(" >"), X + W, Y, 40 * M, FLinearColor::White, 1); } Y += 72 * M; }
+	const FString Info[4] = { FString(GK::AlleFahrer()[I.Fahrer].Beruf) + TEXT(". Alle Fahrer sind gleich gut."), GK::AlleKarts()[I.Kart].Info, GK::AlleReifen()[I.Reifen].Info, TEXT("Reine Optik, alle fahren gleich gut.") }; Y += 14 * M; Text(S.Zeile < 4 ? Info[S.Zeile] : FString(TEXT("Zurück zum Hauptmenü")), X, Y, 30 * M, FLinearColor(1, .85f, .4f)); Y += 78 * M;
+	static const TCHAR* WERT[4] = { TEXT("Tempo"), TEXT("Beschleunigung"), TEXT("Lenkung"), TEXT("Gewicht") }; for (int32 i = 0; i < 4; i++) { const float BX = X + 330 * M, BW = W - 330 * M; Text(WERT[i], X, Y, 30 * M, FLinearColor(.85f, .87f, 1)); Kasten(BX, Y + 6 * M, BW, 22 * M, FLinearColor(.05f, .05f, .14f, .9f)); Kasten(BX, Y + 6 * M, BW * FMath::Clamp(.5f + I.Wert(i) * .16f, .02f, 1.f), 22 * M, FLinearColor(1, .5f, .04f)); Kasten(BX + BW / 2 - M, Y + 2 * M, 2 * M, 30 * M, FLinearColor(1, 1, 1, .5f)); Y += 52 * M; }
+	Text(TEXT("Pfeiltasten: auswählen und ändern   Esc: fertig"), X, H * .945f, 26 * M, FLinearColor(.8f, .82f, 1));
+}
 void AKartAnzeige::Stand()
 {
 	const GK::FAblauf& A = GK::Ablauf(); const TArray<int32> L = A.Stand(); const float B = Canvas->ClipX, H = Canvas->ClipY, X = B / 2 - 430 * M; const int32 P = L.Find(0) + 1; Kasten(X - 40 * M, H * .05f, 940 * M, H * .9f, FLinearColor(.01f, .006f, .035f, .84f));
 	Text(FString::Printf(TEXT("%s-Cup"), GK::Cups()[A.Cup].Land), B / 2, H * .075f, 52 * M, FLinearColor(1, .45f, .75f), .5f); Text(A.Weiter() ? FString::Printf(TEXT("Stand nach Rennen %d von 3"), A.Lauf + 1) : P == 1 ? FString(TEXT("Cup gewonnen!")) : FString::Printf(TEXT("Cup beendet: %d. Platz"), P), B / 2, H * .14f, 40 * M, FLinearColor(1, .82f, .2f), .5f); float Y = H * .215f;
-	for (int32 i = 0; i < L.Num(); i++) { if (!L[i]) Kasten(X - 16 * M, Y - 8 * M, 892 * M, 50 * M, FLinearColor(1, .32f, .02f, .85f)); Text(FString::Printf(TEXT("%d."), i + 1), X + 60 * M, Y, 34 * M, FLinearColor::White, 1); Text(GK::FahrerName(L[i]), X + 100 * M, Y, 34 * M); Text(FString::Printf(TEXT("%d Punkte"), A.Punkte[L[i]]), X + 850 * M, Y, 34 * M, FLinearColor::White, 1); Y += 54 * M; }
+	for (int32 i = 0; i < L.Num(); i++) { if (!L[i]) Kasten(X - 16 * M, Y - 8 * M, 892 * M, 50 * M, FLinearColor(1, .32f, .02f, .85f)); Text(FString::Printf(TEXT("%d."), i + 1), X + 60 * M, Y, 34 * M, FLinearColor::White, 1); Text(GK::AlleFahrer()[A.Wer[L[i]].Fahrer].Name, X + 100 * M, Y, 34 * M); Text(FString::Printf(TEXT("%d Punkte"), A.Punkte[L[i]]), X + 850 * M, Y, 34 * M, FLinearColor::White, 1); Y += 54 * M; }
 	Text(A.Weiter() ? FString::Printf(TEXT("Enter: weiter zu %s"), GK::Cups()[A.Cup].Orte[A.Lauf + 1].Titel) : FString(TEXT("Enter: zum Hauptmenü")), B / 2, H * .89f, 30 * M, FLinearColor(.8f, .82f, 1), .5f);
 }
 void AKartAnzeige::Tabelle(const AKartFigur& K)
 {
 	const float B = Canvas->ClipX, H = Canvas->ClipY, X = B / 2 - 430 * M; Kasten(X - 40 * M, H * .07f, 940 * M, H * .86f, FLinearColor(.01f, .006f, .035f, .8f)); Text(K.Kart.Platz == 1 ? FString(TEXT("Sieg!")) : FString::Printf(TEXT("%d. Platz"), K.Kart.Platz), B / 2, H * .1f, 72 * M, FLinearColor(1, .82f, .2f), .5f); float Y = H * .21f;
-	for (int32 i = 0; i < K.Rennen.Folge.Num(); i++) { const int32 n = K.Rennen.Folge[i]; if (!n) Kasten(X - 16 * M, Y - 8 * M, 892 * M, 50 * M, FLinearColor(1, .32f, .02f, .85f)); Text(FString::Printf(TEXT("%d."), i + 1), X + 60 * M, Y, 34 * M, FLinearColor::White, 1); Text(GK::FahrerName(n), X + 100 * M, Y, 34 * M); Text(K.Rennen.K[n].Fertig > 0 ? Zeit(K.Rennen.K[n].Fertig) : FString(TEXT("fährt noch")), X + (GK::Ablauf().bCup ? 740 : 850) * M, Y, 34 * M, FLinearColor::White, 1); if (GK::Ablauf().bCup) Text(FString::Printf(TEXT("+%d"), GK::PunkteFuer(i + 1)), X + 850 * M, Y, 34 * M, FLinearColor(1, .82f, .2f), 1); Y += 54 * M; }
+	for (int32 i = 0; i < K.Rennen.Folge.Num(); i++) { const int32 n = K.Rennen.Folge[i]; if (!n) Kasten(X - 16 * M, Y - 8 * M, 892 * M, 50 * M, FLinearColor(1, .32f, .02f, .85f)); Text(FString::Printf(TEXT("%d."), i + 1), X + 60 * M, Y, 34 * M, FLinearColor::White, 1); Text(K.Rennen.Name(n), X + 100 * M, Y, 34 * M); Text(K.Rennen.K[n].Fertig > 0 ? Zeit(K.Rennen.K[n].Fertig) : FString(TEXT("fährt noch")), X + (GK::Ablauf().bCup ? 740 : 850) * M, Y, 34 * M, FLinearColor::White, 1); if (GK::Ablauf().bCup) Text(FString::Printf(TEXT("+%d"), GK::PunkteFuer(i + 1)), X + 850 * M, Y, 34 * M, FLinearColor(1, .82f, .2f), 1); Y += 54 * M; }
 	Text(GK::Ablauf().bCup ? TEXT("Enter: Gesamtstand   Esc: Menü") : TEXT("Enter: nochmal fahren   Esc: Menü"), B / 2, H * .87f, 30 * M, FLinearColor(.8f, .82f, 1), .5f);
 }
 void AKartAnzeige::DrawHUD()

@@ -60,7 +60,8 @@ namespace GK
 		double RundenStart = 0, Letzte = 0, Beste = 0;
 		uint32 Ereignisse = 0;
 		// Nur im Rennen mit Gegnern: Items, Platz und Zielzeit
-		double Schirm = 0, Rakete = 0, Blitz = 0, Los = 0, Fertig = 0, Faktor = 1, Masse = 1; int32 Item = 0, ItemN = 0, Platz = 1; bool Wunsch = false, Finale = false;
+		double Schirm = 0, Rakete = 0, Blitz = 0, Los = 0, Fertig = 0, Faktor = 1, Masse = 1, Endtempo = 1, Anzug = 1, Wendig = 1, Gras = .5, Lade = 1, Hilft = 0; bool Hilfe = false; // aus Kart und Reifen, dazu die Lenkhilfe
+		 int32 Item = 0, ItemN = 0, Platz = 1; bool Wunsch = false, Finale = false;
 		// Kran, Abkürzung und Hammer
 		double Kran = 0, KranS = 0, KranD = 0, Flug = 0, FlugS = 0, fx = 0, fy = 0, fz = 0, Platt = 0; int32 FlugNr = 0; bool Fest() const { return Weg0 > 0 || Heben > 0 || Kran > 0 || Flug > 0; }
 		int32 StufeJetzt(const FFahrwerte& W) const { return Ladung >= W.Stufe[2] ? 3 : Ladung >= W.Stufe[1] ? 2 : Ladung >= W.Stufe[0] ? 1 : 0; }

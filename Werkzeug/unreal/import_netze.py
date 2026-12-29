@@ -19,12 +19,3 @@ def glb(datei, ziel, nanite):
     man = unreal.InterchangeManager.get_interchange_manager_scripted(); quelle = unreal.InterchangeManager.create_source_data(os.path.join(QUELLE, datei)); t = time.time()
     ok = man.import_asset(ziel, quelle, q); log('import', datei, ok, round(time.time() - t, 1), 's')
     return [a for a in unreal.EditorAssetLibrary.list_assets(ziel, True)]
-if __name__ == '__main__':
-    kart = glb('KartBruno.glb', '/Game/Karts/Bruno', False)
-    for a in kart:
-        o = unreal.load_asset(a); 
-        if isinstance(o, unreal.StaticMesh):
-            b = o.get_bounding_box(); log(a, b.min, b.max, [str(s.material_slot_name) for s in o.static_materials], o.get_num_triangles(0))
-        else: log(a, type(o).__name__)
-    unreal.EditorAssetLibrary.save_directory('/Game')
-    log('FERTIG')

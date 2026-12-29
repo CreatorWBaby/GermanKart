@@ -3,7 +3,7 @@ import unreal, os, sys, json, time, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import import_netze as N, materialien as MA
 log = N.log; E = unreal.EditorAssetLibrary; AT = MA.AT; NAMEN = os.environ.get('GK_STRECKEN', 'Reeperbahn').split(',')
-t0 = time.time(); KD = json.load(open(os.path.join(N.QUELLE, 'KartBruno.json'), encoding='utf8'))
+t0 = time.time()
 
 def texturen(daten, ordner):
     aus, auf = {}, []
@@ -27,8 +27,6 @@ def zuweisen(ordner, MI, nanite=True):
         n += 1
     return n
 M = MA.geladen()
-if os.environ.get('GK_KART'):
-    KT = texturen(KD, '/Game/Karts/Bruno/Bilder'); KM = MA.fassungen(KD, '/Game/Karts/Bruno/Materialien', M, KT); N.glb('KartBruno.glb', '/Game/Karts/Bruno', False); zuweisen('/Game/Karts/Bruno', KM); E.save_directory('/Game/Karts/Bruno', only_if_is_dirty=True)
 for NAME in NAMEN:
     ORD = '/Game/Strecken/' + NAME; D = json.load(open(os.path.join(N.QUELLE, NAME + '.json'), encoding='utf8')); TX = texturen(D, ORD + '/Bilder'); MI = MA.fassungen(D, ORD + '/Materialien', M, TX)
     for o in ('Welt', 'Dinge', 'Bewegt'): E.delete_directory(f'{ORD}/{o}') # sonst bleiben alte Netze und Materialplätze übrig

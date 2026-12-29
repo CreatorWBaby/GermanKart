@@ -14,8 +14,10 @@ namespace GK
 	struct FAblauf
 	{
 		bool bTitel = true, bCup = false; int32 Cup = 0, Lauf = 0; TArray<int32> Punkte; bool bGezaehlt = false;
-		void Einzeln(int32 C, int32 Ort) { bTitel = bCup = false; Cup = C; Lauf = Ort; bGezaehlt = false; }
-		void CupStart(int32 C) { bTitel = false; bCup = true; Cup = C; Lauf = 0; Punkte.Init(0, KARTS); bGezaehlt = false; }
+		FStarter Ich; TArray<FStarter> Wer; bool bHilfe = false; // eigene Wahl und das ganze Feld, im Cup bleibt es gleich
+		void Lesen(); void Merken() const; void Mischen(); // Mischen: neue Gegner suchen
+		void Einzeln(int32 C, int32 Ort) { bTitel = bCup = false; Cup = C; Lauf = Ort; bGezaehlt = false; Wer.Reset(); }
+		void CupStart(int32 C) { bTitel = false; bCup = true; Cup = C; Lauf = 0; Punkte.Init(0, KARTS); bGezaehlt = false; Wer.Reset(); }
 		void Zaehlen(const TArray<int32>& Folge);
 		bool Weiter() const { return bCup && Lauf + 1 < Cups()[Cup].Orte.Num(); }
 		TArray<int32> Stand() const; // Fahrer nach Punkten, der Beste zuerst

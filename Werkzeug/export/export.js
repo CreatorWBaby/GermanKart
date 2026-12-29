@@ -162,3 +162,24 @@ export async function klaenge(namen) {
     for (let i = 0; i < n; i++) B.setInt16(44 + i * 2, Math.max(-1, Math.min(1, C.reduce((s, q) => s + (q[o + i] || 0), 0) / C.length)) * 32767, true); await post(`S_${name}.wav`, B.buffer); da.push(name);
   } return da;
 }
+// Alle Fahrer, Karts und Reifen einzeln, damit man sie im Spiel frei zusammenstellen kann. Flächen in der Berufsfarbe werden nicht fest eingefärbt:
+// Farbe = Eckenfarbe + zusatz * Berufsfarbe. Dafür wird jedes Kart mit zwei Probefarben gebaut und verglichen
+export async function fuhrpark(name = 'Fuhrpark') {
+  const { BODIES, chassis } = await import('/js/karts.js'), { GEPAECK } = await import('/js/gepaeck.js'), { size } = await import('/js/models.js'), { Build, FIG } = gfx, mat = new Materialien(name), teile = [], inv = new THREE.Matrix4();
+  const netz = g => { const o = new THREE.Mesh(g, FIG); o.updateMatrixWorld(true); return o; };
+  const nimm = (n, wurzeln, bezug, filter = () => true) => { if (bezug) inv.copy(bezug.matrixWorld).invert(); else inv.identity(); const S = new Map(); for (const w of wurzeln) w.traverse(o => { if (!o.isMesh || !filter(o) || !sichtbar(o)) return; const m = mat.von(o); if (m.art === 'auslassen') return; if (!S.has(m.name)) S.set(m.name, new Netz()); S.get(m.name).dazu(o.geometry, inv.clone().multiply(o.matrixWorld), m); }); teile.push({ name: `${name}_${n}`, stuecke: S }); };
+  const unter = (o, p) => { for (; o; o = o.parent) if (o === p) return true; return false; }, A = new THREE.Color(0x000102), B = new THREE.Color(0xfffefd), bunt = [];
+  BODIES.forEach((f, i) => {
+    const [a, b] = [0x000102, 0xfffefd].map(c => { const q = new Build(); q.as(gfx.PAT.gloss, () => f(q, c)); chassis(q, c); return q.geo(); }), ca = a.attributes.color, cb = b.attributes.color; if (ca.count !== cb.count) throw new Error('Kart ' + i);
+    const c = new Float32Array(ca.count * 3), z = new Float32Array(ca.count); let n = 0; for (let j = 0; j < ca.count; j++) { const t = (cb.getY(j) - ca.getY(j)) / (B.g - A.g), u = Math.abs(t) < .004 ? 0 : t; z[j] = u; n += u > 0; c[j * 3] = Math.max(0, ca.getX(j) - u * A.r); c[j * 3 + 1] = Math.max(0, ca.getY(j) - u * A.g); c[j * 3 + 2] = Math.max(0, ca.getZ(j) - u * A.b); }
+    a.setAttribute('color', new THREE.BufferAttribute(c, 3)); a.setAttribute('zusatz', new THREE.BufferAttribute(z, 1)); nimm(`Kart${i}`, [netz(a)]); bunt.push(Math.round(n / ca.count * 100));
+  });
+  for (let d = 0; d < GEPAECK.length; d++) {
+    const K = window.kartModel(d, 0, true); K.root.updateMatrixWorld(true); const probe = new Build(); GEPAECK[d](probe); const s = size(probe), b = new Build(); b.at(0, .62, -.98, 0, q => GEPAECK[d](q), Math.min(1.05 / s.y, 1 / s.x, .8));
+    nimm(`Gepaeck${d}`, [netz(b.geo()), K.car.children[2]]); nimm(`Koerper${d}`, [K.man], K.man, o => !unter(o, K.head)); nimm(`Kopf${d}`, [K.head], K.head);
+  }
+  for (let r = 0; r < 6; r++) { const K = window.kartModel(0, 0, true, false, r); K.root.updateMatrixWorld(true); nimm(`Rad${r}`, [K.W[1].st], K.W[1].st); }
+  await Promise.all(mat.warten); const gr = []; for (const [k, L] of Object.entries({ Karts: teile.slice(0, 24), Leute: teile.slice(24) })) { const g = glb(L); gr.push(g.byteLength ?? g.size); await post(`${name}_${k}.glb`, g); }
+  await post(`${name}.json`, JSON.stringify({ materialien: mat.list.map(({ key, ...d }) => d), teile: teile.map(t => t.name) }));
+  return { zahl: teile.length, gr, bunt, mats: mat.list.map(m => m.name + ':' + m.art + ':' + (m.rau ?? '')).join(' '), drei: teile.map(t => Math.round([...t.stuecke.values()].reduce((s, z) => s + z.i.length / 3000, 0))).join(',') };
+}

@@ -52,12 +52,32 @@ def nutzen(m):
 def lichtwinkel(b):
     f = b.n('Fresnel', exponent=1.0, base_reflect_fraction=0.0); L.connect_material_expressions(b.n('VertexNormalWS'), '', f, 'Normal'); return b.n('PixelDepth'), f
 
-def welt(name, bewegt=0, **eig):
+# Lacke für Kart und Kleidung: 1 Galaxie, 2 Chrom, 3 Gold, 4 Regenbogen, 5 Lava. Reine Optik, bewegt sich mit der Uhr
+LACK = '''
+struct LACKE { float3 glow; float3 farbe(float k,float3 p,float3 n,float t){
+  GK g;glow=0;
+  if(k<1.5){float2 u=float2(p.x*.8+p.y*.5,p.z+p.y*.35);float2 w=float2(g.vn(u*1.6+float2(0,t*.55)),g.vn(u*1.6+float2(7.3,t*.45)))-.5;
+    float a=g.vn(u*2.2+w*1.8+float2(t*.15,t*.95)),b=g.vn(u*4.3-w*1.5+float2(-t*.3,t*1.35)),m=.5+.5*sin(t*1.1+u.y*1.7);
+    float3 c=lerp(float3(.012,.008,.09),lerp(float3(.42,.03,.6),float3(.75,.04,.38),m),smoothstep(.38,.78,a));c=lerp(c,lerp(float3(0,.42,.75),float3(.1,.16,.85),m),smoothstep(.5,.85,b));
+    float s=0;for(int j=0;j<3;j++){float e=j;float2 q=u*(11+e*6)+float2(e*3.7,t*(2.6-e*.7));float2 i=floor(q),f=frac(q)-.5;float h=g.h21(i+e*17);s+=step(.84,h)*(1-smoothstep(.03,.34-e*.05,length(f)))*(.35+.65*abs(sin(t*3.2+h*40)));}
+    float z=frac(u.y*.28+t*.62),d=smoothstep(.86,.995,z)*step(z,.995)*(1-smoothstep(0,.09,abs(u.x-.35*sin(floor(u.y*.28+t*.62)*2.4))));
+    s=min(1.4,s+d*1.3);glow=float3(.85,.93,1)*s*1.5+c*.35;return saturate(c+s);}
+  if(k<2.5){float h=n.y*.6+n.x*.25+.45*sin(p.y*13+n.x*4+n.z*2+p.z*2+t*2.4)+.15*g.vn(p.xz*3);float3 c=lerp(float3(.015,.02,.035),float3(.26,.36,.55),smoothstep(-.4,.2,h));c=lerp(c,float3(.95,.97,1),smoothstep(.45,.8,h));
+    float q=smoothstep(.86,1,sin((p.z+p.y*.6)*3+t*3.6));glow=q*.8;return saturate(c+q*.5);}
+  if(k<3.5){float h=n.y*.6+n.x*.3+.35*sin(p.y*12+n.x*4+n.z*2+p.z*2+t*2)+.15*g.vn(p.xz*3);float3 c=lerp(float3(.16,.06,0),float3(.82,.42,.015),smoothstep(-.4,.25,h));c=lerp(c,float3(1,.82,.25),smoothstep(.5,.95,h));
+    float q=smoothstep(.88,1,sin((p.z+p.x*.6)*3.4+t*3.8));glow=float3(1,.8,.3)*q*.9;return saturate(c+q*.45);}
+  if(k<4.5){float h=frac((p.z+p.y*.8+p.x*.4)*.42+t*.45);float3 c=saturate(abs(frac(h+float3(0,.666,.333))*6-3)-1);c=c*.8+.05;glow=c*.18;return c;}
+  float2 u=float2(p.x+p.y*.5,p.z+p.y*.8);float a=g.vn(u*4+float2(0,t*1.1)),b=g.vn(u*9+float2(t*.4,t*.9));float r=1-abs(a*.65+b*.35-.5)*2,q=smoothstep(.84,.99,r);
+  glow=float3(1.3,.4,.02)*q*(.75+.4*sin(t*3+p.z*3));return saturate(lerp(float3(.05,.012,.008),float3(1,.3,.01),q)+float3(1,.75,.1)*smoothstep(.93,1,r));
+} };
+'''
+def welt(name, bewegt=0, kart=False, **eig):
     b = Bau(name, tangent_space_normal=False, **eig); nutzen(b.m); lp, nl = b.raum(); tief, fr = lichtwinkel(b)
     vc = b.n('VertexColor'); k = b.n('TextureCoordinate', coordinate_index=1); ic = b.n('PerInstanceCustomData3Vector', const_default_value=unreal.LinearColor(1, 1, 1, 1)); inst = b.zahl('Instanzfarbe', 0)
     fa = b.farbe('Farbe', (1, 1, 1)); gl = b.farbe('Glut', (0, 0, 0)); rau = b.zahl('Rau', .8); met = b.zahl('Metall', 0); leucht = b.zahl('Leuchtkraft', 14); nass = b.zahl('Nass', .35)
-    c = b.code('float NV=1-FR;' + VOR + '''
+    c = b.code((LACK if kart else '') + 'float NV=1-FR;' + VOR + '''
 float3 c=pow(max(VC,0),2.2)*FARBE*lerp(float3(1,1,1),IC,''' + ('step(4,UV1.y)' if bewegt == 2 else 'INST') + ''');float k=floor(UV1.x+.5);
+''' + ('c+=UV1.y*BERUF;' if kart else '') + '''
 float4 m=g.muster(c,k,p,n,w);float3 t=abs(n.y)>.96?float3(1,0,0):normalize(cross(float3(0,1,0),n)),bb=cross(n,t);
 float3 nn=n;if(k<7.5&&k>.5||k>11.5&&k<12.5||k>13.5){float e=max(w,.004);float h1=g.muster(c,k,p+t*e,n,w).w,h2=g.muster(c,k,p+bb*e,n,w).w;float2 d=clamp(float2(h1-m.w,h2-m.w)/e,-1.2,1.2);nn=normalize(n-t*d.x-bb*d.y);}
 RAUH=RAU;MET=METALL;
@@ -65,8 +85,9 @@ if(k>7.5){if(k<8.5){MET=.9;RAUH=.32+.12*g.vn(p.xz*3+p.y);}else if(k<9.5){RAUH=.1
 else if(k>.5)RAUH=.78+.16*(g.vn(p.xz*2+p.y*2)-.5);
 float oben=smoothstep(.75,.98,n.y)*NASS*(k==6||k==5?0:1);RAUH=lerp(RAUH,.12,oben*smoothstep(.35,.65,g.fb(p.xz*.35)));
 GLUEH=GLUT*c;if(k>12.5&&k<13.5)GLUEH=c*LEUCHT;
-NORM=float3(nn.x,nn.z,nn.y);return m.xyz*(1-.35*oben);
-''', [('LP', lp), ('LN', nl), ('TIEFE', tief), ('FR', fr), ('VC', vc), ('UV1', k), ('IC', ic), ('INST', inst), ('FARBE', fa), ('GLUT', gl), ('RAU', rau), ('METALL', met), ('LEUCHT', leucht), ('NASS', nass)], F3, [('RAUH', F1), ('MET', F1), ('GLUEH', F3), ('NORM', F3)])
+''' + ('''if(LACKNR>.5&&(k==12||(UV1.y>.24&&(k==9||k==0)))){LACKE L;m.xyz=L.farbe(LACKNR,p,nn,ZEIT);GLUEH=L.glow*GLANZ;oben=0;MET=LACKNR<1.5?.1:LACKNR<3.5?.75:.15;RAUH=LACKNR<1.5?.25:LACKNR<3.5?.18:.3;}
+''' if kart else '') + '''NORM=float3(nn.x,nn.z,nn.y);return m.xyz*(1-.35*oben);
+''', [('LP', lp), ('LN', nl), ('TIEFE', tief), ('FR', fr), ('VC', vc), ('UV1', k), ('IC', ic), ('INST', inst), ('FARBE', fa), ('GLUT', gl), ('RAU', rau), ('METALL', met), ('LEUCHT', leucht), ('NASS', nass)] + ([('BERUF', b.n('VectorParameter', parameter_name='Beruf', default_value=unreal.LinearColor(1, .45, .03, 1), use_custom_primitive_data=True, primitive_data_index=0)), ('LACKNR', b.n('ScalarParameter', parameter_name='Lack', default_value=0, use_custom_primitive_data=True, primitive_data_index=4)), ('GLANZ', b.zahl('Glanz', 1)), ('ZEIT', b.n('Time'))] if kart else []), F3, [('RAUH', F1), ('MET', F1), ('GLUEH', F3), ('NORM', F3)])
     nw = b.n('Transform', transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_INSTANCE, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD); L.connect_material_expressions(c, 'NORM', nw, ''); no = b.n('Normalize'); L.connect_material_expressions(nw, '', no, '')
     b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(c, 'RAUH', P.MP_ROUGHNESS); b.aus(c, 'MET', P.MP_METALLIC); b.aus(c, 'GLUEH', P.MP_EMISSIVE_COLOR); b.aus(no, '', P.MP_NORMAL)
     if bewegt:

@@ -147,9 +147,19 @@ namespace GK
 			}
 		}
 	}
-	double DriftBasis(const FKart& k, const FStrecke& T, const FFahrwerte& W) { double c = 0; for (double u : { .05, .25, .45 }) c += T.Punkt(k.s + k.v * u).k / 3; return Kl(c * k.Drift * k.v / W.Drehung, W.DriftVon, W.DriftBis); }
+	double DriftBasis(const FKart& k, const FStrecke& T, const FFahrwerte& W) { double c = 0; for (double u : { .05, .25, .45 }) c += T.Punkt(k.s + k.v * u).k / 3; return Kl(c * k.Drift * k.v / (W.Drehung * k.Wendig), W.DriftVon, W.DriftBis); }
 
 	static void Runde(FKart& k, const FStrecke& T) { const int32 R = FMath::FloorToInt32(k.Weg / T.Laenge); if (R <= k.Hoechste) return; k.Hoechste = R; k.Letzte = k.Uhr * DT - k.RundenStart; k.RundenStart = k.Uhr * DT; if (k.Beste <= 0 || k.Letzte < k.Beste) k.Beste = k.Letzte; k.Runde = R; k.Ereignisse |= E_RUNDE; }
+	// Lenkhilfe: Nur wenn das Kart gleich ins Gras fahren würde, lenkt sie sanft zurück, nie stärker, als man es selbst könnte. Schneller macht sie nicht
+	static double Lenkhilfe(FKart& k, const FStrecke& T, const FFahrwerte& W, double w, const FPunkt& p)
+	{
+		const double fx = FMath::Sin(k.Gier + k.Gleit), fz = FMath::Cos(k.Gier + k.Gleit), Vor = fx * p.tx + fz * p.tz; if (Vor < .25) return w; // wer wendet, wird in Ruhe gelassen
+		const double t = .6, Quer = k.v * (fz * p.tx - fx * p.tz); double Kr = 0; for (double u : { .1, .35, .6 }) Kr += T.Punkt(k.s + k.v * u * Vor).k / 3; double Rechts = FMath::Min(p.hw, T.Punkt(k.s + k.v * t).hw) - 1.6; const double Links = -Rechts;
+		if (T.bKran && !k.Luft && !(k.Schub > 0) && Mod(T.Kran.s0 - k.s, T.Laenge) < 43) Rechts = T.Kran.Mitte - 1.2; // vor der Lücke auf die Seite mit dem Kran
+		const double Soll = k.v * Kr, Ziel = k.d + Quer * t + .5 * k.v * (w - Soll) * t * t; if (Ziel <= Rechts && Ziel >= Links) return w; const double Seite = Ziel > Rechts ? Rechts : Links;
+		const double a = Kl(FMath::Max(FMath::Abs(Ziel - Seite), (k.d - Seite) * Vz(Seite - (Rechts + Links) / 2) * 2) / 1.8, 0, 1), Grenze = W.Drehung * k.Wendig * 1.3, Noetig = Soll + 2 * (Seite - k.d - Quer * t) / (FMath::Max(12., k.v) * t * t);
+		k.Hilft = a; if (FMath::Abs(Noetig) > Grenze * 1.15 && k.v > 16) k.v -= 14 * a * DT; return w + (Kl(Noetig, -Grenze, Grenze) - w) * a;
+	}
 	void Schritt(FKart& k, const FStrecke& T, const FFahrwerte& W, const FEingabe& E, double tw)
 	{
 		k.Uhr++; k.Ereignisse = 0; double st = Kl(E.Lenkung, -1, 1); uint8 b = E.Tasten; const uint8 Neu = b & ~k.Vorher; k.Vorher = b;
@@ -191,12 +201,12 @@ namespace GK
 		{
 			const bool Vorbei = k.v < (Neben && !(k.Schub > 0) ? 17 : 11) || Aus || k.Platt > 0; const int32 Alt = k.StufeJetzt(W);
 			if (!(b & DRIFT) || Vorbei) { if (!Vorbei && Alt) { k.Schub = FMath::Max(k.Schub, W.Schub[Alt - 1]); k.Ereignisse |= E_SCHUB; } k.Drift = 0; k.Ladung = 0; k.Gier -= k.Quer * .2; k.Quer *= .8; }
-			else if (!k.Luft) { k.Ladung += DT * (1 + .45 * k.Lenk * k.Drift); if (k.StufeJetzt(W) > Alt) k.Ereignisse |= E_STUFE; }
+			else if (!k.Luft) { k.Ladung += DT * k.Lade * (1 + .45 * k.Lenk * k.Drift); if (k.StufeJetzt(W) > Alt) k.Ereignisse |= E_STUFE; }
 		}
 		else if ((b & DRIFT) && !k.Luft && FMath::Abs(st) > .25 && k.v > 14 && !Aus && !(k.Platt > 0) && k.Uhr > 6) k.Drift = st > 0 ? 1 : -1;
 
 		// Tempo
-		double vmax = W.Tempo * k.Faktor, a = W.Beschleunigung; if (k.Platt > 0) vmax *= .55; if (k.Schub > 0) { vmax *= 1.36; a = 62; } else if (Neben) vmax *= .5; if (!k.Drift) vmax *= 1 - .07 * FMath::Abs(k.Lenk);
+		double vmax = W.Tempo * k.Faktor * k.Endtempo, a = W.Beschleunigung * k.Anzug; if (k.Platt > 0) vmax *= .55; if (k.Schub > 0) { vmax *= 1.36; a = 62; } else if (Neben) vmax *= k.Gras; if (!k.Drift) vmax *= 1 - .07 * FMath::Abs(k.Lenk);
 		if (k.Gebremst > 0) k.v *= .97;
 		else if ((b & GAS) || k.Schub > 0) { if (k.v < vmax) k.v = FMath::Min(vmax, k.v + a * DT * (1 - .75 * FMath::Square(FMath::Max(0., k.v / vmax)))); }
 		else if (!(b & BREMSE)) k.v -= Vz(k.v) * FMath::Min(FMath::Abs(k.v), 7 * DT);
@@ -205,7 +215,8 @@ namespace GK
 
 		// Lenken: Die Drehung folgt weich, damit nichts zuckt
 		const double Griff = Kl(FMath::Abs(k.v) / 9, 0, 1) * (k.v < 0 ? -1 : 1), x = k.Lenk * k.Drift;
-		double w = W.Drehung * (k.Drift ? k.Drift * (DriftBasis(k, T, W) + x * (x > 0 ? W.DriftRein : W.DriftRaus)) : k.Lenk * (Neben ? .85 : 1));
+		double w = W.Drehung * k.Wendig * (k.Drift ? k.Drift * (DriftBasis(k, T, W) + x * (x > 0 ? W.DriftRein : W.DriftRaus)) : k.Lenk * (Neben ? .85 : 1));
+		k.Hilft = 0; if (k.Hilfe && !Aus && k.v > 6) w = Lenkhilfe(k, T, W, w, Hier);
 		if (!k.Drift) w *= 1 - .09 * Kl((k.v - 18) / 14, 0, 1); if (k.Luft) w *= .55; k.Dreh += (w - k.Dreh) * (Aus ? 1 : k.Drift ? .42 : .26); w = k.Dreh; k.Gier -= w * Griff * DT;
 		if (Aus) { const double da = Winkel(FMath::Atan2(Hier.tx + Hier.tz * k.d * .03, Hier.tz - Hier.tx * k.d * .03) - k.Gier); if (FMath::Abs(da) < 1.3) k.Gier += Kl(da, -1.8 * DT, 1.8 * DT); }
 		k.Quer += ((k.Drift ? k.Drift : k.Luft && (b & DRIFT) && FMath::Abs(st) > .25 && !k.Trick ? Vz(st) * .5 : 0) * W.DriftQuer - k.Quer) * .11;
@@ -229,7 +240,7 @@ namespace GK
 		FEingabe E; E.Tasten = GAS; const double Vor = 7 + k.v * .42; double Seite = 0; for (const FStelle& o : T.Hindernisse) { const double q = Mod(o.s - k.s, T.Laenge); if (q < 45) Seite = o.d > 0 ? -4 : 4; } for (const FStelle& o : T.Oel) { const double q = Mod(o.s - k.s, T.Laenge); if (q < 45) Seite = o.d > 0 ? -4 : 4; }
 		double x, y, z, r; T.Ort(k.s + Vor, Seite, x, y, z, r); const double Soll = FMath::Atan2(x - k.x, z - k.z), da = Winkel(Soll - k.Gier - k.Gleit); E.Lenkung = Kl(-da * 2.6, -1, 1);
 		double c = 0; for (double u : { .3, .8, 1.3 }) c += T.Punkt(k.s + k.v * u).k / 3; const bool Kurve = FMath::Abs(c) > (k.Drift ? .0065 : .0105) && k.v > 20;
-		if (Kurve && (k.Drift == 0 || Vz(c) == k.Drift)) { E.Tasten |= DRIFT; if (!k.Drift) E.Lenkung = Vz(c); else { const double b = DriftBasis(k, T, W), w = -da * 2.2 / W.Drehung * k.Drift - b * .15 + .0; E.Lenkung = k.Drift * Kl((w - b) / .4, -1, 1); } }
+		if (Kurve && (k.Drift == 0 || Vz(c) == k.Drift)) { E.Tasten |= DRIFT; if (!k.Drift) E.Lenkung = Vz(c); else { const double b = DriftBasis(k, T, W), w = -da * 2.2 / (W.Drehung * k.Wendig) * k.Drift - b * .15 + .0; E.Lenkung = k.Drift * Kl((w - b) / .4, -1, 1); } }
 		return E;
 	}
 }

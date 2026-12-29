@@ -8,27 +8,35 @@ using namespace GK;
 static FVector Innen(double x, double y, double z) { return FVector(z * 100, -x * 100, y * 100); }
 static float Weich(float Dt, float R) { return 1 - FMath::Exp(-Dt * R); }
 static const FTransform WEG(FQuat::Identity, FVector(0, 0, -99999), FVector(.001));
-static const int32 NUMMER[KARTS] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 16 }; // Modelle je Startplatz, siehe FahrerName
 
 AFeld::AFeld() { PrimaryActorTick.bCanEverTick = false; RootComponent = Wurzel = CreateDefaultSubobject<USceneComponent>(TEXT("Wurzel")); }
 USceneComponent* AFeld::Punkt(USceneComponent* An, FVector O) { USceneComponent* c = NewObject<USceneComponent>(this); c->SetupAttachment(An); c->SetRelativeLocation(O); c->RegisterComponent(); return c; }
+static UStaticMesh* Laden(const FString& Pfad) { UStaticMesh* m = LoadObject<UStaticMesh>(nullptr, *Pfad); if (!m) UE_LOG(LogTemp, Error, TEXT("GK Netz fehlt: %s"), *Pfad); return m; }
+void AFeld::Einkleiden(const FStarter& S, TConstArrayView<TObjectPtr<UStaticMeshComponent>> L)
+{
+	const FString O = TEXT("/Game/Fuhrpark/Fuhrpark_"); const FString P[5] = { FString::Printf(TEXT("Kart%d"), S.Kart), FString::Printf(TEXT("Gepaeck%d"), S.Fahrer), FString::Printf(TEXT("Koerper%d"), S.Fahrer), FString::Printf(TEXT("Kopf%d"), S.Fahrer), FString::Printf(TEXT("Rad%d"), S.Reifen) };
+	const uint32 h = AlleFahrer()[S.Fahrer].Farbe; const FLinearColor F = FLinearColor::FromSRGBColor(FColor(h >> 16 & 255, h >> 8 & 255, h & 255));
+	for (int32 i = 0; i < L.Num(); i++) { L[i]->SetStaticMesh(Laden(O + P[FMath::Min(i, 4)])); L[i]->SetCustomPrimitiveDataVector4(0, FVector4(F.R, F.G, F.B, 1)); L[i]->SetCustomPrimitiveDataFloat(4, S.Lack); }
+}
+void AFeld::Besetzen(const TArray<FStarter>& Wer) { for (int32 i = 1; i < Wer.Num(); i++) Einkleiden(Wer[i], MakeArrayView(Teile).Slice((i - 1) * 8, 8)); }
 UStaticMeshComponent* AFeld::Netz(USceneComponent* An, const FString& Pfad, float Dreh)
 {
-	UStaticMeshComponent* c = NewObject<UStaticMeshComponent>(this); c->SetupAttachment(An); c->SetRelativeRotation(FRotator(0, Dreh, 0)); UStaticMesh* m = LoadObject<UStaticMesh>(nullptr, *Pfad); if (!m) UE_LOG(LogTemp, Error, TEXT("GK Netz fehlt: %s"), *Pfad); c->SetStaticMesh(m); c->SetCollisionEnabled(ECollisionEnabled::NoCollision); c->RegisterComponent(); return c;
+	UStaticMeshComponent* c = NewObject<UStaticMeshComponent>(this); c->SetupAttachment(An); c->SetRelativeRotation(FRotator(0, Dreh, 0)); if (!Pfad.IsEmpty()) c->SetStaticMesh(Laden(Pfad)); c->SetCollisionEnabled(ECollisionEnabled::NoCollision); c->RegisterComponent(); return c;
 }
 UInstancedStaticMeshComponent* AFeld::Menge(const TCHAR* Pfad, int32 Zahl)
 {
 	UInstancedStaticMeshComponent* c = NewObject<UInstancedStaticMeshComponent>(this); c->SetupAttachment(Wurzel); c->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, Pfad)); c->SetCollisionEnabled(ECollisionEnabled::NoCollision); c->SetNumCustomDataFloats(4); c->RegisterComponent(); TArray<FTransform> L; L.Init(WEG, Zahl); c->AddInstances(L, false, true); return c;
 }
-void AFeld::Aufbauen(const FStrecke& T)
+void AFeld::Aufbauen(const FStrecke& T, const TArray<FStarter>& Wer)
 {
 	Bilder.SetNum(KARTS); Groesse.Init(1, T.Kisten.Num()); const double RX[4] = { -.68, .68, -.7, .7 }, RZ[4] = { .78, .78, -.72, -.72 }; const float RS[4] = { 1, 1, 1.12f, 1.12f };
 	for (int32 i = 1; i < KARTS; i++)
 	{
-		const FString O = FString::Printf(TEXT("/Game/Karts/Kart%d/Kart%d_"), NUMMER[i], NUMMER[i]); USceneComponent* H = Punkt(Wurzel, FVector::ZeroVector); USceneComponent* W = Punkt(H, FVector::ZeroVector); USceneComponent* M = Punkt(W, Innen(0, .02, -.12)); USceneComponent* K = Punkt(M, Innen(0, 1.3, 0)); Halter.Add(H); Wippe.Add(W); Mann.Add(M); Hals.Add(K);
-		Netz(W, O + TEXT("Aufbau")); Netz(M, O + TEXT("Koerper")); Netz(K, O + TEXT("Kopf"));
-		for (int32 r = 0; r < 4; r++) { USceneComponent* R = Punkt(W, Innen(RX[r], .35 * RS[r], RZ[r])); Netz(R, O + TEXT("Rad"), RX[r] > 0 ? -90 : 90)->SetRelativeScale3D(FVector(RS[r])); Rolle.Add(R); }
+		USceneComponent* H = Punkt(Wurzel, FVector::ZeroVector); USceneComponent* W = Punkt(H, FVector::ZeroVector); USceneComponent* M = Punkt(W, Innen(0, .02, -.12)); USceneComponent* K = Punkt(M, Innen(0, 1.3, 0)); Halter.Add(H); Wippe.Add(W); Mann.Add(M); Hals.Add(K);
+		Teile.Add(Netz(W, TEXT(""))); Teile.Add(Netz(W, TEXT(""))); Teile.Add(Netz(M, TEXT(""))); Teile.Add(Netz(K, TEXT("")));
+		for (int32 r = 0; r < 4; r++) { USceneComponent* R = Punkt(W, Innen(RX[r], .35 * RS[r], RZ[r])); UStaticMeshComponent* N = Netz(R, TEXT(""), RX[r] > 0 ? -90 : 90); N->SetRelativeScale3D(FVector(RS[r])); Teile.Add(N); Rolle.Add(R); }
 	}
+	Besetzen(Wer);
 	for (int32 i = 0; i < KARTS; i++) { UStaticMeshComponent* s = Netz(Wurzel, TEXT("/Game/Items/Items_Schirm")); UStaticMeshComponent* r = Netz(Wurzel, TEXT("/Game/Items/Items_Rakete")); s->SetVisibility(false); r->SetVisibility(false); Schirme.Add(s); Raketen.Add(r); }
 	Glas = Menge(TEXT("/Game/Items/Items_Kiste"), T.Kisten.Num()); Glas->SetCastShadow(false); Fragen = Menge(TEXT("/Game/Items/Items_Frage"), T.Kisten.Num()); static const FLinearColor F[5] = { FLinearColor(1, .06f, .08f), FLinearColor(1, .45f, 0), FLinearColor(.02f, .55f, .1f), FLinearColor(.02f, .35f, 1), FLinearColor(.45f, .08f, 1) };
 	for (int32 i = 0; i < T.Kisten.Num(); i++) { const FLinearColor& c = F[(i + i / 5 * 2) % 5]; Glas->SetCustomData(i, { c.R, c.G, c.B, 1.f }, i == T.Kisten.Num() - 1); }
