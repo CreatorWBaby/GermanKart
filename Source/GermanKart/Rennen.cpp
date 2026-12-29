@@ -241,6 +241,8 @@ namespace GK
 		auto Meide = [&](double s, double d, double r, double w) { const double q = Rel(s, k); if (q > -1 && q < w && FMath::Abs(Spur - d) < r) Spur = d + (Spur >= d ? 1 : -1) * r; if (FMath::Abs(Spur) > p.hw + 1) Spur = d - Vz(Spur) * r; };
 		for (const FStelle& o : T->Hindernisse) Meide(o.s, o.d, 4.2, 38); for (const FStelle& o : T->Oel) Meide(o.s, o.d, 3.8, 34);
 		for (const FStelle& r : T->Rollen) { const double q = Rel(r.s, k); if (q > 0 && q < 40) Meide(r.s, FassQuer(r, t + q / v), 4.6, 40); }
+		// Verkehr: ausweichen, wo man sich treffen wird
+		for (const FAuto& a : T->Verkehr) { const double q = Rel(T->AutoOrt(a, t), k); if (q < -a.Halb - 2 || q > 75) continue; const double va = a.Seite * a.v, dv = v - va; if (dv < 2 || q > dv * 1.7 + a.Halb + 3) continue; const double sa = T->AutoOrt(a, t + FMath::Max(0., q) / dv), da = T->AutoQuer(a, sa), R = a.Breit + 2.3; if (FMath::Abs(Spur - da) < R) { Spur = da + (k.d * a.Seite > da * a.Seite ? 1 : -1) * a.Seite * R; if (FMath::Abs(Spur) > p.hw - .6) Spur = da - a.Seite * R; } }
 		if (Staerke > 0 || k.Fertig > 0) for (const FAbkuerzung& a : T->Kurz) { const double q = Rel(a.s0, k); if (q > 0 && q < 34 && FMath::Abs(k.d - a.d0) < 2 + q * .25 && (a.Finale ? k.Finale : k.Schub > q / v)) Spur = a.d0; }
 		for (const FStelle& b : T->Baender) { const double q = Rel(b.s, k); if (b.v > 0 && q < 26 && q > -b.len + 4) Spur = b.d; }
 		for (const FStelle& z : T->Zuege) { const double q = Rel(z.s, k); if (q < 3 || q > 44) continue; auto Zu = [&](double u) { const double f = ZugSpitze(z, t + u); return f > -p.hw - 5 && f - ZUG_LEN < p.hw + 5; }; const double a = (q - 3) / v, b = (q + 5) / v; if (q < 30 && (Zu(a) || Zu(b) || Zu((a + b) / 2))) Halt = true; }

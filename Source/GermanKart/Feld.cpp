@@ -1,4 +1,6 @@
 #include "Feld.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -56,7 +58,8 @@ void AFeld::Weg(int32 i, EDing Art) { if (UStaticMeshComponent* c = Dinge[i * D_
 void AFeld::Zubehoer(int32 i, const FRennen& R, const FTransform& X, float Dt)
 {
 	const FKart& k = R.K[i]; const float t = GetWorld()->GetTimeSeconds(); Lagen[i] = X; const bool Da = !(k.Raus > 0), S = Da && k.Schirm > 0 && (k.Schirm > 1.5 || FMath::Fmod(k.Schirm, .3) > .12), Ra = Da && k.Rakete > 0, Nah = Da && !(k.Rakete > 0) && !(k.Weg0 > 0); Schirme[i]->SetVisibility(S); Raketen[i]->SetVisibility(Ra);
-	if (S) Schirme[i]->SetWorldTransform(FTransform(X.GetRotation() * FQuat(FRotator(0, -90, 0)), X.TransformPosition(FVector(-15, 0, 290)), FVector(1.5)));
+	if (S) { const FVector O = X.TransformPosition(FVector(-15, 0, 290)); double g = 1.5; const APlayerController* C = GetWorld()->GetFirstPlayerController(); if (i > 0 && C && C->PlayerCameraManager) g *= FMath::Clamp((FVector::Dist(C->PlayerCameraManager->GetCameraLocation(), O) - 250) / 350, .15, 1.); // fremde Schirme direkt vor der Kamera klappen ein
+		Schirme[i]->SetWorldTransform(FTransform(X.GetRotation() * FQuat(FRotator(0, -90, 0)), O, FVector(g))); }
 	if (Ra) Raketen[i]->SetWorldTransform(FTransform(X.GetRotation() * FQuat(FRotator(0, -90, 0)) * FQuat(FVector::ForwardVector, 0) * FQuat(FRotator(0, -90, 0)) * FQuat(FRotator(-61, 0, 0)), X.TransformPosition(FVector(-60, 0, 175)), FVector(1.5)));
 	// Dreh: 180 heißt, das Bild zeigt nach hinten zum Verfolger
 	auto Setze = [&](EDing Art, FVector O, FRotator Q, FVector G, int32 Team = 0) { Ding(i, Art, Team)->SetWorldTransform(FTransform(Q.Quaternion() * FRotator(0, -90, 0).Quaternion(), O, G) * X); };

@@ -113,10 +113,12 @@ def strasse():
     c = b.code('float NV=1-FR;' + VOR + '''
 float2 q=p.xz;float e=1-smoothstep(.006,.03,w),e2=1-smoothstep(.03,.2,w);
 float korn=g.vn(q*55.),korn2=g.vn(q*23.),gross=g.fb(q*.16),mittel=g.vn(q*1.7);
-float r=g.riss(q*.55),spalt=(1-smoothstep(.012,.035+w*.4,r))*smoothstep(.45,.62,g.vn(q*.11+4.))*(1-smoothstep(.05,.3,w));
+float r=g.riss(q*.8),spalt=.62*(1-smoothstep(.004,.013+w*.35,r))*smoothstep(.5,.66,g.vn(q*.13+4.))*(1-smoothstep(.03,.2,w));
+float netz=smoothstep(.62,.74,g.vn(q*.21+31.));if(netz>.01&&w<.06)spalt=max(spalt,.5*netz*(1-smoothstep(.006,.03+w*.5,g.riss(q*3.6+5.)))*(1-smoothstep(.015,.06,w)));
+float weiss=smoothstep(.45,.75,min(TEX.r,min(TEX.g,TEX.b))),ab=smoothstep(.50,.63,g.vn(q*2.1+3.)*.45+g.vn(q*7.3)*.33+g.vn(q*19.)*.22+.10*(gross-.5));float3 T0=lerp(TEX,TEX*.20+.02,weiss*(.12+.78*ab));
 float pf=smoothstep(.50,.64,gross*.62+.38*g.vn(q*.42+11.))*NAESSE;pf=saturate(pf*(1.2-.5*mittel));
 float feucht=NAESSE*.55;
-float3 c=TEX*pow(max(VC,0),2.2)*FARBE;c*=float3(1.16,1.1,1.03);c*=.78+.4*gross+.14*(mittel-.5)+(korn-.5)*.34*e+(korn2-.5)*.22*e2;c*=1-.75*spalt;
+float3 c=T0*pow(max(VC,0),2.2)*FARBE;c*=lerp(float3(1.38,1.27,1.09),1,weiss);c*=.80+.4*gross+.14*(mittel-.5)+(korn-.5)*.34*e+(korn2-.5)*.22*e2;c*=1-spalt;c*=1+.55*step(.93,g.h21(q*26.))*e;
 c*=lerp(1,.52,feucht)*lerp(1,.62,pf);
 RAUH=lerp(lerp(.86,.42,feucht)-.12*g.vn(q*.35)+.1*(korn2-.5)*e2,.035,smoothstep(.25,.75,pf));
 float d=.012;float h0=korn*.35+korn2*.65,hx=g.vn((q+float2(d,0))*55.)*.35+g.vn((q+float2(d,0))*23.)*.65,hy=g.vn((q+float2(0,d))*55.)*.35+g.vn((q+float2(0,d))*23.)*.65;
@@ -175,7 +177,7 @@ float3 M=normalize(MOND);float x=dot(n,M);float3 mo=float3(9,8.6,7.6)*(.75+.35*g
     b = Bau('M_Taghimmel', shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True); lp = b.n('LocalPosition'); zeit = b.n('Time')
     a = b.farbe('Oben', (.02, .2, .7)); h = b.farbe('Unten', (.5, .8, 1)); m = b.farbe('Sonne', (.5, .45, .8)); sf = b.farbe('Sonnenfarbe', (1, .95, .85)); wk = b.zahl('Wolken', .5)
     c = b.code('''float3 n=normalize(P),S=normalize(SONNE);float x=dot(n,S);float3 c=lerp(UNTEN,OBEN,pow(smoothstep(-.02,.55,n.z),.72));c+=SF*(.10*pow(saturate(x),5)+.25*pow(saturate(x),90));
-float2 s=n.xy/(abs(n.z)+.16),wd=float2(T*.0035,T*.0012);float2 q=s*.95+wd;float wo=g.fb(q)*.72+g.fb(q*3.7+7)*.22+g.fb(q*11.+3)*.06;float2 q2=q+normalize(S.xy+1e-4)*.10;float w2=g.fb(q2)*.72+g.fb(q2*3.7+7)*.22;
+float2 s=n.xy/(abs(n.z)+.16),wd=float2(T*.0035,T*.0012);float2 q=s*.62+wd;float wo=g.fb(q)*.72+g.fb(q*3.7+7)*.22+g.fb(q*11.+3)*.06;float2 q2=q+normalize(S.xy+1e-4)*.10;float w2=g.fb(q2)*.72+g.fb(q2*3.7+7)*.22;
 float gr=lerp(.66,.40,WOLKEN),d=smoothstep(gr,gr+.17,wo),li=saturate(.62+(wo-w2-.03)*3.2);float3 wc=lerp(lerp(UNTEN,float3(.50,.56,.68),.6)*.72,float3(1.04,1.02,.99)*lerp(float3(1,1,1),SF,.5)*1.12,li);wc*=1-.28*smoothstep(gr+.12,gr+.36,wo);
 c=lerp(c,wc,d*.94*smoothstep(.015,.16,n.z));float2 z=n.xy/(abs(n.z)+.3);c=lerp(c,float3(1,1,1)*.95,.22*smoothstep(.5,.85,g.fb(float2(z.x*1.1,z.y*4.2)+wd*2))*smoothstep(.08,.3,n.z));
 c+=SF*26*smoothstep(.99955,.99978,x)*(1-d*.96);return c;''', [('P', lp), ('T', zeit), ('OBEN', a), ('UNTEN', h), ('SONNE', m), ('SF', sf), ('WOLKEN', wk)], F3); b.aus(c, 'return', P.MP_EMISSIVE_COLOR); b.fertig()

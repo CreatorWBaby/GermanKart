@@ -31,3 +31,9 @@ Import/Dom.json
 Import/Zollverein.json
 Import/Drachenfels.json
 Import/Kirmes.json
+# Schlüssel der Spieldateien: nie hochladen
+Config/DefaultCrypto.ini
+Crypto.json
+*schluessel*
+# baut Werkzeug/verkehr/autos.py neu
+Import/Verkehr.glb

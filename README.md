@@ -1,4 +1,4 @@
-# GermanKart (Unreal-Version)
+# SpazzerX (Unreal-Version, intern GermanKart)
 
 Kart-Racer für den PC mit Strecken in ganz Deutschland. Dieser Zweig enthält die neue Fassung mit Unreal Engine 5.9. Das bisherige Spiel liegt im Zweig `main`.
 
@@ -24,7 +24,7 @@ Nötig sind Unreal Engine 5.9 und Visual Studio mit C++ (MSVC 14.50.35717, Windo
 
     powershell -ExecutionPolicy Bypass -File Werkzeug\unreal\packen.ps1
 
-Danach startet ein Doppelklick auf `Fertig\Windows\GermanKart.exe` das Spiel. Liegt Unreal nicht unter `%USERPROFILE%\Epic Games\UE_5.9`, vorher die Umgebungsvariable `UE_ORDNER` auf den Unreal-Ordner setzen.
+Danach startet ein Doppelklick auf `Fertig\Windows\SpazzerX.exe` das Spiel. Liegt Unreal nicht unter `%USERPROFILE%\Epic Games\UE_5.9`, vorher die Umgebungsvariable `UE_ORDNER` auf den Unreal-Ordner setzen.
 
 ## Steuerung
 
@@ -49,3 +49,15 @@ WASD oder Pfeiltasten: fahren. Leertaste in der Kurve halten: driften, loslassen
 ## Lizenzen
 
 Figuren, Karts, Strecken, Melodien und Geräusche sind eigene Arbeit. Die Schrift Titan One steht unter der SIL Open Font License, die Musik ist mit den Instrumenten aus MuseScore General eingespielt. Die Texte liegen in `Lizenzen`.
+
+## Verschlüsselung
+
+`packen.ps1` verschlüsselt die Spieldateien. Der Schlüssel liegt nicht im Repo, sondern in `GermanKart-Schluessel` neben dem Projektordner (oder dort, wohin `GK_SCHLUESSEL` zeigt). Fehlt er, erzeugt das Skript einen neuen.
+
+## Verkehr, Fahnen und Schilder
+
+`Werkzeug/verkehr/autos.py` und `rand.py` bauen Fahrzeuge, Fahnen und Kurventafeln, `verkehr_bauen.py` und `rand_bauen.py` holen sie ins Spiel. `Werkzeug/schilder/schilder.ps1` beschriftet die Schilder nach `texte.txt`, `schilder_holen.py` holt sie ins Spiel.
+
+## Spielname
+
+Der angezeigte Name steht an einer Stelle: `ProjectDisplayedTitle` in `Config/DefaultGame.ini`. Menü, EXE, ZIP und (nach `schilder.ps1` und `schilder_holen.py`) die Startbögen übernehmen ihn. Von Hand zu ändern bleiben nur `RELEASE.md` und `Lizenzen/URHEBERRECHT.txt`. Der interne Name GermanKart bleibt immer, sonst gingen Spielstände verloren.

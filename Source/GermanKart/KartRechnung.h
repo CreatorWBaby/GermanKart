@@ -19,6 +19,10 @@ namespace GK
 	constexpr double HAMMER_T = 4.6, HAMMER_WARN = 1.9, HAMMER_ZU = 2.5, HAMMER_UNTEN = 2.68, HAMMER_AUF = 3.7, ZUG_T = 9, ZUG_WARN = 2.4, ZUG_V = 24, ZUG_LEN = 17, ZUG_VON = -31, ZUG_HALB = 1.7, KRAN_T = 2.5;
 	double HammerUnten(const FStelle& h, double t); bool HammerWarnt(const FStelle& h, double t); double FassQuer(const FStelle& r, double t); double ZugSpitze(const FStelle& z, double t); inline bool ZugWarnt(const FStelle& z, double t) { return ZugSpitze(z, t) - ZUG_LEN < 13; }
 
+	// Fahrzeuge auf der Strecke. Auch sie hängen nur an der Rennuhr und sind online für alle am selben Ort
+	struct FAuto { int32 Art = 0; double s0 = 0, len = 0, v = 0, Phase = 0, Halb = 2.5, Breit = 1.2, Hoch = 2; int32 Seite = 1; }; // Seite: 1 rechts in Fahrtrichtung, -1 links und entgegen
+	struct FAutoart { const TCHAR* Netz; double Halb, Breit, Hoch, v; }; const TArray<FAutoart>& Autoarten();
+
 	struct FStrecke
 	{
 		int32 N = 0; double Schritt = 1, Laenge = 1, Rand = 4;
@@ -26,6 +30,7 @@ namespace GK
 		TArray<FStelle> Schanzen, Schub, Hindernisse, Oel, Kisten, Rollen, Haemmer, Zuege, Baender;
 		TArray<FAbschnitt> Wasser, Tunnel, Eis; TArray<FAbkuerzung> Kurz; bool bKran = false; FKranluecke Kran;
 		FString Titel, Land, Hinweis; bool bNacht = false, bSchnee = false, bArena = false; double Pegel = -1e6; // Pegel: Höhe des Wassers
+		TArray<FAuto> Verkehr; double AutoOrt(const FAuto& a, double t, double* Gross = nullptr) const; double AutoQuer(const FAuto& a, double s) const { return a.Seite * Punkt(s).hw * .5; } void VerkehrPlanen(const FString& Name);
 		double Innen = 0, Aussen = 0; TArray<FStelle> Herzen; // Arena: freier Kreis in der Mitte, Rand außen, Plätze der Lebkuchenherzen
 
 		bool Laden(const FString& Datei);

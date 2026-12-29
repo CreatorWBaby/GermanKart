@@ -1,4 +1,5 @@
 #include "KartSpiel.h"
+#include "GeneralProjectSettings.h"
 #include "Erfolge.h"
 #include "KartFigur.h"
 #include "Online.h"
@@ -28,7 +29,7 @@
 
 static const int32 GRENZEN[] = { 30, 60, 90, 120, 144, 165, 240, 300, 400, 0 };
 static const TCHAR* STUFEN[] = { TEXT("Niedrig"), TEXT("Mittel"), TEXT("Hoch"), TEXT("Ultra") };
-static const FString TEIL = TEXT("GermanKart");
+static const FString TEIL = TEXT("GermanKart"); // Abschnitt der Spielstände, bleibt auch bei einem neuen Spielnamen
 static const TCHAR* REGEL[] = { TEXT("Rennen"), TEXT("K.-o.-Rennen"), TEXT("Team-Rennen"), TEXT("Arena-Kampf"), TEXT("Zeitrennen") }; static const TCHAR* SERIE[] = { TEXT("Länder-Cup"), TEXT("Deutschland-Tour"), TEXT("Grand-World-Cup") }; static const TCHAR* TEAMS[] = { TEXT("Nord"), TEXT("Süd") };
 static const FLinearColor TEAMFARBE[] = { FLinearColor(.05f, .35f, 1), FLinearColor(1, .32f, .03f) };
 static FString Herzen(int32 n) { return n == 1 ? FString(TEXT("1 Herz")) : FString::Printf(TEXT("%d Herzen"), n); }
@@ -220,9 +221,17 @@ void AKartAnzeige::Bild(const FString& Ort, float X, float Y, float B, float H, 
 {
 	Kasten(X - 5 * M, Y - 5 * M, B + 10 * M, H + 10 * M, An ? FLinearColor(1, .45f, .02f, .95f) : FLinearColor(.01f, .01f, .04f, .8f)); if (const TObjectPtr<UTexture2D>* t = Vorschau.Find(Ort)) { FCanvasTileItem T(FVector2D(X, Y), (*t)->GetResource(), FVector2D(B, H), FLinearColor::White); T.BlendMode = SE_BLEND_Opaque; Canvas->DrawItem(T); } else Kasten(X, Y, B, H, FLinearColor(.03f, .03f, .1f));
 }
+// Name mit „Early Access“-Schild. Am Startbildschirm dazu der Stand der Cups und der Urheberrechtshinweis
+void AKartAnzeige::Kopf(float Y, float G, bool Start)
+{
+	const float X = Canvas->ClipX / 2, H = Canvas->ClipY, g = Start ? 38 * M : 26 * M; const FString N = GetDefault<UGeneralProjectSettings>()->ProjectDisplayedTitle.ToString(), V = GetDefault<UGeneralProjectSettings>()->ProjectVersion, E = TEXT("EARLY ACCESS") + (Start ? TEXT(" ") + V.Left(V.Find(TEXT("."), ESearchCase::CaseSensitive, ESearchDir::FromEnd)) : FString()), A = TEXT("World Edition"); const float a = Start ? Breite(A, 46 * M) + 44 * M : 0, e = Breite(E, g), n = Breite(N, G); Text(N, X, Y, G, FLinearColor::White, .5f);
+	if (Start) Text(A, X - (a + e) / 2, Y + G * 1.12f - 5 * M, 46 * M, FLinearColor(.45f, .82f, 1)); const float SX = Start ? X - (a + e) / 2 + a : X + n / 2 + 40 * M, SY = Start ? Y + G * 1.12f : Y + G * .5f - g * .5f; Kasten(SX - 22 * M, SY - 10 * M, e + 44 * M, g + 22 * M, FLinearColor(.02f, .01f, .06f, .95f)); Kasten(SX - 18 * M, SY - 6 * M, e + 36 * M, g + 14 * M, FLinearColor(1, .45f, .02f)); Text(E, SX, SY, g); if (!Start) return;
+	Text(FString::Printf(TEXT("Das Spiel wächst noch: %d von 16 Cups sind fertig, die anderen kommen mit Updates."), GK::Cups().Num()), X, SY + g + 34 * M, 28 * M, FLinearColor(1, .9f, .6f), .5f);
+	Text(TEXT("Copyright 2026 W-BABY. Alle Rechte vorbehalten. Entwickelt mit der Unreal Engine von Epic Games."), X, H * .977f, 17 * M, FLinearColor(.62f, .65f, .82f), .5f);
+}
 void AKartAnzeige::Menue(const AKartSteuerung& S)
 {
-	using ES = AKartSteuerung::ESeite; using EP = AKartSteuerung::EPunkt; if (S.Seite == ES::Werkstatt) { Werkstatt(S); return; } if (S.Seite == ES::Erfolge) { Erfolge(S); return; } const float B = Canvas->ClipX, H = Canvas->ClipY; const bool Wahl = S.Seite == ES::Einzeln || S.Seite == ES::Cup || S.Seite == ES::Wahl, Arena = S.Seite == ES::Einzeln && S.WahlRegel == GK::R_ARENA, Welt = S.Seite == ES::Cup && S.WahlArt == GK::A_WELT, Ganz = S.Seite != ES::Einzeln; Kasten(0, 0, B, H, FLinearColor(.005f, .003f, .02f, S.Seite == ES::Titel ? .30f : .62f)); Text(TEXT("GermanKart"), B / 2, H * (Wahl ? .045f : .1f), (S.Seite == ES::Titel ? 120 : 84) * M, FLinearColor::White, .5f); const auto L = S.Zeilen(); float Y = H * (S.Seite == ES::Titel ? .32f : .24f);
+	using ES = AKartSteuerung::ESeite; using EP = AKartSteuerung::EPunkt; if (S.Seite == ES::Werkstatt) { Werkstatt(S); return; } if (S.Seite == ES::Erfolge) { Erfolge(S); return; } const float B = Canvas->ClipX, H = Canvas->ClipY; const bool Wahl = S.Seite == ES::Einzeln || S.Seite == ES::Cup || S.Seite == ES::Wahl, Arena = S.Seite == ES::Einzeln && S.WahlRegel == GK::R_ARENA, Welt = S.Seite == ES::Cup && S.WahlArt == GK::A_WELT, Ganz = S.Seite != ES::Einzeln; Kasten(0, 0, B, H, FLinearColor(.005f, .003f, .02f, S.Seite == ES::Titel ? .30f : .62f)); Kopf(H * (Wahl ? .045f : S.Seite == ES::Titel ? .075f : .1f), (S.Seite == ES::Titel ? 120 : 84) * M, S.Seite == ES::Titel); const auto L = S.Zeilen(); float Y = H * (S.Seite == ES::Titel ? .32f : .24f);
 	if (S.Seite == ES::Raum) { Raum(S); Y = H * .585f; }
 	if (S.Seite == ES::Freunde) { const UOnline* N = S.Online(); const bool Sucht = N->Rolle == UOnline::ERolle::Suche; Text(Sucht ? FString::Printf(TEXT("Suche Raum %s ..."), *N->Code) : N->Fehler, B / 2, H * .72f, 36 * M, Sucht ? FLinearColor(1, .82f, .2f) : FLinearColor(1, .35f, .25f), .5f); Text(TEXT("Im selben Heimnetz reichen die vier Buchstaben. Übers Internet braucht ihr zusätzlich die Adresse des Gastgebers."), B / 2, H * .82f, 26 * M, FLinearColor(.8f, .82f, 1), .5f); Text(TEXT("Der Gastgeber muss dafür in seinem Router den UDP-Port 7787 auf seinen PC weiterleiten."), B / 2, H * .855f, 26 * M, FLinearColor(.8f, .82f, 1), .5f); }
 	if (Wahl)

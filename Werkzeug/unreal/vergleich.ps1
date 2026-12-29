@@ -1,0 +1,5 @@
+﻿# Fährt alle Strecken kurz ab und sammelt Bilder zum Vergleichen: Saved\Vergleich\<Name>
+param([string]$Name = 'alt', [int]$Sekunden = 27, [int]$Bild = 4, [string[]]$Strecken = @('Hafen','Landungsbruecken','Reeperbahn','Spree','Alex','Olympia','Schloss','Volksfest','Zugspitze','Dom','Zollverein','Drachenfels','Kirmes'))
+Add-Type -AssemblyName System.Drawing; $w = (Resolve-Path "$PSScriptRoot\..\..").Path; $z = "$w\Saved\Vergleich\$Name"; New-Item -ItemType Directory -Force $z | Out-Null
+foreach ($s in $Strecken) { $x = if ($s -eq 'Kirmes') { '-GKRegel=3' } else { '' }; & "$PSScriptRoot\fahrt.ps1" -Sekunden $Sekunden -Bild $Bild -Strecke $s -Extra $x -Name "v_$s" | Out-Null
+  foreach ($f in Get-ChildItem "$w\Saved\Screenshots" -Filter 'fahrt*.png' | Where-Object Name -match '^fahrt\d+\.png$') { $p = [Drawing.Image]::FromFile($f.FullName); $b = New-Object Drawing.Bitmap $p, 960, 540; $b.Save("$z\${s}_$($f.BaseName.Substring(5)).jpg", [Drawing.Imaging.ImageFormat]::Jpeg); $b.Dispose(); $p.Dispose() }; "$s $((Get-ChildItem $z -Filter "${s}_*").Count)" }

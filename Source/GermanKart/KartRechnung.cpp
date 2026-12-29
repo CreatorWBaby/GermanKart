@@ -1,6 +1,7 @@
 #include "KartRechnung.h"
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
@@ -17,6 +18,31 @@ namespace GK
 	double FassQuer(const FStelle& r, double t) { const double c = Mod(t + r.Phase, r.Takt) / r.Takt; return r.Weite * (c < .5 ? 4 * c - 1 : 3 - 4 * c); }
 	double ZugSpitze(const FStelle& z, double t) { return ZUG_VON + (Mod(t + z.Phase, ZUG_T) - ZUG_WARN) * ZUG_V; }
 
+	const TArray<FAutoart>& Autoarten()
+	{
+		static const TArray<FAutoart> L = { { TEXT("taxi"), 2.5, 1.2, 2, 11 }, { TEXT("rot"), 2.5, 1.2, 1.9, 12 }, { TEXT("blau"), 2.5, 1.2, 1.9, 11.5 }, { TEXT("mint"), 2.5, 1.2, 1.9, 11 }, { TEXT("kombi"), 2.6, 1.2, 2.1, 11.5 }, { TEXT("gruen"), 2.6, 1.2, 2.1, 11 }, { TEXT("post"), 3, 1.3, 2.7, 10.5 }, { TEXT("baecker"), 3, 1.3, 2.7, 10 },
+			{ TEXT("bus"), 5.6, 1.5, 3.4, 9 }, { TEXT("gelbbus"), 5.6, 1.5, 3.4, 9 }, { TEXT("laster"), 4.5, 1.4, 3.3, 9.5 }, { TEXT("laster2"), 4.5, 1.4, 3.3, 9.5 }, { TEXT("fass"), 4.5, 1.4, 2.9, 9 }, { TEXT("streu"), 4.9, 1.7, 3.1, 8.5 }, { TEXT("trecker"), 4.1, 1.35, 3.2, 7.5 }, { TEXT("trecker2"), 4.1, 1.35, 3.2, 7.5 } };
+		return L;
+	}
+	// Verkehr nur dort, wo freie Straße ist: nicht am Start, auf Schanzen, im Wasser, auf Eis, in Sälen, an Zügen und Hämmern
+	void FStrecke::VerkehrPlanen(const FString& Name)
+	{
+		static const TMap<FString, TArray<int32>> Wer = { { TEXT("Hafen"), { 10, 6, 11, 4, 1 } }, { TEXT("Landungsbruecken"), { 0, 8, 2, 6, 1 } }, { TEXT("Reeperbahn"), { 0, 1, 8, 3, 0, 6 } }, { TEXT("Spree"), { 9, 0, 2, 6, 5 } }, { TEXT("Alex"), { 0, 9, 3, 7, 1 } }, { TEXT("Olympia"), { 9, 4, 5, 1, 2 } }, { TEXT("Schloss"), { 14, 8, 4, 3 } }, { TEXT("Volksfest"), { 12, 0, 7, 2, 12 } }, { TEXT("Zugspitze"), { 13, 4, 15, 3 } }, { TEXT("Dom"), { 0, 8, 1, 7, 6 } }, { TEXT("Zollverein"), { 10, 6, 11, 5 } }, { TEXT("Drachenfels"), { 15, 4, 8, 3 } } };
+		Verkehr.Reset(); const TArray<int32>* L = Wer.Find(Name); if (!L) return; int32 Nr = 0;
+		for (int32 Seite : { 1, -1 })
+		{
+			TArray<bool> Zu; Zu.Init(false, N); auto Sperre = [&](double a, double b) { for (double s = a; s <= b; s += Schritt * .5) Zu[FMath::FloorToInt32(Mod(s, Laenge) / Schritt) % N] = true; };
+			Sperre(Laenge - 50, Laenge + 75); for (const FAbschnitt& a : Wasser) Sperre(a.s - 12, a.s + a.len + 12); for (const FAbschnitt& a : Eis) Sperre(a.s - 10, a.s + a.len + 10); if (Name != TEXT("Landungsbruecken")) for (const FAbschnitt& a : Tunnel) Sperre(a.s - 8, a.s + a.len + 8);
+			for (const FStelle& o : Haemmer) Sperre(o.s - 20, o.s + 20); for (const FStelle& o : Baender) Sperre(o.s - 10, o.s + o.len + 10); for (const FStelle& o : Rollen) Sperre(o.s - 12, o.s + 12); for (const FStelle& o : Zuege) Sperre(o.s - 25, o.s + 25); for (const FStelle& o : Schanzen) Sperre(o.s - 14, o.s + o.len + 45); if (bKran) Sperre(Kran.s0 - 70, Kran.s1 + 25);
+			for (const FAbkuerzung& a : Kurz) { Sperre(a.s0 - 20, a.s0 + 15); Sperre(a.s1 - 15, a.s1 + 20); } for (const FStelle& o : Hindernisse) if (FMath::Abs(o.d - Seite * Punkt(o.s).hw * .5) < 4.2) Sperre(o.s - 12, o.s + 12); for (int32 i = 0; i < N; i++) if (Hw[i] < 9.5) Zu[i] = true;
+			for (int32 i = 0; i < N; )
+			{
+				if (Zu[i]) { i++; continue; } int32 j = i; while (j < N && !Zu[j]) j++; const double a = i * Schritt, l = (j - i) * Schritt; i = j; if (l < 90) continue; const int32 n = FMath::Max(1, FMath::RoundToInt32(l / 120)); const double v = Seite > 0 ? 10 : 8.5;
+				for (int32 m = 0; m < n; m++) { FAuto q; q.Art = (*L)[Nr++ % L->Num()]; const FAutoart& A = Autoarten()[q.Art]; q.s0 = a; q.len = l; q.v = v; q.Seite = Seite; q.Phase = l * m / n + a * .37; q.Halb = A.Halb; q.Breit = A.Breit; q.Hoch = A.Hoch; Verkehr.Add(q); }
+			}
+		}
+	}
+	double FStrecke::AutoOrt(const FAuto& a, double t, double* Gross) const { const double u = Mod(t * a.v + a.Phase, a.len); if (Gross) *Gross = FMath::Clamp(FMath::Min(u, a.len - u) / 7, 0., 1.); return Mod(a.s0 + (a.Seite > 0 ? u : a.len - u), Laenge); }
 	bool FStrecke::Laden(const FString& Datei)
 	{
 		FString Text; if (!FFileHelper::LoadFileToString(Text, *Datei)) return false;
@@ -41,6 +67,7 @@ namespace GK
 			Innen = 22; Aussen = 85; static const double Ring[3] = { 19, 0, -19 }; static const int32 Zahlen[3] = { 10, 14, 18 };
 			for (int32 j = 0; j < 3; j++) for (int32 i = 0; i < Zahlen[j]; i++) { FStelle q; double r; q.s = (i + .25 + j * .5) / Zahlen[j] * Laenge; q.d = Ring[j]; this->Ort(q.s, q.d, q.x, q.y, q.z, r); Herzen.Add(q); }
 		}
+		if (!bArena) VerkehrPlanen(FPaths::GetBaseFilename(Datei));
 		return N > 3 && X.Num() == N && Y.Num() == N && Z.Num() == N && Hw.Num() == N && Tx.Num() == N && Tz.Num() == N && K.Num() == N;
 	}
 	FPunkt FStrecke::Punkt(double s) const
@@ -140,6 +167,12 @@ namespace GK
 		{
 			const double q = Ab(z.s); if (FMath::Abs(q) >= ZUG_HALB + KartR) continue; const double f = ZugSpitze(z, t); if (k.d > f + 1 || k.d < f - ZUG_LEN - 1 || k.y - T.Punkt(z.s).y > 3.4) continue;
 			const double e = q < 0 ? -1 : 1, Raus = ZUG_HALB + KartR - FMath::Abs(q); const FPunkt p = T.Punkt(k.s); Treffer(k, 1.1); k.x += p.tx * e * Raus; k.z += p.tz * e * Raus; k.kx = p.tx * e * 11 - p.tz * 5; k.kz = p.tz * e * 11 + p.tx * 5; if ((FMath::Sin(k.Gier) * p.tx + FMath::Cos(k.Gier) * p.tz) * k.v * e < 0) k.v *= .1;
+		}
+		// Verkehr: wer auffährt, dreht sich. Springen und Raketenwurst helfen darüber hinweg
+		if (!(k.Rakete > 0)) for (const FAuto& a : T.Verkehr)
+		{
+			double g; const double s = T.AutoOrt(a, t, &g), q = Ab(s); if (g < .7 || FMath::Abs(q) > a.Halb + 3) continue; const double o = Kl(q, -(a.Halb - a.Breit), a.Halb - a.Breit), sq = s + o; double x, y, z, r; T.Ort(sq, T.AutoQuer(a, sq), x, y, z, r); if (k.y - y > a.Hoch * .8) continue;
+			if (FMath::Square(k.x - x) + FMath::Square(k.z - z) < FMath::Square(a.Breit + KartR)) { const FPunkt p = T.Punkt(k.s); const bool Hart = FMath::Abs((FMath::Sin(k.Gier) * p.tx + FMath::Cos(k.Gier) * p.tz) * k.v - a.Seite * a.v) > 9 && FMath::Abs(q) > a.Halb * .8; Stossen(k, x, z, a.Breit + KartR, 9); if (Hart) Treffer(k, .9); }
 		}
 		for (const FStelle& h : T.Haemmer)
 		{

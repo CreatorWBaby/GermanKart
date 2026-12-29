@@ -21,5 +21,5 @@ public:
 private:
 	struct FGeraet { TWeakObjectPtr<AActor> Akteur; FString Art; int32 Nr = 0; double Lim = 0; FTransform Grund; TWeakObjectPtr<UMaterialInstanceDynamic> Farbe; }; TArray<FGeraet> Teile; TArray<TWeakObjectPtr<AActor>> Greifer;
 	struct FWeg { TWeakObjectPtr<AActor> Akteur; double Hz = 10; TArray<FTransform> Punkte; };
-	TArray<FWeg> Wege; TArray<FVector> Duesen; TWeakObjectPtr<UInstancedStaticMeshComponent> Tropfen; TArray<FTransform> Lage;
+	TArray<FWeg> Wege; TArray<FVector> Duesen; TWeakObjectPtr<UInstancedStaticMeshComponent> Tropfen; TArray<FTransform> Lage; TArray<TWeakObjectPtr<AActor>> Autos; bool bAutosDa = false;
 };

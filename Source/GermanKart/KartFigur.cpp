@@ -3,6 +3,7 @@
 #include "Feld.h"
 #include "Online.h"
 #include "Strecken.h"
+#include "KartSpiel.h"
 #include "Async/ParallelFor.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/UObjectIterator.h"
@@ -35,6 +36,7 @@ using namespace GK;
 static FVector U(double x, double y, double z) { return FVector(x * 100, z * 100, y * 100); }              // Spielmaße in Unreal-Maße
 static FVector Innen(double x, double y, double z) { return FVector(z * 100, -x * 100, y * 100); }           // Punkt am Kart: x links, y oben, z vorn
 static const FLinearColor STUFE[3] = { FLinearColor(.02f, .30f, 1.f), FLinearColor(1.f, .20f, .004f), FLinearColor(1.f, .015f, .42f) };
+constexpr float NACHTLICHT = 1800; // Scheinwerfer in Candela
 static float Zufall(double a, double b) { return FMath::FRandRange((float)a, (float)b); }
 static float Weich(float Dt, float R) { return 1 - FMath::Exp(-Dt * R); }
 
@@ -54,7 +56,7 @@ AKartFigur::AKartFigur()
 	}
 	Kamera = CreateDefaultSubobject<UCameraComponent>(TEXT("Kamera")); Kamera->SetupAttachment(Wurzel); Kamera->SetUsingAbsoluteLocation(true); Kamera->SetUsingAbsoluteRotation(true); Kamera->bOverrideAspectRatioAxisConstraint = true; Kamera->SetAspectRatioAxisConstraint(EAspectRatioAxisConstraint::AspectRatio_MaintainYFOV); Kamera->bConstrainAspectRatio = false;
 	Schein = CreateDefaultSubobject<UPointLightComponent>(TEXT("Schein")); Schein->SetupAttachment(Wurzel); Schein->SetRelativeLocation(Innen(0, .35, -1.9)); Schein->SetIntensityUnits(ELightUnits::Candelas); Schein->SetIntensity(0); Schein->SetAttenuationRadius(900); Schein->SetSourceRadius(20); Schein->SetCastShadows(false);
-	Vorne = CreateDefaultSubobject<USpotLightComponent>(TEXT("Vorne")); Vorne->SetupAttachment(Wippe); Vorne->SetRelativeLocation(Innen(0, .75, 1.35)); Vorne->SetRelativeRotation(FRotator(-7, 0, 0)); Vorne->SetIntensityUnits(ELightUnits::Candelas); Vorne->SetIntensity(130); Vorne->SetLightColor(FLinearColor(1, .86f, .66f)); Vorne->SetAttenuationRadius(4200); Vorne->SetInnerConeAngle(14); Vorne->SetOuterConeAngle(38);
+	Vorne = CreateDefaultSubobject<USpotLightComponent>(TEXT("Vorne")); Vorne->SetupAttachment(Wippe); Vorne->SetRelativeLocation(Innen(0, 1.7, 1.5)); Vorne->SetRelativeRotation(FRotator(-8, 0, 0)); Vorne->SetIntensityUnits(ELightUnits::Candelas); Vorne->SetIntensity(NACHTLICHT); Vorne->SetLightColor(FLinearColor(1, .86f, .66f)); Vorne->SetAttenuationRadius(6500); Vorne->SetInnerConeAngle(16); Vorne->SetOuterConeAngle(44); Vorne->SetVolumetricScatteringIntensity(2.2f);
 	Bild = CreateDefaultSubobject<UPostProcessComponent>(TEXT("Bild")); Bild->SetupAttachment(Wurzel); Bild->bUnbound = true; Bild->Priority = 5;
 	auto Menge = [&](const TCHAR* N, const TCHAR* Netzpfad, const TCHAR* Stoff) { UInstancedStaticMeshComponent* c = CreateDefaultSubobject<UInstancedStaticMeshComponent>(N); c->SetupAttachment(Wurzel); c->SetUsingAbsoluteLocation(true); c->SetUsingAbsoluteRotation(true); c->SetUsingAbsoluteScale(true); ConstructorHelpers::FObjectFinder<UStaticMesh> f(Netzpfad); if (f.Succeeded()) c->SetStaticMesh(f.Object); ConstructorHelpers::FObjectFinder<UMaterialInterface> m(Stoff); if (m.Succeeded()) c->SetMaterial(0, m.Object); c->SetCollisionEnabled(ECollisionEnabled::NoCollision); c->SetCastShadow(false); c->NumCustomDataFloats = 4; c->SetMobility(EComponentMobility::Movable); return c; };
 	Funken = Menge(TEXT("Funken"), TEXT("/Engine/BasicShapes/Sphere"), TEXT("/Game/Materialien/M_Funke")); Rauch = Menge(TEXT("Rauch"), TEXT("/Engine/BasicShapes/Sphere"), TEXT("/Game/Materialien/M_Rauch")); Spuren = Menge(TEXT("Spuren"), TEXT("/Engine/BasicShapes/Plane"), TEXT("/Game/Materialien/M_Spur"));
@@ -71,7 +73,7 @@ void AKartFigur::BeginPlay()
 	if (int32 n = 0; FParse::Value(FCommandLine::Get(), TEXT("GKAuswertung="), n)) { TArray<FString> Orte; for (const FCup& c : Cups()) for (const FOrt& o : c.Orte) Orte.Add(o.Name); Orte.Add(TEXT("Kirmes")); TArray<FString> Texte; Texte.SetNum(Orte.Num()); // alle Strecken gleichzeitig rechnen
 		ParallelFor(Orte.Num(), [&](int32 i) { FStrecke S; Texte[i] = TEXT("== ") + Orte[i] + TEXT("\n"); if (S.Laden(FPaths::ProjectContentDir() / TEXT("Daten") / Orte[i] + TEXT(".json"))) { Texte[i] += Auswerten(S, Werte, n, S.bArena ? R_ARENA : R_RENNEN); if (i % 4 == 0 && !S.bArena) Texte[i] += TEXT("-- K.-o.\n") + Auswerten(S, Werte, n, R_KO) + TEXT("-- Team\n") + Auswerten(S, Werte, n, R_TEAM); } }); FFileHelper::SaveStringToFile(FString::Join(Texte, TEXT("\n")), *(FPaths::ProjectSavedDir() / TEXT("auswertung.txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM); FPlatformMisc::RequestExit(true); return; }
 	if (float t = 1; FParse::Value(FCommandLine::Get(), TEXT("GKTempo="), t)) UGameplayStatics::SetGlobalTimeDilation(this, t); // Testläufe im Zeitraffer
-	bSelbst = FParse::Param(FCommandLine::Get(), TEXT("GKSelbst")); bTasten = FParse::Param(FCommandLine::Get(), TEXT("GKTasten")); bVorfuehrung = Ablauf().bTitel; Vorne->SetIntensity(Strecke.bNacht ? 130 : 0); Buehne = GetWorld()->GetSubsystem<UBewegung>();
+	bSelbst = FParse::Param(FCommandLine::Get(), TEXT("GKSelbst")); bTasten = FParse::Param(FCommandLine::Get(), TEXT("GKTasten")); bVorfuehrung = Ablauf().bTitel; Vorne->SetIntensity(Strecke.bNacht ? NACHTLICHT : 0); Buehne = GetWorld()->GetSubsystem<UBewegung>();
 	const FString Lied = Ablauf().bTitel ? TEXT("Menue") : *Ort;
 	if (USoundBase* M = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Klang/S_Musik_%s"), *Lied))) Klaenge.Add(TEXT("Musik"), M);
 	for (auto [C, W] : { TPair<UInstancedStaticMeshComponent*, FWolke*>(Funken, &WF), TPair<UInstancedStaticMeshComponent*, FWolke*>(Rauch, &WR) }) { TArray<FTransform> L; L.Init(FTransform(FQuat::Identity, FVector(0, 0, -99999), FVector(.001)), W->Teile.Num()); C->AddInstances(L, false, true); }
@@ -102,7 +104,7 @@ void AKartFigur::Werkstatt(bool bAuf)
 {
 	if (bWerkstatt == bAuf || !bBereit) return; bWerkstatt = bAuf; Feld->SetActorHiddenInGame(bAuf); for (UInstancedStaticMeshComponent* c : { Funken.Get(), Rauch.Get(), Spuren.Get() }) c->SetVisibility(!bAuf); for (UAudioComponent* c : Motor) c->SetVolumeMultiplier(.0001f); for (UAudioComponent* c : { Reifen.Get(), Funkeln.Get(), Belag.Get() }) c->SetVolumeMultiplier(.0001f); Umgebung->SetVolumeMultiplier(bAuf ? .0001f : .22f);
 	if (bAuf) { SchauZeit = 0; Schein->SetIntensity(0); Vorne->SetIntensity(0); return; }
-	Ablauf().Mischen(); Feld->Besetzen(Ablauf().Wer); Vorne->SetIntensity(Strecke.bNacht ? 130 : 0); Vorne->SetRelativeLocationAndRotation(Innen(0, .75, 1.35), FRotator(-7, 0, 0)); Vorne->SetUsingAbsoluteLocation(false); Vorne->SetUsingAbsoluteRotation(false); Wurzel->SetRelativeScale3D(FVector(1)); Neustart();
+	Ablauf().Mischen(); Feld->Besetzen(Ablauf().Wer); Vorne->SetIntensity(Strecke.bNacht ? NACHTLICHT : 0); Vorne->SetRelativeLocationAndRotation(Innen(0, 1.7, 1.5), FRotator(-8, 0, 0)); Vorne->SetUsingAbsoluteLocation(false); Vorne->SetUsingAbsoluteRotation(false); Wurzel->SetRelativeScale3D(FVector(1)); Neustart();
 }
 void AKartFigur::Schaustellen(float Dt)
 {
@@ -262,9 +264,13 @@ void AKartFigur::Verfolgen(float Dt)
 	// Unter Wasser: Bild wird blaugrün und weicher
 	Tauchen = FMath::Lerp(Tauchen, Strecke.Taucht(k.s) && O.Z < Strecke.Pegel * 100 ? 1.f : 0.f, Weich(Dt, 8)); Bild->Settings.bOverride_SceneColorTint = Bild->Settings.bOverride_ColorSaturation = Bild->Settings.bOverride_VignetteIntensity = Tauchen > .01f; Bild->Settings.SceneColorTint = FMath::Lerp(FLinearColor::White, FLinearColor(.30f, .78f, .92f), Tauchen); Bild->Settings.ColorSaturation = FVector4(1, 1, 1, 1 - .15 * Tauchen); Bild->Settings.VignetteIntensity = .28f + .5f * Tauchen;
 	if (!Strecke.bNacht) Vorne->SetIntensity(FMath::Lerp(Vorne->Intensity, Strecke.Finde(Strecke.Tunnel, k.s) || Tauchen > .5f ? 60.f : 0.f, Weich(Dt, 4)));
+	// Hauptmenü: der eigene Fahrer von vorn, die Kamera schwebt langsam hin und her
+	if (const AKartSteuerung* C = Cast<AKartSteuerung>(GetController()); C && C->bMenue && Ablauf().bTitel && C->Seite != AKartSteuerung::ESeite::Werkstatt) { const double w = FPlatformTime::Seconds() * .22; const FTransform T(FRotator(0, GetActorRotation().Yaw, 0), P); const FVector Auge = T.TransformPosition(FVector(330 + 60 * FMath::Sin(w), -300 + 50 * FMath::Cos(w * .7), 165 + 25 * FMath::Sin(w * .5))); Kamera->SetWorldLocationAndRotation(Auge, (T.TransformPosition(FVector(50, 185, 100)) - Auge).Rotation()); Kamera->SetFieldOfView(74); bKamNeu = true; }
 	static const bool bMenschen = FParse::Param(FCommandLine::Get(), TEXT("GKMenschen")); // nur zum Prüfen: Zuschauer von nah
 	if (bMenschen) { TArray<FTransform> L; for (TObjectIterator<UInstancedStaticMeshComponent> i; i; ++i) if (i->GetWorld() == GetWorld() && i->GetStaticMesh() && i->GetStaticMesh()->GetName().StartsWith(TEXT("Menschen_"))) for (int32 nr = 0; nr < i->GetInstanceCount(); nr += 12) { FTransform T; i->GetInstanceTransform(nr, T, true); L.Add(T); } if (L.Num()) { const FTransform& T = L[((int32)(GetWorld()->GetTimeSeconds() / 2) * 7) % L.Num()]; const FVector Auge = T.TransformPosition(FVector(90, 330, 165)); Kamera->SetWorldLocationAndRotation(Auge, (T.GetLocation() + FVector(0, 0, 125) - Auge).Rotation()); Kamera->SetFieldOfView(62); } }
 	TempoWeich = FMath::Lerp(TempoWeich, Schnell ? 1.f : 0.f, Weich(Dt, Schnell ? 10 : 4)); if (Tempo) Tempo->SetScalarParameterValue(TEXT("Staerke"), TempoWeich);
+	// Endspurt: auf den letzten Metern vor der Linie bunte Streifen am Bildrand, in der letzten Runde stärker
+	const double BisZiel = Strecke.Laenge - FMath::Fmod(k.Weg + Strecke.Laenge * 8, Strecke.Laenge); const bool Lauf = !Strecke.bArena && !bVorfuehrung && !Zu() && k.Uhr > 300; Jubel = FMath::Max(0.f, Jubel - Dt); BuntWeich = FMath::Lerp(BuntWeich, Jubel > 0 ? 1.f : Lauf && BisZiel < 95 ? (k.Runde >= Rennen.Runden - 1 ? .95f : .6f) : 0.f, Weich(Dt, 4)); if (Tempo) Tempo->SetScalarParameterValue(TEXT("Bunt"), BuntWeich);
 }
 
 void AKartFigur::Teilchen(FWolke& W, const FVector& O, const FVector& V, FLinearColor F, float G, float D, float S, float Wa) { FTeil& t = W.Teile[W.Naechstes]; W.Naechstes = (W.Naechstes + 1) % W.Teile.Num(); t.Ort = O; t.Tempo = V; t.Farbe = F; t.Groesse = G; t.Rest = t.Dauer = D; t.Schwere = S; t.Wachs = Wa; }
@@ -284,13 +290,16 @@ void AKartFigur::Effekte(float Dt)
 	const FKart& k = Kart; const FTransform T = GetActorTransform(); const FVector V = T.GetUnitAxis(EAxis::X), R = T.GetUnitAxis(EAxis::Y), Fahrt = FVector(FMath::Sin(k.Gier), FMath::Cos(k.Gier), 0) * k.v * 100; auto Z = [](float a) { return Zufall(-a, a); }; auto Am = [&](double x, double y, double z) { return T.TransformPosition(Innen(x, y, z)); };
 	const int32 St = k.Drift && !k.Luft ? k.StufeJetzt(Werte) : 0; const bool Feuer = k.Schub > 0, Rutscht = !k.Luft && (k.Drift || k.Dreher > 0 || (k.Uhr > 0 && k.Uhr < 40)) && !k.ImWasser; auto Zahl = [&](float& Topf, float Rate) { Topf += Rate * Dt; const int32 n = FMath::Min(12, FMath::FloorToInt32(Topf)); Topf -= FMath::FloorToFloat(Topf); return n; };
 	if (St) for (int32 i = Zahl(FunkRest, 240 + St * 90); i--; ) { const float e = FMath::RandBool() ? 1 : -1; Teilchen(WF, Am(e * .78, .1, -.88), Fahrt * .55f - V * 260 + R * -e * Zufall(20, 320) + FVector(Z(120), Z(120), Zufall(120, 520)), STUFE[St - 1] * Zufall(2.5, 8), 2.6f + St * .8f, Zufall(.16f, .42f), 1500); }
-	if (Rutscht) for (int32 i = Zahl(RauchRest, k.Dreher > 0 ? 80 : 46); i--; ) { const float e = FMath::RandBool() ? 1 : -1; Teilchen(WR, Am(e * .75, .14, -.95), Fahrt * .25f + FVector(Z(110), Z(110), Zufall(40, 150)), FLinearColor(.8f, .82f, .9f, .5f), 26, Zufall(.45f, .85f), -40, 150); }
+	if (Rutscht) for (int32 i = Zahl(RauchRest, k.Dreher > 0 ? 80 : 46); i--; ) { const float e = FMath::RandBool() ? 1 : -1; Teilchen(WR, Am(e * .75, .14, -.95), Fahrt * .25f + FVector(Z(110), Z(110), Zufall(40, 150)), FLinearColor(.92f, .93f, .97f, .6f), 28, Zufall(.5f, .95f), -40, 170); }
 	if (Feuer) for (int32 i = Zahl(FeuerRest, 190); i--; ) { const float e = FMath::RandBool() ? 1 : -1; Teilchen(WF, Am(e * .3 + Z(.06f), .56, -1.38), Fahrt * .82f - V * Zufall(300, 900) + FVector(Z(60), Z(60), Z(50)), (FMath::RandRange(0, 3) ? FLinearColor(1, .24f, .015f) : FLinearColor(.12f, .3f, 1)) * Zufall(1.5, 5), 22, Zufall(.08f, .2f), 0, -70); }
 	if (Strecke.Taucht(k.s) && k.y < Strecke.Pegel - 1.5) for (int32 i = Zahl(FeuerRest, 26); i--; ) Teilchen(WR, Am(Z(.5f), 1.6, -.4), Fahrt * .2f + FVector(Z(60), Z(60), Zufall(180, 320)), FLinearColor(.7f, .95f, 1, .5f), Zufall(4, 11), 1.2f, -120, 6);
 	if (k.ImWasser && !k.Luft && k.v > 5) for (int32 i = Zahl(FeuerRest, 90); i--; ) { const float e = FMath::RandBool() ? 1 : -1; Teilchen(WR, Am(e * .95, .1, .6), Fahrt * .4f + R * -e * (200 + k.v * 8) + FVector(Z(80), Z(80), Zufall(180, 420)), FLinearColor(.8f, .93f, 1, .4f), 16, Zufall(.3f, .6f), 1100, 40); }
 	if (k.ImGras && !k.Luft && k.v > 6) for (int32 i = Zahl(RauchRest, 34); i--; ) Teilchen(WR, Am(Z(.8f), .1, -.9), Fahrt * .2f + FVector(Z(160), Z(160), Zufall(120, 320)), FLinearColor(.36f, .31f, .28f, .4f), 18, .55f, 500, 80);
-	const FLinearColor F = St ? STUFE[St - 1] : FLinearColor(1, .45f, .1f); const float Soll = St ? 3 + St * 1.5f : Feuer ? 8 : 0; Schein->SetLightColor(F); Schein->SetIntensity(FMath::Lerp(Schein->Intensity, Soll * Zufall(.8f, 1.2f), Weich(Dt, 14)));
+	const FLinearColor F = St ? STUFE[St - 1] : FLinearColor(1, .45f, .1f); const float Soll = St ? 6 + St * 4.f : Feuer ? 26 : 0; Schein->SetLightColor(F); Schein->SetIntensity(FMath::Lerp(Schein->Intensity, Soll * Zufall(.8f, 1.2f), Weich(Dt, 14)));
 	Zeichne(WF, Funken, Dt, false); Zeichne(WR, Rauch, Dt, true);
+	// Konfetti beim Überfahren der Linie
+	if ((k.Ereignisse & E_RUNDE) && k.Uhr != JubelUhr && !Strecke.bArena && !bVorfuehrung) { JubelUhr = k.Uhr; Jubel = Zu() ? 2.4f : 1.f; static const FLinearColor B[6] = { FLinearColor(1, .06f, .08f), FLinearColor(1, .7f, .04f), FLinearColor(.08f, .45f, 1), FLinearColor(.1f, .9f, .25f), FLinearColor(1, .2f, .75f), FLinearColor(1, 1, 1) };
+		for (int32 i = 0; i < (Zu() ? 420 : 220); i++) { const float e = i % 2 ? 1 : -1; Teilchen(WF, Am(e * Zufall(3, 8), Zufall(.3f, 2), Zufall(6, 16)), Fahrt * Zufall(.7f, 1.05f) - R * -e * Zufall(100, 700) + FVector(Z(150), Z(150), Zufall(400, 1300)), B[FMath::RandRange(0, 5)] * Zufall(1, 2.2), Zufall(15, 27), Zufall(1.4f, 2.8f), 780); } }
 	// Reifenspuren
 	if (Rutscht) for (int32 i = 0; i < 2; i++)
 	{

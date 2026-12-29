@@ -1,0 +1,11 @@
+SpazzerX
+Copyright 2026 W-BABY. Alle Rechte vorbehalten.
+
+Fahrer, Karts, Strecken, Items, Bilder, Klänge und Musik dieses Spiels sind eigene Werke, soweit die anderen
+Dateien in diesem Ordner nichts anderes nennen. Das Spiel darf kostenlos heruntergeladen und gespielt werden.
+Videos und Übertragungen vom Spiel sind erlaubt. Ohne Erlaubnis ist es nicht gestattet, das Spiel zu verkaufen,
+veränderte Fassungen weiterzugeben oder Inhalte daraus in anderen Spielen zu verwenden.
+
+SpazzerX uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc.
+in the United States of America and elsewhere. Unreal® Engine, Copyright 1998 - 2026, Epic Games, Inc.
+All rights reserved.

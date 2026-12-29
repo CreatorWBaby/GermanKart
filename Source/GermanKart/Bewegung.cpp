@@ -57,6 +57,13 @@ void UBewegung::Tick(float Dt)
 
 void UBewegung::Geraete(const GK::FStrecke& T, double t, bool bFinale, const TArray<FTransform>& Karts, const TArray<bool>& Haengt)
 {
+	if (!bAutosDa) { bAutosDa = true; for (const GK::FAuto& a : T.Verkehr) { AStaticMeshActor* S = nullptr; if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Verkehr/Auto_%s"), GK::Autoarten()[a.Art].Netz))) { S = GetWorld()->SpawnActor<AStaticMeshActor>(); S->SetMobility(EComponentMobility::Movable); S->GetStaticMeshComponent()->SetStaticMesh(M); S->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision); } Autos.Add(S); } UE_LOG(LogTemp, Display, TEXT("GK Verkehr: %d Fahrzeuge"), Autos.Num()); }
+	for (int32 i = 0; i < Autos.Num() && i < T.Verkehr.Num(); i++) if (AActor* A = Autos[i].Get())
+	{
+		const GK::FAuto& a = T.Verkehr[i]; double g, x, y, z, r; const double s = T.AutoOrt(a, t, &g); FVector P[2]; for (int32 j = 0; j < 2; j++) { const double q = s + (j ? 1 : -1) * a.Seite * a.Halb * .6, d = T.AutoQuer(a, q); T.Ort(q, d, x, y, z, r); P[j] = FVector(x, z, T.Boden(q, d)) * 100; }
+		const FVector M = (P[0] + P[1]) / 2; const bool bWeit = Karts.Num() && FVector::DistSquared(M, Karts[0].GetLocation()) > FMath::Square(45000.); A->SetActorHiddenInGame(bWeit || g < .02); if (bWeit) continue;
+		const FRotator R = (P[1] - P[0]).Rotation(); const double u = g * g * (3 - 2 * g), w = FMath::Sin(t * 17 + i * 2) * .5; A->SetActorTransform(FTransform((R.Quaternion() * FRotator(0, -90, 0).Quaternion()), M + FVector(0, 0, FMath::Abs(w) * 2 * g), FVector(FMath::Max(.02, u))));
+	}
 	for (FGeraet& g : Teile)
 	{
 		AActor* A = g.Akteur.Get(); if (!A) continue; const FString& a = g.Art; UMaterialInstanceDynamic* F = g.Farbe.Get();

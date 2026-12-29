@@ -13,6 +13,38 @@ def neu(kl, ort=V(0, 0, 0), dreh=unreal.Rotator(0, 0, 0), name=None):
 def dazu(akt, kl, name):
     h = sds.k2_gather_subobject_data_for_instance(akt)[0]; q, grund = sds.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=h, new_class=kl)); sds.rename_subobject(q, unreal.Text(name))
     return unreal.SubobjectDataBlueprintFunctionLibrary.get_associated_object(sds.k2_find_subobject_data_from_handle(q))
+# Fahnengruppen und Kurventafeln am Rand, innen an der Leitplanke
+BUNT = [(.80, .03, .03), (1, .62, .02), (.02, .22, .72), (.02, .45, .14), (.85, .85, .85), (.55, .05, .45), (0, .45, .55)]
+def rand(NAME, x, traeger):
+    n, st, la = x['n'], x['step'], x['len']; zu = [False] * n; Z = random.Random(NAME); L_ = {}
+    def sperre(a, b):
+        for i in range(int(a / st), int(b / st) + 1): zu[i % n] = True
+    for t in x.get('tunnels') or []: sperre(t['s'] - 6, t['s'] + t['len'] + 6)
+    for t in x.get('waters') or []: sperre(t['s'] - 6, t['s'] + t['len'] + 6)
+    for t in x.get('trains') or []: sperre(t['s'] - 9, t['s'] + 9)
+    for t in x.get('ramps') or []: sperre(t['s'] - 4, t['s'] + t.get('len', 0) + 22)
+    for t in x.get('abk') or []: sperre(t['s0'] - 14, t['s0'] + 14); sperre(t['s1'] - 14, t['s1'] + 14)
+    if x.get('gap'): sperre(x['gap']['s0'] - 8, x['gap']['s1'] + 8)
+    def ort(s, seite, innen, dreh, netz, farbe=None, gross=1.0):
+        i = int(round(s / st)) % n
+        if zu[i]: return
+        d = seite * (x['hw'][i] + x['shoulder'] - innen); p = V((x['x'][i] - x['tz'][i] * d) * 100, (x['z'][i] + x['tx'][i] * d) * 100, x['y'][i] * 100); w = math.degrees(math.atan2(x['tz'][i], x['tx'][i])) + dreh
+        L_.setdefault(netz, []).append((unreal.Transform(p, unreal.Rotator(roll=0, pitch=0, yaw=w), V(gross, gross, gross)), farbe or (1, 1, 1)))
+    s = 34.0; seite = 1; g = 0
+    while s < la - 20:
+        art = g % 3; f = Z.sample(BUNT, 2)
+        for j in range(5 if s > 40 else 7):
+            for e in ((1, -1) if s < 40 else (seite,)): ort(s + j * 5.5, e, .45, 90 if e > 0 else -90, f'Fahne{art}', f[j % 2], 1 + .12 * (j % 2))
+        s += 78 + Z.random() * 40; seite = -seite; g += 1
+    s = 90.0
+    while s < la - 30: # Tafeln außen in engen Kurven
+        i = int(s / st) % n; k = x['k'][i]
+        if abs(k) > .015: ort(s, -1 if k > 0 else 1, .55, 90 + (22 if k > 0 else -22), 'TafelR' if k > 0 else 'TafelL'); s += 8.5
+        else: s += 3
+    for netz, l in L_.items():
+        m = unreal.load_asset('/Game/Rand/Rand_' + netz); c = dazu(traeger, unreal.InstancedStaticMeshComponent, 'Rand_' + netz); c.set_static_mesh(m); setz(c, mobility=unreal.ComponentMobility.STATIC, num_custom_data_floats=3); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); c.add_instances([t for t, _ in l], False, True)
+        for j, (_, f) in enumerate(l): [c.set_custom_data_value(j, q, f[q], False) for q in range(3)]
+    log('Rand', {a: len(b) for a, b in L_.items()})
 def bauen(NAME):
     ORD = '/Game/Strecken/' + NAME; D = json.load(open(os.path.join(N.QUELLE, NAME + '.json'), encoding='utf8')); TH = D['thema']; nacht = bool(TH.get('night')); kiez = NAME == 'Reeperbahn'
     KARTE = ORD + '/' + NAME
@@ -59,14 +91,14 @@ def bauen(NAME):
     # Licht: Farben und Sonnenstand kommen aus dem Thema der Strecke
     sd = TH['sunDir']; md = V(sd[0], sd[2], sd[1]); lin = MA.linear; sf = lin(TH['sun']); mild = lambda c, z, k: tuple(a + (b - a) * k for a, b in zip(c, z)) if not nacht and c[0] > c[2] else c; sf = mild(sf, (1, 1, 1), .5); mx = max(sf); sb = unreal.Color(r=int(255 * (sf[0] / mx) ** (1 / 2.2)), g=int(255 * (sf[1] / mx) ** (1 / 2.2)), b=int(255 * (sf[2] / mx) ** (1 / 2.2)), a=255)
     sonne = neu(unreal.DirectionalLight, name='Mond' if nacht else 'Sonne'); s = sonne.light_component; sonne.set_actor_rotation(unreal.MathLibrary.find_look_at_rotation(md, V(0, 0, 0)), False)
-    setz(s, mobility=unreal.ComponentMobility.MOVABLE, intensity=1.1 if kiez else 1.3 if nacht else 3.6 * TH.get('sunI', 1.05), light_color=unreal.Color(r=150, g=175, b=255, a=255) if kiez else sb, light_source_angle=.6, volumetric_scattering_intensity=.6, atmosphere_sun_light=False)
+    setz(s, mobility=unreal.ComponentMobility.MOVABLE, intensity=1.5 if kiez else 1.8 if nacht else 3.5 * TH.get('sunI', 1.05), light_color=unreal.Color(r=150, g=175, b=255, a=255) if kiez else sb, light_source_angle=.6, volumetric_scattering_intensity=.6, atmosphere_sun_light=False)
     x = D['strecke']; cx, cy = sum(x['x']) / x['n'] * 100, sum(x['z']) / x['n'] * 100
     HI = ORD + '/Materialien/MI_Himmel'; H = unreal.load_asset(HI) if E.does_asset_exist(HI) else AT.create_asset('MI_Himmel', ORD + '/Materialien', unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew()); L.set_material_instance_parent(H, unreal.load_asset('/Game/Materialien/' + ('M_Nachthimmel' if nacht else 'M_Taghimmel'))); vek = lambda n, v: L.set_material_instance_vector_parameter_value(H, n, unreal.LinearColor(*v, 1))
     if not kiez: vek('Oben', mild(lin(TH['sky'][0], .25 if nacht else .8), (.03, .19, .66), .75)); vek('Unten', mild(lin(TH['sky'][1], .22 if nacht else .78), (.34, .58, .86), .6)); vek('Sonne', (md.x, md.y, md.z))
-    if not nacht: vek('Sonnenfarbe', sf); L.set_material_instance_scalar_parameter_value(H, 'Wolken', .35 + .3 * (sum(map(ord, NAME)) % 10) / 10)
+    if not nacht: vek('Sonnenfarbe', sf); L.set_material_instance_scalar_parameter_value(H, 'Wolken', .50 + .3 * (sum(map(ord, NAME)) % 10) / 10)
     L.update_material_instance(H); E.save_loaded_asset(H)
     dom = neu(unreal.StaticMeshActor, V(cx, cy, 0), name='Himmel'); c = dom.static_mesh_component; c.set_static_mesh(unreal.load_asset('/Engine/EngineSky/SM_SkySphere')); c.set_material(0, H); setz(c, mobility=unreal.ComponentMobility.MOVABLE, cast_shadow=False); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); dom.set_actor_scale3d(V(400, 400, 400))
-    sk = neu(unreal.SkyLight, name='Himmelslicht'); setz(sk.light_component, mobility=unreal.ComponentMobility.MOVABLE, real_time_capture=True, intensity=3.4 if kiez else 2.6 if nacht else 1.25 * TH.get('hemiI', 1.05))
+    sk = neu(unreal.SkyLight, name='Himmelslicht'); setz(sk.light_component, mobility=unreal.ComponentMobility.MOVABLE, real_time_capture=True, intensity=5.2 if kiez else 4.4 if nacht else 2.6 * TH.get('hemiI', 1.05), light_color=unreal.Color(255, 255, 255, 255) if nacht else unreal.Color(r=255, g=232, b=200, a=255))
     nb = neu(unreal.ExponentialHeightFog, V(cx, cy, -300), name='Dunst')
     if nacht: setz(nb.component, fog_density=.012, fog_height_falloff=.08, start_distance=1500.0, enable_volumetric_fog=True, volumetric_fog_scattering_distribution=.35, volumetric_fog_extinction_scale=1.2, volumetric_fog_distance=9000.0)
     else: setz(nb.component, fog_density=.0055, fog_height_falloff=.03, start_distance=6000.0, fog_max_opacity=.72, fog_cutoff_distance=160000.0, enable_volumetric_fog=False)
@@ -88,9 +120,10 @@ def bauen(NAME):
         for n, v in k.items():
             try: st.set_editor_property('override_' + n, True); st.set_editor_property(n, v)
             except Exception as e: log('Bild fehlt', n, str(e)[:90])
-    bild(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=1.1 if nacht else .45, bloom_intensity=.75 if nacht else .45, bloom_threshold=-1.0, motion_blur_amount=.28, motion_blur_max=3.0, vignette_intensity=.28, lumen_scene_lighting_quality=1.0, lumen_final_gather_quality=1.0, lumen_max_trace_distance=20000.0, color_saturation=unreal.Vector4(1.08, 1.08, 1.08, 1), color_contrast=unreal.Vector4(1.05, 1.05, 1.05, 1), film_grain_intensity=0.0, scene_fringe_intensity=0.0)
+    bild(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=1.3 if nacht else .5, bloom_intensity=.75 if nacht else .45, bloom_threshold=-1.0, motion_blur_amount=.28, motion_blur_max=3.0, vignette_intensity=.28, lumen_scene_lighting_quality=1.0, lumen_final_gather_quality=1.0, lumen_max_trace_distance=20000.0, color_saturation=unreal.Vector4(1.08, 1.08, 1.08, 1), color_contrast=unreal.Vector4(1.02, 1.02, 1.02, 1), film_grain_intensity=0.0, scene_fringe_intensity=0.0)
     pp.set_editor_property('settings', st)
     o, w = punkt(x['len'] - 8); neu(unreal.PlayerStart, V(o.x, o.y, o.z + 100), unreal.Rotator(roll=0, pitch=0, yaw=w), 'Start')
+    if not x.get('arena') and NAME != 'Kirmes': rand(NAME, x, traeger)
     # Kameras für Probebilder
     for i, sm in enumerate([x['len'] - 6] + [x['len'] * v for v in (.05, .22, .42, .6, .82)]):
         o, w = punkt(sm); k = neu(unreal.CameraActor, V(o.x, o.y, o.z + 330), unreal.Rotator(roll=0, pitch=-7, yaw=w), f'Probe{i}'); setz(k.camera_component, field_of_view=88.0, constrain_aspect_ratio=False)
