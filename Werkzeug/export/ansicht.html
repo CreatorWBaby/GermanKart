@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Ansicht</title><style>body{margin:0;background:#000}#t{position:fixed;left:6px;top:4px;color:#fff;font:14px monospace;text-shadow:0 0 3px #000}</style>
+<link rel="stylesheet" href="/css/style.css"><script type="importmap">{"imports":{"three":"/lib/three.module.js"}}</script><div id="t">lädt</div>
+<script type="module">
+// Schnelle Ansicht einer neuen Kulisse vor dem Export: ?a=kennung. zeig('fahr', abschnitt) oder zeig('oben', x, y, z, zx, zy, zz)
+import * as THREE from 'three'; import { World } from '/js/world.js'; import { buildTrack, TRACKS, place, sample } from '/js/track.js'; import * as gfx from '/js/gfx.js';
+const id = new URLSearchParams(location.search).get('a'), T = buildTrack(TRACKS.findIndex(t => t.id === id)); await Promise.all(["80px Titan", "700 80px Barlow", "500 80px Barlow"].map(f => document.fonts.load(f))); await document.fonts.ready; const anf = performance.now();
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(innerWidth, innerHeight); R.toneMapping = THREE.ACESFilmicToneMapping; document.body.append(R.domElement); let W; try { W = new World(T, 2); } catch (e) { document.getElementById('t').textContent = e.stack; window.fehler = e.stack; throw e; }
+const S = new THREE.Scene(), C = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, .2, 3000), L = new THREE.DirectionalLight(W.th.sun, 2.6); L.position.set(...W.th.sunDir).multiplyScalar(500); S.add(W.root, L, new THREE.HemisphereLight(0xffffff, 0x8a9a70, 1.5)); S.fog = new THREE.Fog(W.th.fog, 200, 1100);
+const E = []; { let u = 0; const g = T.def.weg.reduce((a, e) => a + e.l, 0); for (const e of T.def.weg) { E.push(u * T.len / g); u += e.l; } E.push(T.len); }
+const mal = t => { W.cull?.(C); W.update(t, t, null); for (const f of W.tick) f(t); R.render(S, C); };
+window.at = v => { const i = Math.floor(v); return E[i] + (E[i + 1] - E[i]) * (v - i); };
+window.zeig = (art, ...a) => { if (art === 'fahr') { const s = at(a[0]), p = place(T, s, a[1] || 0), q = place(T, s + 14, 0); C.position.set(p.x, p.y + (a[2] || 4.2), p.z); C.lookAt(q.x, q.y + 2.4, q.z); } else { C.position.set(...a.slice(0, 3)); C.lookAt(...a.slice(3, 6)); } mal(a.at(-1) > 100 ? 3 : 3); document.getElementById('t').textContent = id + ' ' + art + ' ' + a.join(' '); return 'ok'; };
+window.wo = v => { const p = place(T, at(v), 0); return [p.x, p.y, p.z].map(Math.round); };
+Object.assign(window, { W, T, bauzeit: Math.round(performance.now() - anf) }); zeig('fahr', .1); window.bereit = true;
+</script>

@@ -19,7 +19,7 @@ namespace GK
 		static const TArray<FErfolg> L = [] { TArray<FErfolg> l = {
 			{ TEXT("tour-gold"), TEXT("Deutschlandmeister"), TEXT("Gewinne eine Deutschland-Tour"), TEXT("🏆"), GOLD }, { TEXT("tour-silber"), TEXT("Vizemeister"), TEXT("Werde Zweiter einer Deutschland-Tour"), TEXT("🥈"), SILBER }, { TEXT("tour-bronze"), TEXT("Auf dem Treppchen"), TEXT("Werde Dritter einer Deutschland-Tour"), TEXT("🥉"), BRONZE },
 			{ TEXT("welt-gold"), TEXT("Grand-World-Champion"), TEXT("Gewinne den Grand-World-Cup"), TEXT("🌍"), GOLD }, { TEXT("welt-podest"), TEXT("Weltklasse"), TEXT("Komm im Grand-World-Cup unter die ersten drei"), TEXT("🎖️"), SILBER },
-			{ TEXT("pokal-hamburg"), TEXT("Hafenmeister"), TEXT("Gewinne den Hamburg-Cup"), TEXT("⚓"), GOLD }, { TEXT("pokal-berlin"), TEXT("Hauptstadtheld"), TEXT("Gewinne den Berlin-Cup"), TEXT("🐻"), GOLD }, { TEXT("pokal-bayern"), TEXT("Gipfelstürmer"), TEXT("Gewinne den Bayern-Cup"), TEXT("🏔️"), GOLD }, { TEXT("pokal-nrw"), TEXT("Ruhrpott-Legende"), TEXT("Gewinne den Nordrhein-Westfalen-Cup"), TEXT("⛏️"), GOLD },
+			{ TEXT("pokal-hamburg"), TEXT("Hafenmeister"), TEXT("Gewinne den Hamburg-Cup"), TEXT("⚓"), GOLD }, { TEXT("pokal-berlin"), TEXT("Hauptstadtheld"), TEXT("Gewinne den Berlin-Cup"), TEXT("🐻"), GOLD }, { TEXT("pokal-bayern"), TEXT("Gipfelstürmer"), TEXT("Gewinne den Bayern-Cup"), TEXT("🏔️"), GOLD }, { TEXT("pokal-nrw"), TEXT("Ruhrpott-Legende"), TEXT("Gewinne den Nordrhein-Westfalen-Cup"), TEXT("⛏️"), GOLD }, { TEXT("pokal-bw"), TEXT("Uhrwerkmeister"), TEXT("Gewinne den Baden-Württemberg-Cup"), TEXT("⚙️"), GOLD },
 			{ TEXT("sieg-1"), TEXT("Erster Sieg"), TEXT("Gewinne ein Rennen gegen mindestens sieben Gegner"), TEXT("🏁"), BRONZE }, { TEXT("sieg-25"), TEXT("Seriensieger"), TEXT("Gewinne 25 Rennen"), TEXT("👑"), GOLD, 25 }, { TEXT("sieg-150"), TEXT("Vollgas"), TEXT("Gewinne ein Rennen gegen starke Gegner"), TEXT("🔥"), SILBER },
 			{ TEXT("sauber"), TEXT("Weiße Weste"), TEXT("Gewinne, ohne einmal getroffen zu werden"), TEXT("🤍"), SILBER }, { TEXT("aufholjagd"), TEXT("Von hinten aufgerollt"), TEXT("Beginne die letzte Runde auf Platz 8 oder schlechter und gewinne"), TEXT("🚀"), GOLD }, { TEXT("foto"), TEXT("Fotofinish"), TEXT("Gewinne mit weniger als einer Zehntelsekunde Vorsprung"), TEXT("📸"), SILBER, 1, true },
 			{ TEXT("ko-sieg"), TEXT("Der Letzte räumt auf"), TEXT("Bleib im K.-o.-Rennen als Einziger übrig"), TEXT("🧹"), SILBER }, { TEXT("ko-knapp"), TEXT("Um Borstenbreite"), TEXT("Verlasse im K.-o.-Rennen 10-mal den letzten Platz, kurz bevor die Kehrmaschine kommt"), TEXT("😅"), BRONZE, 10 },
@@ -107,8 +107,8 @@ namespace GK
 	}
 	void FFahrtenbuch::Serie(const FAblauf& A)
 	{
-		static const TCHAR* POKAL[] = { TEXT("pokal-hamburg"), TEXT("pokal-berlin"), TEXT("pokal-bayern"), TEXT("pokal-nrw") }; static const TCHAR* TOUR[] = { TEXT("tour-gold"), TEXT("tour-silber"), TEXT("tour-bronze") }; FErfolge& E = Erfolge(); const int32 p = A.Stand().Find(0);
-		if (A.Art == A_CUP && !p && A.Cup < 4) E.Plus(POKAL[A.Cup]); if (A.Art == A_TOUR && p >= 0 && p < 3) E.Plus(TOUR[p]); if (A.Art == A_WELT && p >= 0 && p < 3) { E.Plus(TEXT("welt-podest")); if (!p) E.Plus(TEXT("welt-gold")); } E.Sichern();
+		static const TCHAR* POKAL[] = { TEXT("pokal-hamburg"), TEXT("pokal-berlin"), TEXT("pokal-bayern"), TEXT("pokal-nrw"), TEXT("pokal-bw") }; static const TCHAR* TOUR[] = { TEXT("tour-gold"), TEXT("tour-silber"), TEXT("tour-bronze") }; FErfolge& E = Erfolge(); const int32 p = A.Stand().Find(0);
+		if (A.Art == A_CUP && !p && A.Cup < UE_ARRAY_COUNT(POKAL)) E.Plus(POKAL[A.Cup]); if (A.Art == A_TOUR && p >= 0 && p < 3) E.Plus(TOUR[p]); if (A.Art == A_WELT && p >= 0 && p < 3) { E.Plus(TEXT("welt-podest")); if (!p) E.Plus(TEXT("welt-gold")); } E.Sichern();
 	}
 	void FFahrtenbuch::Zeit(const FRennen& R, bool Besser) { if (Fertig) return; Fertig = true; FErfolge& E = Erfolge(); E.Plus(TEXT("bestzeit")); if (Besser) E.Plus(TEXT("geist")); Weg(); Dabei(true); E.Sichern(); }
 }

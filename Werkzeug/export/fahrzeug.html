@@ -1,0 +1,12 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Fahrzeuge</title><style>body{margin:0;background:#9fc4e0}</style>
+<link rel="stylesheet" href="/css/style.css"><script type="importmap">{"imports":{"three":"/lib/three.module.js"}}</script>
+<script type="module">
+// Bilderbogen von Fahrzeugen: zeig([Nummern], Reifen, Drehung, mitFahrer). Reifen: Zahl oder Liste
+import * as THREE from 'three'; import { kartModel } from '/js/models.js';
+await Promise.all(["80px Titan", "700 80px Barlow"].map(f => document.fonts.load(f)));
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(innerWidth, innerHeight); R.toneMapping = THREE.ACESFilmicToneMapping; document.body.append(R.domElement);
+window.zeig = (N, reifen = 0, dreh = .7, spalten = 3, nah = 1) => { const S = new THREE.Scene(), L = new THREE.DirectionalLight(0xffffff, 2.8), B = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshLambertMaterial({ color: 0x7d8590 })); S.background = new THREE.Color(0xb9d6ea); L.position.set(6, 10, 8); B.rotation.x = -Math.PI / 2; S.add(L, new THREE.HemisphereLight(0xffffff, 0x8a8a90, 1.7), B);
+  N.forEach((k, i) => { const m = kartModel((i * 5 + 4) % 24, k, true, false, Array.isArray(reifen) ? reifen[i % reifen.length] : reifen).root; m.rotation.y = dreh; m.position.set((i % spalten - (spalten - 1) / 2) * 4, 0, -Math.floor(i / spalten) * 5); S.add(m); });
+  const C = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, .1, 100); C.position.set(0, 4.6 * nah + 1, 17 * nah); C.lookAt(0, .9, -2 * (Math.ceil(N.length / spalten) - 1)); R.render(S, C); return 'ok'; };
+window.bereit = true;
+</script>

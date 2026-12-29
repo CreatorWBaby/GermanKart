@@ -17,11 +17,16 @@ static const FTransform WEG(FQuat::Identity, FVector(0, 0, -99999), FVector(.001
 AFeld::AFeld() { PrimaryActorTick.bCanEverTick = false; RootComponent = Wurzel = CreateDefaultSubobject<USceneComponent>(TEXT("Wurzel")); }
 USceneComponent* AFeld::Punkt(USceneComponent* An, FVector O) { USceneComponent* c = NewObject<USceneComponent>(this); c->SetupAttachment(An); c->SetRelativeLocation(O); c->RegisterComponent(); return c; }
 static UStaticMesh* Laden(const FString& Pfad) { UStaticMesh* m = LoadObject<UStaticMesh>(nullptr, *Pfad); if (!m) UE_LOG(LogTemp, Error, TEXT("GK Netz fehlt: %s"), *Pfad); return m; }
-void AFeld::Einkleiden(const FStarter& S, TConstArrayView<TObjectPtr<UStaticMeshComponent>> L)
+void AFeld::Einkleiden(const FStarter& S, TConstArrayView<TObjectPtr<UStaticMeshComponent>> L, bool Eigenes)
 {
 	const FString O = TEXT("/Game/Fuhrpark/Fuhrpark_"); const FString P[5] = { FString::Printf(TEXT("Kart%d"), S.Kart), FString::Printf(TEXT("Gepaeck%d"), S.Fahrer), FString::Printf(TEXT("Koerper%d"), S.Fahrer), FString::Printf(TEXT("Kopf%d"), S.Fahrer), FString::Printf(TEXT("Rad%d"), S.Reifen) };
 	const uint32 h = AlleFahrer()[S.Fahrer].Farbe; const FLinearColor F = FLinearColor::FromSRGBColor(FColor(h >> 16 & 255, h >> 8 & 255, h & 255));
 	for (int32 i = 0; i < L.Num(); i++) { L[i]->SetStaticMesh(Laden(O + P[FMath::Min(i, 4)])); L[i]->SetCustomPrimitiveDataVector4(0, FVector4(F.R, F.G, F.B, 1)); L[i]->SetCustomPrimitiveDataFloat(4, S.Lack); }
+	// Räder an ihren Platz: Achse hängt am Aufbau, Zweiräder brauchen nur zwei
+	const FStand& Q = Stand(S.Kart); L[1]->SetRelativeLocation(FVector(0, 0, Q.Gepaeck * 100)); for (int32 r = 0; r < 4 && L.Num() > 7; r++)
+	{
+		const bool Vorn = r < 2; const double s = r % 2 ? 1 : -1, g = Vorn ? Q.vr : Q.hr; USceneComponent* A = L[4 + r]->GetAttachParent(); if (Eigenes) A = A->GetAttachParent(); A->SetRelativeLocation(Innen(s * (Vorn ? Q.vx : Q.hx), .35 * g, Vorn ? Q.vz : Q.hz)); L[4 + r]->SetRelativeScale3D(FVector(g * Q.Breit, g, g)); if (Q.Zweirad() && r % 2 == 0) L[4 + r]->SetStaticMesh(nullptr);
+	}
 }
 void AFeld::Besetzen(const TArray<FStarter>& Wer) { for (int32 i = 1; i < Wer.Num(); i++) Einkleiden(Wer[i], MakeArrayView(Teile).Slice((i - 1) * 8, 8)); }
 UStaticMeshComponent* AFeld::Netz(USceneComponent* An, const FString& Pfad, float Dreh)
@@ -120,8 +125,8 @@ void AFeld::Zeige(const FRennen& R, const TArray<FKart>& Davor, const FStrecke& 
 	{
 		const FKart &k = R.K[i], &p = Davor[i]; FBild& B = Bilder[i]; const double u = FMath::Square(k.x - p.x) + FMath::Square(k.z - p.z) > 60 ? 1 : a, x = FMath::Lerp(p.x, k.x, u) + V[i].X, y = FMath::Lerp(p.y, k.y, u) + V[i].Y, z = FMath::Lerp(p.z, k.z, u) + V[i].Z, g = p.Gier + FMath::UnwindRadians(k.Gier - p.Gier) * u + V[i].W, q = FMath::Lerp(p.Quer, k.Quer, u);
 		const FPunkt S = T.Punkt(k.s); const double Vor = FMath::Cos(g - FMath::Atan2(S.tx, S.tz)), h0 = T.Boden(k.s, k.d) + T.Welle(k.s, k.d, t), h1 = T.Boden(k.s + 1.4, k.d) + T.Welle(k.s + 1.4, k.d, t); B.Neigung = FMath::Lerp(B.Neigung, k.Luft ? FMath::Clamp((float)k.vy * 1.15f, -17.f, 17.f) : (float)FMath::RadiansToDegrees(FMath::Atan2(h1 - h0, 1.4) * Vor), Weich(Dt, 12));
-		B.Lenk = FMath::Lerp(B.Lenk, (float)k.Lenk, Weich(Dt, 14)); B.Drift = FMath::Lerp(B.Drift, (float)k.Drift, Weich(Dt, 9)); B.Kreisel = k.Dreher > 0 ? B.Kreisel + Dt * 716 : FMath::Lerp(FMath::UnwindDegrees(B.Kreisel), 0.f, Weich(Dt, 9)); B.Ueber = k.Trick ? FMath::Min(1.f, B.Ueber + Dt * 2.2f) : 0; const int32 n = i - 1;
-		Halter[n]->SetWorldLocationAndRotation(FVector(x, z, y) * 100, FRotator(B.Neigung, 90 - FMath::RadiansToDegrees(g - q), 0)); Halter[n]->SetVisibility(!(k.Weg0 > 0 && k.Weg0 < .4) && !(k.Raus > 0 && k.Uhr * DT - k.Raus > 1.1), true); Wippe[n]->SetRelativeLocationAndRotation(FVector(0, 0, FMath::Abs(k.v) > 1 && !k.Luft ? FMath::Abs(FMath::Sin(t * 21 + i)) * 1.6f : 0), FRotator(0, B.Kreisel + 360 * FMath::SmoothStep(0.f, 1.f, B.Ueber), 0)); Wippe[n]->SetRelativeScale3D(FVector(1, 1, k.Platt > 0 ? FMath::Clamp(1 - FMath::Min(k.Platt, .25) * 3, .28, 1.) : 1));
+		B.Lenk = FMath::Lerp(B.Lenk, (float)k.Lenk, Weich(Dt, 14)); B.Drift = FMath::Lerp(B.Drift, (float)k.Drift, Weich(Dt, 9)); B.Schraeg = R.Wer.IsValidIndex(i) && Stand(R.Wer[i].Kart).Zweirad() ? B.Lenk * 17 + B.Drift * 11 : 0; B.Kreisel = k.Dreher > 0 ? B.Kreisel + Dt * 716 : FMath::Lerp(FMath::UnwindDegrees(B.Kreisel), 0.f, Weich(Dt, 9)); B.Ueber = k.Trick ? FMath::Min(1.f, B.Ueber + Dt * 2.2f) : 0; const int32 n = i - 1;
+		Halter[n]->SetWorldLocationAndRotation(FVector(x, z, y) * 100, FRotator(B.Neigung, 90 - FMath::RadiansToDegrees(g - q), 0)); Halter[n]->SetVisibility(!(k.Weg0 > 0 && k.Weg0 < .4) && !(k.Raus > 0 && k.Uhr * DT - k.Raus > 1.1), true); Wippe[n]->SetRelativeLocationAndRotation(FVector(0, 0, FMath::Abs(k.v) > 1 && !k.Luft ? FMath::Abs(FMath::Sin(t * 21 + i)) * 1.6f : 0), FRotator(0, B.Kreisel + 360 * FMath::SmoothStep(0.f, 1.f, B.Ueber), B.Schraeg)); Wippe[n]->SetRelativeScale3D(FVector(1, 1, k.Platt > 0 ? FMath::Clamp(1 - FMath::Min(k.Platt, .25) * 3, .28, 1.) : 1));
 		Mann[n]->SetRelativeRotation(FRotator(0, B.Lenk * 10, -B.Lenk * 6 - B.Drift * 7)); Hals[n]->SetRelativeRotation(FRotator(0, FMath::Clamp(B.Lenk * 26 + B.Drift * 17, -40.f, 40.f), B.Lenk * 4 + B.Drift * 5)); B.Rad += FMath::Clamp((float)k.v / .4f, -22.f, 22.f) * Dt;
 		for (int32 r = 0; r < 4; r++) Rolle[n * 4 + r]->SetRelativeRotation((r < 2 ? FRotator(0, B.Lenk * 24 - B.Drift * 22, 0).Quaternion() : FQuat::Identity) * FQuat(FVector::RightVector, FMath::Fmod(B.Rad, 2 * PI))); Zubehoer(i, R, Halter[n]->GetComponentTransform(), Dt);
 	}

@@ -15,11 +15,11 @@ namespace GK
 	}
 	// Sechs Arten mit je vier Karts, damit das Aussehen frei wählbar bleibt. Alle Karts sind gleich groß
 	#define RUND { 0, 0, 0, 0 }
-	#define SCHWER { 2, -1, -1, 2 }
+	#define SCHWER { 3, -1, -1, 2 }
 	#define FLINK { -1, 2, 1, -2 }
-	#define WENDIG { -1, 0, 2, 0 }
-	#define LEICHT { 1, 1, -1, -1 }
-	#define ZIELT { 1, -1, 1, 0 }
+	#define WENDIG { -1, 1, 2, 0 }
+	#define LEICHT { 1, 0, -1, -1 }
+	#define ZIELT { 2, -1, 1, 0 }
 	const TArray<FBauart>& AlleKarts()
 	{
 		static const TArray<FBauart> L = {
@@ -28,21 +28,35 @@ namespace GK
 			{ TEXT("Pommesschale"), TEXT("Frisch, leicht und spritzig"), FLINK }, { TEXT("Schubkarre"), TEXT("Dreht auf dem Bierdeckel"), WENDIG }, { TEXT("Kinderwagen"), TEXT("Klein in der Kurve, groß am Start"), FLINK }, { TEXT("Wanderstiefel"), TEXT("Findet auf jedem Weg Halt"), WENDIG },
 			{ TEXT("Kirschtorte"), TEXT("Schnell und genau, braucht Anlauf"), ZIELT }, { TEXT("Mülltonne"), TEXT("Rollt schwer und lässt sich nicht schubsen"), SCHWER }, { TEXT("Briefkasten"), TEXT("Eilsendung: geradeaus am besten"), LEICHT }, { TEXT("Gießkanne"), TEXT("Gießt sich durch jede Kurve"), WENDIG },
 			{ TEXT("Sofa"), TEXT("Bequem und ausgeglichen"), RUND }, { TEXT("Schlitten"), TEXT("Leicht und flott, rutscht weit"), LEICHT }, { TEXT("U-Boot"), TEXT("Läuft ruhig und trifft jede Linie"), ZIELT }, { TEXT("Zeppelin"), TEXT("Leicht wie Luft, schnell auf der Geraden"), LEICHT },
-			{ TEXT("Dampflok"), TEXT("Braucht Dampf, ist dann kaum zu halten"), SCHWER }, { TEXT("Konzertflügel"), TEXT("Gewichtig, mit viel Tempo"), SCHWER }, { TEXT("Werkzeugkasten"), TEXT("Präzise mit gutem Endtempo"), ZIELT }, { TEXT("Autoscooter"), TEXT("Rund in allem"), RUND } };
+			{ TEXT("Dampflok"), TEXT("Braucht Dampf, ist dann kaum zu halten"), SCHWER }, { TEXT("Konzertflügel"), TEXT("Gewichtig, mit viel Tempo"), SCHWER }, { TEXT("Werkzeugkasten"), TEXT("Präzise mit gutem Endtempo"), ZIELT }, { TEXT("Autoscooter"), TEXT("Rund in allem"), RUND },
+			// Fahrzeuge mit eigenem Fahrwerk und eigenen Stärken und Schwächen
+			{ TEXT("Mofa"), TEXT("Flitzt los und dreht eng, wird aber leicht geschubst"), { -2, 2, 2, -2 }, -.03 },
+			{ TEXT("Motorrad"), TEXT("Das Schnellste auf der Geraden, im Gras verloren"), { 3, 0, -2, -2 }, -.08, 1, -1, -1 },
+			{ TEXT("Quad"), TEXT("Pflügt durchs Gras, auf Asphalt etwas langsamer"), { -1, 1, 0, 1 }, .16, 1, 0, 1 },
+			{ TEXT("Buggy"), TEXT("Driftet am besten und mag Gelände, auf Eis unruhig"), { 0, 0, 0, -1 }, .08, 1.18, 0, -2 },
+			{ TEXT("Schwimmauto"), TEXT("Im Wasser zieht es allen davon, an Land träge"), { 0, 0, -1, 1 }, 0, 1, 3 },
+			{ TEXT("Schneepflug"), TEXT("Schwer und auf Eis nicht zu halten, kommt langsam los"), { 1, -1, 0, 3 }, .06, 1, -1, 3 } };
 		return L;
 	}
 	const TArray<FBauart>& AlleReifen()
 	{
 		static const TArray<FBauart> L = {
-			{ TEXT("Allwetter"), TEXT("Keine Stärke, keine Schwäche"), { 0, 0, 0, 0 } }, { TEXT("Slicks"), TEXT("Schneller, lenkt träger und mag kein Gras"), { 1, 0, -1, 0 }, .44 }, { TEXT("Stollen"), TEXT("Stark neben der Strecke, etwas langsamer"), { -1, 0, 0, 0 }, .66 },
-			{ TEXT("Leichtlauf"), TEXT("Zieht schneller los, lässt sich leichter schubsen"), { 0, 1, 0, -1 } }, { TEXT("Walzen"), TEXT("Mehr Halt und Gewicht, kommt träger los"), { 0, -1, 1, 1 } }, { TEXT("Weißwand"), TEXT("Drift lädt schneller, kommt träger los"), { 0, -1, 0, 0 }, .5, 1.22 } };
+			{ TEXT("Allwetter"), TEXT("Keine Stärke, keine Schwäche"), { 0, 0, 0, 0 } }, { TEXT("Slicks"), TEXT("Schneller, lenkt träger und mag kein Gras"), { 2, -1, -1, 0 }, -.06, 1, -1, -1 }, { TEXT("Stollen"), TEXT("Stark neben der Strecke, etwas langsamer"), { -1, 0, 0, 0 }, .14 },
+			{ TEXT("Leichtlauf"), TEXT("Zieht schneller los, ist dafür leicht und etwas langsamer"), { -1, 1, 0, -1 } }, { TEXT("Walzen"), TEXT("Mehr Halt und Gewicht, kommt träger los"), { 0, -1, 2, 1 } }, { TEXT("Weißwand"), TEXT("Drift lädt schneller, kommt träger los"), { 0, -1, 0, 0 }, 0, 1.22 },
+			{ TEXT("Regenreifen"), TEXT("Schnell und sicher im Wasser, trocken etwas langsamer"), { -1, 0, 0, 0 }, 0, 1, 2, 1 }, { TEXT("Spikes"), TEXT("Beißen sich ins Eis, auf der Straße träger in der Lenkung"), { 0, 0, -1, 0 }, .02, 1, 0, 3 }, { TEXT("Ballonreifen"), TEXT("Rollen weich durchs Gras und schwimmen gut, lenken träger"), { 0, 0, -1, -1 }, .08, 1, 1 } };
 		return L;
 	}
 	const TArray<const TCHAR*>& AlleLacke() { static const TArray<const TCHAR*> L = { TEXT("Berufsfarbe"), TEXT("Galaxie"), TEXT("Chrom"), TEXT("Gold"), TEXT("Regenbogen"), TEXT("Lava") }; return L; }
 
+	const FStand& Stand(int32 Kart)
+	{
+		static const FStand N, Z[] = { { 0, .98, 1.02, 0, -.8, 1.02, .8, .2 }, { 0, 1.2, 1.2, 0, -.78, 1.32, 1, .36 }, { .7, .8, 1.3, .7, -.74, 1.3, 1.15, .22 }, { .76, .96, 1.05, .8, -.8, 1.38, .95, .2 } };
+		return Kart >= 24 && Kart < 24 + UE_ARRAY_COUNT(Z) ? Z[Kart - 24] : N;
+	}
+
 	void FStarter::Anwenden(FKart& k) const
 	{
-		k.Endtempo = 1 + 1.5 * Wert(0) * .0034; k.Anzug = 1 + 1.5 * Wert(1) * .1; k.Wendig = 1 + 1.5 * Wert(2) * .042; k.Masse = 1 + 1.5 * Wert(3) * .12; k.Gras = AlleReifen()[Reifen].Gras; k.Lade = AlleReifen()[Reifen].Lade;
+		k.Endtempo = 1 + 1.5 * Wert(0) * .0042; k.Anzug = 1 + 1.5 * Wert(1) * .13; k.Wendig = 1 + 1.5 * Wert(2) * .05; k.Masse = 1 + 1.5 * Wert(3) * .12; k.Gras = FMath::Clamp(.5 + .04 * Belag(0), .36, .82); k.Lade = AlleKarts()[Kart].Lade * AlleReifen()[Reifen].Lade; k.Nass = Belag(1); k.Eis = Belag(2);
 	}
 	void Auffuellen(TArray<FStarter>& Wer, int32 Zahl, FRandomStream& Z)
 	{

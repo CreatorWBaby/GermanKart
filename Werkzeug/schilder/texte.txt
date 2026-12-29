@@ -244,3 +244,6 @@ Kirmes_6=Zuckerwatte
 Kirmes_7=Schmalzgebäck
 Kirmes_8=Bratwurst
 Kirmes_9=Lebkuchenherzen
+Fernsehturm_13={NAME}
+Heidelberg_13={NAME}
+Titisee_5={NAME}

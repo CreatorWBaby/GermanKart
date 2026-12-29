@@ -1,5 +1,5 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Export</title>
-<script type="importmap">{"imports":{"three":"/lib/three.module.js"}}</script>
+<link rel="stylesheet" href="/css/style.css"><script type="importmap">{"imports":{"three":"/lib/three.module.js"}}</script>
 <pre id="log">lädt</pre>
 <script type="module">
 import * as THREE from 'three';
@@ -8,5 +8,5 @@ import { buildTrack, TRACKS } from '/js/track.js';
 import { kartModel } from '/js/models.js';
 import * as gfx from '/js/gfx.js';
 Object.assign(window, { THREE, World, buildTrack, TRACKS, kartModel, gfx });
-await document.fonts.ready; window.bereit = true; document.getElementById('log').textContent = 'bereit';
+await Promise.all(["80px Titan", "700 80px Barlow", "500 80px Barlow"].map(f => document.fonts.load(f))); await document.fonts.ready; window.bereit = true; document.getElementById('log').textContent = 'bereit';
 </script>

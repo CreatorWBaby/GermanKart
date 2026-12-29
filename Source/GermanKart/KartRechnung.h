@@ -11,13 +11,14 @@ namespace GK
 	constexpr double LEER = -1000;
 
 	struct FPunkt { double x = 0, y = 0, z = 0, hw = 0, tx = 0, tz = 1, k = 0; };
-	struct FStelle { double s = 0, d = 0, x = 0, y = 0, z = 0, len = 0, w = 0, r = 0, h = 0, von = -99, bis = 99, v = 0, Takt = 1, Phase = 0, Seite = 0, Weite = 0; };
+	struct FStelle { double s = 0, d = 0, x = 0, y = 0, z = 0, len = 0, w = 0, r = 0, h = 0, von = -99, bis = 99, v = 0, Takt = 1, Phase = 0, Seite = 0, Weite = 0; bool Finale = false, Pendel = false; }; // Finale: erst in der letzten Runde da. Pendel: schwingt über der Straße
 	struct FAbschnitt { double s = 0, len = 0, h = 0; bool Unter = false; }; // Unter: Fahrt unter Wasser
 	struct FKranluecke { double s0 = 0, s1 = 0, Mitte = 0, Griff = 0; };
 	struct FAbkuerzung { double s0 = 0, s1 = 0, d0 = 0, d1 = 0, x1 = 0, y1 = 0, z1 = 0, Dauer = 1, Hoch = 4; bool Finale = false; }; // Finale: öffnet erst in der letzten Runde
 	// Fahrplan von Hämmern und Zügen. Alles hängt nur an der Rennuhr, deshalb ist es für jeden überall gleich
 	constexpr double HAMMER_T = 4.6, HAMMER_WARN = 1.9, HAMMER_ZU = 2.5, HAMMER_UNTEN = 2.68, HAMMER_AUF = 3.7, ZUG_T = 9, ZUG_WARN = 2.4, ZUG_V = 24, ZUG_LEN = 17, ZUG_VON = -31, ZUG_HALB = 1.7, KRAN_T = 2.5;
-	double HammerUnten(const FStelle& h, double t); bool HammerWarnt(const FStelle& h, double t); double FassQuer(const FStelle& r, double t); double ZugSpitze(const FStelle& z, double t); inline bool ZugWarnt(const FStelle& z, double t) { return ZugSpitze(z, t) - ZUG_LEN < 13; }
+	double HammerUnten(const FStelle& h, double t); bool HammerWarnt(const FStelle& h, double t); double FassQuer(const FStelle& r, double t); constexpr double PENDEL_HOCH = 13, PENDEL_LANG = 11.5; double RolleHoch(const FStelle& r, double t); // Mitte von Fass oder Pendel über der Straße
+	 double ZugSpitze(const FStelle& z, double t); inline bool ZugWarnt(const FStelle& z, double t) { return ZugSpitze(z, t) - ZUG_LEN < 13; }
 
 	// Fahrzeuge auf der Strecke. Auch sie hängen nur an der Rennuhr und sind online für alle am selben Ort
 	struct FAuto { int32 Art = 0; double s0 = 0, len = 0, v = 0, Phase = 0, Halb = 2.5, Breit = 1.2, Hoch = 2; int32 Seite = 1; }; // Seite: 1 rechts in Fahrtrichtung, -1 links und entgegen
@@ -27,7 +28,7 @@ namespace GK
 	{
 		int32 N = 0; double Schritt = 1, Laenge = 1, Rand = 4;
 		TArray<double> X, Y, Z, Hw, Tx, Tz, K;
-		TArray<FStelle> Schanzen, Schub, Hindernisse, Oel, Kisten, Rollen, Haemmer, Zuege, Baender;
+		TArray<FStelle> Schanzen, Schub, Hindernisse, Oel, Kisten, Rollen, Haemmer, Zuege, Baender, Raeder; // Raeder: liegende Zahnräder, die das Kart mitdrehen
 		TArray<FAbschnitt> Wasser, Tunnel, Eis; TArray<FAbkuerzung> Kurz; bool bKran = false; FKranluecke Kran;
 		FString Titel, Land, Hinweis; bool bNacht = false, bSchnee = false, bArena = false; double Pegel = -1e6; // Pegel: Höhe des Wassers
 		TArray<FAuto> Verkehr; double AutoOrt(const FAuto& a, double t, double* Gross = nullptr) const; double AutoQuer(const FAuto& a, double s) const { return a.Seite * Punkt(s).hw * .5; } void VerkehrPlanen(const FString& Name);
@@ -67,7 +68,7 @@ namespace GK
 		double RundenStart = 0, Letzte = 0, Beste = 0;
 		uint32 Ereignisse = 0;
 		// Nur im Rennen mit Gegnern: Items, Platz und Zielzeit
-		double Schirm = 0, Rakete = 0, Blitz = 0, Los = 0, Fertig = 0, Faktor = 1, Masse = 1, Endtempo = 1, Anzug = 1, Wendig = 1, Gras = .5, Lade = 1, Hilft = 0; bool Hilfe = false; // aus Kart und Reifen, dazu die Lenkhilfe
+		double Schirm = 0, Rakete = 0, Blitz = 0, Los = 0, Fertig = 0, Faktor = 1, Masse = 1, Endtempo = 1, Anzug = 1, Wendig = 1, Gras = .5, Lade = 1, Nass = 0, Eis = 0, Hilft = 0; bool Hilfe = false; // aus Kart und Reifen, dazu die Lenkhilfe
 		 int32 Item = 0, ItemN = 0, Platz = 1; bool Wunsch = false, Finale = false;
 		// Kran, Abkürzung und Hammer
 		double Kran = 0, KranS = 0, KranD = 0, Flug = 0, FlugS = 0, fx = 0, fy = 0, fz = 0, Platt = 0; int32 FlugNr = 0; bool Fest() const { return Weg0 > 0 || Heben > 0 || Kran > 0 || Flug > 0 || Raus > 0; }

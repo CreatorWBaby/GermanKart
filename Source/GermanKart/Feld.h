@@ -17,7 +17,7 @@ public:
 	void Aufbauen(const GK::FStrecke& T, const TArray<GK::FStarter>& Wer, int32 Zahl);
 	void Besetzen(const TArray<GK::FStarter>& Wer);
 	// Setzt die Netze eines Karts: Aufbau, Gepäck, Körper, Kopf, vier Räder. Farbe und Lack hängen am Netz
-	static void Einkleiden(const GK::FStarter& S, TConstArrayView<TObjectPtr<UStaticMeshComponent>> Netze);
+	static void Einkleiden(const GK::FStarter& S, TConstArrayView<TObjectPtr<UStaticMeshComponent>> Netze, bool Eigenes = false);
 	// a: Anteil zwischen dem vorigen und dem jetzigen Rechenschritt. Versatz: online weich ausgeglichene Abweichung je Kart (x, y, z, Gier)
 	void Zeige(const GK::FRennen& R, const TArray<GK::FKart>& Davor, const GK::FStrecke& T, double a, float Dt, const TArray<FVector4>& Versatz);
 	FTransform Lage(int32 Nr) const { return Lagen[Nr]; }
@@ -28,7 +28,7 @@ public:
 	bool Ehrung(const TArray<int32>& Folge, const FTransform& Buehne, FTransform& Ich);
 	void Verstecke(int32 Nr, bool b); FVector Kehrer() const { return KehrOrt; }
 private:
-	struct FBild { float Neigung = 0, Lenk = 0, Drift = 0, Kreisel = 0, Ueber = 0, Rad = 0; };
+	struct FBild { float Neigung = 0, Schraeg = 0, Lenk = 0, Drift = 0, Kreisel = 0, Ueber = 0, Rad = 0; };
 	UPROPERTY() TObjectPtr<USceneComponent> Wurzel; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Halter; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Wippe; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Mann; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Hals; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Rolle;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Schirme; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Raketen;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Glas; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Fragen; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Flug;

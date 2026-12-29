@@ -69,7 +69,9 @@ void UBewegung::Geraete(const GK::FStrecke& T, double t, bool bFinale, const TAr
 	for (FGeraet& g : Teile)
 	{
 		AActor* A = g.Akteur.Get(); if (!A) continue; const FString& a = g.Art; UMaterialInstanceDynamic* F = g.Farbe.Get();
-		if (a == TEXT("rolle") && T.Rollen.IsValidIndex(g.Nr))
+		if ((a == TEXT("rolle") || a == TEXT("pendel")) && T.Rollen.IsValidIndex(g.Nr)) A->SetActorHiddenInGame(T.Rollen[g.Nr].Finale && !bFinale);
+		if (a == TEXT("pendel") && T.Rollen.IsValidIndex(g.Nr)) { const double w = -FMath::Asin(GK::FassQuer(T.Rollen[g.Nr], t) / GK::PENDEL_LANG) / 2; A->SetActorRotation(g.Grund.GetRotation() * FQuat(0, FMath::Sin(w), 0, FMath::Cos(w))); }
+		else if (a == TEXT("rolle") && T.Rollen.IsValidIndex(g.Nr))
 		{
 			const double d = GK::FassQuer(T.Rollen[g.Nr], t); double x, y, z, r; T.Ort(T.Rollen[g.Nr].s, d, x, y, z, r); const double w = d / 1.5 / 2;
 			A->SetActorLocationAndRotation(FVector(x, z, y + 1.5) * 100, FRotator(0, -FMath::RadiansToDegrees(r), 0).Quaternion() * FQuat(0, -FMath::Sin(w), 0, FMath::Cos(w)));
