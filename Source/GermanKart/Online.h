@@ -25,7 +25,7 @@ public:
 	FString Adresse() const; // eigene Adresse im Heimnetz
 	bool Oeffnen(); void Beitreten(const FString& RaumCode, const FString& Ziel); void Verlassen(); void Takt(double Jetzt);
 	void Starten(); void Weiter(int32 Land = -1); void ZumRaum(); void Gezaehlt(); // nur Gastgeber
-	void Angekommen() { Geladen = Nummer; Gestartet = Jetzt; StandTakt = -1; MeldungBis = -1; StandNeu = false; Verlauf.Reset(); }
+	void Angekommen() { Geladen = Nummer; Gestartet = Jetzt; StandTakt = -1; MeldungBis = -1; StandNeu = false; Verlauf.Reset(); for (FSpieler& s : Spieler) { s.Neuester = -1; s.Letzte = GK::FEingabe(); for (int32& t : s.Takt) t = -1; } }
 
 	// Im Rennen. Schritt: gemeinsame Zählung aller Rechenschritte seit dem Start
 	bool AlleDa() const; int32 Fehlen() const; GK::FEingabe Eingabe(int32 Kart, int32 Schritt); void Stand(const GK::FRennen& R, int32 Schritt);

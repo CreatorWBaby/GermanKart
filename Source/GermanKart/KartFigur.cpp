@@ -193,7 +193,7 @@ void AKartFigur::Gegnereffekte(float Dt)
 void AKartFigur::Tick(float Dt)
 {
 	bNetz = bNetz && Online() && Online()->Aktiv(); // bricht die Verbindung ab, fährt der Rechner die anderen weiter
-	Super::Tick(Dt); if (!bBereit) return; if (bEhrung) { EhrungZeigen(FMath::Min(Dt, .1f)); return; } if (bWerkstatt) { Schaustellen(FMath::Min(Dt, .1f)); return; } Dt = FMath::Min(Dt, .1f); Rest += Dt; int32 n = 0;
+	Super::Tick(Dt); if (!bBereit) return; static const bool bNurEhrung = FParse::Param(FCommandLine::Get(), TEXT("GKEhrung")); if (bNurEhrung && !bEhrung && Kart.Uhr > 0) Ehrung(); if (bEhrung) { EhrungZeigen(FMath::Min(Dt, .1f)); return; } if (bWerkstatt) { Schaustellen(FMath::Min(Dt, .1f)); return; } Dt = FMath::Min(Dt, .1f); Rest += Dt; int32 n = 0;
 	while (Rest >= DT && n++ < (bNetz ? 30 : 8)) { Rest -= DT; if (bWartet) { if (Online()->Chef() && Online()->AlleDa()) bWartet = false; else continue; } Vorher = Rennen.K; Davor = Kart; Rechne(); Kart = Rennen.K[0]; if (!bVorfuehrung) { Buch.Schritt(Rennen, Davor); if (Rennen.Regel == R_ZEIT && !Zu()) Aufnahme.Schreibe(Kart); } Meldungen(); if (Kart.Ereignisse) Ereignis(Kart.Ereignisse); ProbeDrift += Kart.Drift ? DT : 0; ProbeRand += Kart.ImGras ? DT : 0; }
 	if (n >= (bNetz ? 30 : 8)) Rest = 0; if (bNetz) { if (Rennen.bGast) NetzStand(); const float w = Weich(Dt, 9); for (FVector4& v : Versatz) v = v * (1 - w); }
 	LosAnzeige -= Dt; RundenAnzeige -= Dt; PlatzAnzeige -= Dt; RufZeit -= Dt; if (Zu()) ZielZeit += Dt; Aussehen(Dt, Rest / DT); Feld->Zeige(Rennen, Vorher, Strecke, Rest / DT, Dt, Versatz); Feld->Zubehoer(0, Rennen, GetActorTransform(), Dt); if (Rennen.Regel == R_ZEIT && !bVorfuehrung) Feld->ZeigeGeist(Bestzeiten.Beste, ZeitPlatz == 1 ? -1 : Kart.Uhr - 1 + Rest / DT, Dt, Strecke);

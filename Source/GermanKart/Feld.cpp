@@ -40,6 +40,7 @@ void AFeld::Aufbauen(const FStrecke& T, const TArray<FStarter>& Wer, int32 Zahl)
 		for (int32 r = 0; r < 4; r++) { USceneComponent* R = Punkt(W, Innen(RX[r], .35 * RS[r], RZ[r])); UStaticMeshComponent* N = Netz(R, TEXT(""), RX[r] > 0 ? -90 : 90); N->SetRelativeScale3D(FVector(RS[r])); Teile.Add(N); Rolle.Add(R); }
 	}
 	Besetzen(Wer); for (int32 i = Zahl; i < KARTS; i++) if (i) Halter[i - 1]->SetVisibility(false, true);
+	Podest = Netz(Wurzel, TEXT("/Game/Sonder/Sonder_Podest")); Pokal = Netz(Wurzel, TEXT("/Game/Sonder/Sonder_Pokal")); Podest->SetVisibility(false); Pokal->SetVisibility(false); // schon hier laden, damit die Siegerehrung nicht ruckelt
 	if (T.bArena) { Herzen.Add(Menge(TEXT("/Game/Sonder/Sonder_Herz"), T.Herzen.Num())); Herzen.Add(Menge(TEXT("/Game/Sonder/Sonder_Herz"), 72)); Herzen.Add(Menge(TEXT("/Game/Sonder/Sonder_HerzGold"), 2)); UInstancedStaticMeshComponent* L = Menge(TEXT("/Engine/BasicShapes/Cylinder"), 2); L->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materialien/M_Funke"))); L->SetCastShadow(false); for (int32 i = 0; i < 2; i++) L->SetCustomData(i, { 1, .6f, .08f, .5f }, true); Herzen.Add(L); HerzGross.Init(1, T.Herzen.Num()); Krone = Netz(Wurzel, TEXT("/Game/Sonder/Sonder_Krone")); Krone->SetVisibility(false); }
 	for (int32 i = 0; i < KARTS; i++) { UStaticMeshComponent* s = Netz(Wurzel, TEXT("/Game/Items/Items_Schirm")); UStaticMeshComponent* r = Netz(Wurzel, TEXT("/Game/Items/Items_Rakete")); s->SetVisibility(false); r->SetVisibility(false); Schirme.Add(s); Raketen.Add(r); }
 	Glas = Menge(TEXT("/Game/Items/Items_Kiste"), T.Kisten.Num()); Glas->SetCastShadow(false); Fragen = Menge(TEXT("/Game/Items/Items_Frage"), T.Kisten.Num()); static const FLinearColor F[5] = { FLinearColor(1, .06f, .08f), FLinearColor(1, .45f, 0), FLinearColor(.02f, .55f, .1f), FLinearColor(.02f, .35f, 1), FLinearColor(.45f, .08f, 1) };
@@ -104,7 +105,7 @@ void AFeld::ZeigeGeist(const FFahrt& F, double Uhr, float Dt, const FStrecke& T)
 }
 bool AFeld::Ehrung(const TArray<int32>& Folge, const FTransform& B, FTransform& Ich)
 {
-	const FQuat M = FRotator(0, -90, 0).Quaternion(); if (!Podest) { Podest = Netz(Wurzel, TEXT("/Game/Sonder/Sonder_Podest")); Pokal = Netz(Wurzel, TEXT("/Game/Sonder/Sonder_Pokal")); } Podest->SetWorldTransform(FTransform(M) * B); Pokal->SetWorldTransform(FTransform(FRotator(0, GetWorld()->GetTimeSeconds() * 40, 0).Quaternion() * M, Innen(-2.05, .34, 3.05), FVector(.62)) * B);
+	const FQuat M = FRotator(0, -90, 0).Quaternion(); Podest->SetVisibility(true); Pokal->SetVisibility(true); Podest->SetWorldTransform(FTransform(M) * B); Pokal->SetWorldTransform(FTransform(FRotator(0, GetWorld()->GetTimeSeconds() * 40, 0).Quaternion() * M, Innen(-2.05, .34, 3.05), FVector(.62)) * B);
 	bool Dabei = false; for (int32 p = 0; p < Folge.Num(); p++) { static const double PX[3] = { 0, -4.1, 4.1 }, PY[3] = { 2.35, 1.6, 1.05 }; const int32 i = Folge[p]; if (p > 2) { Verstecke(i, true); continue; } const FTransform X = FTransform(FRotator(0, p == 1 ? -14 : p == 2 ? 14 : 0, 0), Innen(PX[p], PY[p], 0)) * B; if (!i) { Dabei = true; Ich = X; continue; } Verstecke(i, true); Halter[i - 1]->SetVisibility(true, true); Halter[i - 1]->SetWorldTransform(X); Wippe[i - 1]->SetRelativeTransform(FTransform::Identity); } if (Krone) Krone->SetVisibility(false);
 	return Dabei;
 }

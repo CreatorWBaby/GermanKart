@@ -30,7 +30,7 @@ static void Kart(FArchive& A, FKart& k)
 static void Kurz(FArchive& A, double& w) { float f = w; A << f; w = f; }
 
 FString UOnline::Adresse() const { bool b; const TSharedRef<FInternetAddr> a = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM)->GetLocalHostAddr(*GLog, b); return a->ToString(false); }
-bool UOnline::Offen(int32 P) { FUdpSocketBuilder B(TEXT("GermanKart")); B.AsNonBlocking().WithBroadcast().WithReceiveBufferSize(512 * 1024).WithSendBufferSize(512 * 1024).BoundToAddress(FIPv4Address::Any).BoundToPort(P); S = B.Build(); return S != nullptr; }
+bool UOnline::Offen(int32 P) { FUdpSocketBuilder B(TEXT("GermanKart")); B.AsNonBlocking().WithBroadcast().WithReceiveBufferSize(512 * 1024).WithSendBufferSize(512 * 1024).BoundToAddress(Testlauf() ? FIPv4Address::InternalLoopback : FIPv4Address::Any).BoundToPort(P); S = B.Build(); return S != nullptr; }
 bool UOnline::Oeffnen()
 {
 	Verlassen(); Fehler.Reset(); Port = 0; for (int32 i = 0; i < PORTE && !Port; i++) if (Offen(PORT + i)) Port = PORT + i; if (!Port) { Fehler = TEXT("Der Raum ließ sich nicht öffnen."); return false; }
@@ -102,13 +102,13 @@ void UOnline::Empfangen(const uint8* D, int32 n, const FIPv4Endpoint& Von)
 		const int32 i = Spieler.IndexOfByPredicate([&](const FSpieler& q) { return q.Kennung && q.Adresse == Von; }); if (i < 1) return; FSpieler& s = Spieler[i];
 		if (Art0 == P_TSCHUESS) { uint32 id = 0; R << id; if (id != s.Kennung) return; if (A.Leute.IsValidIndex(s.Stelle)) A.Leute[s.Stelle] = false; Spieler.RemoveAt(i); }
 		// Vom Gast kommen nur Lenkung und Tasten. Beides wird begrenzt, mehr kann er nicht beeinflussen
-		else if (Art0 == P_EINGABE) { int32 nr = 0, t = 0; uint8 z = 0; R << nr << t << z; if (R.IsError() || nr != Nummer || z > 16 || t < 0 || (s.Neuester >= 0 && t > s.Neuester + 1200)) return; s.Zuletzt = Jetzt; for (int32 j = 0; j < z; j++) { int8 l = 0; uint8 b = 0; R << l << b; const int32 q = t - j; if (R.IsError() || q < 0 || q <= s.Neuester - 200) return; s.E[q & 255] = { FMath::Clamp(l / 127., -1., 1.), (uint8)(b & 31) }; s.Takt[q & 255] = q; } s.Neuester = FMath::Max(s.Neuester, t); }
+		else if (Art0 == P_EINGABE) { int32 nr = 0, t = 0; uint8 z = 0; R << nr << t << z; if (R.IsError() || nr != Geladen || z > 16 || t < 0 || (s.Neuester >= 0 && t > s.Neuester + 1200)) return; s.Zuletzt = Jetzt; for (int32 j = 0; j < z; j++) { int8 l = 0; uint8 b = 0; R << l << b; const int32 q = t - j; if (R.IsError() || q < 0 || q <= s.Neuester - 200) return; s.E[q & 255] = { FMath::Clamp(l / 127., -1., 1.), (uint8)(b & 31) }; s.Takt[q & 255] = q; } s.Neuester = FMath::Max(s.Neuester, t); }
 		return;
 	}
 	if (Art0 == P_NEIN && (Rolle == ERolle::Suche || (Gast() && Von == Host && !Spieler.Num()))) { FString s; R << s; Verlassen(); Fehler = s.Left(120); return; }
 	if (Rolle == ERolle::Suche && Art0 == P_GEFUNDEN) { Host = Von; Rolle = ERolle::Gast; StandZeit = Jetzt; NaechsterRuf = 0; A.bOnline = true; return; } if (!Gast() || Von != Host) return;
 	if (Art0 == P_TSCHUESS) { Verlassen(); Fehler = TEXT("Der Gastgeber hat den Raum geschlossen."); Wechsel = 2; return; }
-	if (Art0 == P_STAND) { int32 nr = 0, t = 0; R << nr << t; if (R.IsError() || nr != Nummer || t <= StandTakt) return; StandTakt = t; StandZeit = Jetzt; StandDaten = TArray<uint8>(D, n); StandNeu = true; return; }
+	if (Art0 == P_STAND) { int32 nr = 0, t = 0; R << nr << t; if (R.IsError() || nr != Geladen || t <= StandTakt) return; StandTakt = t; StandZeit = Jetzt; StandDaten = TArray<uint8>(D, n); StandNeu = true; return; }
 	if (Art0 != P_RAUM) return;
 	uint8 z = 0, ich = 0, wir = 0, ph = 0, ar = 0, re = 0, cu = 0, la = 0, st = 0; int32 nr = 0; R << z << ich << wir << ph << nr << ar << re << cu << la << st; if (R.IsError() || z > KARTS || ich >= z || ph > 1 || ar > A_WELT || re > R_ZEIT || cu >= Cups().Num() || la >= Cups()[cu].Orte.Num() || st > 2) return;
 	TArray<FSpieler> L; L.SetNum(z); for (FSpieler& s : L) { Name(R, s.Name); Starter(R, s.Wer); uint8 b = 0; R << b; s.Bereit = b != 0; } if (R.IsError()) return; StandZeit = Jetzt; Spieler = MoveTemp(L); Art = (EArt)ar; Regel = (ERegel)re; Cup = cu; Lauf = la; Staerke = st;
@@ -135,12 +135,13 @@ FEingabe UOnline::Eingabe(int32 Nr, int32 t)
 {
 	FSpieler* s = Spieler.FindByPredicate([&](const FSpieler& q) { return q.Stelle == Nr; }); if (!s) return FEingabe(); if (s->Takt[t & 255] == t) s->Letzte = s->E[t & 255]; else if (s->Neuester < t - 60) s->Letzte = FEingabe(); return s->Letzte;
 }
+// Geladen statt Nummer: Solange noch die alte Strecke zu sehen ist, dürfen ihre Daten nicht als neues Rennen gelten
 void UOnline::Stand(const FRennen& R, int32 t)
 {
 	for (const FMeldung& m : R.Meldungen) Verlauf.Add({ t, m }); while (Verlauf.Num() && Verlauf[0].Takt < t - 24) Verlauf.RemoveAt(0); if (t % 3) return;
 	for (FSpieler& s : Spieler)
 	{
-		if (&s == &Spieler[0]) continue; TArray<uint8> D; FSchreiber W(D, P_STAND); int8 Luft = FMath::Clamp(s.Neuester - t, -100, 100); uint8 e = R.bEnde; int32 zt = t; W << Nummer << zt << Luft << e; for (const FKart& k : R.K) { FKart q = k; Kart(W, q); }
+		if (&s == &Spieler[0]) continue; TArray<uint8> D; FSchreiber W(D, P_STAND); int8 Luft = FMath::Clamp(s.Neuester - t, -100, 100); uint8 e = R.bEnde; int32 zt = t; W << Geladen << zt << Luft << e; for (const FKart& k : R.K) { FKart q = k; Kart(W, q); }
 		TArray<uint8> Ki; for (double x : R.Kisten) Ki.Add(FMath::Clamp(FMath::CeilToInt32(x * 20), 0, 255)); for (double x : R.HerzT) Ki.Add(FMath::Clamp(FMath::CeilToInt32(x * 20), 0, 255)); uint8 nk = Ki.Num(); W << nk; W.Serialize(Ki.GetData(), nk);
 		uint8 ng = FMath::Min(R.G.Num(), 200); W << ng; for (int32 i = 0; i < ng; i++) { FGeschoss g = R.G[i]; int8 b[4] = { (int8)g.Art, (int8)g.Von, (int8)g.Ziel, (int8)g.Prall }; uint8 w = g.Wert; W << g.Id; W.Serialize(b, 4); W << w; for (double* x : { &g.x, &g.z, &g.s, &g.Leben }) Kurz(W, *x); if (g.Art != 1 && g.Art != 4) for (double* x : { &g.vx, &g.vz, &g.Tempo }) Kurz(W, *x); }
 		uint8 nm = FMath::Min(Verlauf.Num(), 60); W << nm; for (int32 i = Verlauf.Num() - nm; i < Verlauf.Num(); i++) { const FAlt& a = Verlauf[i]; uint8 vor = t - a.Takt, ar = a.M.Art; int8 wer = a.M.Nr, wert = a.M.Wert; float x = a.M.x, y = a.M.y, zz = a.M.z; W << vor << ar << wer << wert << x << y << zz; } Raus(D, s.Adresse);
@@ -148,7 +149,7 @@ void UOnline::Stand(const FRennen& R, int32 t)
 }
 void UOnline::Sende(int32 t, const FEingabe& E)
 {
-	for (int32 i = 15; i > 0; i--) Gesendet[i] = Gesendet[i - 1]; Gesendet[0] = E; if (t & 1) return; TArray<uint8> D; FSchreiber W(D, P_EINGABE); uint8 z = FMath::Min(t + 1, 12); int32 q = t; W << Nummer << q << z; for (int32 i = 0; i < z; i++) { int8 l = FMath::RoundToInt32(FMath::Clamp(Gesendet[i].Lenkung, -1., 1.) * 127); uint8 b = Gesendet[i].Tasten; W << l << b; } Raus(D, Host);
+	for (int32 i = 15; i > 0; i--) Gesendet[i] = Gesendet[i - 1]; Gesendet[0] = E; if (t & 1) return; TArray<uint8> D; FSchreiber W(D, P_EINGABE); uint8 z = FMath::Min(t + 1, 12); int32 q = t; W << Geladen << q << z; for (int32 i = 0; i < z; i++) { int8 l = FMath::RoundToInt32(FMath::Clamp(Gesendet[i].Lenkung, -1., 1.) * 127); uint8 b = Gesendet[i].Tasten; W << l << b; } Raus(D, Host);
 }
 // Neuester Stand vom Gastgeber. Das eigene Kart steht bei jedem an Stelle 0, deshalb werden die Nummern getauscht
 bool UOnline::Neu(FRennen& R, int32& t, TArray<FMeldung>& M)
