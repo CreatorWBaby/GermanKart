@@ -52,7 +52,8 @@ namespace GK
 			{ TEXT("Regenreifen"), TEXT("Schnell und sicher im Wasser, trocken etwas langsamer"), { -1, 0, 0, 0 }, 0, 1, 2, 1 }, { TEXT("Spikes"), TEXT("Beißen sich ins Eis, auf der Straße träger in der Lenkung"), { 0, 0, -1, 0 }, .02, 1, 0, 3 }, { TEXT("Ballonreifen"), TEXT("Rollen weich durchs Gras und schwimmen gut, lenken träger"), { 0, 0, -1, -1 }, .08, 1, 1 } };
 		return L;
 	}
-	const TArray<const TCHAR*>& AlleLacke() { static const TArray<const TCHAR*> L = { TEXT("Berufsfarbe"), TEXT("Galaxie"), TEXT("Chrom"), TEXT("Gold"), TEXT("Regenbogen"), TEXT("Lava") }; return L; }
+	const TArray<const TCHAR*>& AlleLacke() { static const TArray<const TCHAR*> L = { TEXT("Berufsfarbe"), TEXT("Galaxie"), TEXT("Chrom"), TEXT("Gold"), TEXT("Regenbogen"), TEXT("Lava"), TEXT("Eiskristall"), TEXT("Zielflagge"), TEXT("Neongitter"), TEXT("Polarlicht"), TEXT("Perlmutt"), TEXT("SPX") }; return L; }
+	int32 LackPreis(int32 Lack) { static const int32 P[] = { 0, 0, 0, 0, 0, 0, 200, 400, 700, 1100, 1600, 2500 }; return P[FMath::Clamp(Lack, 0, 11)]; }
 
 	const FStand& Stand(int32 Kart)
 	{

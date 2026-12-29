@@ -30,14 +30,14 @@ namespace GK
 	// Verkehr nur dort, wo freie Straße ist: nicht am Start, auf Schanzen, im Wasser, auf Eis, in Sälen, an Zügen und Hämmern
 	void FStrecke::VerkehrPlanen(const FString& Name)
 	{
-		static const TMap<FString, TArray<int32>> Wer = { { TEXT("Hafen"), { 10, 6, 11, 4, 1 } }, { TEXT("Landungsbruecken"), { 0, 8, 2, 6, 1 } }, { TEXT("Reeperbahn"), { 0, 1, 8, 3, 0, 6 } }, { TEXT("Spree"), { 9, 0, 2, 6, 5 } }, { TEXT("Alex"), { 0, 9, 3, 7, 1 } }, { TEXT("Olympia"), { 9, 4, 5, 1, 2 } }, { TEXT("Schloss"), { 14, 8, 4, 3 } }, { TEXT("Volksfest"), { 12, 0, 7, 2, 12 } }, { TEXT("Zugspitze"), { 13, 4, 15, 3 } }, { TEXT("Dom"), { 0, 8, 1, 7, 6 } }, { TEXT("Zollverein"), { 10, 6, 11, 5 } }, { TEXT("Drachenfels"), { 15, 4, 8, 3 } }, { TEXT("Heidelberg"), { 0, 7, 3, 6, 1 } }, { TEXT("Titisee"), { 14, 4, 10, 3 } }, { TEXT("Fernsehturm"), { 0, 8, 1, 7, 2 } }, { TEXT("Skyline"), { 0, 8, 1, 6, 3, 7 } }, { TEXT("Saalburg"), { 15, 4, 14, 2 } }, { TEXT("Wilhelmshoehe"), { 9, 4, 5, 3 } } };
+		static const TMap<FString, TArray<int32>> Wer = { { TEXT("Hafen"), { 10, 6, 11, 4, 1 } }, { TEXT("Reeperbahn"), { 0, 1, 8, 3, 0, 6 } }, { TEXT("Spree"), { 9, 0, 2, 6, 5 } }, { TEXT("Alex"), { 0, 9, 3, 7, 1 } }, { TEXT("Schloss"), { 14, 8, 4, 3 } }, { TEXT("Volksfest"), { 12, 0, 7, 2, 12 } }, { TEXT("Zugspitze"), { 13, 4, 15, 3 } }, { TEXT("Dom"), { 0, 8, 1, 7, 6 } }, { TEXT("Zollverein"), { 10, 6, 11, 5 } }, { TEXT("Drachenfels"), { 15, 4, 8, 3 } }, { TEXT("Heidelberg"), { 0, 7, 3, 6, 1 } }, { TEXT("Titisee"), { 14, 4, 10, 3 } }, { TEXT("Fernsehturm"), { 0, 8, 1, 7, 2 } }, { TEXT("Skyline"), { 0, 8, 1, 6, 3, 7 } }, { TEXT("Saalburg"), { 15, 4, 14, 2 } }, { TEXT("Wilhelmshoehe"), { 9, 4, 5, 3 } } };
 		Verkehr.Reset(); const TArray<int32>* L = Wer.Find(Name); if (!L) return; int32 Nr = 0;
 		for (int32 Seite : { 1, -1 })
 		{
 			TArray<bool> Zu; Zu.Init(false, N); auto Sperre = [&](double a, double b) { for (double s = a; s <= b; s += Schritt * .5) Zu[FMath::FloorToInt32(Mod(s, Laenge) / Schritt) % N] = true; };
-			Sperre(Laenge - 50, Laenge + 75); for (const FAbschnitt& a : Wasser) Sperre(a.s - 12, a.s + a.len + 12); for (const FAbschnitt& a : Eis) Sperre(a.s - 10, a.s + a.len + 10); if (Name != TEXT("Landungsbruecken")) for (const FAbschnitt& a : Tunnel) Sperre(a.s - 8, a.s + a.len + 8);
-			for (const FStelle& o : Haemmer) Sperre(o.s - 20, o.s + 20); for (const FStelle& o : Baender) Sperre(o.s - 10, o.s + o.len + 10); for (const FStelle& o : Rollen) Sperre(o.s - 12, o.s + 12); for (const FStelle& o : Raeder) Sperre(o.s - 12, o.s + 12); for (const FStelle& o : Felsen) Sperre(o.s - 12, o.s + 12); for (const FStelle& o : Geysire) Sperre(o.s - 10, o.s + 25); for (const FStelle& o : Zuege) Sperre(o.s - 25, o.s + 25); for (const FStelle& o : Schanzen) Sperre(o.s - 14, o.s + o.len + 45); if (bKran) Sperre(Kran.s0 - 70, Kran.s1 + 25);
-			for (const FAbkuerzung& a : Kurz) { Sperre(a.s0 - 20, a.s0 + 15); Sperre(a.s1 - 15, a.s1 + 20); } for (const FStelle& o : Hindernisse) if (FMath::Abs(o.d - Seite * Punkt(o.s).hw * .5) < 4.2) Sperre(o.s - 12, o.s + 12); for (int32 i = 0; i < N; i++) if (Hw[i] < 9.5) Zu[i] = true;
+			Sperre(Laenge - 50, Laenge + 75); for (const FAbschnitt& a : Wasser) Sperre(a.s - 12, a.s + a.len + 12); for (const FAbschnitt& a : Eis) Sperre(a.s - 10, a.s + a.len + 10); for (const FAbschnitt& a : Tunnel) Sperre(a.s - 8, a.s + a.len + 8);
+			for (const FStelle& o : Haemmer) Sperre(o.s - 20, o.s + 20); for (const FStelle& o : Inseln) Sperre(o.s - o.r - 45, o.s + o.r + 45); for (const FStelle& o : Baender) Sperre(o.s - 10, o.s + o.len + 10); for (const FStelle& o : Rollen) Sperre(o.s - 12, o.s + 12); for (const FStelle& o : Raeder) Sperre(o.s - 12, o.s + 12); for (const FStelle& o : Felsen) Sperre(o.s - 12, o.s + 12); for (const FStelle& o : Geysire) Sperre(o.s - 10, o.s + 25); for (const FStelle& o : Zuege) Sperre(o.s - 25, o.s + 25); for (const FStelle& o : Schanzen) Sperre(o.s - 14, o.s + o.len + 45); if (bKran) Sperre(Kran.s0 - 70, Kran.s1 + 25);
+			for (const FAbkuerzung& a : Kurz) { Sperre(a.s0 - 20, a.s0 + 15); Sperre(a.s1 - 15, a.s1 + 20); } for (const FStelle& o : Hindernisse) if (FMath::Abs(o.d - Seite * Punkt(o.s).hw * .5) < 4.2) Sperre(o.s - 12, o.s + 12); for (int32 i = 0; i < N; i++) if (Hw[i] < 9.5 || (Name == TEXT("Hafen") && Y[i] > 1)) Zu[i] = true; // auf den Containern fährt kein Verkehr
 			for (int32 i = 0; i < N; )
 			{
 				if (Zu[i]) { i++; continue; } int32 j = i; while (j < N && !Zu[j]) j++; const double a = i * Schritt, l = (j - i) * Schritt; i = j; if (l < 90) continue; const int32 n = FMath::Max(1, FMath::RoundToInt32(l / 120)); const double v = Seite > 0 ? 10 : 8.5;
@@ -52,7 +52,7 @@ namespace GK
 		TSharedPtr<FJsonObject> J; if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), J) || !J.IsValid()) return false;
 		auto Reihe = [&](const TCHAR* Name, TArray<double>& Ziel) { Ziel.Reset(); for (const TSharedPtr<FJsonValue>& v : J->GetArrayField(Name)) Ziel.Add(v->AsNumber()); };
 		N = (int32)J->GetNumberField(TEXT("n")); Schritt = J->GetNumberField(TEXT("step")); Laenge = J->GetNumberField(TEXT("len")); Rand = J->GetNumberField(TEXT("shoulder"));
-		Reihe(TEXT("x"), X); Reihe(TEXT("y"), Y); Reihe(TEXT("z"), Z); Reihe(TEXT("hw"), Hw); Reihe(TEXT("tx"), Tx); Reihe(TEXT("tz"), Tz); Reihe(TEXT("k"), K);
+		Reihe(TEXT("x"), X); Reihe(TEXT("y"), Y); Reihe(TEXT("z"), Z); Reihe(TEXT("hw"), Hw); Reihe(TEXT("tx"), Tx); Reihe(TEXT("tz"), Tz); Reihe(TEXT("k"), K); Quer.Reset(); if (J->HasField(TEXT("q"))) Reihe(TEXT("q"), Quer); if (Quer.Num() != N) Quer.Init(0, N);
 		auto Zahl = [](const TSharedPtr<FJsonObject>& o, const TCHAR* n, double Sonst) { double v; return o->TryGetNumberField(n, v) ? v : Sonst; };
 		auto Stellen = [&](const TCHAR* Name, TArray<FStelle>& Ziel)
 		{
@@ -60,7 +60,7 @@ namespace GK
 		};
 		auto Strecken = [&](const TCHAR* Name, TArray<FAbschnitt>& Ziel) { Ziel.Reset(); const TArray<TSharedPtr<FJsonValue>>* Da; if (!J->TryGetArrayField(Name, Da)) return; for (const TSharedPtr<FJsonValue>& v : *Da) { const TSharedPtr<FJsonObject> o = v->AsObject(); Ziel.Add({ Zahl(o, TEXT("s"), 0), Zahl(o, TEXT("len"), 0), Zahl(o, TEXT("h"), 0), Zahl(o, TEXT("under"), 0) > 0 }); FString Art; if (o->TryGetStringField(TEXT("art"), Art)) Ziel.Last().Art = Art == TEXT("erde") || Art == TEXT("laub") || Art == TEXT("wiese") ? 1 : Art == TEXT("schotter") || Art == TEXT("kies") || Art == TEXT("kohle") ? 2 : Art == TEXT("schnee") ? 3 : Art == TEXT("sand") ? 4 : 0; } };
 		Stellen(TEXT("ramps"), Schanzen); Stellen(TEXT("pads"), Schub); Stellen(TEXT("stacks"), Hindernisse); Stellen(TEXT("oil"), Oel); Stellen(TEXT("boxes"), Kisten); Strecken(TEXT("waters"), Wasser); Strecken(TEXT("tunnels"), Tunnel);
-		Stellen(TEXT("rollers"), Rollen); Stellen(TEXT("presses"), Haemmer); Stellen(TEXT("trains"), Zuege); Stellen(TEXT("belts"), Baender); Stellen(TEXT("gears"), Raeder); Stellen(TEXT("felsen"), Felsen); Stellen(TEXT("geysire"), Geysire); Strecken(TEXT("eis"), Eis); Strecken(TEXT("belag"), Belag); for (FStelle& h : Haemmer) h.w = 3.2;
+		Stellen(TEXT("rollers"), Rollen); Stellen(TEXT("presses"), Haemmer); Stellen(TEXT("trains"), Zuege); Stellen(TEXT("belts"), Baender); Stellen(TEXT("gears"), Raeder); Stellen(TEXT("felsen"), Felsen); Stellen(TEXT("geysire"), Geysire); Stellen(TEXT("inseln"), Inseln); Strecken(TEXT("eis"), Eis); Strecken(TEXT("belag"), Belag); for (FStelle& h : Haemmer) h.w = 3.2;
 		J->TryGetStringField(TEXT("ort"), Titel); J->TryGetStringField(TEXT("land"), Land); J->TryGetStringField(TEXT("tip"), Hinweis); J->TryGetBoolField(TEXT("nacht"), bNacht); J->TryGetBoolField(TEXT("schnee"), bSchnee); Pegel = Zahl(J, TEXT("pegel"), -1e6); Runden = FMath::Clamp((int32)Zahl(J, TEXT("runden"), 3), 1, 9); Fassung = (int32)Zahl(J, TEXT("fassung"), 1);
 		const TSharedPtr<FJsonObject>* L; bKran = J->TryGetObjectField(TEXT("gap"), L); if (bKran) Kran = { Zahl(*L, TEXT("s0"), 0), Zahl(*L, TEXT("s1"), 0), Zahl(*L, TEXT("split"), 0), Zahl(*L, TEXT("grab"), 0) };
 		Kurz.Reset(); const TArray<TSharedPtr<FJsonValue>>* Ab; if (J->TryGetArrayField(TEXT("abk"), Ab)) for (const TSharedPtr<FJsonValue>& v : *Ab) { const TSharedPtr<FJsonObject> o = v->AsObject(); FAbkuerzung a; a.s0 = Zahl(o, TEXT("s0"), 0); a.s1 = Zahl(o, TEXT("s1"), 0); a.d0 = Zahl(o, TEXT("d0"), 0); a.d1 = Zahl(o, TEXT("d1"), 0); a.x1 = Zahl(o, TEXT("x1"), 0); a.y1 = Zahl(o, TEXT("y1"), 0); a.z1 = Zahl(o, TEXT("z1"), 0); a.Dauer = Zahl(o, TEXT("dauer"), 1); a.Hoch = Zahl(o, TEXT("hoch"), 4); o->TryGetBoolField(TEXT("finale"), a.Finale); Kurz.Add(a); }
@@ -70,16 +70,16 @@ namespace GK
 			Innen = 22; Aussen = 85; static const double Ring[3] = { 19, 0, -19 }; static const int32 Zahlen[3] = { 10, 14, 18 };
 			for (int32 j = 0; j < 3; j++) for (int32 i = 0; i < Zahlen[j]; i++) { FStelle q; double r; q.s = (i + .25 + j * .5) / Zahlen[j] * Laenge; q.d = Ring[j]; this->Ort(q.s, q.d, q.x, q.y, q.z, r); Herzen.Add(q); }
 		}
-		if (!bArena) VerkehrPlanen(FPaths::GetBaseFilename(Datei));
+		MuenzenLegen(); if (!bArena) VerkehrPlanen(FPaths::GetBaseFilename(Datei));
 		return N > 3 && X.Num() == N && Y.Num() == N && Z.Num() == N && Hw.Num() == N && Tx.Num() == N && Tz.Num() == N && K.Num() == N;
 	}
 	FPunkt FStrecke::Punkt(double s) const
 	{
 		const double u = Mod(s, Laenge) / Schritt; const int32 i = FMath::FloorToInt32(u) % N, j = (i + 1) % N; const double f = u - FMath::FloorToDouble(u);
 		FPunkt p; p.tx = Tx[i] + (Tx[j] - Tx[i]) * f; p.tz = Tz[i] + (Tz[j] - Tz[i]) * f; const double l = FMath::Sqrt(p.tx * p.tx + p.tz * p.tz); p.tx /= l; p.tz /= l;
-		p.x = X[i] + (X[j] - X[i]) * f; p.y = Y[i] + (Y[j] - Y[i]) * f; p.z = Z[i] + (Z[j] - Z[i]) * f; p.hw = Hw[i] + (Hw[j] - Hw[i]) * f; p.k = K[i]; return p;
+		p.x = X[i] + (X[j] - X[i]) * f; p.y = Y[i] + (Y[j] - Y[i]) * f; p.z = Z[i] + (Z[j] - Z[i]) * f; p.hw = Hw[i] + (Hw[j] - Hw[i]) * f; p.k = K[i]; p.q = Quer[i] + (Quer[j] - Quer[i]) * f; return p;
 	}
-	void FStrecke::Ort(double s, double d, double& x, double& y, double& z, double& Richtung) const { const FPunkt p = Punkt(s); x = p.x - p.tz * d; y = p.y; z = p.z + p.tx * d; Richtung = FMath::Atan2(p.tx, p.tz); }
+	void FStrecke::Ort(double s, double d, double& x, double& y, double& z, double& Richtung) const { const FPunkt p = Punkt(s); x = p.x - p.tz * d; y = p.y + Hang(p, d); z = p.z + p.tx * d; Richtung = FMath::Atan2(p.tx, p.tz); }
 	void FStrecke::Suche(double x, double z, double sAlt, double& s, double& d, FPunkt& p) const
 	{
 		int32 i = FMath::RoundToInt32(Mod(sAlt, Laenge) / Schritt) % N; auto D = [&](int32 j) { return FMath::Square(X[j] - x) + FMath::Square(Z[j] - z); }; double Best = D(i);
@@ -87,7 +87,22 @@ namespace GK
 		const double L = (x - X[i]) * Tx[i] + (z - Z[i]) * Tz[i], d0 = (x - X[i]) * -Tz[i] + (z - Z[i]) * Tx[i];
 		const double q = i * Schritt + Kl(L / FMath::Max(.3, 1 - K[i] * d0), -Schritt * .75, Schritt * .75); p = Punkt(q); s = Mod(q, Laenge); d = (x - p.x) * -p.tz + (z - p.z) * p.tx;
 	}
-	double FStrecke::Boden(double s, double d) const { double h = Punkt(s).y; for (const FStelle& r : Schanzen) { const double q = Mod(s - r.s, Laenge); if (q < r.len && d > r.von && d < r.bis) h += r.h * (q / r.len); } return h; }
+	// Verteilt die Münzen in Fünfergruppen: gerade Reihe links oder rechts, schräg über die Straße oder im Bogen. Wo Hindernisse, Schanzen oder Löcher sind, bleibt es frei
+	void FStrecke::MuenzenLegen()
+	{
+		Muenzen.Reset(); const double Takt = bArena ? Laenge / 8 : 88; auto Ab = [&](double a, double b) { const double u = Mod(a - b, Laenge); return FMath::Min(u, Laenge - u); };
+		for (int32 g = 0; (g + 1) * Takt < Laenge + 1; g++)
+		{
+			const double s0 = 46 + g * Takt; TArray<FStelle> L; bool Frei = true; for (int32 i = 0; i < 5 && Frei; i++)
+			{
+				FStelle q; q.s = Mod(s0 + i * 4.6, Laenge); const double hw = Punkt(q.s).hw, u = i / 4.; q.d = hw * (g % 4 == 0 ? .5 : g % 4 == 1 ? -.45 + .9 * u : g % 4 == 2 ? -.5 : -.1 + .6 * FMath::Sin(u * PI)); if (bArena) q.d = -9.5 + 19 * (g % 2);
+				Frei = !Luecke(q.s) && !Luecke(Mod(q.s + 12, Laenge)); for (const FStelle& r : Schanzen) Frei &= Mod(q.s - r.s + 6, Laenge) > r.len + 32; for (const FStelle& r : Kisten) Frei &= Ab(q.s, r.s) > 6; for (const FStelle& r : Inseln) Frei &= FMath::Square(q.s - r.s) + FMath::Square(q.d - r.d) > FMath::Square(r.r + 2.5); for (const TArray<FStelle>* A : { &Hindernisse, &Oel }) for (const FStelle& r : *A) Frei &= Ab(q.s, r.s) > 5 || FMath::Abs(r.d - q.d) > 3.4;
+				for (const TArray<FStelle>* A : { &Haemmer, &Zuege, &Raeder, &Geysire }) for (const FStelle& r : *A) Frei &= Ab(q.s, r.s) > 9; double w; Ort(q.s, q.d, q.x, q.y, q.z, w); L.Add(q);
+			}
+			if (Frei) Muenzen.Append(L);
+		}
+	}
+	double FStrecke::Boden(double s, double d) const { const FPunkt p = Punkt(s); double h = p.y + Hang(p, d); for (const FStelle& r : Schanzen) { const double q = Mod(s - r.s, Laenge); if (q < r.len && d > r.von && d < r.bis) h += r.h * (q / r.len); } return h; }
 	const FAbschnitt* FStrecke::Finde(const TArray<FAbschnitt>& L, double s) const { for (const FAbschnitt& a : L) if (Mod(s - a.s, Laenge) < a.len) return &a; return nullptr; }
 	bool FStrecke::Luecke(double s) const { return bKran && Mod(s - Kran.s0, Laenge) < Kran.s1 - Kran.s0; }
 	const FAbschnitt* FStrecke::Schwimmt(double s) const { const FAbschnitt* a = Finde(Wasser, s); return a && !a->Unter ? a : nullptr; }
@@ -262,7 +277,7 @@ namespace GK
 		else if ((b & DRIFT) && !k.Luft && FMath::Abs(st) > .25 && k.v > 14 && !Aus && !(k.Platt > 0) && k.Uhr > 6) k.Drift = st > 0 ? 1 : -1;
 
 		// Tempo
-		double vmax = W.Tempo * k.Faktor * k.Endtempo, a = W.Beschleunigung * k.Anzug; if (k.Platt > 0) vmax *= .55; if (k.Langsam > 0) vmax *= .78; if (k.Zettel > 0 && k.Zettel <= ZETTEL_AN) vmax *= .74; if (k.Kuckuck > 0) vmax *= 1.07; if (k.Zug > 0) { vmax *= 1.22; a *= 1.6; } if (k.Schub > 0) { vmax *= 1.36; a = 62; } else if (Neben) vmax *= k.Gras; if (Nass && !k.Luft) { vmax *= 1 + .02 * k.Nass; a *= 1 + .1 * k.Nass; } else if (!k.Luft && !Neben && T.Grund(k.s)) { vmax *= 1 + .09 * (k.Gras - .55); a *= 1 + .5 * (k.Gras - .55); } /* Geländereifen ziehen auf losem Boden besser */ else if (Glatt) { vmax *= 1 + .012 * k.Eis; a *= 1 + .1 * k.Eis; } if (!k.Drift) vmax *= 1 - .07 * FMath::Abs(k.Lenk);
+		double vmax = W.Tempo * k.Faktor * k.Endtempo, a = W.Beschleunigung * k.Anzug; if (k.Platt > 0) vmax *= .55; if (k.Langsam > 0) vmax *= .78; if (k.Zettel > 0 && k.Zettel <= ZETTEL_AN) vmax *= .74; if (k.Kuckuck > 0) vmax *= 1.07; if (k.Zug > 0) { vmax *= 1.22; a *= 1.6; } if (k.Schub > 0) { vmax *= 1.36; a = 62; } else if (Neben) vmax *= k.Gras; if (Nass && !k.Luft) { vmax *= 1 + .02 * k.Nass; a *= 1 + .1 * k.Nass; } else if (!k.Luft && !Neben && T.Grund(k.s)) { vmax *= 1 + .09 * (k.Gras - .55); a *= 1 + .5 * (k.Gras - .55); } /* Geländereifen ziehen auf losem Boden besser */ else if (Glatt) { vmax *= 1 + .012 * k.Eis; a *= 1 + .1 * k.Eis; } if (!k.Drift && FMath::Abs(Hier.q) < .1) vmax *= 1 - .07 * FMath::Abs(k.Lenk); if (!k.Luft) vmax *= 1 + .16 * FMath::Min(.4, FMath::Abs(Hier.q)); // Steilkurven tragen: kein Tempoverlust beim Lenken
 		if (k.Gebremst > 0) k.v *= .97;
 		else if ((b & GAS) || k.Schub > 0) { if (k.v < vmax) k.v = FMath::Min(vmax, k.v + a * DT * (1 - .75 * FMath::Square(FMath::Max(0., k.v / vmax)))); }
 		else if (!(b & BREMSE)) k.v -= Vz(k.v) * FMath::Min(FMath::Abs(k.v), 7 * DT);
@@ -283,6 +298,13 @@ namespace GK
 		auto Nah = [&](double s, double Weit) { return FMath::Abs(Mod(s - k.s + T.Laenge / 2, T.Laenge) - T.Laenge / 2) < Weit; };
 		if (!k.Luft) for (const FStelle& p : T.Schub) if (Nah(p.s, p.len / 2) && FMath::Abs(k.d - p.d) < p.w) { if (k.Schub < .8) k.Ereignisse |= E_SCHUB; k.Schub = FMath::Max(k.Schub, 1.); }
 		for (const FStelle& o : T.Hindernisse) if (Nah(o.s, 4) && k.y - o.y < 2) Stossen(k, o.x, o.z, o.r + KartR, 9);
+		// Verkehrsinsel: wie eine Leitplanke, man rutscht außen entlang
+		for (const FStelle& o : T.Inseln) if (Nah(o.s, o.r + 6))
+		{
+			const double dx = k.x - o.x, dz = k.z - o.z, l = FMath::Sqrt(dx * dx + dz * dz), R = o.r + KartR; if (l >= R || l < 1e-6) continue; const double nx = dx / l, nz = dz / l, fx = FMath::Sin(k.Gier), fz = FMath::Cos(k.Gier), Hieb = -(fx * nx + fz * nz) * (k.v < 0 ? -1 : 1);
+			k.x += nx * (R - l); k.z += nz * (R - l); if (Hieb <= 0) continue; if (Hieb * FMath::Abs(k.v) > 25) Schleudern(k, .8); k.v *= 1 - Kl(Hieb * .4, .008, .4); double Ziel = FMath::Atan2(-nz, nx); if (FMath::Sin(Ziel) * fx + FMath::Cos(Ziel) * fz < 0) Ziel += PI; k.Gier += Winkel(Ziel - k.Gier) * .12;
+			if (Hieb > .35) { k.kx = nx * 6; k.kz = nz * 6; k.Ereignisse |= E_WAND; }
+		}
 		if (!k.Luft) for (const FStelle& o : T.Oel) if (Nah(o.s, 4) && FMath::Square(k.x - o.x) + FMath::Square(k.z - o.z) < FMath::Square(o.r + .3)) Schleudern(k, .9);
 
 		Geraete(k, T, tw);
@@ -293,7 +315,7 @@ namespace GK
 
 	FEingabe Selbstfahrer(const FKart& k, const FStrecke& T, const FFahrwerte& W)
 	{
-		FEingabe E; E.Tasten = GAS; const double Vor = 7 + k.v * .42; double Seite = 0; for (const FStelle& o : T.Hindernisse) { const double q = Mod(o.s - k.s, T.Laenge); if (q < 45) Seite = o.d > 0 ? -4 : 4; } for (const FStelle& o : T.Oel) { const double q = Mod(o.s - k.s, T.Laenge); if (q < 45) Seite = o.d > 0 ? -4 : 4; }
+		FEingabe E; E.Tasten = GAS; const double Vor = 7 + k.v * .42; double Seite = 0; for (const FStelle& o : T.Inseln) if (Mod(o.s - k.s + o.r, T.Laenge) < 60 + o.r) Seite = o.d + (k.d < o.d ? -1 : 1) * (o.r + 6); for (const FStelle& o : T.Hindernisse) { const double q = Mod(o.s - k.s, T.Laenge); if (q < 45) Seite = o.d > 0 ? -4 : 4; } for (const FStelle& o : T.Oel) { const double q = Mod(o.s - k.s, T.Laenge); if (q < 45) Seite = o.d > 0 ? -4 : 4; }
 		double x, y, z, r; T.Ort(k.s + Vor, Seite, x, y, z, r); const double Soll = FMath::Atan2(x - k.x, z - k.z), da = Winkel(Soll - k.Gier - k.Gleit); E.Lenkung = Kl(-da * 2.6, -1, 1);
 		double c = 0; for (double u : { .3, .8, 1.3 }) c += T.Punkt(k.s + k.v * u).k / 3; const bool Kurve = FMath::Abs(c) > (k.Drift ? .0065 : .0105) && k.v > 20;
 		if (Kurve && (k.Drift == 0 || Vz(c) == k.Drift)) { E.Tasten |= DRIFT; if (!k.Drift) E.Lenkung = Vz(c); else { const double b = DriftBasis(k, T, W), w = -da * 2.2 / (W.Drehung * k.Wendig) * k.Drift - b * .15 + .0; E.Lenkung = k.Drift * Kl((w - b) / .4, -1, 1); } }

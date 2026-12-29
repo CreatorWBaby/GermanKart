@@ -9,6 +9,8 @@ namespace GK
 	const TArray<FErfolg>& AlleErfolge();
 	struct FErfolge
 	{
+		// SPX Coins und die damit freigeschalteten Lacke. Reine Optik, im Rennen bringen sie nichts
+		int32 Muenzen = 0, Ungesichert = 0; TArray<FString> Lacke; bool LackFrei(int32 i) const { return !LackPreis(i) || Lacke.Contains(AlleLacke()[i]); } bool LackKaufen(int32 i); void Muenze() { Muenzen++; Ungesichert++; }
 		TMap<FString, double> Zahl; TMap<FString, TArray<FString>> Menge; TMap<FString, FString> Frei; TArray<int32> Neu; // Neu: gerade geholt, die Anzeige blendet sie ein
 		void Laden(); void Sichern(); int32 Ist(const FErfolg& e) const; bool Hat(const FErfolg& e) const { return Frei.Contains(e.Id); }
 		void Plus(const TCHAR* Id, double n = 1); void Dazu(const TCHAR* Id, const FString& Was); void Pruefe(const FString& Id);

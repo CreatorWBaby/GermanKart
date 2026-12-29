@@ -7,7 +7,7 @@ namespace GK
 {
 	struct FFahrer { const TCHAR* Name; const TCHAR* Beruf; uint32 Farbe; };
 	struct FBauart { const TCHAR* Name; const TCHAR* Info; int32 Werte[4]; double Gras = 0, Lade = 1; int32 Nass = 0, Eis = 0; }; // Werte: Tempo, Beschleunigung, Lenkung, Gewicht (0 = mittel). Dazu Tempo im Gras (Zuschlag), Driftladung und Punkte auf Wasser und Eis
-	const TArray<FFahrer>& AlleFahrer(); const TArray<FBauart>& AlleKarts(); const TArray<FBauart>& AlleReifen(); const TArray<const TCHAR*>& AlleLacke();
+	const TArray<FFahrer>& AlleFahrer(); const TArray<FBauart>& AlleKarts(); const TArray<FBauart>& AlleReifen(); const TArray<const TCHAR*>& AlleLacke(); int32 LackPreis(int32 Lack); // in SPX Coins, 0 = von Anfang an da
 
 	// Lage und Größe der Räder. Gleiche Zahlen wie STAND in karts.js. Zweirad: beide Räder in der Mitte, es legt sich in die Kurve
 	struct FStand { double vx = .69, vz = .78, vr = 1, hx = .7, hz = -.72, hr = 1.12, Breit = 1, Gepaeck = 0; bool Zweirad() const { return vx == 0; } };

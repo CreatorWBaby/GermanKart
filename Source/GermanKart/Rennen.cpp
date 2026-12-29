@@ -241,7 +241,7 @@ namespace GK
 		if (T->bKran) { const double q = Rel(T->Kran.s0, k); if (q > -5 && q < 70) Spur = -4; }
 		if (!k.Item && !(k.Los > 0)) for (int32 b = 0; b < T->Kisten.Num(); b++) { const FStelle& o = T->Kisten[b]; const double q = Rel(o.s, k); if (q > 6 && q < 40 && !(Kisten[b] > 0) && FMath::Abs(o.d - A.Spur) < 2) Spur = o.d; }
 		auto Meide = [&](double s, double d, double r, double w) { const double q = Rel(s, k); if (q > -1 && q < w && FMath::Abs(Spur - d) < r) Spur = d + (Spur >= d ? 1 : -1) * r; if (FMath::Abs(Spur) > p.hw + 1) Spur = d - Vz(Spur) * r; };
-		for (const FStelle& o : T->Hindernisse) Meide(o.s, o.d, 4.2, 38); for (const FStelle& o : T->Oel) Meide(o.s, o.d, 3.8, 34);
+		for (const FStelle& o : T->Hindernisse) Meide(o.s, o.d, 4.2, 38); for (const FStelle& o : T->Inseln) { const double q = Rel(o.s, k); if (q > -o.r - 2 && q < o.r + 60) { const double e = (q < o.r + 25 ? k.d : A.Spur + (i % 2 ? .1 : -.1)) < o.d ? -1 : 1; Spur = e > 0 ? FMath::Max(Spur, o.d + o.r + 3.2) : FMath::Min(Spur, o.d - o.r - 3.2); } } for (const FStelle& o : T->Oel) Meide(o.s, o.d, 3.8, 34);
 		for (const FStelle& r : T->Rollen) { const double q = Rel(r.s, k); if (q > 0 && q < 40 && (!r.Finale || k.Finale) && RolleHoch(r, t + q / v) < 4.5) Meide(r.s, FassQuer(r, t + q / v), 4.6, 40); }
 		if (Staerke > 0) for (const FStelle& o : T->Raeder) Meide(o.s, o.d, o.r + 1.2, 34);
 		// Verkehr: ausweichen, wo man sich treffen wird

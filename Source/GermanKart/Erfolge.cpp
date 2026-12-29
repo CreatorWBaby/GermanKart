@@ -41,8 +41,10 @@ namespace GK
 	static void Schreibe(const TSharedRef<FJsonObject>& J, const FString& Datei) { FString T; FJsonSerializer::Serialize(J, TJsonWriterFactory<>::Create(&T)); if (FFileHelper::SaveStringToFile(T, *(Datei + TEXT(".tmp")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) IFileManager::Get().Move(*Datei, *(Datei + TEXT(".tmp")), true, true); }
 	static FString Eigene() { return Ablage() / TEXT("Achievements.json"); }
 	static FString Launcher() { return Testlauf() ? Ablage() / TEXT("germankart.json") : FPlatformMisc::GetEnvironmentVariable(TEXT("APPDATA")) / TEXT("W-BABY/Achievements/germankart.json"); }
+	bool FErfolge::LackKaufen(int32 i) { if (LackFrei(i)) return true; if (Muenzen < LackPreis(i)) return false; Muenzen -= LackPreis(i); Lacke.Add(AlleLacke()[i]); Sichern(); return true; }
 	void FErfolge::Laden()
 	{
+		if (const TSharedPtr<FJsonObject> J = Hole(Eigene())) { double z; const TArray<TSharedPtr<FJsonValue>>* a; if (J->TryGetNumberField(TEXT("muenzen"), z)) Muenzen = FMath::Clamp(z, 0., 1e9); if (J->TryGetArrayField(TEXT("lacke"), a)) for (const auto& v : *a) Lacke.AddUnique(v->AsString()); }
 		if (const TSharedPtr<FJsonObject> J = Hole(Eigene())) for (const FErfolg& e : AlleErfolge())
 		{
 			const TSharedPtr<FJsonObject>* o; double z; FString s; const TArray<TSharedPtr<FJsonValue>>* a; if (J->TryGetObjectField(TEXT("zahl"), o) && (*o)->TryGetNumberField(e.Id, z) && z > 0) Zahl.Add(e.Id, z);
@@ -66,7 +68,7 @@ namespace GK
 	void FErfolge::Sichern()
 	{
 		const TSharedRef<FJsonObject> J = MakeShared<FJsonObject>(), Z = MakeShared<FJsonObject>(), M = MakeShared<FJsonObject>(), F = MakeShared<FJsonObject>(); for (const auto& [k, v] : Zahl) Z->SetNumberField(k, v); for (const auto& [k, v] : Frei) F->SetStringField(k, v); for (const auto& [k, v] : Menge) { TArray<TSharedPtr<FJsonValue>> a; for (const FString& s : v) a.Add(MakeShared<FJsonValueString>(s)); M->SetArrayField(k, a); }
-		J->SetObjectField(TEXT("zahl"), Z); J->SetObjectField(TEXT("menge"), M); J->SetObjectField(TEXT("frei"), F); Schreibe(J, Eigene());
+		J->SetObjectField(TEXT("zahl"), Z); J->SetObjectField(TEXT("menge"), M); J->SetObjectField(TEXT("frei"), F); J->SetNumberField(TEXT("muenzen"), Muenzen); { TArray<TSharedPtr<FJsonValue>> l; for (const FString& s : Lacke) l.Add(MakeShared<FJsonValueString>(s)); J->SetArrayField(TEXT("lacke"), l); } Ungesichert = 0; Schreibe(J, Eigene());
 		const TSharedRef<FJsonObject> L = MakeShared<FJsonObject>(); L->SetNumberField(TEXT("format"), 1); L->SetStringField(TEXT("app"), TEXT("germankart")); TArray<TSharedPtr<FJsonValue>> a;
 		for (const FErfolg& e : AlleErfolge())
 		{

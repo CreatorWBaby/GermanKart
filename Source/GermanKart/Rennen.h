@@ -10,6 +10,7 @@ namespace GK
 	enum ERegel : int32 { R_RENNEN, R_KO, R_TEAM, R_ARENA, R_ZEIT }; // K.-o.: der Letzte fliegt. Team: Nord gegen Süd. Arena: Lebkuchenherzen sammeln. Zeit: allein gegen die Uhr
 	constexpr int32 KARTS = 12;
 	constexpr double KO_START = 24, KO_TAKT = 11, JAGD_T = 150, JAGD_NEU = 7, JAGD_GOLD = 25, HERZ_T = 14, SCHILD_T = 26, SCHILD_FLUG = .8; constexpr int32 JAGD_START = 3, JAGD_WERT = 5;
+	constexpr double MUENZ_T = 16; // so lange dauert es, bis eine eingesammelte Münze nachwächst
 	int32 PunkteFuer(int32 Platz);
 	const TCHAR* ItemName(int32 Item);
 

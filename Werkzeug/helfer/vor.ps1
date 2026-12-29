@@ -1,0 +1,2 @@
+Set-Location D:\GermanKartUnreal
+foreach($f in $args){ $b=$f -split ':'; & .\Werkzeug\unreal\fahrt.ps1 -Sekunden ([int]$b[1]) -Bild 2 -Strecke $b[0] -Extra '-GKOhneAnzeige' -Name "v_$($b[0])" | Select-Object -Last 1; & .\Werkzeug\unreal\bogen.ps1 -Name "v_$($b[0])" -Spalten 5 -Zeilen ([int]$b[2]) -Ab ([int]$b[3]); New-Item -ItemType Directory -Force "Saved\Pruefung\v_$($b[0])" | Out-Null; Copy-Item Saved\Screenshots\fahrt*.png "Saved\Pruefung\v_$($b[0])" -Force }

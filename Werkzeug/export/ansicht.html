@@ -10,6 +10,7 @@ const E = []; { let u = 0; const g = T.def.weg.reduce((a, e) => a + e.l, 0); for
 const mal = t => { W.cull?.(C); W.update(t, t, null); for (const f of W.tick) f(t); R.render(S, C); };
 window.at = v => { const i = Math.floor(v); return E[i] + (E[i + 1] - E[i]) * (v - i); };
 window.zeig = (art, ...a) => { if (art === 'fahr') { const s = at(a[0]), p = place(T, s, a[1] || 0), q = place(T, s + 14, 0); C.position.set(p.x, p.y + (a[2] || 4.2), p.z); C.lookAt(q.x, q.y + 2.4, q.z); } else { C.position.set(...a.slice(0, 3)); C.lookAt(...a.slice(3, 6)); } mal(a.at(-1) > 100 ? 3 : 3); document.getElementById('t').textContent = id + ' ' + art + ' ' + a.join(' '); return 'ok'; };
+window.bogen = (L, sp) => { const src = document.querySelector('canvas'), w = 1024, h = Math.round(w * src.height / src.width), c = document.createElement('canvas'); c.width = w * sp; c.height = h * Math.ceil(L.length / sp); const g = c.getContext('2d'); L.forEach((a, i) => { zeig(...(typeof a === 'number' ? ['fahr', a] : a)); g.drawImage(src, i % sp * w, (i / sp | 0) * h, w, h); }); c.style.cssText = 'position:fixed;left:0;top:0;max-width:100%;max-height:100%;z-index:9'; document.querySelectorAll('.bg').forEach(e => e.remove()); c.className = 'bg'; document.body.append(c); };
 window.wo = v => { const p = place(T, at(v), 0); return [p.x, p.y, p.z].map(Math.round); };
 Object.assign(window, { W, T, bauzeit: Math.round(performance.now() - anf) }); zeig('fahr', .1); window.bereit = true;
 </script>

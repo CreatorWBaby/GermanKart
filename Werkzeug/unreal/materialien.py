@@ -52,7 +52,7 @@ def nutzen(m):
 def lichtwinkel(b):
     f = b.n('Fresnel', exponent=1.0, base_reflect_fraction=0.0); L.connect_material_expressions(b.n('VertexNormalWS'), '', f, 'Normal'); return b.n('PixelDepth'), f
 
-# Lacke für Kart und Kleidung: 1 Galaxie, 2 Chrom, 3 Gold, 4 Regenbogen, 5 Lava. Reine Optik, bewegt sich mit der Uhr
+# Lacke für Kart und Kleidung: 1 Galaxie, 2 Chrom, 3 Gold, 4 Regenbogen, 5 Lava. Für SPX Coins: 6 Eiskristall, 7 Zielflagge, 8 Neongitter, 9 Polarlicht, 10 Perlmutt, 11 SPX. Reine Optik, bewegt sich mit der Uhr
 LACK = '''
 struct LACKE { float3 glow; float3 farbe(float k,float3 p,float3 n,float t){
   GK g;glow=0;
@@ -67,6 +67,14 @@ struct LACKE { float3 glow; float3 farbe(float k,float3 p,float3 n,float t){
   if(k<3.5){float h=n.y*.6+n.x*.3+.35*sin(p.y*12+n.x*4+n.z*2+p.z*2+t*2)+.15*g.vn(p.xz*3);float3 c=lerp(float3(.16,.06,0),float3(.82,.42,.015),smoothstep(-.4,.25,h));c=lerp(c,float3(1,.82,.25),smoothstep(.5,.95,h));
     float q=smoothstep(.88,1,sin((p.z+p.x*.6)*3.4+t*3.8));glow=float3(1,.8,.3)*q*.9;return saturate(c+q*.45);}
   if(k<4.5){float h=frac((p.z+p.y*.8+p.x*.4)*.42+t*.45);float3 c=saturate(abs(frac(h+float3(0,.666,.333))*6-3)-1);c=c*.8+.05;glow=c*.18;return c;}
+  if(k>5.5){
+    if(k<6.5){float2 q=float2(p.x*.9+p.y*.6,p.z+p.y*.5)*3.2;float a=1-smoothstep(.0,.09,g.riss(q)),b=1-smoothstep(0,.06,g.riss(q*2.3+4)),h=n.y*.5+.5;float3 c=lerp(float3(.05,.30,.62),float3(.62,.90,1),h*.7+.3*g.vn(q*.7));c=lerp(c,float3(.95,1,1),a*.75+b*.3);float s=step(.9,g.h21(floor(q*5)))*pow(abs(sin(t*2.2+g.h21(floor(q*5)+9)*30)),8);glow=float3(.5,.85,1)*(s*1.3+a*.18);return saturate(c+s*.6);}
+    if(k<7.5){float2 q=float2(p.x+p.y*.0,p.z+p.y)*2.6;q.y+=t*.55;q.x+=sin(q.y*1.1+t*1.6)*.14;float c=frac((floor(q.x)+floor(q.y))*.5)*2;float w=.86+.14*sin(q.y*1.1+t*1.6);glow=0;return lerp(float3(.012,.012,.018),float3(.92,.92,.95),step(.5,c))*w;}
+    if(k<8.5){float2 q=float2(p.x+p.y*.7,p.z+p.y*.7)*2.4;q.y+=t*.8;float2 f=abs(frac(q)-.5);float l=smoothstep(.40,.485,max(f.x,f.y)),x=smoothstep(.2,.5,max(f.x,f.y))*.16;float3 c=lerp(float3(0,.85,1),float3(1,.03,.65),.5+.5*sin(p.z*1.7+p.y*1.2-t*1.4));glow=c*(l*1.9+x);return float3(.012,.01,.035)+c*l*.7;}
+    if(k<9.5){float2 u=float2(p.x+p.y*.4,p.z+p.y*.6);float w=g.vn(u*1.1+float2(t*.25,0))*2.2,b=pow(abs(sin(u.y*2.1+w*2.4+t*.5)),3),d=pow(abs(sin(u.y*1.3-w*1.7-t*.35+2)),4);float3 c=float3(.006,.014,.05)+float3(.03,.95,.42)*b*.75+float3(.42,.08,.95)*d*.6;float s=step(.985,g.h21(floor(u*17)))*abs(sin(t*2+u.x*40));glow=c*.75+s*.8;return saturate(c+s);}
+    if(k<10.5){float h=n.y*.55+n.x*.4+n.z*.3+p.z*.16+.22*g.vn(p.xz*2.2+t*.12)+t*.05;float3 c=.5+.5*cos(6.283*(h*1.25+float3(0,.33,.67)));c=lerp(float3(.9,.86,.88),c,.46);float q=smoothstep(.9,1,sin((p.z+p.y*.5)*2.4+t*2.1));glow=q*.35;return saturate(c*.95+q*.25);}
+    {float2 u=float2(p.x+p.y*.55,p.z+p.y*.55);float z=frac(u.y*.9-t*.75+abs(u.x)*.55),a=smoothstep(.0,.04,z)*(1-smoothstep(.26,.30,z)),b=smoothstep(.36,.39,z)*(1-smoothstep(.44,.47,z));float q=smoothstep(.9,1,sin(u.y*2.2+t*3.1));float3 c=lerp(float3(.007,.011,.045),float3(1,.21,.004),a);c=lerp(c,float3(.95,.95,1),b);glow=float3(1,.25,.01)*a*.7+b*.5+q*.25*a;return c;}
+  }
   float2 u=float2(p.x+p.y*.5,p.z+p.y*.8);float a=g.vn(u*4+float2(0,t*1.1)),b=g.vn(u*9+float2(t*.4,t*.9));float r=1-abs(a*.65+b*.35-.5)*2,q=smoothstep(.84,.99,r);
   glow=float3(1.3,.4,.02)*q*(.75+.4*sin(t*3+p.z*3));return saturate(lerp(float3(.05,.012,.008),float3(1,.3,.01),q)+float3(1,.75,.1)*smoothstep(.93,1,r));
 } };
@@ -133,6 +141,19 @@ def bild(name, leuchtet):
     c = b.code('float3 c=TEX*pow(max(VC,0),2.2);GLUEH=c*FARBE*KRAFT*(.35+1.3*saturate(max(c.r,max(c.g,c.b))));return min(c,.9)*%s;' % ('.08' if leuchtet else '1'), [('TEX', (tex, 'RGB')), ('VC', vc), ('FARBE', fa), ('KRAFT', kraft)], F3, [('GLUEH', F3)])
     b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(c, 'GLUEH', P.MP_EMISSIVE_COLOR); b.aus(rau, '', P.MP_ROUGHNESS); return b.fertig()
 
+# Schubfelder: Pfeile in Regenbogenfarben, die nach vorn laufen. UV.y zählt je 6 m in Fahrtrichtung
+def schub():
+    b = Bau('M_Schub'); nutzen(b.m); uv = b.n('TextureCoordinate'); zeit = b.n('Time'); kraft = b.zahl('Leuchtkraft', 2.4)
+    c = b.code('''float x=abs(UV.x-.5)*2,v=UV.y*2.4,p=frac(v+x*.62-T*2.1),e=max(fwidth(v+x*.62)*1.2,.015);
+float h=frac(UV.y*.55+x*.16-T*.55);float3 R=saturate(abs(frac(h+float3(0,.666,.333))*6-3)-1);R=lerp(R,R*R*(3-2*R),.5);
+float pf=smoothstep(.02,.02+e,p)*(1-smoothstep(.56,.56+e,p)),kern=smoothstep(.2,.3,p)*(1-smoothstep(.34,.46,p)),rand=smoothstep(.9,.93,x);
+float funkel=pow(saturate(sin(UV.y*21+x*9-T*9)),24)*.7;
+float3 c=lerp(R*R*.16+.01,R*1.15+.04,pf);c=lerp(c,1.1,kern*pf*.5);c=lerp(c,R*1.25+.06,rand);c+=funkel*pf;return c*KRAFT;''', [('UV', uv), ('T', zeit), ('KRAFT', kraft)], F3)
+    b.aus(c, 'return', P.MP_EMISSIVE_COLOR); b.aus(b.code('return .02;', [('UV', uv)], F3), 'return', P.MP_BASE_COLOR); b.aus(b.zahl('Rau', .25), '', P.MP_ROUGHNESS); return b.fertig()
+def istschub(d): # das Feld ist das einzige Bild mit 128 mal 192 Punkten
+    if d['art'] != 'schild' or 'tex' not in d: return False
+    with open(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), 'Import', d['tex'] + '.png'), 'rb') as f: return f.read(24)[16:24] == b'\0\0\0\x80\0\0\0\xc0'
+
 def leucht():
     b = Bau('M_Leucht'); nutzen(b.m); vc = b.n('VertexColor'); ic = b.n('PerInstanceCustomData3Vector', const_default_value=unreal.LinearColor(1, 1, 1, 1)); inst = b.zahl('Instanzfarbe', 0); fa = b.farbe('Farbe', (1, 1, 1)); kraft = b.zahl('Leuchtkraft', 12)
     c = b.code('return pow(max(VC,0),2.2)*FARBE*lerp(float3(1,1,1),IC,INST)*KRAFT;', [('VC', vc), ('IC', ic), ('INST', inst), ('FARBE', fa), ('KRAFT', kraft)], F3); b.aus(c, 'return', P.MP_EMISSIVE_COLOR); return b.fertig()
@@ -148,7 +169,7 @@ float2 q=WP.xy*.01;float t=T,na=1-smoothstep(50,260,TIEFE*.01);
 #define WV(P) (g.vn((P)*.16+float2(t*.27,t*.16))*2.4+g.vn((P)*.47-float2(t*.42,-t*.33))*1.2+g.vn((P)*1.3+float2(t*.7,-t*.6))*.42+g.vn((P)*3.1-float2(t*1.2,t*1.))*.15+g.vn((P)*8.+float2(t*2.,t*1.5))*.035+sin(dot(P,float2(.8,.55))*.9-t*1.9+g.vn((P)*.2)*5.)*.16)
 float h=WV(q),e=.12+TIEFE*.00006;float2 d=float2(WV(q+float2(e,0))-h,WV(q+float2(0,e))-h)/e;
 NORM=normalize(float3(-d*.44*lerp(.2,1,na),1));
-float f=abs(g.vn(q*.55+float2(t*.34,t*.12)+h*.5)-.5);float schaum=smoothstep(.035,.008,f)*smoothstep(1.7,2.5,h)*.6*na;
+float f=abs(g.vn(q*.55+float2(t*.34,t*.12)+h*.5)-.5);float schaum=smoothstep(.035,.008,f)*smoothstep(1.7,2.5,h)*.32*na;
 if(WELLE>0){float ufer=min(UV.y,LANG-UV.y)+sin(T*1.3)*.5+(g.vn(q*.9+T*.2)-.5)*3.;schaum=max(schaum,.85*smoothstep(-5.,-1.,UV.y)*smoothstep(3.6,.9,ufer)*smoothstep(.25,.6,g.vn(q*2.3+float2(T*.3,-T*.2))+smoothstep(2.,.6,ufer)));}
 float gz=smoothstep(.72,.9,g.vn(q*5.3+float2(t*1.3,-t*.9)))*smoothstep(.6,.85,g.vn(q*4.1-float2(t*1.1,t*1.4)))*smoothstep(1.6,2.8,h)*na;GLITZ=FLACH*9*gz;// Sonnenglitzer auf den Wellenkämmen
 RAUH=lerp(.06,.6,schaum);return lerp(lerp(FARBE,FLACH,smoothstep(1.,3.3,h)*.6),.85,schaum);
@@ -163,11 +184,11 @@ def glas():
 
 def alle():
     zwei = {'two_sided': True}
-    return {'welt0': welt('M_Welt'), 'welt1': welt('M_Gras', 1, **zwei), 'welt2': welt('M_Menge', 2), 'welt3': welt('M_Baum', 3), 'welt4': welt('M_Fahne', 4, **zwei), 'weltz': welt('M_Welt2', 0, **zwei), 'strasse': strasse(), 'schild': bild('M_Schild', True), 'bild': bild('M_Bild', False), 'leucht': leucht(), 'strahl': strahl(), 'wasser': wasser(), 'glas': glas()}
+    return {'welt0': welt('M_Welt'), 'welt1': welt('M_Gras', 1, **zwei), 'welt2': welt('M_Menge', 2), 'welt3': welt('M_Baum', 3), 'welt4': welt('M_Fahne', 4, **zwei), 'weltz': welt('M_Welt2', 0, **zwei), 'strasse': strasse(), 'schild': bild('M_Schild', True), 'bild': bild('M_Bild', False), 'leucht': leucht(), 'schub': schub(), 'strahl': strahl(), 'wasser': wasser(), 'glas': glas()}
 
 def linear(h, k=1.0):
     h = int(h[1:], 16) if isinstance(h, str) else h; return tuple(k * ((v / 255) / 12.92 if v < 11 else ((v / 255 + .055) / 1.055) ** 2.4) for v in (h >> 16 & 255, h >> 8 & 255, h & 255))
-STOFFE = dict(welt0='M_Welt', welt1='M_Gras', welt2='M_Menge', welt3='M_Baum', welt4='M_Fahne', weltz='M_Welt2', strasse='M_Strasse', schild='M_Schild', bild='M_Bild', leucht='M_Leucht', strahl='M_Strahl', wasser='M_Wasser', glas='M_Glas')
+STOFFE = dict(welt0='M_Welt', welt1='M_Gras', welt2='M_Menge', welt3='M_Baum', welt4='M_Fahne', weltz='M_Welt2', strasse='M_Strasse', schild='M_Schild', bild='M_Bild', leucht='M_Leucht', schub='M_Schub', strahl='M_Strahl', wasser='M_Wasser', glas='M_Glas')
 def geladen(): return {k: unreal.load_asset(f'{PFAD}/{v}') for k, v in STOFFE.items()}
 def himmel():
     # Nacht: Sterne, Mond, Dunst. Tag: Wolken mit Licht von der Sonnenseite
@@ -190,6 +211,7 @@ def fassungen(daten, ordner, M, texturen):
         if d['art'] == 'auslassen': continue
         art = d['art']
         if art == 'welt': art = 'welt%d' % (d['bewegt'] if d['bewegt'] in (1, 2, 3, 4) else 0); art = 'weltz' if art == 'welt0' and d.get('beidseitig') else art
+        if istschub(d): art = 'schub'
         name = 'MI_' + d['name']; ziel = f'{ordner}/{name}'
         mi = unreal.load_asset(ziel) if E.does_asset_exist(ziel) else AT.create_asset(name, ordner, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
         L.set_material_instance_parent(mi, M[art]); vek = lambda n, v: L.set_material_instance_vector_parameter_value(mi, n, unreal.LinearColor(*v[:3], 1)); za = lambda n, v: L.set_material_instance_scalar_parameter_value(mi, n, v)
@@ -197,6 +219,8 @@ def fassungen(daten, ordner, M, texturen):
         if 'rau' in d and d['art'] in ('welt', 'bild'): za('Rau', d['rau'])
         if 'metall' in d and d['art'] == 'welt': za('Metall', d['metall'])
         if 'glut' in d: vek('Glut', d['glut'])
+        if art == 'schub':
+            za('Leuchtkraft', .42 if tag else .8); L.update_material_instance(mi); E.save_loaded_asset(mi); aus[d['name']] = mi; continue
         if d['art'] == 'schild' and d['tex'].startswith('T_Kart'): za('Leuchtkraft', .5)
         if d['art'] == 'wasser': za('Welle', d['welle'])
         if d['art'] == 'strasse': za('Belag', d.get('belag', 0))

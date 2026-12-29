@@ -1,4 +1,5 @@
 #include "Strecken.h"
+#include "Erfolge.h"
 #include "Misc/ConfigCacheIni.h"
 
 namespace GK
@@ -6,8 +7,8 @@ namespace GK
 	const TArray<FCup>& Cups()
 	{
 		static const TArray<FCup> L = {
-			{ TEXT("Hamburg"), { { TEXT("Hafen"), TEXT("Hafen und Speicherstadt") }, { TEXT("Landungsbruecken"), TEXT("Landungsbrücken") }, { TEXT("Reeperbahn"), TEXT("Reeperbahn bei Nacht") } } },
-			{ TEXT("Berlin"), { { TEXT("Spree"), TEXT("Brandenburger Tor und Spree") }, { TEXT("Alex"), TEXT("Alexanderplatz und U-Bahn") }, { TEXT("Olympia"), TEXT("Olympiastadion und Grunewald") } } },
+			{ TEXT("Hamburg"), { { TEXT("Hafen"), TEXT("Containerhafen") }, { TEXT("Landungsbruecken"), TEXT("Landungsbrücken") }, { TEXT("Reeperbahn"), TEXT("Reeperbahn bei Nacht") } } },
+			{ TEXT("Berlin"), { { TEXT("Spree"), TEXT("Spree und Tor") }, { TEXT("Alex"), TEXT("Alexanderplatz") }, { TEXT("Olympia"), TEXT("Olympiastadion") } } },
 			{ TEXT("Bayern"), { { TEXT("Schloss"), TEXT("Schloss Neuschwanstein") }, { TEXT("Volksfest"), TEXT("Volksfest in München") }, { TEXT("Zugspitze"), TEXT("Zugspitze") } } },
 			{ TEXT("Nordrhein-Westfalen"), { { TEXT("Dom"), TEXT("Kölner Dom und Rhein") }, { TEXT("Zollverein"), TEXT("Zeche Zollverein") }, { TEXT("Drachenfels"), TEXT("Drachenfels") } } },
 			{ TEXT("Baden-Württemberg"), { { TEXT("Heidelberg"), TEXT("Heidelberger Schloss und Neckar") }, { TEXT("Titisee"), TEXT("Titisee und Schwarzwald") }, { TEXT("Fernsehturm"), TEXT("Stuttgarter Fernsehturm") } } },
@@ -32,11 +33,12 @@ namespace GK
 	void FAblauf::Lesen()
 	{
 		auto L = [](const TCHAR* N, int32& w, int32 n) { GConfig->GetInt(TEIL, N, w, GGameUserSettingsIni); w = FMath::Clamp(w, 0, n - 1); };
-		L(TEXT("Fahrer"), Ich.Fahrer, AlleFahrer().Num()); L(TEXT("Kart"), Ich.Kart, AlleKarts().Num()); L(TEXT("Reifen"), Ich.Reifen, AlleReifen().Num()); L(TEXT("Lack"), Ich.Lack, AlleLacke().Num()); GConfig->GetBool(TEIL, TEXT("Lenkhilfe"), bHilfe, GGameUserSettingsIni); L(TEXT("Team"), Team, 2); L(TEXT("Lautstaerke"), Laut[0], 11); L(TEXT("LautMusik"), Laut[1], 11); L(TEXT("LautEffekte"), Laut[2], 11); GConfig->GetString(TEIL, TEXT("Spieler"), Spieler, GGameUserSettingsIni); Spieler = Spieler.Left(14);
+		L(TEXT("Fahrer"), Ich.Fahrer, AlleFahrer().Num()); L(TEXT("Kart"), Ich.Kart, AlleKarts().Num()); L(TEXT("Reifen"), Ich.Reifen, AlleReifen().Num()); L(TEXT("Lack"), Ich.Lack, AlleLacke().Num()); if (!Erfolge().LackFrei(Ich.Lack)) Ich.Lack = 0; GConfig->GetBool(TEIL, TEXT("Lenkhilfe"), bHilfe, GGameUserSettingsIni); L(TEXT("Team"), Team, 2); L(TEXT("Lautstaerke"), Laut[0], 11); L(TEXT("LautMusik"), Laut[1], 11); L(TEXT("LautEffekte"), Laut[2], 11); GConfig->GetString(TEIL, TEXT("Spieler"), Spieler, GGameUserSettingsIni); Spieler = Spieler.Left(14);
 	}
 	void FAblauf::Merken() const
 	{
-		GConfig->SetInt(TEIL, TEXT("Fahrer"), Ich.Fahrer, GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("Kart"), Ich.Kart, GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("Reifen"), Ich.Reifen, GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("Lack"), Ich.Lack, GGameUserSettingsIni); GConfig->SetBool(TEIL, TEXT("Lenkhilfe"), bHilfe, GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("Team"), Team, GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("Lautstaerke"), Laut[0], GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("LautMusik"), Laut[1], GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("LautEffekte"), Laut[2], GGameUserSettingsIni); GConfig->SetString(TEIL, TEXT("Spieler"), *Spieler, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni);
+		GConfig->SetInt(TEIL, TEXT("Fahrer"), Ich.Fahrer, GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("Kart"), Ich.Kart, GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("Reifen"), Ich.Reifen, GGameUserSettingsIni); if (Erfolge().LackFrei(Ich.Lack)) GConfig->SetInt(TEIL, TEXT("Lack"), Ich.Lack, GGameUserSettingsIni); // ein Lack, der nur anprobiert wird, bleibt nicht
+		 GConfig->SetBool(TEIL, TEXT("Lenkhilfe"), bHilfe, GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("Team"), Team, GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("Lautstaerke"), Laut[0], GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("LautMusik"), Laut[1], GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("LautEffekte"), Laut[2], GGameUserSettingsIni); GConfig->SetString(TEIL, TEXT("Spieler"), *Spieler, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni);
 	}
 	void FAblauf::Mischen() { FRandomStream Z(FMath::Rand()); Wer = { Ich }; Auffuellen(Wer, KARTS, Z); }
 	FAblauf& Ablauf() { static FAblauf A = [] { FAblauf a; a.Lesen(); return a; }(); return A; }

@@ -10,7 +10,7 @@ namespace GK
 	constexpr double DT = 1.0 / HZ;
 	constexpr double LEER = -1000;
 
-	struct FPunkt { double x = 0, y = 0, z = 0, hw = 0, tx = 0, tz = 1, k = 0; };
+	struct FPunkt { double x = 0, y = 0, z = 0, hw = 0, tx = 0, tz = 1, k = 0, q = 0; }; // q: Querneigung, rechts höher ist positiv
 	struct FStelle { double s = 0, d = 0, x = 0, y = 0, z = 0, len = 0, w = 0, r = 0, h = 0, von = -99, bis = 99, v = 0, Takt = 1, Phase = 0, Seite = 0, Weite = 0; bool Finale = false, Pendel = false, Vorher = false; bool Da(bool bLetzte) const { return bLetzte ? !Vorher : !Finale; } }; // Vorher: nur bis zur letzten Runde da. Finale: erst in der letzten Runde da. Pendel: schwingt über der Straße
 	struct FAbschnitt { double s = 0, len = 0, h = 0; bool Unter = false; int32 Art = 0; }; // Unter: Fahrt unter Wasser. Art: Untergrund, siehe Grund
 	struct FKranluecke { double s0 = 0, s1 = 0, Mitte = 0, Griff = 0; };
@@ -30,18 +30,18 @@ namespace GK
 	struct FStrecke
 	{
 		int32 N = 0; double Schritt = 1, Laenge = 1, Rand = 4;
-		TArray<double> X, Y, Z, Hw, Tx, Tz, K;
-		TArray<FStelle> Schanzen, Schub, Hindernisse, Oel, Kisten, Rollen, Haemmer, Zuege, Baender, Raeder, Felsen, Geysire; // Felsen: Ziele der Katapulte. Geysire: Fontänen in der Fahrbahn. Raeder: liegende Zahnräder, die das Kart mitdrehen
+		TArray<double> X, Y, Z, Hw, Tx, Tz, K, Quer;
+		TArray<FStelle> Schanzen, Schub, Hindernisse, Oel, Kisten, Rollen, Haemmer, Zuege, Baender, Raeder, Felsen, Geysire, Inseln, Muenzen; /* Muenzen: SPX Coins, jeder sammelt seine eigenen */ // Felsen: Ziele der Katapulte. Geysire: Fontänen in der Fahrbahn. Raeder: liegende Zahnräder, die das Kart mitdrehen
 		TArray<FAbschnitt> Wasser, Tunnel, Eis, Belag; TArray<FAbkuerzung> Kurz; bool bKran = false; FKranluecke Kran;
 		FString Titel, Land, Hinweis; bool bNacht = false, bSchnee = false, bArena = false; int32 Runden = 3, Fassung = 1; /* kurze Strecken fahren mehr, lange weniger Runden */ double Pegel = -1e6; // Pegel: Höhe des Wassers
 		TArray<FAuto> Verkehr; double AutoOrt(const FAuto& a, double t, double* Gross = nullptr) const; double AutoQuer(const FAuto& a, double s) const { return a.Seite * Punkt(s).hw * .5; } void VerkehrPlanen(const FString& Name);
 		double Innen = 0, Aussen = 0; TArray<FStelle> Herzen; // Arena: freier Kreis in der Mitte, Rand außen, Plätze der Lebkuchenherzen
 
-		bool Laden(const FString& Datei);
+		bool Laden(const FString& Datei); void MuenzenLegen();
 		FPunkt Punkt(double s) const;
 		void Ort(double s, double d, double& x, double& y, double& z, double& Richtung) const;
 		void Suche(double x, double z, double sAlt, double& s, double& d, FPunkt& p) const;
-		double Boden(double s, double d) const;
+		double Boden(double s, double d) const; double Hang(const FPunkt& p, double d) const { return p.q * FMath::Clamp(d, -p.hw - Rand - 1, p.hw + Rand + 1); } // Inseln: runde Verkehrsinseln, an denen man links oder rechts vorbeifährt
 		double Welle(double s, double d, double t) const;
 		bool Luecke(double s) const; // Loch in der Strecke, über das der Kran hebt
 		const FAbschnitt* Schwimmt(double s) const; const FAbschnitt* Taucht(double s) const;
