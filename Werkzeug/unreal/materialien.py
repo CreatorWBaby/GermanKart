@@ -148,8 +148,9 @@ float2 q=WP.xy*.01;float t=T,na=1-smoothstep(50,260,TIEFE*.01);
 float h=WV(q),e=.12+TIEFE*.00006;float2 d=float2(WV(q+float2(e,0))-h,WV(q+float2(0,e))-h)/e;
 NORM=normalize(float3(-d*.36*lerp(.2,1,na),1));
 float f=abs(g.vn(q*.55+float2(t*.16,0)+h*.5)-.5);float schaum=smoothstep(.035,.008,f)*smoothstep(1.7,2.5,h)*.6*na;
+if(WELLE>0){float ufer=min(UV.y,LANG-UV.y)+sin(T*1.3)*.5+(g.vn(q*.9+T*.2)-.5)*3.;schaum=max(schaum,.85*smoothstep(-5.,-1.,UV.y)*smoothstep(3.6,.9,ufer)*smoothstep(.25,.6,g.vn(q*2.3+float2(T*.3,-T*.2))+smoothstep(2.,.6,ufer)));}
 RAUH=lerp(.06,.6,schaum);return lerp(lerp(FARBE,FLACH,smoothstep(1.,3.3,h)*.6),.85,schaum);
-''', [('WP', wp), ('T', zeit), ('TIEFE', tief), ('FARBE', fa), ('FLACH', flach)], F3, [('NORM', F3), ('RAUH', F1)])
+''', [('WP', wp), ('T', zeit), ('TIEFE', tief), ('FARBE', fa), ('FLACH', flach), ('UV', uv), ('WELLE', welle), ('LANG', lang)], F3, [('NORM', F3), ('RAUH', F1)])
     b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(c, 'RAUH', P.MP_ROUGHNESS); b.aus(c, 'NORM', P.MP_NORMAL)
     o = b.code('float u=UV.y,d=UV.x;float h=.55*sin(u*.27-T*2.1+d*.09)+.22*sin(u*.61+d*.33-T*2.9),r=clamp(min(u,LANG-u)/14.,0,1);return float3(0,0,WELLE*100*lerp(max(h,0),h,r)*r*(1-smoothstep(BREIT,BREIT+13,abs(d))));', [('UV', uv), ('T', zeit), ('WELLE', welle), ('LANG', lang), ('BREIT', breit)], F3); b.aus(o, 'return', P.MP_WORLD_POSITION_OFFSET)
     return b.fertig()

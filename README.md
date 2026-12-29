@@ -2,7 +2,7 @@
 
 Kart-Racer für den PC mit Strecken in ganz Deutschland. Dieser Zweig enthält die neue Fassung mit Unreal Engine 5.9. Das bisherige Spiel liegt im Zweig `main`.
 
-**Stand 0.4.0 (Early Access):** Zwölf Strecken in vier Cups (Hamburg, Berlin, Bayern, Nordrhein-Westfalen) und der Kirmesplatz als Arena. Je 24 Fahrer und Karts, sechs Reifen und Lacke, zwölf Items. Die übrigen Bundesländer folgen als Updates.
+**Stand 0.4.1 (Early Access):** Zwölf Strecken in vier Cups (Hamburg, Berlin, Bayern, Nordrhein-Westfalen) und der Kirmesplatz als Arena. Je 24 Fahrer und Karts, sechs Reifen und Lacke, zwölf Items. Die übrigen Bundesländer folgen als Updates.
 
 | | |
 |---|---|

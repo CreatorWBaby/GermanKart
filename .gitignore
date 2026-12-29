@@ -1,5 +1,8 @@
 Binaries/
-Build/
+Build/*
+!Build/Windows/
+Build/Windows/*
+!Build/Windows/Application.ico
 DerivedDataCache/
 Intermediate/
 Saved/
@@ -37,3 +40,4 @@ Crypto.json
 *schluessel*
 # baut Werkzeug/verkehr/autos.py neu
 Import/Verkehr.glb
+!Import/T_Logo.png

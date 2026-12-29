@@ -18,7 +18,9 @@ public:
 	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UBewegung, STATGROUP_Tickables); }
 	// t: Rennuhr in Sekunden. Karten: Lage aller Karts, Haengt: ob der Kran sie gerade hält
 	void Geraete(const GK::FStrecke& T, double t, bool bFinale, const TArray<FTransform>& Karts, const TArray<bool>& Haengt);
+	FString Pruefen(bool bAnfang); // Selbstprüfung für Testfahrten: Was steht still, welche Modelle fehlen?
 private:
+	TMap<TWeakObjectPtr<AActor>, FTransform> Vorher;
 	struct FGeraet { TWeakObjectPtr<AActor> Akteur; FString Art; int32 Nr = 0; double Lim = 0; FTransform Grund; TWeakObjectPtr<UMaterialInstanceDynamic> Farbe; }; TArray<FGeraet> Teile; TArray<TWeakObjectPtr<AActor>> Greifer;
 	struct FWeg { TWeakObjectPtr<AActor> Akteur; double Hz = 10; TArray<FTransform> Punkte; };
 	TArray<FWeg> Wege; TArray<FVector> Duesen; TWeakObjectPtr<UInstancedStaticMeshComponent> Tropfen; TArray<FTransform> Lage; TArray<TWeakObjectPtr<AActor>> Autos; bool bAutosDa = false;

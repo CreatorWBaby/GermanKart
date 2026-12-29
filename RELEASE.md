@@ -1,6 +1,8 @@
-**SpazzerX 0.4.0, World Edition (Early Access)**: Aus GermanKart wird SpazzerX. Das ganze Spiel ist neu mit der Unreal Engine 5 gebaut.
+**SpazzerX 0.4.1, World Edition (Early Access)**: Aus GermanKart wird SpazzerX. Das ganze Spiel ist neu mit der Unreal Engine 5 gebaut.
 
 - Early Access: Das Spiel wächst noch. 4 von 16 Cups sind fertig, die übrigen zwölf Bundesländer kommen mit Updates
+- Regler für Gesamtlautstärke, Musik und Soundeffekte, Mausbedienung in allen Menüs
+- Deutsch und Englisch, wählbar in den Einstellungen
 - Zwölf Strecken in Hamburg, Berlin, Bayern und Nordrhein-Westfalen, neu mit dabei: Kölner Dom und Rhein, Zeche Zollverein und Drachenfels
 - Fahrende Autos, Busse, Laster und Trecker auf den Strecken: Fahr außen herum, sonst wirst du weggestoßen
 - Neue Grafik mit echtem Licht, Spiegelungen und Wasser, bis 4K. Das FPS-Limit ist einstellbar

@@ -6,7 +6,9 @@
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/Material.h"
 #include "Rennen.h"
+#include "UObject/UObjectIterator.h"
 #include "EngineUtils.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -80,4 +82,16 @@ void UBewegung::Geraete(const GK::FStrecke& T, double t, bool bFinale, const TAr
 		else if (a == TEXT("schranke")) A->SetActorHiddenInGame(bFinale);
 	}
 	for (int32 i = 0; i < Greifer.Num() && i < Karts.Num(); i++) if (AActor* A = Greifer[i].Get()) { A->SetActorHiddenInGame(!Haengt[i]); if (Haengt[i]) A->SetActorLocationAndRotation(Karts[i].GetLocation(), FRotator(0, Karts[i].Rotator().Yaw - 90, 0)); }
+}
+
+FString UBewegung::Pruefen(bool bAnfang)
+{
+	if (bAnfang) { for (const FWeg& w : Wege) if (AActor* A = w.Akteur.Get()) Vorher.Add(A, A->GetActorTransform()); for (const auto& a : Autos) if (AActor* A = a.Get()) Vorher.Add(A, A->GetActorTransform()); return FString(); }
+	FString Still, Fehlt; int32 n = 0, Ohne = 0; TSet<FString> Schon; for (const auto& v : Vorher) if (AActor* A = v.Key.Get()) { if (!A->GetActorTransform().Equals(v.Value, .01)) n++; else { UStaticMeshComponent* C = A->FindComponentByClass<UStaticMeshComponent>(); Still += TEXT(" ") + (C && C->GetStaticMesh() ? C->GetStaticMesh()->GetName() : A->GetName()); } }
+	for (TObjectIterator<UStaticMeshComponent> i; i; ++i)
+	{
+		if (i->GetWorld() != GetWorld() || i->IsTemplate()) continue; if (!i->GetStaticMesh()) { Ohne++; Fehlt += TEXT(" ") + i->GetName(); continue; } const bool bMenge = i->IsA<UInstancedStaticMeshComponent>();
+		for (int32 m = 0; m < i->GetNumMaterials(); m++) { UMaterialInterface* M = i->GetMaterial(m); const FString N = i->GetStaticMesh()->GetName() + TEXT("/") + (M ? M->GetName() : TEXT("nichts")); if (!Schon.Contains(N) && (!M || (bMenge && M->GetMaterial() && !M->GetMaterial()->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes)))) { Schon.Add(N); Fehlt += TEXT(" Material:") + N; } }
+	}
+	return FString::Printf(TEXT("GK Bewegt %d von %d, still:%s. Ohne Modell %d, Mängel:%s"), n, Vorher.Num(), *Still, Ohne, *Fehlt);
 }

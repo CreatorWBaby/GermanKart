@@ -24,7 +24,7 @@ public:
 	GK::FBestzeiten Bestzeiten; GK::FFahrt Aufnahme; int32 ZeitPlatz = 0; double ZeitVorher = 0; bool bNetz = false, bWartet = false, bEhrung = false; double NetzRuck = 0; void Ehrung(); // Zeitrennen, Online-Rennen, Siegerehrung
 	UOnline* Online() const; bool Zu() const { return bBereit && Rennen.Fertig(0); } // Zu: für mich ist das Rennen vorbei
 	float LosAnzeige = 0, RundenAnzeige = 0;
-	void Neustart();
+	void Neustart(); void Lautstaerke();
 	void Werkstatt(bool bAuf); void Ankleiden(); // Werkstatt: das eigene Kart dreht sich auf der Strecke vor der Kamera
 	bool bWerkstatt = false;
 	bool bVorfuehrung = false; FString Ort; // Vorführung: im Titelmenü fährt das Kart von allein
