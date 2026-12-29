@@ -25,7 +25,8 @@ namespace GK
 		TArray<double> X, Y, Z, Hw, Tx, Tz, K;
 		TArray<FStelle> Schanzen, Schub, Hindernisse, Oel, Kisten, Rollen, Haemmer, Zuege, Baender;
 		TArray<FAbschnitt> Wasser, Tunnel, Eis; TArray<FAbkuerzung> Kurz; bool bKran = false; FKranluecke Kran;
-		FString Titel, Land, Hinweis; bool bNacht = false, bSchnee = false; double Pegel = -1e6; // Pegel: Höhe des Wassers
+		FString Titel, Land, Hinweis; bool bNacht = false, bSchnee = false, bArena = false; double Pegel = -1e6; // Pegel: Höhe des Wassers
+		double Innen = 0, Aussen = 0; TArray<FStelle> Herzen; // Arena: freier Kreis in der Mitte, Rand außen, Plätze der Lebkuchenherzen
 
 		bool Laden(const FString& Datei);
 		FPunkt Punkt(double s) const;
@@ -50,6 +51,7 @@ namespace GK
 	};
 
 	enum EEreignis : uint32 { E_HUEPF = 1, E_SCHUB = 2, E_WAND = 4, E_RUNDE = 8, E_LANDUNG = 16, E_START = 32, E_ZAEHL = 64, E_STUFE = 128, E_DREHER = 256, E_PLATSCH = 512, E_ZURUECK = 1024, E_REMPLER = 2048, E_KRAN = 4096, E_FLUG = 8192, E_PLATT = 16384 };
+	constexpr double UMLEITUNG_T = 3, UHR_T = 9, ZETTEL_AN = 2.4, ZETTEL_T = 3.8, ZETTEL_RUHE = 16; // Dauer der Items in Sekunden; der Zettel fliegt erst und klebt dann ZETTEL_AN Sekunden
 
 	struct FKart
 	{
@@ -63,7 +65,9 @@ namespace GK
 		double Schirm = 0, Rakete = 0, Blitz = 0, Los = 0, Fertig = 0, Faktor = 1, Masse = 1, Endtempo = 1, Anzug = 1, Wendig = 1, Gras = .5, Lade = 1, Hilft = 0; bool Hilfe = false; // aus Kart und Reifen, dazu die Lenkhilfe
 		 int32 Item = 0, ItemN = 0, Platz = 1; bool Wunsch = false, Finale = false;
 		// Kran, Abkürzung und Hammer
-		double Kran = 0, KranS = 0, KranD = 0, Flug = 0, FlugS = 0, fx = 0, fy = 0, fz = 0, Platt = 0; int32 FlugNr = 0; bool Fest() const { return Weg0 > 0 || Heben > 0 || Kran > 0 || Flug > 0; }
+		double Kran = 0, KranS = 0, KranD = 0, Flug = 0, FlugS = 0, fx = 0, fy = 0, fz = 0, Platt = 0; int32 FlugNr = 0; bool Fest() const { return Weg0 > 0 || Heben > 0 || Kran > 0 || Flug > 0 || Raus > 0; }
+		// Abschleppseil, Umleitung, Kuckucksuhr und Strafzettel. Raus: von der Kehrmaschine geholt (Rennzeit). Herz: Lebkuchenherzen im Arena-Kampf
+		double Zug = 0, Langsam = 0, Wirr = 0, Kuckuck = 0, KuckuckS = 0, Zettel = 0, ZettelS = 0, Raus = 0, HerzS = 0; int32 Herz = 0, Team = 0;
 		int32 StufeJetzt(const FFahrwerte& W) const { return Ladung >= W.Stufe[2] ? 3 : Ladung >= W.Stufe[1] ? 2 : Ladung >= W.Stufe[0] ? 1 : 0; }
 	};
 

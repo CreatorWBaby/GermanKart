@@ -154,10 +154,10 @@ export async function musik(lied, name) {
   W(0, 'RIFF'); B.setUint32(4, 36 + n * 2 * k, true); W(8, 'WAVEfmt '); B.setUint32(16, 16, true); B.setUint16(20, 1, true); B.setUint16(22, k, true); B.setUint32(24, sr, true); B.setUint32(28, sr * 2 * k, true); B.setUint16(32, 2 * k, true); B.setUint16(34, 16, true); W(36, 'data'); B.setUint32(40, n * 2 * k, true);
   for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) B.setInt16(44 + (i * k + c) * 2, Math.max(-1, Math.min(1, C[c][o + i] || 0)) * 32767, true); await post(`S_Musik_${name}.wav`, B.buffer); return [lied, L, n / sr, k].join(' ');
 }
-export async function klaenge(namen) {
-  const K = await (await fetch('/audio/klang.json')).json(), ac = new OfflineAudioContext(1, 48000, 48000), b = await ac.decodeAudioData(await (await fetch('/audio/effekte.ogg')).arrayBuffer()), da = [];
+export async function klaenge(namen, datei = 'effekte') {
+  const K = await (await fetch('/audio/klang.json')).json(), ac = new OfflineAudioContext(1, 48000, 48000), b = await ac.decodeAudioData(await (await fetch('/audio/' + datei + '.ogg')).arrayBuffer()), da = [];
   for (const name of namen) {
-    if (!K.effekte[name]) continue; const [a, l] = K.effekte[name], sr = b.sampleRate, n = Math.round(l * sr), o = Math.round(a * sr), B = new DataView(new ArrayBuffer(44 + n * 2)), W = (p, t) => [...t].forEach((c, i) => B.setUint8(p + i, c.charCodeAt(0))), C = [...Array(b.numberOfChannels)].map((_, i) => b.getChannelData(i));
+    if (!K[datei][name]) continue; const [a, l] = K[datei][name], sr = b.sampleRate, n = Math.round(l * sr), o = Math.round(a * sr), B = new DataView(new ArrayBuffer(44 + n * 2)), W = (p, t) => [...t].forEach((c, i) => B.setUint8(p + i, c.charCodeAt(0))), C = [...Array(b.numberOfChannels)].map((_, i) => b.getChannelData(i));
     W(0, 'RIFF'); B.setUint32(4, 36 + n * 2, true); W(8, 'WAVEfmt '); B.setUint32(16, 16, true); B.setUint16(20, 1, true); B.setUint16(22, 1, true); B.setUint32(24, sr, true); B.setUint32(28, sr * 2, true); B.setUint16(32, 2, true); B.setUint16(34, 16, true); W(36, 'data'); B.setUint32(40, n * 2, true);
     for (let i = 0; i < n; i++) B.setInt16(44 + i * 2, Math.max(-1, Math.min(1, C.reduce((s, q) => s + (q[o + i] || 0), 0) / C.length)) * 32767, true); await post(`S_${name}.wav`, B.buffer); da.push(name);
   } return da;
@@ -182,4 +182,15 @@ export async function fuhrpark(name = 'Fuhrpark') {
   await Promise.all(mat.warten); const gr = []; for (const [k, L] of Object.entries({ Karts: teile.slice(0, 24), Leute: teile.slice(24) })) { const g = glb(L); gr.push(g.byteLength ?? g.size); await post(`${name}_${k}.glb`, g); }
   await post(`${name}.json`, JSON.stringify({ materialien: mat.list.map(({ key, ...d }) => d), teile: teile.map(t => t.name) }));
   return { zahl: teile.length, gr, bunt, mats: mat.list.map(m => m.name + ':' + m.art + ':' + (m.rau ?? '')).join(' '), drei: teile.map(t => Math.round([...t.stuecke.values()].reduce((s, z) => s + z.i.length / 3000, 0))).join(',') };
+}
+// Modelle und Bilder für die übrigen Items, das K.-o.-, Team- und Arena-Rennen und die Siegerehrung
+export async function sonder(name = 'Sonder') {
+  const D = await import('/js/dinge.js'), S = await import('/js/spielart.js'), H = await import('/js/kirmes.js'), P = await import('/js/podest.js'), { ladybug, itemModel } = await import('/js/models.js'), { Build, FIG, G } = gfx, L = {};
+  const netz = g => { const o = new THREE.Group(); o.add(new THREE.Mesh(g, FIG)); return o; }, bau = f => { const b = new Build(); f(b); return netz(b.geo()); };
+  L.Schild = bau(D.schildSteht); L.Uhr = D.uhr().root; L.Zettel = netz(D.zettel().geometry); L.Herz = netz(H.herzGeo()); L.HerzGold = netz(H.herzGeo(true)); L.Krone = H.krone(); L.Kaefer = ladybug().root; L.Seil = bau(b => b.add(G.cyl(.07, .07, 1, 10), 0xff9a1f, 0, 0, .5, Math.PI / 2));
+  const K = S.kehrmaschine(), lose = [...K.teller, K.walze]; lose.forEach(o => K.root.remove(o)); L.Kehrmaschine = K.root; K.teller[0].position.set(0, 0, 0); L.Teller = K.teller[0]; K.walze.position.set(0, 0, 0); L.Walze = K.walze;
+  for (const t of [0, 1]) L['Flagge' + t] = S.flagge(t).root; const p = P.podest('cup'); p.root.remove(p.pokal); p.pokal.position.set(0, 0, 0); p.pokal.scale.setScalar(1); L.Podest = p.root; L.Pokal = p.pokal;
+  const aus = await dinge(name, L), dreh = (o, y) => { const g = new THREE.Group(); o.rotation.y = y; g.add(o); return g; };
+  await bilder('Item', Object.fromEntries([3, 9, 10, 12].map(i => [i, itemModel(i)]))); await bilder('Zeichen', { Herz: dreh(netz(H.herzGeo()), -.3), Gold: dreh(netz(H.herzGeo(true)), -.3) });
+  return aus;
 }

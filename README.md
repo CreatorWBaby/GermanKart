@@ -2,7 +2,14 @@
 
 Kart-Racer für den PC mit Strecken in ganz Deutschland. Dieser Zweig enthält die neue Fassung mit Unreal Engine 5.9. Das bisherige Spiel liegt im Zweig `main`.
 
-**Stand:** Zwölf Strecken in vier Cups (Hamburg, Berlin, Bayern, Nordrhein-Westfalen), als Cup mit Punkten oder als Einzelrennen gegen elf Gegner mit acht Items. Fahrerwahl, weitere Rennarten, Online-Räume und die übrigen Bundesländer folgen.
+**Stand:** Zwölf Strecken in vier Cups (Hamburg, Berlin, Bayern, Nordrhein-Westfalen) und der Kirmesplatz als Arena. Je 24 Fahrer und Karts, sechs Reifen und Lacke, zwölf Items. Die übrigen Bundesländer folgen als Updates.
+
+| | |
+|---|---|
+| Serien | Länder-Cup, Deutschland-Tour (nächstes Land selbst wählen), Grand-World-Cup, jeweils mit Siegerehrung |
+| Einzeln | Rennen, K.-o.-Rennen mit Kehrmaschine, Team-Rennen, Arena-Kampf um Lebkuchenherzen, Zeitrennen mit eigenem Geist |
+| Mit Freunden | Räume mit vier Buchstaben. Im Heimnetz ohne Einrichtung, übers Internet mit der Adresse des Gastgebers und weitergeleitetem UDP-Port 7787 |
+| Achievements | 43 Stück im Hauptmenü. Der Stand liegt auch in `%APPDATA%\W-BABY\Achievements\germankart.json`, dort liest ihn der Launcher |
 
 ## Projekt holen
 
@@ -27,13 +34,17 @@ WASD oder Pfeiltasten: fahren. Leertaste in der Kurve halten: driften, loslassen
 
 | Ordner | Inhalt |
 |---|---|
-| `Source` | Spielcode. `KartRechnung` ist die reine Fahrphysik ohne Grafik, damit später auch ein Server sie rechnen kann |
+| `Source` | Spielcode. `KartRechnung` und `Rennen` rechnen Fahrphysik und Regeln ohne Grafik, `Online` die Räume, `Erfolge` die Achievements |
 | `Content` | Fertige Unreal-Inhalte |
 | `Import` | Aus dem bisherigen Spiel exportierte Netze, Bilder und Klänge. Die großen Strecken-Dateien fehlen hier, `Werkzeug/export` erzeugt sie neu |
 | `Werkzeug/export` | Holt Strecke, Karts und Items aus dem bisherigen Spiel. `menschen.js` formt die Zuschauer |
 | `Werkzeug/unreal` | Import, Aufbau der Karte, Testfahrten, Verpacken |
 
 `GermanKart.uproject` ist das Spiel. `Inhalt.uproject` hat dieselben Inhalte ohne C++ und dient nur dem Import.
+
+## Prüfen
+
+`Werkzeug/unreal/fahrt.ps1` fährt eine Strecke selbst ab und macht Bilder, `start.ps1 -Schalter -GKMenue` klickt durch alle Menüs, `netztest.ps1` lässt zwei Spiele online gegeneinander fahren.
 
 ## Lizenzen
 

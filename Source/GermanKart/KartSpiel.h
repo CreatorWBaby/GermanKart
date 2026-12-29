@@ -6,7 +6,7 @@
 #include "GameFramework/PlayerController.h"
 #include "KartSpiel.generated.h"
 
-class AKartFigur; class UTexture2D;
+class AKartFigur; class UTexture2D; class UOnline;
 
 UCLASS()
 class GERMANKART_API AKartSpielModus : public AGameModeBase
@@ -24,14 +24,16 @@ public:
 	AKartSteuerung();
 	virtual void BeginPlay() override;
 	virtual void PlayerTick(float Dt) override;
-	enum class ESeite : uint8 { Titel, Werkstatt, Einzeln, Cup, Pause, Einstellungen };
-	enum class EPunkt : uint8 { Werkstatt, Fahrer, Kart, Reifen, Lack, Lenkhilfe, Einzeln, Cup, Einstellungen, Beenden, WahlCup, WahlOrt, Gegner, Los, Zurueck, Weiterfahren, Neustart, Titel, Grafik, Fenster, Aufloesung, Schaerfe, Fps, VSync };
+	enum class ESeite : uint8 { Titel, Werkstatt, Einzeln, Cup, Pause, Einstellungen, Freunde, Raum, Wahl, Erfolge };
+	enum class EPunkt : uint8 { Werkstatt, Fahrer, Kart, Reifen, Lack, Lenkhilfe, Einzeln, Cup, Einstellungen, Beenden, WahlCup, WahlOrt, Gegner, Los, Zurueck, Weiterfahren, Neustart, Titel, Grafik, Fenster, Aufloesung, Schaerfe, Fps, VSync, Rennart, Serie, Team, Freunde, Erfolge, Name, Code, Adresse, Oeffnen, Beitreten, Bereit, Verlassen };
 	struct FZeile { EPunkt Punkt; FString Name, Wert; };
-	bool bMenue = false; int32 Zeile = 0, WahlCup = 0, WahlOrt = 0; ESeite Seite = ESeite::Titel; float Laden = 0; // Laden: gleich wird die Strecke gewechselt
+	bool bMenue = false; int32 Zeile = 0, WahlCup = 0, WahlOrt = 0, WahlRegel = 0, WahlArt = 1, WahlErfolg = 0, Rolle = 0; FString Code, Adresse; ESeite Seite = ESeite::Titel; float Laden = 0; // Laden: gleich wird die Strecke gewechselt
 	bool bStand = false; // Cup: Gesamtstand statt Rennergebnis zeigen
-	TArray<FZeile> Zeilen() const;
+	TArray<FZeile> Zeilen() const; UOnline* Online() const; void Ton(const TCHAR* Name, float Laut = .4f) const; float Popup = 0; int32 PopupNr = -1; // gerade geholtes Achievement
+	bool Text() const { const auto L = Zeilen(); return bMenue && L.IsValidIndex(Zeile) && (L[Zeile].Punkt == EPunkt::Name || L[Zeile].Punkt == EPunkt::Code || L[Zeile].Punkt == EPunkt::Adresse); }
 	void Wechsle(const FString& Ort); void Nach(); // Nach: weiter nach dem Zieleinlauf
 private:
+	void Tippen(); void Netz(); void ZumTitel(); void Raumwahl(int32 R); void Tests(float Dt);
 	void Oeffnen(bool bAuf); void Zeige(ESeite S); void Aendern(int32 Richtung); void Waehlen(); void Zurueck(); void Uebernehmen(); FString Ziel; ESeite Vorige = ESeite::Titel;
 	int32 Probe = 0; // nur für Testläufe
 };
@@ -43,10 +45,10 @@ class GERMANKART_API AKartAnzeige : public AHUD
 public:
 	AKartAnzeige();
 	virtual void BeginPlay() override;
-	virtual void DrawHUD() override;
+	virtual void DrawHUD() override; void Zeichne();
 private:
 	struct FZeichen { float X = 0, Y = 0, B = 0, Vor = 0; };
 	UPROPERTY() TObjectPtr<UTexture2D> Schrift; UPROPERTY() TMap<int32, TObjectPtr<UTexture2D>> Items; UPROPERTY() TMap<FString, TObjectPtr<UTexture2D>> Vorschau; void Bild(const FString& Ort, float X, float Y, float B, float H, bool An); void Stand();
 	TMap<int32, FZeichen> Zeichen; float M = 1, BildZeit = 0;
-	float Breite(const FString& T, float H) const; void Text(const FString& T, float X, float Y, float H, FLinearColor F = FLinearColor::White, float Lage = 0); void Kasten(float X, float Y, float B, float H, FLinearColor F); void Werkstatt(const AKartSteuerung& S); void Menue(const AKartSteuerung& S); void Karte(const AKartFigur& K); void Tabelle(const AKartFigur& K);
+	float Breite(const FString& T, float H) const; void Text(const FString& T, float X, float Y, float H, FLinearColor F = FLinearColor::White, float Lage = 0); void Kasten(float X, float Y, float B, float H, FLinearColor F); void Werkstatt(const AKartSteuerung& S); void Menue(const AKartSteuerung& S); void Karte(const AKartFigur& K); void Tabelle(const AKartFigur& K); void Erfolge(const AKartSteuerung& S); void Raum(const AKartSteuerung& S); void Regeln(const AKartFigur& K); void Gefahr(const AKartFigur& K); void ItemBild(int32 I, float X, float Y, float G, float Deckung = 1); void Zeichen_(const TCHAR* N, float X, float Y, float G);
 };

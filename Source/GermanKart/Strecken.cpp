@@ -13,17 +13,28 @@ namespace GK
 		return L;
 	}
 	int32 PunkteFuer(int32 Platz) { static const int32 P[KARTS] = { 15, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1 }; return Platz > 0 && Platz <= KARTS ? P[Platz - 1] : 0; }
-	void FAblauf::Zaehlen(const TArray<int32>& Folge) { if (bGezaehlt || !bCup) return; bGezaehlt = true; for (int32 i = 0; i < Folge.Num(); i++) Punkte[Folge[i]] += PunkteFuer(i + 1); }
+	static int32 Etappen() { return FMath::Min(5, Cups().Num()); }
+	void FAblauf::Zaehlen(const TArray<int32>& Folge) { if (bGezaehlt || !Serie()) return; bGezaehlt = true; for (int32 i = 0; i < Folge.Num(); i++) Punkte[Folge[i]] += PunkteFuer(i + 1); }
+	int32 FAblauf::Rennen() const { if (Art == A_EINZELN) return 1; if (Art == A_CUP) return Cups()[Cup].Orte.Num(); int32 n = 0; for (int32 i = 0; i < (Art == A_TOUR ? Etappen() : Cups().Num()); i++) n += Cups()[i].Orte.Num(); return n; }
+	FString FAblauf::Titel() const { return Regel == R_ARENA ? TEXT("Kirmesplatz") : Cups()[Cup].Orte[Lauf].Titel; }
+	FString FAblauf::Name() const { static const TCHAR* R[] = { TEXT("Einzelrennen"), TEXT("K.-o.-Rennen"), TEXT("Team-Rennen"), TEXT("Arena-Kampf"), TEXT("Zeitrennen") }; return Art == A_CUP ? FString(Cups()[Cup].Land) + TEXT("-Cup") : Art == A_TOUR ? TEXT("Deutschland-Tour") : Art == A_WELT ? TEXT("Grand-World-Cup") : R[Regel]; }
+	TArray<int32> FAblauf::Offen() const { TArray<int32> L; for (int32 i = 0; i < Cups().Num(); i++) if (!Laender.Contains(i)) L.Add(i); return L; }
+	EWeiter FAblauf::Danach() const
+	{
+		if (Art == A_EINZELN) return W_ENDE; if (Lauf + 1 < Cups()[Cup].Orte.Num()) return W_RENNEN; if (Art == A_CUP) return W_ENDE; if (Art == A_WELT) return Cup + 1 < Cups().Num() ? W_RENNEN : W_ENDE;
+		return Laender.Num() >= Etappen() ? W_ENDE : Offen().Num() > 1 ? W_WAHL : W_RENNEN;
+	}
+	void FAblauf::Weiter(int32 Land) { bGezaehlt = false; Nummer++; if (Lauf + 1 < Cups()[Cup].Orte.Num()) { Lauf++; return; } const TArray<int32> L = Offen(); Cup = Art == A_WELT ? Cup + 1 : L.Contains(Land) ? Land : L[0]; Lauf = 0; Laender.Add(Cup); }
 	TArray<int32> FAblauf::Stand() const { TArray<int32> L; for (int32 i = 0; i < Punkte.Num(); i++) L.Add(i); L.StableSort([this](int32 a, int32 b) { return Punkte[a] > Punkte[b]; }); return L; }
 	static const TCHAR* TEIL = TEXT("GermanKart");
 	void FAblauf::Lesen()
 	{
 		auto L = [](const TCHAR* N, int32& w, int32 n) { GConfig->GetInt(TEIL, N, w, GGameUserSettingsIni); w = FMath::Clamp(w, 0, n - 1); };
-		L(TEXT("Fahrer"), Ich.Fahrer, AlleFahrer().Num()); L(TEXT("Kart"), Ich.Kart, AlleKarts().Num()); L(TEXT("Reifen"), Ich.Reifen, AlleReifen().Num()); L(TEXT("Lack"), Ich.Lack, AlleLacke().Num()); GConfig->GetBool(TEIL, TEXT("Lenkhilfe"), bHilfe, GGameUserSettingsIni);
+		L(TEXT("Fahrer"), Ich.Fahrer, AlleFahrer().Num()); L(TEXT("Kart"), Ich.Kart, AlleKarts().Num()); L(TEXT("Reifen"), Ich.Reifen, AlleReifen().Num()); L(TEXT("Lack"), Ich.Lack, AlleLacke().Num()); GConfig->GetBool(TEIL, TEXT("Lenkhilfe"), bHilfe, GGameUserSettingsIni); L(TEXT("Team"), Team, 2); GConfig->GetString(TEIL, TEXT("Spieler"), Spieler, GGameUserSettingsIni); Spieler = Spieler.Left(14);
 	}
 	void FAblauf::Merken() const
 	{
-		GConfig->SetInt(TEIL, TEXT("Fahrer"), Ich.Fahrer, GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("Kart"), Ich.Kart, GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("Reifen"), Ich.Reifen, GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("Lack"), Ich.Lack, GGameUserSettingsIni); GConfig->SetBool(TEIL, TEXT("Lenkhilfe"), bHilfe, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni);
+		GConfig->SetInt(TEIL, TEXT("Fahrer"), Ich.Fahrer, GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("Kart"), Ich.Kart, GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("Reifen"), Ich.Reifen, GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("Lack"), Ich.Lack, GGameUserSettingsIni); GConfig->SetBool(TEIL, TEXT("Lenkhilfe"), bHilfe, GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("Team"), Team, GGameUserSettingsIni); GConfig->SetString(TEIL, TEXT("Spieler"), *Spieler, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni);
 	}
 	void FAblauf::Mischen() { FRandomStream Z(FMath::Rand()); Wer = { Ich }; Auffuellen(Wer, KARTS, Z); }
 	FAblauf& Ablauf() { static FAblauf A = [] { FAblauf a; a.Lesen(); return a; }(); return A; }

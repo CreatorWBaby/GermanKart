@@ -35,6 +35,12 @@ namespace GK
 		J->TryGetStringField(TEXT("ort"), Titel); J->TryGetStringField(TEXT("land"), Land); J->TryGetStringField(TEXT("tip"), Hinweis); J->TryGetBoolField(TEXT("nacht"), bNacht); J->TryGetBoolField(TEXT("schnee"), bSchnee); Pegel = Zahl(J, TEXT("pegel"), -1e6);
 		const TSharedPtr<FJsonObject>* L; bKran = J->TryGetObjectField(TEXT("gap"), L); if (bKran) Kran = { Zahl(*L, TEXT("s0"), 0), Zahl(*L, TEXT("s1"), 0), Zahl(*L, TEXT("split"), 0), Zahl(*L, TEXT("grab"), 0) };
 		Kurz.Reset(); const TArray<TSharedPtr<FJsonValue>>* Ab; if (J->TryGetArrayField(TEXT("abk"), Ab)) for (const TSharedPtr<FJsonValue>& v : *Ab) { const TSharedPtr<FJsonObject> o = v->AsObject(); FAbkuerzung a; a.s0 = Zahl(o, TEXT("s0"), 0); a.s1 = Zahl(o, TEXT("s1"), 0); a.d0 = Zahl(o, TEXT("d0"), 0); a.d1 = Zahl(o, TEXT("d1"), 0); a.x1 = Zahl(o, TEXT("x1"), 0); a.y1 = Zahl(o, TEXT("y1"), 0); a.z1 = Zahl(o, TEXT("z1"), 0); a.Dauer = Zahl(o, TEXT("dauer"), 1); a.Hoch = Zahl(o, TEXT("hoch"), 4); o->TryGetBoolField(TEXT("finale"), a.Finale); Kurz.Add(a); }
+		// Arena: drei Ringe aus Lebkuchenherzen, gegeneinander versetzt
+		Herzen.Reset(); if ((bArena = Datei.Contains(TEXT("Kirmes"))))
+		{
+			Innen = 22; Aussen = 85; static const double Ring[3] = { 19, 0, -19 }; static const int32 Zahlen[3] = { 10, 14, 18 };
+			for (int32 j = 0; j < 3; j++) for (int32 i = 0; i < Zahlen[j]; i++) { FStelle q; double r; q.s = (i + .25 + j * .5) / Zahlen[j] * Laenge; q.d = Ring[j]; this->Ort(q.s, q.d, q.x, q.y, q.z, r); Herzen.Add(q); }
+		}
 		return N > 3 && X.Num() == N && Y.Num() == N && Z.Num() == N && Hw.Num() == N && Tx.Num() == N && Tz.Num() == N && K.Num() == N;
 	}
 	FPunkt FStrecke::Punkt(double s) const
@@ -149,7 +155,7 @@ namespace GK
 	}
 	double DriftBasis(const FKart& k, const FStrecke& T, const FFahrwerte& W) { double c = 0; for (double u : { .05, .25, .45 }) c += T.Punkt(k.s + k.v * u).k / 3; return Kl(c * k.Drift * k.v / (W.Drehung * k.Wendig), W.DriftVon, W.DriftBis); }
 
-	static void Runde(FKart& k, const FStrecke& T) { const int32 R = FMath::FloorToInt32(k.Weg / T.Laenge); if (R <= k.Hoechste) return; k.Hoechste = R; k.Letzte = k.Uhr * DT - k.RundenStart; k.RundenStart = k.Uhr * DT; if (k.Beste <= 0 || k.Letzte < k.Beste) k.Beste = k.Letzte; k.Runde = R; k.Ereignisse |= E_RUNDE; }
+	static void Runde(FKart& k, const FStrecke& T) { if (T.bArena) return; const int32 R = FMath::FloorToInt32(k.Weg / T.Laenge); if (R <= k.Hoechste) return; k.Hoechste = R; k.Letzte = k.Uhr * DT - k.RundenStart; k.RundenStart = k.Uhr * DT; if (k.Beste <= 0 || k.Letzte < k.Beste) k.Beste = k.Letzte; k.Runde = R; k.Ereignisse |= E_RUNDE; }
 	// Lenkhilfe: Nur wenn das Kart gleich ins Gras fahren würde, lenkt sie sanft zurück, nie stärker, als man es selbst könnte. Schneller macht sie nicht
 	static double Lenkhilfe(FKart& k, const FStrecke& T, const FFahrwerte& W, double w, const FPunkt& p)
 	{
@@ -163,7 +169,10 @@ namespace GK
 	void Schritt(FKart& k, const FStrecke& T, const FFahrwerte& W, const FEingabe& E, double tw)
 	{
 		k.Uhr++; k.Ereignisse = 0; double st = Kl(E.Lenkung, -1, 1); uint8 b = E.Tasten; const uint8 Neu = b & ~k.Vorher; k.Vorher = b;
-		for (double* f : { &k.Schub, &k.Dreher, &k.Schutz, &k.Gebremst, &k.Schirm, &k.Blitz, &k.Los, &k.Platt }) if (*f > 0) *f = FMath::Max(0., *f - DT);
+		for (double* f : { &k.Schub, &k.Dreher, &k.Schutz, &k.Gebremst, &k.Schirm, &k.Blitz, &k.Los, &k.Platt, &k.Zug, &k.Langsam, &k.Wirr, &k.KuckuckS, &k.ZettelS }) if (*f > 0) *f = FMath::Max(0., *f - DT);
+		if (k.Kuckuck > DT) k.Kuckuck -= DT; // den Knall entscheidet das Rennen
+		if (k.Zettel > 0) { const bool Fliegt = k.Zettel > ZETTEL_AN; k.Zettel = k.Rakete > 0 ? 0 : FMath::Max(0., k.Zettel - DT); if (Fliegt && k.Zettel <= ZETTEL_AN && k.Schirm > 0) k.Zettel = k.Schirm = 0; }
+		if (k.Raus > 0) return;
 		if (k.Uhr <= 0)
 		{
 			// Gas zum richtigen Zeitpunkt gibt einen Startschub
@@ -178,7 +187,8 @@ namespace GK
 		}
 		if (k.Heben > 0) { k.Heben = FMath::Max(0., k.Heben - DT); const double u = k.Heben / HebeT; k.y = T.Boden(k.s, 0) + T.Welle(k.s, 0, tw) + HebeH * u * u * (3 - 2 * u) + .05; return; }
 		if (k.Kran > 0 || k.Flug > 0) { if (k.Kran > 0) Kranfahrt(k, T); else Abflug(k, T); Runde(k, T); return; }
-		if (k.Rakete > 0)
+		if (k.Rakete > 0 && T.bArena) { k.Rakete = FMath::Max(0., k.Rakete - DT); k.Schub = .3; k.Dreher = k.Platt = 0; if (k.Rakete <= 0) k.Schutz = 1; } // auf dem Platz lenkt man die Rakete selbst
+		else if (k.Rakete > 0)
 		{
 			// Silvesterrakete: zieht das Kart von allein die Strecke entlang
 			k.Rakete -= DT; k.v = FMath::Min(50., k.v + 60 * DT); k.Schub = .3; k.Drift = 0; k.Ladung = 0; k.Dreher = 0; k.Luft = false; k.vy = 0; k.Trick = false; k.kx = k.kz = k.Gleit = 0; k.Quer *= .85; k.Lenk *= .85;
@@ -187,8 +197,9 @@ namespace GK
 		}
 		if (Neu & ZURUECK) { Weg(k, .5); return; }
 
-		const FPunkt Hier = T.Punkt(k.s); const bool Nass = T.Schwimmt(k.s) != nullptr, Glatt = !Nass && T.Finde(T.Eis, k.s) != nullptr, Neben = !k.Luft && !Nass && FMath::Abs(k.d) > Hier.hw + .4, Aus = k.Dreher > 0; k.ImGras = Neben;
+		const FPunkt Hier = T.Punkt(k.s); const bool Nass = T.Schwimmt(k.s) != nullptr, Glatt = !Nass && T.Finde(T.Eis, k.s) != nullptr, Neben = !k.Luft && !Nass && !T.bArena && FMath::Abs(k.d) > Hier.hw + .4, Aus = k.Dreher > 0; k.ImGras = Neben;
 		if (Aus) { st = 0; b &= ~(GAS | DRIFT); }
+		if (k.Wirr > 0) st = -st; // Umleitung: links und rechts sind vertauscht
 		k.Lenk += Kl(st - k.Lenk, -.09, .09);
 
 		// Driften: Sprungtaste mit Lenkung einrasten lassen, halten lädt auf, loslassen gibt Schub
@@ -206,7 +217,7 @@ namespace GK
 		else if ((b & DRIFT) && !k.Luft && FMath::Abs(st) > .25 && k.v > 14 && !Aus && !(k.Platt > 0) && k.Uhr > 6) k.Drift = st > 0 ? 1 : -1;
 
 		// Tempo
-		double vmax = W.Tempo * k.Faktor * k.Endtempo, a = W.Beschleunigung * k.Anzug; if (k.Platt > 0) vmax *= .55; if (k.Schub > 0) { vmax *= 1.36; a = 62; } else if (Neben) vmax *= k.Gras; if (!k.Drift) vmax *= 1 - .07 * FMath::Abs(k.Lenk);
+		double vmax = W.Tempo * k.Faktor * k.Endtempo, a = W.Beschleunigung * k.Anzug; if (k.Platt > 0) vmax *= .55; if (k.Langsam > 0) vmax *= .78; if (k.Zettel > 0 && k.Zettel <= ZETTEL_AN) vmax *= .74; if (k.Kuckuck > 0) vmax *= 1.07; if (k.Zug > 0) { vmax *= 1.22; a *= 1.6; } if (k.Schub > 0) { vmax *= 1.36; a = 62; } else if (Neben) vmax *= k.Gras; if (!k.Drift) vmax *= 1 - .07 * FMath::Abs(k.Lenk);
 		if (k.Gebremst > 0) k.v *= .97;
 		else if ((b & GAS) || k.Schub > 0) { if (k.v < vmax) k.v = FMath::Min(vmax, k.v + a * DT * (1 - .75 * FMath::Square(FMath::Max(0., k.v / vmax)))); }
 		else if (!(b & BREMSE)) k.v -= Vz(k.v) * FMath::Min(FMath::Abs(k.v), 7 * DT);
@@ -216,9 +227,9 @@ namespace GK
 		// Lenken: Die Drehung folgt weich, damit nichts zuckt
 		const double Griff = Kl(FMath::Abs(k.v) / 9, 0, 1) * (k.v < 0 ? -1 : 1), x = k.Lenk * k.Drift;
 		double w = W.Drehung * k.Wendig * (k.Drift ? k.Drift * (DriftBasis(k, T, W) + x * (x > 0 ? W.DriftRein : W.DriftRaus)) : k.Lenk * (Neben ? .85 : 1));
-		k.Hilft = 0; if (k.Hilfe && !Aus && k.v > 6) w = Lenkhilfe(k, T, W, w, Hier);
+		k.Hilft = 0; if (k.Hilfe && !T.bArena && !Aus && k.v > 6) w = Lenkhilfe(k, T, W, w, Hier);
 		if (!k.Drift) w *= 1 - .09 * Kl((k.v - 18) / 14, 0, 1); if (k.Luft) w *= .55; k.Dreh += (w - k.Dreh) * (Aus ? 1 : k.Drift ? .42 : .26); w = k.Dreh; k.Gier -= w * Griff * DT;
-		if (Aus) { const double da = Winkel(FMath::Atan2(Hier.tx + Hier.tz * k.d * .03, Hier.tz - Hier.tx * k.d * .03) - k.Gier); if (FMath::Abs(da) < 1.3) k.Gier += Kl(da, -1.8 * DT, 1.8 * DT); }
+		if (Aus && !T.bArena) { const double da = Winkel(FMath::Atan2(Hier.tx + Hier.tz * k.d * .03, Hier.tz - Hier.tx * k.d * .03) - k.Gier); if (FMath::Abs(da) < 1.3) k.Gier += Kl(da, -1.8 * DT, 1.8 * DT); }
 		k.Quer += ((k.Drift ? k.Drift : k.Luft && (b & DRIFT) && FMath::Abs(st) > .25 && !k.Trick ? Vz(st) * .5 : 0) * W.DriftQuer - k.Quer) * .11;
 		if (Nass && !k.Luft) { k.Gleit = k.Gleit * .945 + w * Griff * DT * .8; k.v -= (T.Welle(k.s + 1.5, k.d, tw) - T.Welle(k.s, k.d, tw)) / 1.5 * 11 * DT; } else if (Glatt && !k.Luft) k.Gleit = k.Gleit * .95 + w * Griff * DT * .55; else if (k.Gleit != 0) k.Gleit = FMath::Abs(k.Gleit) < .002 ? 0 : k.Gleit * .8;
 

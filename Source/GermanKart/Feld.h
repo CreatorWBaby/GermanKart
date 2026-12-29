@@ -2,6 +2,7 @@
 // Zeigt alles, was außer dem eigenen Kart im Rennen ist: Gegner, Item-Kisten, Brezeln, Fässer und Gartenzwerge.
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Geist.h"
 #include "Rennen.h"
 #include "Feld.generated.h"
 
@@ -13,21 +14,30 @@ class GERMANKART_API AFeld : public AActor
 	GENERATED_BODY()
 public:
 	AFeld();
-	void Aufbauen(const GK::FStrecke& T, const TArray<GK::FStarter>& Wer);
+	void Aufbauen(const GK::FStrecke& T, const TArray<GK::FStarter>& Wer, int32 Zahl);
 	void Besetzen(const TArray<GK::FStarter>& Wer);
 	// Setzt die Netze eines Karts: Aufbau, Gepäck, Körper, Kopf, vier Räder. Farbe und Lack hängen am Netz
 	static void Einkleiden(const GK::FStarter& S, TConstArrayView<TObjectPtr<UStaticMeshComponent>> Netze);
-	// a: Anteil zwischen dem vorigen und dem jetzigen Rechenschritt
-	void Zeige(const GK::FRennen& R, const TArray<GK::FKart>& Davor, const GK::FStrecke& T, double a, float Dt);
-	FTransform Lage(int32 Nr) const;
-	// Regenschirm und Rakete am Kart, auch für das eigene
-	void Zubehoer(int32 Nr, const GK::FKart& k, const FTransform& X);
+	// a: Anteil zwischen dem vorigen und dem jetzigen Rechenschritt. Versatz: online weich ausgeglichene Abweichung je Kart (x, y, z, Gier)
+	void Zeige(const GK::FRennen& R, const TArray<GK::FKart>& Davor, const GK::FStrecke& T, double a, float Dt, const TArray<FVector4>& Versatz);
+	FTransform Lage(int32 Nr) const { return Lagen[Nr]; }
+	// Alles, was gerade am Kart hängt, auch am eigenen: Schirm, Rakete, Uhr, Schild, Strafzettel, Fahne, Seil und Käfer
+	void Zubehoer(int32 Nr, const GK::FRennen& R, const FTransform& X, float Dt);
+	void ZeigeGeist(const GK::FFahrt& F, double Uhr, float Dt, const GK::FStrecke& T);
+	// Siegerehrung: die ersten drei stehen auf dem Podest. Gibt die Lage für das eigene Kart zurück, falls es dabei ist
+	bool Ehrung(const TArray<int32>& Folge, const FTransform& Buehne, FTransform& Ich);
+	void Verstecke(int32 Nr, bool b); FVector Kehrer() const { return KehrOrt; }
 private:
 	struct FBild { float Neigung = 0, Lenk = 0, Drift = 0, Kreisel = 0, Ueber = 0, Rad = 0; };
 	UPROPERTY() TObjectPtr<USceneComponent> Wurzel; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Halter; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Wippe; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Mann; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Hals; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Rolle;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Schirme; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Raketen;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Glas; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Fragen; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Flug;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Teile;
+	enum EDing { D_SCHILD, D_UHR, D_ZETTEL, D_KAEFER, D_SEIL, D_FLAGGE, D_ZAHL };
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Dinge; UStaticMeshComponent* Ding(int32 i, EDing Art, int32 Team = 0); void Weg(int32 i, EDing Art); TArray<float> KaeferZeit; TArray<FTransform> Lagen;
+	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Herzen; UPROPERTY() TObjectPtr<UStaticMeshComponent> Krone; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Kehr; UPROPERTY() TObjectPtr<UStaticMeshComponent> Podest; UPROPERTY() TObjectPtr<UStaticMeshComponent> Pokal;
+	struct FFlugherz { float t = 0; double x = 0, z = 0; bool Da = false; }; TMap<int32, FFlugherz> Fliegt; TArray<float> HerzGross; void ZeigeHerzen(const GK::FRennen& R, float Dt); int32 Koenig = -1; float KroneZeit = 0;
+	void Fege(const GK::FRennen& R, const GK::FStrecke& T, float Dt); double KehrS = -1, KehrD = 0; int32 KehrHolt = -1; float KehrZeit = 0; uint32 Gefegt = 0; FVector KehrOrt = FVector::ZeroVector; bool bGeistNah = false, bGeist = false; double GeistWeg = 0;
 	TArray<FBild> Bilder; TArray<float> Groesse;
 	USceneComponent* Punkt(USceneComponent* An, FVector O); UStaticMeshComponent* Netz(USceneComponent* An, const FString& Pfad, float Dreh = -90); UInstancedStaticMeshComponent* Menge(const TCHAR* Pfad, int32 Zahl);
 };

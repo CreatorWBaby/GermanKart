@@ -1,5 +1,9 @@
 #include "KartSpiel.h"
+#include "Erfolge.h"
 #include "KartFigur.h"
+#include "Online.h"
+#include "HAL/PlatformTime.h"
+#include "Sound/SoundBase.h"
 #include "Strecken.h"
 #include "CanvasItem.h"
 #include "Dom/JsonObject.h"
@@ -7,6 +11,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
 #include "GameFramework/GameUserSettings.h"
+#include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -24,6 +29,9 @@
 static const int32 GRENZEN[] = { 30, 60, 90, 120, 144, 165, 240, 300, 400, 0 };
 static const TCHAR* STUFEN[] = { TEXT("Niedrig"), TEXT("Mittel"), TEXT("Hoch"), TEXT("Ultra") };
 static const FString TEIL = TEXT("GermanKart");
+static const TCHAR* REGEL[] = { TEXT("Rennen"), TEXT("K.-o.-Rennen"), TEXT("Team-Rennen"), TEXT("Arena-Kampf"), TEXT("Zeitrennen") }; static const TCHAR* SERIE[] = { TEXT("Länder-Cup"), TEXT("Deutschland-Tour"), TEXT("Grand-World-Cup") }; static const TCHAR* TEAMS[] = { TEXT("Nord"), TEXT("Süd") };
+static const FLinearColor TEAMFARBE[] = { FLinearColor(.05f, .35f, 1), FLinearColor(1, .32f, .03f) };
+static FString Herzen(int32 n) { return n == 1 ? FString(TEXT("1 Herz")) : FString::Printf(TEXT("%d Herzen"), n); }
 
 AKartSpielModus::AKartSpielModus() { DefaultPawnClass = AKartFigur::StaticClass(); HUDClass = AKartAnzeige::StaticClass(); PlayerControllerClass = AKartSteuerung::StaticClass(); }
 
@@ -37,56 +45,95 @@ void AKartSteuerung::BeginPlay()
 	if (bErst)
 	{
 		bErst = false; FString O; int32 c = 0; const TCHAR* Z = FCommandLine::Get();
-		if (FParse::Value(Z, TEXT("GKCup="), c)) { GK::Ablauf().CupStart(c); O = GK::Cups()[c].Orte[0].Name; } else if (FParse::Value(Z, TEXT("GKStrecke="), O) || FCString::Strifind(Z, TEXT("GKProbe")) || FCString::Strifind(Z, TEXT("GKAuswertung"))) GK::Ablauf().bTitel = false;
+		if (FParse::Value(Z, TEXT("GKCup="), c)) { int32 a = 1; FParse::Value(Z, TEXT("GKSerie="), a); GK::Ablauf().Starten((GK::EArt)a, c); O = GK::Ablauf().Karte(); } else if (FParse::Value(Z, TEXT("GKStrecke="), O) || FCString::Strifind(Z, TEXT("GKProbe")) || FCString::Strifind(Z, TEXT("GKAuswertung"))) GK::Ablauf().bTitel = false;
+			int32 r = 0; if (FParse::Value(Z, TEXT("GKRegel="), r)) { GK::Ablauf().Regel = (GK::ERegel)r; if (r == GK::R_ARENA) O = TEXT("Kirmes"); }
 		for (int32 i = 0; i < GK::Cups().Num(); i++) for (int32 j = 0; j < GK::Cups()[i].Orte.Num(); j++) if (O == GK::Cups()[i].Orte[j].Name) { GK::Ablauf().Cup = i; GK::Ablauf().Lauf = j; }
 		if (!O.IsEmpty() && O != Hier) { UGameplayStatics::OpenLevel(this, FName(*GK::Kartenpfad(O))); return; }
 	}
-	WahlCup = GK::Ablauf().Cup; WahlOrt = GK::Ablauf().bCup ? 0 : GK::Ablauf().Lauf; if (GK::Ablauf().bTitel) { bMenue = true; Zeige(ESeite::Titel); }
+	WahlCup = GK::Ablauf().Cup; WahlOrt = GK::Ablauf().Serie() ? 0 : GK::Ablauf().Lauf; WahlRegel = GK::Ablauf().bOnline ? 0 : GK::Ablauf().Regel; if (UOnline* N = Online()) { Rolle = N->Aktiv(); Code = N->Code; if (GK::Ablauf().bTitel) { bMenue = true; Zeige(N->Aktiv() ? ESeite::Raum : !N->Fehler.IsEmpty() ? ESeite::Freunde : ESeite::Titel); } }
 }
+UOnline* AKartSteuerung::Online() const { const UGameInstance* G = GetGameInstance(); return G ? G->GetSubsystem<UOnline>() : nullptr; }
+void AKartSteuerung::Ton(const TCHAR* N, float V) const { if (USoundBase* s = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Klang/S_%s"), N))) UGameplayStatics::PlaySound2D(this, s, V); }
 void AKartSteuerung::Uebernehmen() { UGameUserSettings* E = GEngine->GetGameUserSettings(); E->ApplySettings(false); E->SaveSettings(); GConfig->Flush(false, GGameUserSettingsIni); }
 void AKartSteuerung::Zeige(ESeite S) { if (AKartFigur* K = Cast<AKartFigur>(GetPawn())) K->Werkstatt(S == ESeite::Werkstatt); Seite = S; Zeile = 0; }
 TArray<AKartSteuerung::FZeile> AKartSteuerung::Zeilen() const
 {
-	static const TCHAR* GEGNER[] = { TEXT("Leicht"), TEXT("Mittel"), TEXT("Stark") }; const AKartFigur* Kf = Cast<AKartFigur>(GetPawn()); const FZeile Geg{ EPunkt::Gegner, TEXT("Gegner"), GEGNER[Kf ? Kf->Staerke : 1] }, Land{ EPunkt::WahlCup, TEXT("Cup"), GK::Cups()[WahlCup].Land };
+	static const TCHAR* GEGNER[] = { TEXT("Leicht"), TEXT("Mittel"), TEXT("Stark") }; const AKartFigur* Kf = Cast<AKartFigur>(GetPawn()); const FZeile Geg{ EPunkt::Gegner, TEXT("Gegner"), GEGNER[Kf ? Kf->Staerke : 1] }, Land{ EPunkt::WahlCup, TEXT("Land"), GK::Cups()[WahlCup].Land }, Platz{ EPunkt::WahlOrt, TEXT("Strecke"), GK::Cups()[WahlCup].Orte[WahlOrt].Titel }, Weg{ EPunkt::Zurueck, TEXT("Zurück") }; TArray<FZeile> L; const GK::FAblauf& A = GK::Ablauf(); const UOnline* N = Online();
 	switch (Seite)
 	{
-	case ESeite::Titel: return { { EPunkt::Cup, TEXT("Cup fahren") }, { EPunkt::Einzeln, TEXT("Einzelrennen") }, { EPunkt::Werkstatt, TEXT("Werkstatt") }, { EPunkt::Einstellungen, TEXT("Einstellungen") }, { EPunkt::Beenden, TEXT("Spiel beenden") } };
-	case ESeite::Werkstatt: { const GK::FStarter& I = GK::Ablauf().Ich; return { { EPunkt::Fahrer, TEXT("Fahrer"), GK::AlleFahrer()[I.Fahrer].Name }, { EPunkt::Kart, TEXT("Kart"), GK::AlleKarts()[I.Kart].Name }, { EPunkt::Reifen, TEXT("Reifen"), GK::AlleReifen()[I.Reifen].Name }, { EPunkt::Lack, TEXT("Lack"), GK::AlleLacke()[I.Lack] }, { EPunkt::Zurueck, TEXT("Fertig") } }; }
-	case ESeite::Einzeln: return { Land, { EPunkt::WahlOrt, TEXT("Strecke"), GK::Cups()[WahlCup].Orte[WahlOrt].Titel }, Geg, { EPunkt::Los, TEXT("Losfahren") }, { EPunkt::Zurueck, TEXT("Zurück") } };
-	case ESeite::Cup: return { Land, Geg, { EPunkt::Los, TEXT("Cup starten") }, { EPunkt::Zurueck, TEXT("Zurück") } };
-	case ESeite::Pause: return { { EPunkt::Weiterfahren, TEXT("Weiterfahren") }, { EPunkt::Neustart, TEXT("Rennen neu starten") }, Geg, { EPunkt::Einstellungen, TEXT("Einstellungen") }, { EPunkt::Titel, TEXT("Zum Hauptmenü") }, { EPunkt::Beenden, TEXT("Spiel beenden") } };
+	case ESeite::Titel: return { { EPunkt::Cup, TEXT("Cup und Deutschland-Tour") }, { EPunkt::Einzeln, TEXT("Einzelrennen und Arena") }, { EPunkt::Freunde, TEXT("Mit Freunden") }, { EPunkt::Werkstatt, TEXT("Werkstatt") }, { EPunkt::Erfolge, TEXT("Achievements") }, { EPunkt::Einstellungen, TEXT("Einstellungen") }, { EPunkt::Beenden, TEXT("Spiel beenden") } };
+	case ESeite::Werkstatt: { const GK::FStarter& I = A.Ich; return { { EPunkt::Fahrer, TEXT("Fahrer"), GK::AlleFahrer()[I.Fahrer].Name }, { EPunkt::Kart, TEXT("Kart"), GK::AlleKarts()[I.Kart].Name }, { EPunkt::Reifen, TEXT("Reifen"), GK::AlleReifen()[I.Reifen].Name }, { EPunkt::Lack, TEXT("Lack"), GK::AlleLacke()[I.Lack] }, { EPunkt::Zurueck, TEXT("Fertig") } }; }
+	case ESeite::Einzeln: L.Add({ EPunkt::Rennart, TEXT("Rennart"), REGEL[WahlRegel] }); if (WahlRegel != GK::R_ARENA) L.Append({ Land, Platz }); if (WahlRegel == GK::R_TEAM) L.Add({ EPunkt::Team, TEXT("Dein Team"), TEAMS[A.Team] }); if (WahlRegel != GK::R_ZEIT) L.Add(Geg); L.Append({ { EPunkt::Los, TEXT("Losfahren") }, Weg }); return L;
+	case ESeite::Cup: L.Add({ EPunkt::Serie, TEXT("Serie"), SERIE[WahlArt - 1] }); if (WahlArt == GK::A_CUP) L.Add(Land); else if (WahlArt == GK::A_TOUR) { L.Add(Land); L.Last().Name = TEXT("Erstes Land"); } L.Append({ Geg, { EPunkt::Los, TEXT("Starten") }, Weg }); return L;
+	case ESeite::Wahl: return { Land, { EPunkt::Los, TEXT("Weiterfahren") } };
+	case ESeite::Freunde: return { { EPunkt::Name, TEXT("Dein Name"), A.Spieler }, { EPunkt::Oeffnen, TEXT("Raum öffnen") }, { EPunkt::Code, TEXT("Code vom Gastgeber"), Code }, { EPunkt::Adresse, TEXT("Adresse (nur übers Internet)"), Adresse }, { EPunkt::Beitreten, TEXT("Raum betreten") }, Weg };
+	case ESeite::Raum: if (!N || !N->Chef()) return { { EPunkt::Bereit, N && N->Bereit ? TEXT("Doch noch warten") : TEXT("Ich bin bereit") }, { EPunkt::Verlassen, TEXT("Raum verlassen") } }; { const bool Se = N->Art != GK::A_EINZELN; L.Add({ EPunkt::Rennart, TEXT("Rennart"), Se ? SERIE[N->Art - 1] : REGEL[N->Regel] }); if (N->Art != GK::A_WELT && (Se || N->Regel != GK::R_ARENA)) L.Add({ EPunkt::WahlCup, TEXT("Land"), GK::Cups()[N->Cup].Land }); if (!Se && N->Regel != GK::R_ARENA) L.Add({ EPunkt::WahlOrt, TEXT("Strecke"), GK::Cups()[N->Cup].Orte[N->Lauf].Titel }); L.Append({ { EPunkt::Gegner, TEXT("Gegner"), GEGNER[N->Staerke] }, { EPunkt::Los, TEXT("Rennen starten") }, { EPunkt::Verlassen, TEXT("Raum schließen") } }); return L; }
+	case ESeite::Erfolge: return { { EPunkt::Zurueck, TEXT("Zurück") } };
+	case ESeite::Pause: L.Add({ EPunkt::Weiterfahren, TEXT("Weiterfahren") }); if (!A.bOnline) { L.Add({ EPunkt::Neustart, TEXT("Rennen neu starten") }); if (A.Regel != GK::R_ZEIT) L.Add(Geg); } L.Append({ { EPunkt::Einstellungen, TEXT("Einstellungen") }, { EPunkt::Titel, A.bOnline ? TEXT("Raum verlassen") : TEXT("Zum Hauptmenü") }, { EPunkt::Beenden, TEXT("Spiel beenden") } }); return L;
 	default: break;
 	}
-	const UGameUserSettings* E = GEngine->GetGameUserSettings(); const FIntPoint A = E->GetScreenResolution(); const int32 Q = E->GetOverallScalabilityLevel(), F = FMath::RoundToInt32(E->GetFrameRateLimit()); const EWindowMode::Type W = E->GetFullscreenMode(); const float S = E->GetResolutionScaleNormalized() * 100;
-	return { { EPunkt::Grafik, TEXT("Grafik"), Q >= 0 && Q < 4 ? STUFEN[Q] : TEXT("Eigene") }, { EPunkt::Fenster, TEXT("Fenster"), W == EWindowMode::Fullscreen ? TEXT("Vollbild") : W == EWindowMode::WindowedFullscreen ? TEXT("Randlos") : TEXT("Fenster") }, { EPunkt::Aufloesung, TEXT("Auflösung"), FString::Printf(TEXT("%d x %d"), A.X, A.Y) }, { EPunkt::Schaerfe, TEXT("Renderschärfe"), S <= 0 ? FString(TEXT("Auto")) : FString::Printf(TEXT("%.0f%%"), S) }, { EPunkt::Fps, TEXT("FPS-Limit"), F <= 0 ? FString(TEXT("Aus")) : FString::FromInt(F) }, { EPunkt::VSync, TEXT("VSync"), E->IsVSyncEnabled() ? TEXT("An") : TEXT("Aus") }, { EPunkt::Lenkhilfe, TEXT("Lenkhilfe"), GK::Ablauf().bHilfe ? TEXT("An") : TEXT("Aus") }, { EPunkt::Zurueck, TEXT("Zurück") } };
+	const UGameUserSettings* E = GEngine->GetGameUserSettings(); const FIntPoint G = E->GetScreenResolution(); const int32 Q = E->GetOverallScalabilityLevel(), F = FMath::RoundToInt32(E->GetFrameRateLimit()); const EWindowMode::Type W = E->GetFullscreenMode(); const float S = E->GetResolutionScaleNormalized() * 100;
+	return { { EPunkt::Grafik, TEXT("Grafik"), Q >= 0 && Q < 4 ? STUFEN[Q] : TEXT("Eigene") }, { EPunkt::Fenster, TEXT("Fenster"), W == EWindowMode::Fullscreen ? TEXT("Vollbild") : W == EWindowMode::WindowedFullscreen ? TEXT("Randlos") : TEXT("Fenster") }, { EPunkt::Aufloesung, TEXT("Auflösung"), FString::Printf(TEXT("%d x %d"), G.X, G.Y) }, { EPunkt::Schaerfe, TEXT("Renderschärfe"), S <= 0 ? FString(TEXT("Auto")) : FString::Printf(TEXT("%.0f%%"), S) }, { EPunkt::Fps, TEXT("FPS-Limit"), F <= 0 ? FString(TEXT("Aus")) : FString::FromInt(F) }, { EPunkt::VSync, TEXT("VSync"), E->IsVSyncEnabled() ? TEXT("An") : TEXT("Aus") }, { EPunkt::Lenkhilfe, TEXT("Lenkhilfe"), GK::Ablauf().bHilfe ? TEXT("An") : TEXT("Aus") }, { EPunkt::Zurueck, TEXT("Zurück") } };
 }
-void AKartSteuerung::Oeffnen(bool bAuf) { bMenue = bAuf; Zeige(ESeite::Pause); SetPause(bAuf); }
-void AKartSteuerung::Zurueck() { if (Seite == ESeite::Einstellungen) Zeige(Vorige); else if (Seite == ESeite::Pause) Oeffnen(false); else Zeige(ESeite::Titel); }
+void AKartSteuerung::Oeffnen(bool bAuf) { bMenue = bAuf; Zeige(ESeite::Pause); SetPause(bAuf && !GK::Ablauf().bOnline); }
+void AKartSteuerung::Zurueck() { if (Seite == ESeite::Einstellungen) Zeige(Vorige); else if (Seite == ESeite::Pause) Oeffnen(false); else if (Seite == ESeite::Freunde) { if (Online()->Rolle == UOnline::ERolle::Suche) Online()->Verlassen(); Online()->Fehler.Reset(); GK::Ablauf().Merken(); Zeige(ESeite::Titel); } else if (Seite != ESeite::Wahl && Seite != ESeite::Raum) Zeige(ESeite::Titel); }
 // Erst "Lädt" zeichnen, dann wechseln
 void AKartSteuerung::Wechsle(const FString& Ort) { Ziel = Ort; Laden = .12f; bMenue = false; SetPause(false); }
+void AKartSteuerung::ZumTitel() { GK::FAblauf& A = GK::Ablauf(); const AKartFigur* K = Cast<AKartFigur>(GetPawn()); bStand = false; A.bTitel = true; A.Art = GK::A_EINZELN; A.Regel = GK::R_RENNEN; Wechsle(K && K->Ort != TEXT("Kirmes") ? K->Ort : FString(TEXT("Reeperbahn"))); }
 void AKartSteuerung::Nach()
 {
-	GK::FAblauf& A = GK::Ablauf(); AKartFigur* K = Cast<AKartFigur>(GetPawn()); if (!K) return; if (!A.bCup) { K->Neustart(); return; }
-	if (!bStand) { A.Zaehlen(K->Rennen.Folge); bStand = true; if (!A.Weiter()) { const int32 P = A.Stand().Find(0) + 1; int32 Alt = 0; const FString S = FString::Printf(TEXT("Pokal_%s_%d"), GK::Cups()[A.Cup].Land, K->Staerke); GConfig->GetInt(*TEIL, *S, Alt, GGameUserSettingsIni); if (!Alt || P < Alt) { GConfig->SetInt(*TEIL, *S, P, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni); } } return; }
-	bStand = false; if (A.Weiter()) { A.Lauf++; A.bGezaehlt = false; Wechsle(GK::Cups()[A.Cup].Orte[A.Lauf].Name); } else { A.bTitel = true; A.bCup = false; Wechsle(GK::Cups()[A.Cup].Orte[A.Lauf].Name); }
+	GK::FAblauf& A = GK::Ablauf(); AKartFigur* K = Cast<AKartFigur>(GetPawn()); UOnline* N = Online(); if (!K) return; const bool Gast = N->Gast(), Chef = N->Chef(); Ton(TEXT("ok"));
+	if (!A.Serie()) { if (Chef) N->ZumRaum(); else if (!Gast) { if (A.bOnline) ZumTitel(); else K->Neustart(); } return; }
+	if (!bStand)
+	{
+		if (Gast && !A.bGezaehlt) return; if (!Gast) A.Zaehlen(K->Rennen.Folge); if (Chef) N->Gezaehlt(); bStand = true; if (A.Danach() != GK::W_ENDE) return; GK::FFahrtenbuch().Serie(A);
+		const int32 P = A.Stand().Find(0) + 1; int32 Alt = 0; const FString S = FString::Printf(TEXT("Pokal_%s_%d"), A.Art == GK::A_CUP ? GK::Cups()[A.Cup].Land : A.Art == GK::A_TOUR ? TEXT("Tour") : TEXT("Welt"), K->Staerke); GConfig->GetInt(*TEIL, *S, Alt, GGameUserSettingsIni); if (!Alt || P < Alt) { GConfig->SetInt(*TEIL, *S, P, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni); } return;
+	}
+	switch (A.Danach())
+	{
+	case GK::W_RENNEN: if (Gast) return; bStand = false; if (Chef) N->Weiter(); else { A.Weiter(); Wechsle(A.Karte()); } break;
+	case GK::W_WAHL: if (Gast) return; WahlCup = A.Offen()[0]; WahlOrt = 0; bMenue = true; Zeige(ESeite::Wahl); break;
+	default: if (!K->bEhrung) K->Ehrung(); else if (Chef) N->ZumRaum(); else if (!Gast) ZumTitel();
+	}
+}
+// Rennart im Raum: erst die einzelnen Rennen, dann die Serien
+void AKartSteuerung::Raumwahl(int32 R) { UOnline* N = Online(); int32 i = N->Art == GK::A_EINZELN ? (int32)N->Regel : 3 + N->Art; i = (i + R + 7) % 7; N->Art = i < 4 ? GK::A_EINZELN : (GK::EArt)(i - 3); N->Regel = i < 4 ? (GK::ERegel)i : GK::R_RENNEN; }
+void AKartSteuerung::Netz()
+{
+	UOnline* N = Online(); if (!N) return; N->Takt(FPlatformTime::Seconds()); if (N->Wechsel && Laden == 0) { const int32 w = N->Wechsel; N->Wechsel = 0; if (w == 1) { bStand = false; Wechsle(GK::Ablauf().Karte()); } else if (GK::Ablauf().bTitel) Zeige(N->Aktiv() ? ESeite::Raum : ESeite::Freunde); else ZumTitel(); }
+	if (N->Aktiv() && !Rolle && bMenue && Laden == 0) { Code = N->Code; Zeige(ESeite::Raum); } if (!N->Aktiv() && Rolle && Seite == ESeite::Raum) Zeige(ESeite::Freunde); Rolle = N->Aktiv();
+	if (N->Gast() && GK::Ablauf().Serie() && GK::Ablauf().bGezaehlt && !bStand) if (const AKartFigur* K = Cast<AKartFigur>(GetPawn()); K && K->ZielZeit > 2) Nach(); // der Gastgeber hat zusammengezählt
+}
+// Name, Code und Adresse werden direkt in der gewählten Zeile getippt
+void AKartSteuerung::Tippen()
+{
+	const EPunkt P = Zeilen()[Zeile].Punkt; FString& T = P == EPunkt::Name ? GK::Ablauf().Spieler : P == EPunkt::Code ? Code : Adresse; if (WasInputKeyJustPressed(EKeys::BackSpace)) T.LeftChopInline(1); const int32 Max = P == EPunkt::Name ? 14 : P == EPunkt::Code ? 4 : 15; const bool Gross = P == EPunkt::Code || !T.Len() || T.EndsWith(TEXT(" ")) || IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
+	auto Dazu = [&](TCHAR c) { if (T.Len() < Max) T += c; }; if (P != EPunkt::Adresse) for (TCHAR c = 'A'; c <= 'Z'; c++) if (WasInputKeyJustPressed(FKey(*FString::Chr(c)))) Dazu(Gross ? c : FChar::ToLower(c)); if (P == EPunkt::Code) return;
+	static const TPair<FKey, TCHAR> Z[] = { { EKeys::Zero, '0' }, { EKeys::One, '1' }, { EKeys::Two, '2' }, { EKeys::Three, '3' }, { EKeys::Four, '4' }, { EKeys::Five, '5' }, { EKeys::Six, '6' }, { EKeys::Seven, '7' }, { EKeys::Eight, '8' }, { EKeys::Nine, '9' }, { EKeys::NumPadZero, '0' }, { EKeys::NumPadOne, '1' }, { EKeys::NumPadTwo, '2' }, { EKeys::NumPadThree, '3' }, { EKeys::NumPadFour, '4' }, { EKeys::NumPadFive, '5' }, { EKeys::NumPadSix, '6' }, { EKeys::NumPadSeven, '7' }, { EKeys::NumPadEight, '8' }, { EKeys::NumPadNine, '9' } }; for (const auto& [k, c] : Z) if (WasInputKeyJustPressed(k)) Dazu(c);
+	if (P == EPunkt::Adresse ? WasInputKeyJustPressed(EKeys::Period) || WasInputKeyJustPressed(EKeys::Comma) || WasInputKeyJustPressed(EKeys::Decimal) : WasInputKeyJustPressed(EKeys::SpaceBar) && T.Len()) Dazu(P == EPunkt::Adresse ? '.' : ' ');
 }
 void AKartSteuerung::Waehlen()
 {
-	const auto L = Zeilen(); if (!L.IsValidIndex(Zeile)) return; AKartFigur* K = Cast<AKartFigur>(GetPawn()); GK::FAblauf& A = GK::Ablauf();
+	const auto L = Zeilen(); if (!L.IsValidIndex(Zeile)) return; AKartFigur* K = Cast<AKartFigur>(GetPawn()); GK::FAblauf& A = GK::Ablauf(); UOnline* N = Online(); Ton(L[Zeile].Punkt == EPunkt::Zurueck ? TEXT("back") : TEXT("ok"));
 	switch (L[Zeile].Punkt)
 	{
+	case EPunkt::Freunde: N->Fehler.Reset(); Zeige(ESeite::Freunde); break; case EPunkt::Erfolge: Zeige(ESeite::Erfolge); break; case EPunkt::Name: case EPunkt::Code: case EPunkt::Adresse: Zeile++; break;
+	case EPunkt::Oeffnen: A.Merken(); N->Oeffnen(); break; case EPunkt::Beitreten: A.Merken(); N->Beitreten(Code, Adresse); break; case EPunkt::Bereit: N->Bereit = !N->Bereit; break; case EPunkt::Verlassen: N->Verlassen(); break;
 	case EPunkt::Einzeln: Zeige(ESeite::Einzeln); break; case EPunkt::Cup: Zeige(ESeite::Cup); break; case EPunkt::Werkstatt: Zeige(ESeite::Werkstatt); break; case EPunkt::Einstellungen: Vorige = Seite; Zeige(ESeite::Einstellungen); break;
 	case EPunkt::Beenden: UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false); break; case EPunkt::Zurueck: Zurueck(); break; case EPunkt::Weiterfahren: Oeffnen(false); break;
-	case EPunkt::Neustart: Oeffnen(false); if (K) K->Neustart(); break; case EPunkt::Titel: A.bTitel = true; A.bCup = false; Wechsle(K ? K->Ort : FString(TEXT("Reeperbahn"))); break;
-	case EPunkt::Los: if (Seite == ESeite::Cup) A.CupStart(WahlCup); else A.Einzeln(WahlCup, WahlOrt); Wechsle(GK::Cups()[A.Cup].Orte[A.Lauf].Name); break;
+	case EPunkt::Neustart: Oeffnen(false); if (K) K->Neustart(); break; case EPunkt::Titel: N->Verlassen(); ZumTitel(); break;
+	case EPunkt::Los: if (Seite == ESeite::Raum) { N->Starten(); break; } if (Seite == ESeite::Wahl) { bStand = false; if (N->Chef()) { bMenue = false; N->Weiter(WahlCup); break; } A.Weiter(WahlCup); } else if (Seite == ESeite::Cup) A.Starten((GK::EArt)WahlArt, WahlCup); else A.Einzeln(WahlCup, WahlOrt, (GK::ERegel)WahlRegel); Wechsle(A.Karte()); break;
 	default: Aendern(1);
 	}
 }
 void AKartSteuerung::Aendern(int32 R)
 {
-	UGameUserSettings* E = GEngine->GetGameUserSettings(); const auto Alle = Zeilen(); if (!Alle.IsValidIndex(Zeile)) return; const int32 C = GK::Cups().Num();
+	UGameUserSettings* E = GEngine->GetGameUserSettings(); const auto Alle = Zeilen(); if (!Alle.IsValidIndex(Zeile)) return; const int32 C = GK::Cups().Num(); UOnline* N = Online(); Ton(TEXT("move"), .3f);
+	if (Seite == ESeite::Raum) { switch (Alle[Zeile].Punkt) { case EPunkt::Rennart: Raumwahl(R); break; case EPunkt::WahlCup: N->Cup = (N->Cup + R + C) % C; N->Lauf = 0; break; case EPunkt::WahlOrt: { const int32 n = GK::Cups()[N->Cup].Orte.Num(); N->Lauf = (N->Lauf + R + n) % n; break; } case EPunkt::Gegner: N->Staerke = (N->Staerke + R + 3) % 3; break; default: break; } return; }
+	if (Seite == ESeite::Wahl && Alle[Zeile].Punkt == EPunkt::WahlCup) { const TArray<int32> O = GK::Ablauf().Offen(); WahlCup = O[(O.Find(WahlCup) + R + O.Num()) % O.Num()]; return; }
 	switch (Alle[Zeile].Punkt)
 	{
+	case EPunkt::Rennart: WahlRegel = (WahlRegel + R + 5) % 5; return; case EPunkt::Serie: WahlArt = (WahlArt - 1 + R + 3) % 3 + 1; return; case EPunkt::Team: GK::Ablauf().Team ^= 1; GK::Ablauf().Merken(); return;
 	case EPunkt::WahlCup: WahlCup = (WahlCup + R + C) % C; WahlOrt = 0; return; case EPunkt::WahlOrt: { const int32 n = GK::Cups()[WahlCup].Orte.Num(); WahlOrt = (WahlOrt + R + n) % n; return; }
 	case EPunkt::Gegner: if (AKartFigur* K = Cast<AKartFigur>(GetPawn())) { K->Staerke = (K->Staerke + R + 3) % 3; K->Rennen.Staerke = K->Staerke; GConfig->SetInt(*TEIL, TEXT("Gegner"), K->Staerke, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni); } return;
 	case EPunkt::Fahrer: case EPunkt::Kart: case EPunkt::Reifen: case EPunkt::Lack:
@@ -106,28 +153,43 @@ void AKartSteuerung::Aendern(int32 R)
 }
 void AKartSteuerung::PlayerTick(float Dt)
 {
-	Super::PlayerTick(Dt); if (Laden > 0) { Laden -= FMath::Min(Dt, .04f); if (Laden <= 0) { Laden = -1; UGameplayStatics::OpenLevel(this, FName(*GK::Kartenpfad(Ziel))); } return; } if (Laden < 0) return;
+	Super::PlayerTick(Dt); Netz(); if (Popup > 0) Popup -= Dt; else if (TArray<int32>& E = GK::Erfolge().Neu; E.Num() && Laden == 0) { PopupNr = E[0]; E.RemoveAt(0); Popup = 4.5f; Ton(TEXT("erfolg"), .6f); }
+	static const bool bReihe = FCString::Strifind(FCommandLine::Get(), TEXT("GKSerie=")) != nullptr; static float Denk = 0; if (bReihe && bMenue && Laden == 0 && Seite == ESeite::Wahl) { const float a = Denk; Denk += Dt; if (a < 3 && Denk >= 3) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrtW%d.png"), GK::Ablauf().Nummer), true, false); if (Denk > 6) { Denk = 0; Zeile = 1; Waehlen(); return; } }
+	Tests(Dt); if (Laden > 0) { Laden -= FMath::Min(Dt, .04f); if (Laden <= 0) { Laden = -1; UGameplayStatics::OpenLevel(this, FName(*GK::Kartenpfad(Ziel))); } return; } if (Laden < 0) return;
 	if (Probe == 0) { Probe = FParse::Param(FCommandLine::Get(), TEXT("GKMenue")) ? 1 : -1; int32 g; if (FParse::Value(FCommandLine::Get(), TEXT("GKGrafik="), g)) GEngine->GetGameUserSettings()->SetOverallScalabilityLevel(g), GEngine->GetGameUserSettings()->ApplyNonResolutionSettings(); }
 	auto Tippe = [&](FKey k) { InputKey(FInputKeyEventArgs::CreateSimulated(k, IE_Pressed, 1.f)); InputKey(FInputKeyEventArgs::CreateSimulated(k, IE_Released, 0.f)); }; auto Foto = [](const TCHAR* N) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrt%s.png"), N), true, false); };
 	// Test: klickt sich mit echten Tasten durch alle Seiten und startet zuletzt ein Rennen auf einer anderen Strecke
-	static int32 Schon = 0; if (Probe > 0)
+	if (Probe > 0)
 	{
-		Probe++; const int32 p = Probe; if (Schon) { if (p == 300) Foto(TEXT("M6")); if (p == 330) Tippe(EKeys::Escape); if (p == 360) Foto(TEXT("M7")); if (p == 400) FPlatformMisc::RequestExit(false); }
-		else { if (p == 100 || p == 106) Tippe(EKeys::Down); if (p == 112) Tippe(EKeys::Enter); if (p == 120 || p == 134 || p == 140) Tippe(EKeys::Right); if (p == 127) Tippe(EKeys::Down); if (p == 180) Foto(TEXT("M0")); if (p == 190) Tippe(EKeys::Escape); if (p == 200) Foto(TEXT("M1")); if (p == 230) Tippe(EKeys::Enter); if (p == 240) Tippe(EKeys::Right); if (p == 270) Foto(TEXT("M2")); if (p == 300) Tippe(EKeys::Escape); if (p == 306 || p == 310 || p == 316) Tippe(EKeys::Down); if (p == 320) Tippe(EKeys::Enter); if (p == 350) Foto(TEXT("M3")); if (p == 380) Tippe(EKeys::Escape); if (p == 390) Tippe(EKeys::Down); if (p == 400) Tippe(EKeys::Enter); if (p == 410) Tippe(EKeys::Right); if (p == 416) Tippe(EKeys::Down); if (p == 422) Tippe(EKeys::Right); if (p == 450) Foto(TEXT("M4")); if (p == 480 || p == 486) Tippe(EKeys::Down); if (p == 500) { Schon = 1; Tippe(EKeys::Enter); } }
+		// d runter, u hoch, r rechts, l links, e Enter, x Esc, F Bild, W warten, Großbuchstaben nach # werden getippt
+		static const FString Folge = TEXT("WFeFrFrFxdeFrrFrFrFxdde#t#o#mFeeWFrrFueWFxddddeFdddddddddddFxdddddeFxdeddrdeWWFxF"); static int32 Stelle = 0, Halt = 0, Nr = 0; const int32 p = ++Probe;
+		if (!FParse::Param(FCommandLine::Get(), TEXT("GKWerkstatt")) && --Halt < 0) { Halt = 7; if (Stelle >= Folge.Len()) { FPlatformMisc::RequestExit(false); return; } const TCHAR z = Folge[Stelle++]; if (z == 'd') Tippe(EKeys::Down); if (z == 'u') Tippe(EKeys::Up); if (z == 'r') Tippe(EKeys::Right); if (z == 'l') Tippe(EKeys::Left); if (z == 'e') Tippe(EKeys::Enter); if (z == 'x') Tippe(EKeys::Escape); if (z == '#') Tippe(FKey(*FString::Chr(FChar::ToUpper(Folge[Stelle++])))); if (z == 'W') Halt = 160; if (z == 'F') { Halt = 40; Foto(*FString::Printf(TEXT("M%02d"), Nr++)); } }
 		static const bool bWerk = FParse::Param(FCommandLine::Get(), TEXT("GKWerkstatt")); if (bWerk && p < 2000) { Probe = p < 1000 ? 1000 : Probe; const int32 q = Probe - 1000, w = q / 100; if (q == 150) { bMenue = true; Zeige(ESeite::Werkstatt); } if (w >= 2 && w < 10 && q % 100 == 0) { GK::FStarter& I = GK::Ablauf().Ich; const int32 v = w - 2; I = { (v * 5 + 1) % 24, (v * 7 + 2) % 24, v % 6, v % 6 }; Zeile = v % 4; if (AKartFigur* K = Cast<AKartFigur>(GetPawn())) K->Ankleiden(); } if (w >= 2 && w < 10 && q % 100 == 80) Foto(*FString::Printf(TEXT("W%d"), w - 2)); if (q > 990) FPlatformMisc::RequestExit(false); return; }
 	}
 	auto N = [&](std::initializer_list<FKey> L) { for (const FKey& k : L) if (WasInputKeyJustPressed(k)) return true; return false; };
 	if (!bMenue)
 	{
-		if (N({ EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right })) { Oeffnen(true); return; } AKartFigur* K = Cast<AKartFigur>(GetPawn()); static const bool bAuto = FCString::Strifind(FCommandLine::Get(), TEXT("GKCup=")) != nullptr; static float Warte = 0;
-		if (K && K->ZielZeit > 2 && bAuto && (Warte += Dt) > 5) { Warte = 0; Foto(*FString::Printf(TEXT("C%d%d"), GK::Ablauf().Lauf, bStand)); Nach(); } else if (N({ EKeys::Enter, EKeys::Gamepad_FaceButton_Bottom }) && K && K->ZielZeit > 2) Nach(); return;
+		if (N({ EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right })) { Oeffnen(true); return; } AKartFigur* K = Cast<AKartFigur>(GetPawn()); static const bool bAuto = FCString::Strifind(FCommandLine::Get(), TEXT("GKCup=")) != nullptr || FCString::Strifind(FCommandLine::Get(), TEXT("GKNochmal")) != nullptr; static float Warte = 0;
+		if (K && K->ZielZeit > 2 && bAuto && (Warte += Dt) > 5) { Warte = 0; static int32 Fotos = 0; Foto(*FString::Printf(TEXT("C%02d"), Fotos++)); Nach(); } else if (N({ EKeys::Enter, EKeys::Gamepad_FaceButton_Bottom }) && K && K->ZielZeit > 2) Nach(); return;
 	}
 	if (N({ EKeys::Escape, EKeys::Gamepad_FaceButton_Right }) || (Seite == ESeite::Pause && N({ EKeys::P, EKeys::Gamepad_Special_Right }))) { Zurueck(); return; }
-	const int32 Z = Zeilen().Num(); if (N({ EKeys::Up, EKeys::W, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_LeftStick_Up })) Zeile = (Zeile + Z - 1) % Z; if (N({ EKeys::Down, EKeys::S, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_LeftStick_Down })) Zeile = (Zeile + 1) % Z;
+	if (Text()) { Tippen(); const int32 z = Zeilen().Num(); if (N({ EKeys::Up, EKeys::Gamepad_DPad_Up })) Zeile = (Zeile + z - 1) % z; else if (N({ EKeys::Down, EKeys::Tab, EKeys::Enter, EKeys::Gamepad_DPad_Down })) Zeile = (Zeile + 1) % z; return; }
+	if (Seite == ESeite::Erfolge) { const int32 z = GK::AlleErfolge().Num(); if (N({ EKeys::Up, EKeys::W, EKeys::Gamepad_DPad_Up })) WahlErfolg = (WahlErfolg + z - 1) % z; if (N({ EKeys::Down, EKeys::S, EKeys::Gamepad_DPad_Down })) WahlErfolg = (WahlErfolg + 1) % z; if (N({ EKeys::Enter, EKeys::Gamepad_FaceButton_Bottom })) Zurueck(); return; }
+	const int32 Z = Zeilen().Num(), Vorher = Zeile; if (N({ EKeys::Up, EKeys::W, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_LeftStick_Up })) Zeile = (Zeile + Z - 1) % Z; if (N({ EKeys::Down, EKeys::S, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_LeftStick_Down })) Zeile = (Zeile + 1) % Z; if (Zeile != Vorher) Ton(TEXT("move"), .3f);
 	if (N({ EKeys::Left, EKeys::A, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_LeftStick_Left })) Aendern(-1); if (N({ EKeys::Right, EKeys::D, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_LeftStick_Right })) Aendern(1); if (N({ EKeys::Enter, EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Bottom })) Waehlen();
 }
 
-AKartAnzeige::AKartAnzeige() { static ConstructorHelpers::FObjectFinder<UTexture2D> f(TEXT("/Game/Anzeige/T_Schrift")); Schrift = f.Object; for (int32 i : { 1, 2, 4, 5, 6, 7, 8, 11 }) if (UTexture2D* t = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Anzeige/T_Item_%d"), i))) Items.Add(i, t); for (const GK::FCup& c : GK::Cups()) for (const GK::FOrt& o : c.Orte) if (UTexture2D* t = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Anzeige/T_Vorschau_%s"), o.Name), nullptr, LOAD_NoWarn | LOAD_Quiet)) Vorschau.Add(o.Name, t); PrimaryActorTick.bTickEvenWhenPaused = true; }
+// Nur für Testläufe: -GKHost öffnet einen Raum und startet, sobald genug da sind. -GKGast tritt über das eigene Netzwerk bei. Der Code steht dann in Saved/raum.txt
+void AKartSteuerung::Tests(float Dt)
+{
+	static int32 Art = -1, Zahl = 1; static float t = 0; static bool Gestartet = false; const TCHAR* C = FCommandLine::Get(); if (Art < 0) { Art = FCString::Strifind(C, TEXT("GKHost")) ? 1 : FCString::Strifind(C, TEXT("GKGast")) ? 2 : 0; FParse::Value(C, TEXT("GKHost="), Zahl); } if (!Art) return; UOnline* N = Online(); t += Dt; const FString Datei = FPaths::ProjectSavedDir() / TEXT("raum.txt"); auto Foto = [](const FString& n) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / n + TEXT(".png"), true, false); };
+	if (Art == 1) { if (N->Rolle == UOnline::ERolle::Aus && t > 1 && !Gestartet) { GK::Ablauf().Spieler = TEXT("Anna"); N->Oeffnen(); int32 r = 0; FParse::Value(C, TEXT("GKRaumart="), r); for (int32 i = 0; i < r; i++) Raumwahl(1); FFileHelper::SaveStringToFile(N->Code, *Datei); t = 0; } if (N->Chef() && !Gestartet && t > 6 && N->Spieler.Num() > Zahl) { Gestartet = true; Foto(TEXT("raum1")); N->Starten(); } }
+	else if (N->Rolle == UOnline::ERolle::Aus && t > 2 && !Gestartet) { t = 0; if (FFileHelper::LoadFileToString(Code, *Datei)) { GK::Ablauf().Spieler = TEXT("Ben"); N->Beitreten(Code, TEXT("")); } } else if (N->Gast() && !Gestartet) { Gestartet = true; N->Bereit = true; }
+	static float Bild = 0; if ((Bild += Dt) > 10) { Bild = 0; static int32 n = 0; Foto(FString::Printf(TEXT("netz%d_%02d"), Art, n++)); const AKartFigur* K = Cast<AKartFigur>(GetPawn()); FString Z = FString::Printf(TEXT("Rolle %d Phase %d Spieler %d Vorsprung %d"), (int32)N->Rolle, (int32)N->Phase, N->Spieler.Num(), N->Vorsprung) + (N->Fehler.IsEmpty() ? TEXT("") : TEXT(" Fehler ") + N->Fehler); if (K && K->bNetz) { Z += FString::Printf(TEXT(" Uhr %d"), K->Kart.Uhr); for (int32 i = 0; i < 4; i++) { const int32 q = Art == 2 && i < 2 ? 1 - i : i; Z += FString::Printf(TEXT(" | %s P%d x%.1f z%.1f Weg%.0f"), *GK::Ablauf().Fahrername(q), K->Rennen.K[q].Platz, K->Rennen.K[q].x, K->Rennen.K[q].z, K->Rennen.K[q].Weg); } Z += FString::Printf(TEXT(" Ruck %.2f"), K->NetzRuck); } FFileHelper::SaveStringToFile(Z + LINE_TERMINATOR, *(FPaths::ProjectSavedDir() / FString::Printf(TEXT("netz%d.txt"), Art)), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append); }
+	static const bool bZu = FCString::Strifind(C, TEXT("GKEnde=")) != nullptr; static float Ende = 0, Alles = 0; if (bZu) { if (!Ende) FParse::Value(C, TEXT("GKEnde="), Ende); if ((Alles += Dt) > Ende) FPlatformMisc::RequestExit(false); }
+}
+
+AKartAnzeige::AKartAnzeige() { static ConstructorHelpers::FObjectFinder<UTexture2D> f(TEXT("/Game/Anzeige/T_Schrift")); Schrift = f.Object; for (int32 i = 1; i < GK::I_ZAHL; i++) if (UTexture2D* t = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Anzeige/T_Item_%d"), i))) Items.Add(i, t); for (const GK::FCup& c : GK::Cups()) for (const GK::FOrt& o : c.Orte) if (UTexture2D* t = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Anzeige/T_Vorschau_%s"), o.Name), nullptr, LOAD_NoWarn | LOAD_Quiet)) Vorschau.Add(o.Name, t); for (const TCHAR* n : { TEXT("Zeichen_Herz"), TEXT("Zeichen_Gold"), TEXT("Vorschau_Kirmes") }) if (UTexture2D* t = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Anzeige/T_%s"), n), nullptr, LOAD_NoWarn | LOAD_Quiet)) Vorschau.Add(FString(n).Replace(TEXT("Vorschau_"), TEXT("")), t); PrimaryActorTick.bTickEvenWhenPaused = true; }
 void AKartAnzeige::BeginPlay()
 {
 	Super::BeginPlay(); FString T; TSharedPtr<FJsonObject> J; if (!FFileHelper::LoadFileToString(T, *(FPaths::ProjectContentDir() / TEXT("Daten/Schrift.json"))) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(T), J)) return;
@@ -143,9 +205,15 @@ static FString Zeit(double t) { const int32 m = (int32)(t / 60); return FString:
 void AKartAnzeige::Karte(const AKartFigur& K)
 {
 	const GK::FStrecke& T = K.Strecke; double x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (int32 i = 0; i < T.N; i++) { x0 = FMath::Min(x0, T.X[i]); x1 = FMath::Max(x1, T.X[i]); z0 = FMath::Min(z0, T.Z[i]); z1 = FMath::Max(z1, T.Z[i]); }
-	const double G = 250 * M, s = G / FMath::Max(x1 - x0, z1 - z0); const FVector2D O(Canvas->ClipX - G - 48 * M, Canvas->ClipY - (z1 - z0) * s - 150 * M); auto P = [&](double x, double z) { return O + FVector2D((x - x0) * s, (z - z0) * s); };
-	for (int32 n = 0; n < 2; n++) for (int32 i = 0; i < T.N; i += 6) { const int32 j = (i + 6) % T.N; FCanvasLineItem L(P(T.X[i], T.Z[i]), P(T.X[j], T.Z[j])); L.LineThickness = (n ? 6 : 11) * M; L.SetColor(n ? FLinearColor::White : FLinearColor(.01f, .01f, .04f, .9f)); Canvas->DrawItem(L); }
-	for (int32 i = K.Rennen.K.Num() - 1; i > 0; i--) { const FVector2D g = P(K.Rennen.K[i].x, K.Rennen.K[i].z); Kasten(g.X - 6 * M, g.Y - 6 * M, 12 * M, 12 * M, FLinearColor(.02f, .01f, .06f)); Kasten(g.X - 4 * M, g.Y - 4 * M, 8 * M, 8 * M, K.Rennen.K[i].Platz == 1 ? FLinearColor(1, .85f, .1f) : FLinearColor(.35f, .75f, 1)); }
+	if (T.bArena) { x0 = z0 = -T.Aussen; x1 = z1 = T.Aussen; } const double G = 250 * M, s = G / FMath::Max(x1 - x0, z1 - z0); const FVector2D O(Canvas->ClipX - G - 48 * M, Canvas->ClipY - (z1 - z0) * s - 150 * M); auto P = [&](double x, double z) { return O + FVector2D((x - x0) * s, (z - z0) * s); };
+	if (T.bArena)
+	{
+		for (int32 n = 0; n < 2; n++) { FCanvasNGonItem R(P(0, 0), FVector2D((T.Aussen * s + (n ? 0 : 6 * M))), 48, n ? FLinearColor(.75f, .72f, .68f, .85f) : FLinearColor(.01f, .01f, .04f, .9f)); R.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(R); }
+		for (int32 i = 0; i < T.Herzen.Num(); i++) if (!(K.Rennen.HerzT[i] > 0)) { const FVector2D h = P(T.Herzen[i].x, T.Herzen[i].z); Kasten(h.X - 2.5f * M, h.Y - 2.5f * M, 5 * M, 5 * M, FLinearColor(.8f, .05f, .3f)); }
+		for (const GK::FGeschoss& g : K.Rennen.G) if (g.Art == 4) { const FVector2D h = P(g.x, g.z); const float b = g.Wert > 1 ? 20 * M : 6 * M; Kasten(h.X - b / 2, h.Y - b / 2, b, b, g.Wert > 1 ? FLinearColor(1, .6f, 0) : FLinearColor(.8f, .05f, .3f)); }
+	}
+	else for (int32 n = 0; n < 2; n++) for (int32 i = 0; i < T.N; i += 6) { const int32 j = (i + 6) % T.N; FCanvasLineItem L(P(T.X[i], T.Z[i]), P(T.X[j], T.Z[j])); L.LineThickness = (n ? 6 : 11) * M; L.SetColor(n ? FLinearColor::White : FLinearColor(.01f, .01f, .04f, .9f)); Canvas->DrawItem(L); }
+	for (int32 i = K.Rennen.K.Num() - 1; i > 0; i--) { if (K.Rennen.K[i].Raus > 0) continue; const FVector2D g = P(K.Rennen.K[i].x, K.Rennen.K[i].z); Kasten(g.X - 6 * M, g.Y - 6 * M, 12 * M, 12 * M, FLinearColor(.02f, .01f, .06f)); Kasten(g.X - 4 * M, g.Y - 4 * M, 8 * M, 8 * M, K.Rennen.Regel == GK::R_TEAM ? TEAMFARBE[K.Rennen.K[i].Team] : K.Rennen.K[i].Platz == 1 ? FLinearColor(1, .85f, .1f) : FLinearColor(.35f, .75f, 1)); }
 	const FVector2D k = P(K.Kart.x, K.Kart.z); Kasten(k.X - 10 * M, k.Y - 10 * M, 20 * M, 20 * M, FLinearColor(.02f, .01f, .06f)); Kasten(k.X - 7 * M, k.Y - 7 * M, 14 * M, 14 * M, FLinearColor(1, .45f, .02f));
 }
 void AKartAnzeige::Bild(const FString& Ort, float X, float Y, float B, float H, bool An)
@@ -154,15 +222,22 @@ void AKartAnzeige::Bild(const FString& Ort, float X, float Y, float B, float H, 
 }
 void AKartAnzeige::Menue(const AKartSteuerung& S)
 {
-	using ES = AKartSteuerung::ESeite; if (S.Seite == ES::Werkstatt) { Werkstatt(S); return; } const float B = Canvas->ClipX, H = Canvas->ClipY; const bool Wahl = S.Seite == ES::Einzeln || S.Seite == ES::Cup; Kasten(0, 0, B, H, FLinearColor(.005f, .003f, .02f, S.Seite == ES::Titel ? .30f : .62f)); Text(TEXT("GermanKart"), B / 2, H * (Wahl ? .045f : .1f), (S.Seite == ES::Titel ? 120 : 84) * M, FLinearColor::White, .5f); const auto L = S.Zeilen(); float Y = H * (S.Seite == ES::Titel ? .34f : .24f);
+	using ES = AKartSteuerung::ESeite; using EP = AKartSteuerung::EPunkt; if (S.Seite == ES::Werkstatt) { Werkstatt(S); return; } if (S.Seite == ES::Erfolge) { Erfolge(S); return; } const float B = Canvas->ClipX, H = Canvas->ClipY; const bool Wahl = S.Seite == ES::Einzeln || S.Seite == ES::Cup || S.Seite == ES::Wahl, Arena = S.Seite == ES::Einzeln && S.WahlRegel == GK::R_ARENA, Welt = S.Seite == ES::Cup && S.WahlArt == GK::A_WELT, Ganz = S.Seite != ES::Einzeln; Kasten(0, 0, B, H, FLinearColor(.005f, .003f, .02f, S.Seite == ES::Titel ? .30f : .62f)); Text(TEXT("GermanKart"), B / 2, H * (Wahl ? .045f : .1f), (S.Seite == ES::Titel ? 120 : 84) * M, FLinearColor::White, .5f); const auto L = S.Zeilen(); float Y = H * (S.Seite == ES::Titel ? .32f : .24f);
+	if (S.Seite == ES::Raum) { Raum(S); Y = H * .585f; }
+	if (S.Seite == ES::Freunde) { const UOnline* N = S.Online(); const bool Sucht = N->Rolle == UOnline::ERolle::Suche; Text(Sucht ? FString::Printf(TEXT("Suche Raum %s ..."), *N->Code) : N->Fehler, B / 2, H * .72f, 36 * M, Sucht ? FLinearColor(1, .82f, .2f) : FLinearColor(1, .35f, .25f), .5f); Text(TEXT("Im selben Heimnetz reichen die vier Buchstaben. Übers Internet braucht ihr zusätzlich die Adresse des Gastgebers."), B / 2, H * .82f, 26 * M, FLinearColor(.8f, .82f, 1), .5f); Text(TEXT("Der Gastgeber muss dafür in seinem Router den UDP-Port 7787 auf seinen PC weiterleiten."), B / 2, H * .855f, 26 * M, FLinearColor(.8f, .82f, 1), .5f); }
 	if (Wahl)
 	{
 		const GK::FCup& C = GK::Cups()[S.WahlCup]; const float b = 520 * M, h = b * 9 / 16, X0 = B / 2 - 1.5f * b - 40 * M; Y = H * .17f;
-		for (int32 i = 0; i < C.Orte.Num(); i++) { const float X = X0 + i * (b + 40 * M); Bild(C.Orte[i].Name, X, Y, b, h, S.Seite == ES::Cup || i == S.WahlOrt); Text(C.Orte[i].Titel, X + b / 2, Y + h + 16 * M, 27 * M, S.Seite == ES::Cup || i == S.WahlOrt ? FLinearColor::White : FLinearColor(.6f, .62f, .75f), .5f); }
-		Y += h + 90 * M; if (S.Seite == ES::Cup) { int32 P = 0; const AKartFigur* K = Cast<AKartFigur>(S.GetPawn()); GConfig->GetInt(*TEIL, *FString::Printf(TEXT("Pokal_%s_%d"), C.Land, K ? K->Staerke : 1), P, GGameUserSettingsIni); Text(P ? FString::Printf(TEXT("Dein bester Platz: %d."), P) : FString(TEXT("Noch nicht gefahren")), B / 2, Y, 30 * M, P == 1 ? FLinearColor(1, .82f, .2f) : FLinearColor(.8f, .82f, 1), .5f); Y += 62 * M; }
+		if (Arena) { Bild(TEXT("Kirmes"), B / 2 - b / 2, Y, b, h, true); Text(TEXT("Kirmesplatz"), B / 2, Y + h + 16 * M, 27 * M, FLinearColor::White, .5f); }
+		else if (Welt) { const int32 n = GK::Cups().Num(); const float w = (B - 160 * M) / n - 20 * M; for (int32 i = 0; i < n; i++) { const float X = 80 * M + i * (w + 20 * M); Bild(GK::Cups()[i].Orte[0].Name, X, Y, w, w * 9 / 16, true); Text(GK::Cups()[i].Land, X + w / 2, Y + w * 9 / 16 + 16 * M, 27 * M, FLinearColor::White, .5f); } }
+		else for (int32 i = 0; i < C.Orte.Num(); i++) { const float X = X0 + i * (b + 40 * M); Bild(C.Orte[i].Name, X, Y, b, h, Ganz || i == S.WahlOrt); Text(C.Orte[i].Titel, X + b / 2, Y + h + 16 * M, 27 * M, Ganz || i == S.WahlOrt ? FLinearColor::White : FLinearColor(.6f, .62f, .75f), .5f); }
+		Y += h + 90 * M; if (S.Seite == ES::Cup) { int32 P = 0; const AKartFigur* K = Cast<AKartFigur>(S.GetPawn()); GConfig->GetInt(*TEIL, *FString::Printf(TEXT("Pokal_%s_%d"), S.WahlArt == GK::A_CUP ? C.Land : S.WahlArt == GK::A_TOUR ? TEXT("Tour") : TEXT("Welt"), K ? K->Staerke : 1), P, GGameUserSettingsIni); Text(P ? FString::Printf(TEXT("Dein bester Platz: %d."), P) : FString(TEXT("Noch nicht gefahren")), B / 2, Y, 30 * M, P == 1 ? FLinearColor(1, .82f, .2f) : FLinearColor(.8f, .82f, 1), .5f); Y += 62 * M; }
+		static const TCHAR* INFO[] = { TEXT("Drei Runden gegen elf Gegner"), TEXT("Alle paar Sekunden holt die Kehrmaschine den Letzten. Wer übrig bleibt, gewinnt"), TEXT("Nord gegen Süd. Jeder Platz bringt Punkte, Mitspieler treffen sich nicht"), TEXT("Zweieinhalb Minuten Lebkuchenherzen sammeln und anderen abjagen. Ein Treffer kostet ein Drittel"), TEXT("Allein gegen die Uhr mit drei Currywürsten. Deine beste Fahrt fährt als Geist mit") }; if (S.Seite == ES::Einzeln) { Text(INFO[S.WahlRegel], B / 2, Y - 14 * M, 28 * M, FLinearColor(1, .85f, .4f), .5f); Y += 44 * M; }
+		if (S.Seite == ES::Wahl) { Text(TEXT("Wohin geht die Tour als Nächstes?"), B / 2, Y - 14 * M, 36 * M, FLinearColor(1, .85f, .4f), .5f); Y += 56 * M; }
+		if (S.Seite == ES::Einzeln && S.WahlRegel == GK::R_ZEIT) { static FString Ort; static GK::FBestzeiten Z; const FString O = C.Orte[S.WahlOrt].Name; if (O != Ort) { Ort = O; Z.Laden(O); } FString T = Z.Zeiten.Num() ? TEXT("Deine Zeiten: ") : TEXT("Noch keine Zeit gefahren"); for (int32 i = 0; i < Z.Zeiten.Num(); i++) T += (i ? TEXT("   ") : TEXT("")) + Zeit(Z.Zeiten[i]); Text(T, B / 2, Y - 14 * M, 28 * M, FLinearColor(.8f, .9f, 1), .5f); Y += 44 * M; }
 	}
-	for (int32 i = 0; i < L.Num(); i++) { const bool An = i == S.Zeile; if (An) Kasten(B / 2 - 560 * M, Y - 12 * M, 1120 * M, 64 * M, FLinearColor(1, .32f, .02f, .85f)); if (L[i].Wert.IsEmpty()) Text(L[i].Name, B / 2, Y, 40 * M, FLinearColor::White, .5f); else { Text(L[i].Name, B / 2 - 520 * M, Y, 40 * M); Text(TEXT("< ") + L[i].Wert + TEXT(" >"), B / 2 + 520 * M, Y, 40 * M, FLinearColor::White, 1); } Y += 72 * M; }
-	Text(TEXT("Pfeiltasten: auswählen und ändern   Enter: OK   Esc: zurück"), B / 2, H * .945f, 26 * M, FLinearColor(.8f, .82f, 1), .5f);
+	const float Schritt = S.Seite == ES::Raum ? 58 : S.Seite != ES::Einzeln ? 68 : L.Num() > 6 ? 54 : 62; for (int32 i = 0; i < L.Num(); i++) { const bool An = i == S.Zeile, Feld = L[i].Punkt == EP::Name || L[i].Punkt == EP::Code || L[i].Punkt == EP::Adresse; if (An) Kasten(B / 2 - 560 * M, Y - 12 * M, 1120 * M, 64 * M, FLinearColor(1, .32f, .02f, .85f)); if (Feld) { Text(L[i].Name, B / 2 - 520 * M, Y, 40 * M); Kasten(B / 2 + 130 * M, Y - 4 * M, 400 * M, 48 * M, FLinearColor(.01f, .01f, .05f, .75f)); Text(L[i].Wert + (An && FMath::Fmod(FPlatformTime::Seconds(), 1.) < .5 ? TEXT("-") : TEXT("")), B / 2 + 148 * M, Y, 40 * M); } else if (L[i].Wert.IsEmpty()) Text(L[i].Name, B / 2, Y, 40 * M, FLinearColor::White, .5f); else { Text(L[i].Name, B / 2 - 520 * M, Y, 40 * M); Text(TEXT("< ") + L[i].Wert + TEXT(" >"), B / 2 + 520 * M, Y, 40 * M, FLinearColor::White, 1); } Y += Schritt * M; }
+	Text(S.Text() ? TEXT("Einfach tippen   Enter: weiter   Esc: zurück") : TEXT("Pfeiltasten: auswählen und ändern   Enter: OK   Esc: zurück"), B / 2, H * .945f, 26 * M, FLinearColor(.8f, .82f, 1), .5f);
 }
 void AKartAnzeige::Werkstatt(const AKartSteuerung& S)
 {
@@ -172,32 +247,87 @@ void AKartAnzeige::Werkstatt(const AKartSteuerung& S)
 	static const TCHAR* WERT[4] = { TEXT("Tempo"), TEXT("Beschleunigung"), TEXT("Lenkung"), TEXT("Gewicht") }; for (int32 i = 0; i < 4; i++) { const float BX = X + 330 * M, BW = W - 330 * M; Text(WERT[i], X, Y, 30 * M, FLinearColor(.85f, .87f, 1)); Kasten(BX, Y + 6 * M, BW, 22 * M, FLinearColor(.05f, .05f, .14f, .9f)); Kasten(BX, Y + 6 * M, BW * FMath::Clamp(.5f + I.Wert(i) * .16f, .02f, 1.f), 22 * M, FLinearColor(1, .5f, .04f)); Kasten(BX + BW / 2 - M, Y + 2 * M, 2 * M, 30 * M, FLinearColor(1, 1, 1, .5f)); Y += 52 * M; }
 	Text(TEXT("Pfeiltasten: auswählen und ändern   Esc: fertig"), X, H * .945f, 26 * M, FLinearColor(.8f, .82f, 1));
 }
+void AKartAnzeige::ItemBild(int32 I, float X, float Y, float G, float D) { if (const TObjectPtr<UTexture2D>* t = Items.Find(I)) { FCanvasTileItem T(FVector2D(X, Y), (*t)->GetResource(), FVector2D(G, G), FLinearColor(1, 1, 1, D)); T.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(T); } }
+void AKartAnzeige::Zeichen_(const TCHAR* N, float X, float Y, float G) { if (const TObjectPtr<UTexture2D>* t = Vorschau.Find(N)) { FCanvasTileItem T(FVector2D(X, Y), (*t)->GetResource(), FVector2D(G, G), FLinearColor::White); T.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(T); } }
+static const FLinearColor MEDAILLE[3] = { FLinearColor(1, .62f, .06f), FLinearColor(.62f, .7f, .8f), FLinearColor(.72f, .32f, .1f) };
+void AKartAnzeige::Erfolge(const AKartSteuerung& S)
+{
+	const TArray<GK::FErfolg>& A = GK::AlleErfolge(); const GK::FErfolge& E = GK::Erfolge(); const float B = Canvas->ClipX, H = Canvas->ClipY, X = B / 2 - 720 * M; Kasten(0, 0, B, H, FLinearColor(.005f, .003f, .02f, .72f)); int32 n = 0; for (const GK::FErfolg& e : A) n += E.Hat(e); Text(TEXT("Achievements"), X, H * .05f, 72 * M); Text(FString::Printf(TEXT("%d von %d"), n, A.Num()), X + 1440 * M, H * .07f, 44 * M, FLinearColor(1, .82f, .2f), 1);
+	const int32 Da = 9, Ab = FMath::Clamp(S.WahlErfolg - Da / 2, 0, A.Num() - Da); float Y = H * .16f; for (int32 i = Ab; i < Ab + Da; i++)
+	{
+		const GK::FErfolg& e = A[i]; const bool Hat = E.Hat(e), Geheim = e.Geheim && !Hat; const float h = 82 * M; Kasten(X, Y, 1440 * M, h, i == S.WahlErfolg ? FLinearColor(1, .32f, .02f, .5f) : FLinearColor(.02f, .02f, .07f, .75f)); FLinearColor F = MEDAILLE[e.Stufe]; if (!Hat) F = FLinearColor(.12f, .13f, .2f); FCanvasNGonItem R(FVector2D(X + 48 * M, Y + h / 2), FVector2D(26 * M), 28, F); Canvas->DrawItem(R); if (Hat) Text(TEXT("OK"), X + 48 * M, Y + h / 2 - 12 * M, 24 * M, FLinearColor(.02f, .02f, .05f), .5f);
+		Text(Geheim ? TEXT("Geheim") : e.Name, X + 100 * M, Y + 10 * M, 34 * M, Hat ? FLinearColor::White : FLinearColor(.7f, .72f, .82f)); Text(Geheim ? TEXT("Finde heraus, wofür es das gibt") : e.Text, X + 100 * M, Y + 47 * M, 25 * M, FLinearColor(.65f, .7f, .9f));
+		if (e.Ziel > 1) { const int32 v = E.Ist(e); Kasten(X + 1130 * M, Y + 50 * M, 280 * M, 14 * M, FLinearColor(.05f, .05f, .14f)); Kasten(X + 1130 * M, Y + 50 * M, 280 * M * v / e.Ziel, 14 * M, FLinearColor(1, .5f, .04f)); Text(FString::Printf(TEXT("%d/%d"), v, e.Ziel), X + 1410 * M, Y + 14 * M, 26 * M, FLinearColor::White, 1); } Y += h + 8 * M;
+	}
+	Text(TEXT("Pfeiltasten: blättern   Esc: zurück"), B / 2, H * .945f, 26 * M, FLinearColor(.8f, .82f, 1), .5f);
+}
+void AKartAnzeige::Raum(const AKartSteuerung& S)
+{
+	const UOnline* N = S.Online(); const float B = Canvas->ClipX, H = Canvas->ClipY; if (!N) return; Text(FString::Printf(TEXT("Raum %s"), *N->Code), B / 2, H * .2f, 64 * M, FLinearColor(1, .82f, .2f), .5f); if (N->Chef()) Text(FString::Printf(TEXT("Deine Adresse im Heimnetz: %s"), *N->Adresse()), B / 2, H * .27f, 26 * M, FLinearColor(.8f, .82f, 1), .5f);
+	else { static const TCHAR* G[] = { TEXT("leichte"), TEXT("mittlere"), TEXT("starke") }; const bool Se = N->Art != GK::A_EINZELN; Text((Se ? FString(SERIE[N->Art - 1]) : FString(REGEL[N->Regel])) + (N->Art == GK::A_WELT || (!Se && N->Regel == GK::R_ARENA) ? FString() : Se ? TEXT(", ") + FString(GK::Cups()[N->Cup].Land) : TEXT(", ") + FString(GK::Cups()[N->Cup].Orte[N->Lauf].Titel)) + FString::Printf(TEXT(", %s Gegner. Der Gastgeber startet."), G[N->Staerke]), B / 2, H * .27f, 28 * M, FLinearColor(.8f, .82f, 1), .5f); }
+	for (int32 i = 0; i < N->Spieler.Num(); i++) { const UOnline::FSpieler& s = N->Spieler[i]; const float X = B / 2 - 620 * M + (i % 3) * 420 * M, Y = H * .325f + (i / 3) * 62 * M; Kasten(X, Y, 400 * M, 54 * M, FLinearColor(.02f, .02f, .08f, .8f)); Kasten(X, Y, 8 * M, 54 * M, !i ? FLinearColor(1, .6f, .05f) : s.Bereit ? FLinearColor(.1f, .8f, .2f) : FLinearColor(.3f, .32f, .4f)); Text(s.Name, X + 22 * M, Y + 5 * M, 30 * M); Text(!i ? TEXT("Gastgeber") : s.Bereit ? TEXT("bereit") : TEXT("wartet noch"), X + 22 * M, Y + 33 * M, 18 * M, FLinearColor(.7f, .74f, .95f)); }
+}
 void AKartAnzeige::Stand()
 {
-	const GK::FAblauf& A = GK::Ablauf(); const TArray<int32> L = A.Stand(); const float B = Canvas->ClipX, H = Canvas->ClipY, X = B / 2 - 430 * M; const int32 P = L.Find(0) + 1; Kasten(X - 40 * M, H * .05f, 940 * M, H * .9f, FLinearColor(.01f, .006f, .035f, .84f));
-	Text(FString::Printf(TEXT("%s-Cup"), GK::Cups()[A.Cup].Land), B / 2, H * .075f, 52 * M, FLinearColor(1, .45f, .75f), .5f); Text(A.Weiter() ? FString::Printf(TEXT("Stand nach Rennen %d von 3"), A.Lauf + 1) : P == 1 ? FString(TEXT("Cup gewonnen!")) : FString::Printf(TEXT("Cup beendet: %d. Platz"), P), B / 2, H * .14f, 40 * M, FLinearColor(1, .82f, .2f), .5f); float Y = H * .215f;
-	for (int32 i = 0; i < L.Num(); i++) { if (!L[i]) Kasten(X - 16 * M, Y - 8 * M, 892 * M, 50 * M, FLinearColor(1, .32f, .02f, .85f)); Text(FString::Printf(TEXT("%d."), i + 1), X + 60 * M, Y, 34 * M, FLinearColor::White, 1); Text(GK::AlleFahrer()[A.Wer[L[i]].Fahrer].Name, X + 100 * M, Y, 34 * M); Text(FString::Printf(TEXT("%d Punkte"), A.Punkte[L[i]]), X + 850 * M, Y, 34 * M, FLinearColor::White, 1); Y += 54 * M; }
-	Text(A.Weiter() ? FString::Printf(TEXT("Enter: weiter zu %s"), GK::Cups()[A.Cup].Orte[A.Lauf + 1].Titel) : FString(TEXT("Enter: zum Hauptmenü")), B / 2, H * .89f, 30 * M, FLinearColor(.8f, .82f, 1), .5f);
+	const GK::FAblauf& A = GK::Ablauf(); const TArray<int32> L = A.Stand(); const float B = Canvas->ClipX, H = Canvas->ClipY, X = B / 2 - 430 * M; const int32 P = L.Find(0) + 1; const GK::EWeiter W = A.Danach(); Kasten(X - 40 * M, H * .05f, 940 * M, H * .9f, FLinearColor(.01f, .006f, .035f, .84f));
+	Text(A.Name(), B / 2, H * .075f, 52 * M, FLinearColor(1, .45f, .75f), .5f); Text(W != GK::W_ENDE ? FString::Printf(TEXT("Stand nach Rennen %d von %d"), A.Nummer, A.Rennen()) : P == 1 ? FString(TEXT("Gewonnen!")) : FString::Printf(TEXT("Am Ende: %d. Platz"), P), B / 2, H * .14f, 40 * M, FLinearColor(1, .82f, .2f), .5f); float Y = H * .215f;
+	for (int32 i = 0; i < L.Num(); i++) { if (!L[i]) Kasten(X - 16 * M, Y - 8 * M, 892 * M, 50 * M, FLinearColor(1, .32f, .02f, .85f)); Text(FString::Printf(TEXT("%d."), i + 1), X + 60 * M, Y, 34 * M, FLinearColor::White, 1); Text(A.Fahrername(L[i]), X + 100 * M, Y, 34 * M, A.Leute.IsValidIndex(L[i]) && A.Leute[L[i]] ? FLinearColor(1, .9f, .5f) : FLinearColor::White); Text(FString::Printf(TEXT("%d Punkte"), A.Punkte[L[i]]), X + 850 * M, Y, 34 * M, FLinearColor::White, 1); Y += 54 * M; }
+	const AKartSteuerung* S = Cast<AKartSteuerung>(GetOwningPlayerController()); const bool Gast = S && S->Online()->Gast(); FString T = TEXT("Enter: Siegerehrung"); if (W != GK::W_ENDE) { if (Gast) T = TEXT("Der Gastgeber fährt gleich weiter"); else if (W == GK::W_WAHL) T = TEXT("Enter: nächstes Land wählen"); else { GK::FAblauf N = A; N.Weiter(); T = TEXT("Enter: weiter zu ") + N.Titel(); } } Text(T, B / 2, H * .89f, 30 * M, FLinearColor(.8f, .82f, 1), .5f);
 }
 void AKartAnzeige::Tabelle(const AKartFigur& K)
 {
-	const float B = Canvas->ClipX, H = Canvas->ClipY, X = B / 2 - 430 * M; Kasten(X - 40 * M, H * .07f, 940 * M, H * .86f, FLinearColor(.01f, .006f, .035f, .8f)); Text(K.Kart.Platz == 1 ? FString(TEXT("Sieg!")) : FString::Printf(TEXT("%d. Platz"), K.Kart.Platz), B / 2, H * .1f, 72 * M, FLinearColor(1, .82f, .2f), .5f); float Y = H * .21f;
-	for (int32 i = 0; i < K.Rennen.Folge.Num(); i++) { const int32 n = K.Rennen.Folge[i]; if (!n) Kasten(X - 16 * M, Y - 8 * M, 892 * M, 50 * M, FLinearColor(1, .32f, .02f, .85f)); Text(FString::Printf(TEXT("%d."), i + 1), X + 60 * M, Y, 34 * M, FLinearColor::White, 1); Text(K.Rennen.Name(n), X + 100 * M, Y, 34 * M); Text(K.Rennen.K[n].Fertig > 0 ? Zeit(K.Rennen.K[n].Fertig) : FString(TEXT("fährt noch")), X + (GK::Ablauf().bCup ? 740 : 850) * M, Y, 34 * M, FLinearColor::White, 1); if (GK::Ablauf().bCup) Text(FString::Printf(TEXT("+%d"), GK::PunkteFuer(i + 1)), X + 850 * M, Y, 34 * M, FLinearColor(1, .82f, .2f), 1); Y += 54 * M; }
-	Text(GK::Ablauf().bCup ? TEXT("Enter: Gesamtstand   Esc: Menü") : TEXT("Enter: nochmal fahren   Esc: Menü"), B / 2, H * .87f, 30 * M, FLinearColor(.8f, .82f, 1), .5f);
+	const GK::FRennen& R = K.Rennen; const GK::FAblauf& A = GK::Ablauf(); const float B = Canvas->ClipX, H = Canvas->ClipY, X = B / 2 - 430 * M; Kasten(X - 40 * M, H * .07f, 940 * M, H * .86f, FLinearColor(.01f, .006f, .035f, .8f)); float Y = H * .21f; const FLinearColor Gold(1, .82f, .2f), Blass(.8f, .82f, 1); const AKartSteuerung* S = Cast<AKartSteuerung>(GetOwningPlayerController()); const bool Gast = S && S->Online()->Gast(), Chef = S && S->Online()->Chef();
+	if (R.Regel == GK::R_ZEIT)
+	{
+		Text(Zeit(K.Kart.Fertig), B / 2, H * .1f, 72 * M, Gold, .5f); Text(K.ZeitPlatz == 1 ? K.ZeitVorher > 0 ? FString::Printf(TEXT("Neue Bestzeit, %.2f Sekunden schneller"), K.ZeitVorher - K.Kart.Fertig) : FString(TEXT("Deine erste Zeit hier. Beim nächsten Mal fährt dein Geist mit")) : FString::Printf(TEXT("%.2f Sekunden hinter deiner Bestzeit"), K.Kart.Fertig - K.ZeitVorher), B / 2, H * .185f, 32 * M, FLinearColor::White, .5f); Y = H * .3f;
+		for (int32 i = 0; i < K.Bestzeiten.Zeiten.Num(); i++) { if (i + 1 == K.ZeitPlatz) Kasten(X - 16 * M, Y - 8 * M, 892 * M, 58 * M, FLinearColor(1, .32f, .02f, .85f)); Text(FString::Printf(TEXT("%d."), i + 1), X + 90 * M, Y, 42 * M, FLinearColor::White, 1); Text(Zeit(K.Bestzeiten.Zeiten[i]), X + 850 * M, Y, 42 * M, FLinearColor::White, 1); Y += 68 * M; } Text(TEXT("Enter: nochmal fahren   Esc: Menü"), B / 2, H * .87f, 30 * M, Blass, .5f); return;
+	}
+	FString T = K.Kart.Raus > 0 ? FString::Printf(TEXT("Raus auf Platz %d"), K.Kart.Platz) : K.Kart.Platz == 1 ? FString(TEXT("Sieg!")) : FString::Printf(TEXT("%d. Platz"), K.Kart.Platz); if (R.Regel == GK::R_TEAM) { int32 P[2]; R.TeamPunkte(P); T = R.bEnde ? FString::Printf(TEXT("Team %s gewinnt %d zu %d"), TEAMS[R.TeamSieger()], FMath::Max(P[0], P[1]), FMath::Min(P[0], P[1])) : FString::Printf(TEXT("Nord %d, Süd %d"), P[0], P[1]); } Text(T, B / 2, H * .1f, (R.Regel == GK::R_TEAM ? 54 : 72) * M, Gold, .5f);
+	for (int32 i = 0; i < R.Folge.Num(); i++)
+	{
+		const int32 n = R.Folge[i]; const GK::FKart& k = R.K[n]; if (!n) Kasten(X - 16 * M, Y - 8 * M, 892 * M, 50 * M, FLinearColor(1, .32f, .02f, .85f)); if (R.Regel == GK::R_TEAM) Kasten(X - 30 * M, Y - 4 * M, 10 * M, 42 * M, TEAMFARBE[k.Team]); Text(FString::Printf(TEXT("%d."), i + 1), X + 60 * M, Y, 34 * M, FLinearColor::White, 1); Text(A.Fahrername(n), X + 100 * M, Y, 34 * M, A.Leute.IsValidIndex(n) && A.Leute[n] ? FLinearColor(1, .9f, .5f) : FLinearColor::White);
+		const bool P = A.Serie() || R.Regel == GK::R_TEAM; const FString W = R.Regel == GK::R_ARENA ? Herzen(k.Herz) : R.Regel == GK::R_KO ? k.Raus > 0 ? TEXT("raus nach ") + Zeit(k.Raus) : R.bEnde ? FString(TEXT("übrig geblieben")) : FString(TEXT("noch dabei")) : k.Fertig > 0 ? Zeit(k.Fertig) : FString(TEXT("fährt noch")); Text(W, X + (P ? 740 : 850) * M, Y, 34 * M, FLinearColor::White, 1); if (P) Text(FString::Printf(TEXT("+%d"), GK::PunkteFuer(i + 1)), X + 850 * M, Y, 34 * M, Gold, 1); Y += 54 * M;
+	}
+	Text(A.Serie() ? Gast ? TEXT("Der Gastgeber zählt gleich zusammen") : TEXT("Enter: Gesamtstand   Esc: Menü") : Gast ? TEXT("Der Gastgeber macht gleich weiter") : Chef ? TEXT("Enter: zurück in den Raum   Esc: Menü") : TEXT("Enter: nochmal fahren   Esc: Menü"), B / 2, H * .87f, 30 * M, Blass, .5f);
 }
+// Oben in der Mitte: Kehrmaschine mit Countdown, Punktestand der Teams oder Restzeit im Arena-Kampf
+void AKartAnzeige::Regeln(const AKartFigur& K)
+{
+	const GK::FRennen& R = K.Rennen; const GK::FKart& k = K.Kart; const float B = Canvas->ClipX, Y = 34 * M; if (k.Uhr < 0) return; const bool Blink = FMath::Fmod(GetWorld()->GetTimeSeconds(), .5f) < .3f; auto Feld = [&](const FString& T, const FString& W, FLinearColor F, FLinearColor H) { const float b = FMath::Max(Breite(T, 34 * M) + 60 * M, 260 * M); Kasten(B / 2 - b / 2, Y, b, (W.IsEmpty() ? 58 : 130) * M, H); Text(T, B / 2, Y + 12 * M, 34 * M, FLinearColor::White, .5f); if (!W.IsEmpty()) Text(W, B / 2, Y + 52 * M, 66 * M, F, .5f); }; const FLinearColor Dunkel(.01f, .008f, .05f, .72f), Rot(.7f, .02f, .01f, .8f);
+	if (R.Regel == GK::R_KO) { const int32 n = R.Noch(); const double t = FMath::Max(0., R.KoZeit()); const bool Ich = !(k.Raus > 0) && n > 1 && R.Letzter() == 0; Feld(k.Raus > 0 ? FString(TEXT("Du bist raus")) : Ich ? FString(TEXT("Du bist Letzter, gib Gas!")) : n > 1 ? FString::Printf(TEXT("Noch %d im Rennen"), n) : FString(TEXT("Alle anderen sind raus")), n > 1 ? FString::FromInt(FMath::CeilToInt32(t)) : FString(), Ich && t < 4 && Blink ? FLinearColor(1, .8f, .1f) : FLinearColor::White, Ich ? Rot : Dunkel); }
+	else if (R.Regel == GK::R_ARENA) { const int32 t = FMath::CeilToInt32(R.Rest()), e = R.Folge[0]; Feld(!e ? FString(TEXT("Du führst, halte sie fest!")) : FString::Printf(TEXT("%s führt mit %s"), *GK::Ablauf().Fahrername(e), *Herzen(R.K[e].Herz)), FString::Printf(TEXT("%d:%02d"), t / 60, t % 60), t <= 10 && Blink ? FLinearColor(1, .3f, .1f) : FLinearColor::White, Dunkel); }
+	else if (R.Regel == GK::R_TEAM) { int32 P[2]; R.TeamPunkte(P); for (int32 i = 0; i < 2; i++) { const float X = B / 2 + (i ? 6 : -246) * M; FLinearColor F = TEAMFARBE[i]; F.A = P[i] >= P[1 - i] ? .85f : .5f; Kasten(X, Y, 240 * M, 62 * M, F); Text(i ? FString::Printf(TEXT("%d  Süd"), P[1]) : FString::Printf(TEXT("Nord  %d"), P[0]), X + 120 * M, Y + 12 * M, 38 * M, FLinearColor::White, .5f); if (k.Team == i) Kasten(X, Y + 62 * M, 240 * M, 6 * M, FLinearColor::White); } }
+	else if (R.Regel == GK::R_ZEIT && K.Bestzeiten.Beste.P.Num() && k.Uhr > 60 && !(k.Fertig > 0)) { const double d = K.Bestzeiten.Beste.Abstand(k); Text(FString::Printf(TEXT("%s%.2f"), d > 0 ? TEXT("+") : TEXT("-"), FMath::Abs(d)), B / 2, Y, 56 * M, d > 0 ? FLinearColor(1, .35f, .25f) : FLinearColor(.4f, 1, .45f), .5f); }
+}
+// Hinweis, wenn etwas auf einen zukommt oder am Kart hängt
+void AKartAnzeige::Gefahr(const AKartFigur& K)
+{
+	const GK::FKart& k = K.Kart; if (K.Zu()) return; int32 I = 0; FString T, W; bool Eilig = false; const double Zw = K.Rennen.Verfolger(0);
+	if (k.Kuckuck > 0) { I = GK::I_UHR; T = TEXT("Remple jemanden an!"); W = FString::FromInt(FMath::CeilToInt32(k.Kuckuck)); Eilig = k.Kuckuck < 3; } else if (k.Zettel > GK::ZETTEL_AN) { I = GK::I_ZETTEL; T = TEXT("Strafzettel im Anflug"); Eilig = true; } else if (Zw > 0) { I = GK::I_ZWERG; T = TEXT("Gartenzwerg hinter dir"); W = FString::Printf(TEXT("%.0f m"), Zw); Eilig = Zw < 25; } else if (k.Wirr > 0) { I = GK::I_SCHILD; T = TEXT("Links ist rechts, rechts ist links"); } else if (k.Zettel > 0) { I = GK::I_ZETTEL; T = TEXT("Strafzettel, du fährst langsamer"); } if (!I) return;
+	const float B = Canvas->ClipX, Y = Canvas->ClipY - 190 * M, w = Breite(T, 34 * M) + (W.IsEmpty() ? 0 : Breite(W, 46 * M) + 30 * M) + 120 * M, X = B / 2 - w / 2; Kasten(X, Y, w, 76 * M, Eilig ? FLinearColor(.7f, .02f, .01f, .85f) : FLinearColor(.01f, .008f, .05f, .75f)); ItemBild(I, X + 8 * M, Y + 4 * M, 68 * M); Text(T, X + 90 * M, Y + 22 * M, 34 * M); if (!W.IsEmpty()) Text(W, X + w - 22 * M, Y + 15 * M, 46 * M, FLinearColor(1, .85f, .3f), 1);
+}
+// Gerade geholte Achievements liegen über allem anderen
 void AKartAnzeige::DrawHUD()
 {
-	Super::DrawHUD(); const AKartFigur* K = Cast<AKartFigur>(GetOwningPawn()); if (!Canvas || !K || !K->bBereit) return; M = Canvas->ClipY / 1080; const float B = Canvas->ClipX, H = Canvas->ClipY; const GK::FKart& k = K->Kart; const AKartSteuerung* S = Cast<AKartSteuerung>(GetOwningPlayerController()); static const bool bOhne = FParse::Param(FCommandLine::Get(), TEXT("GKOhneAnzeige")); if (bOhne) return; // für die Vorschaubilder
+	Super::DrawHUD(); Zeichne(); const AKartSteuerung* S = Cast<AKartSteuerung>(GetOwningPlayerController()); if (!Canvas) return; const float B = Canvas->ClipX;
+	if (S && S->Popup > 0 && S->PopupNr >= 0 && S->Laden == 0) { const GK::FErfolg& e = GK::AlleErfolge()[S->PopupNr]; const float u = FMath::Min3(1.f, S->Popup * 4, (4.5f - S->Popup) * 4), b = FMath::Max(Breite(e.Name, 34 * M), Breite(e.Text, 24 * M)) + 130 * M, X = B - (b + 30 * M) * u, Y = Canvas->ClipY - 330 * M; Kasten(X, Y, b, 96 * M, FLinearColor(.01f, .008f, .05f, .9f)); Kasten(X, Y, 8 * M, 96 * M, MEDAILLE[e.Stufe]); FCanvasNGonItem R(FVector2D(X + 56 * M, Y + 48 * M), FVector2D(28 * M), 28, MEDAILLE[e.Stufe]); Canvas->DrawItem(R); Text(e.Name, X + 104 * M, Y + 14 * M, 34 * M, FLinearColor(1, .85f, .3f)); Text(e.Text, X + 104 * M, Y + 56 * M, 24 * M); }
+}
+void AKartAnzeige::Zeichne()
+{
+	 const AKartFigur* K = Cast<AKartFigur>(GetOwningPawn()); if (!Canvas || !K || !K->bBereit) return; M = Canvas->ClipY / 1080; const float B = Canvas->ClipX, H = Canvas->ClipY; const GK::FKart& k = K->Kart; const AKartSteuerung* S = Cast<AKartSteuerung>(GetOwningPlayerController()); static const bool bOhne = FParse::Param(FCommandLine::Get(), TEXT("GKOhneAnzeige")); if (bOhne) return; // für die Vorschaubilder
 	if (S && S->Laden != 0) { Kasten(0, 0, B, H, FLinearColor(.01f, .006f, .035f)); Text(TEXT("Lädt ..."), B / 2, H * .46f, 64 * M, FLinearColor::White, .5f); return; }
-	if (S && S->bMenue) { Menue(*S); return; } if (K->bVorfuehrung) return;
-	if (k.Fertig > 0 && K->ZielZeit > 2.2f) { if (S && S->bStand) Stand(); else Tabelle(*K); return; }
-	Text(FString::Printf(TEXT("Runde %d/%d"), FMath::Clamp(k.Runde + 1, 1, GK::RUNDEN), GK::RUNDEN), B - 48 * M, 40 * M, 58 * M, FLinearColor::White, 1); Text(Zeit(k.Fertig > 0 ? k.Fertig : K->Rennzeit()), B - 48 * M, 112 * M, 38 * M, FLinearColor::White, 1); if (k.Beste > 0) Text(TEXT("Beste ") + Zeit(k.Beste), B - 48 * M, 162 * M, 28 * M, FLinearColor(1, .8f, .3f), 1);
+	if (S && S->bMenue) { Menue(*S); return; } if (K->bVorfuehrung) return; const GK::FAblauf& A = GK::Ablauf(); const bool Arena = K->Rennen.Regel == GK::R_ARENA;
+	if (K->bEhrung) { const TArray<int32> L = A.Stand(); const int32 P = L.Find(0) + 1; Text(P == 1 ? FString::Printf(TEXT("%s gewonnen!"), *A.Name()) : FString::Printf(TEXT("%s: %d. Platz"), *A.Name(), P), B / 2, H * .06f, 72 * M, FLinearColor(1, .82f, .2f), .5f); for (int32 i = 0; i < 3 && i < L.Num(); i++) Text(FString::Printf(TEXT("%d. %s"), i + 1, *A.Fahrername(L[i])), B / 2, H * (.80f + i * .042f), 36 * M, FLinearColor::White, .5f); Text(S && S->Online()->Gast() ? TEXT("Der Gastgeber macht gleich weiter") : TEXT("Enter: weiter"), B / 2, H * .945f, 28 * M, FLinearColor(.8f, .82f, 1), .5f); return; }
+	if (K->bWartet) { Kasten(0, H * .4f, B, H * .2f, FLinearColor(.01f, .006f, .035f, .8f)); Text(TEXT("Warte auf die anderen ..."), B / 2, H * .47f, 56 * M, FLinearColor::White, .5f); return; }
+	if (K->Zu() && K->ZielZeit > (k.Raus > 0 ? 3.6f : 2.2f)) { if (S && S->bStand) Stand(); else Tabelle(*K); return; }
+	Regeln(*K); if (Arena) { Zeichen_(k.Platz == 1 ? TEXT("Zeichen_Gold") : TEXT("Zeichen_Herz"), B - 210 * M, 34 * M, 76 * M); Text(FString::FromInt(k.Herz), B - 48 * M, 40 * M, 66 * M, FLinearColor::White, 1); }
+	else { Text(K->Rennen.Regel == GK::R_KO ? FString::Printf(TEXT("Runde %d"), k.Runde + 1) : FString::Printf(TEXT("Runde %d/%d"), FMath::Clamp(k.Runde + 1, 1, K->Rennen.Runden), K->Rennen.Runden), B - 48 * M, 40 * M, 58 * M, FLinearColor::White, 1); Text(Zeit(k.Raus > 0 ? k.Raus : k.Fertig > 0 ? k.Fertig : K->Rennzeit()), B - 48 * M, 112 * M, 38 * M, FLinearColor::White, 1); } if (k.Beste > 0) Text(TEXT("Beste ") + Zeit(k.Beste), B - 48 * M, 162 * M, 28 * M, FLinearColor(1, .8f, .3f), 1);
 	Text(FString::Printf(TEXT("%.0f"), FMath::Abs(k.v) * 3.6), B - 158 * M, H - 122 * M, 76 * M, k.Schub > 0 ? FLinearColor(1, .5f, .08f) : FLinearColor::White, 1); Text(TEXT("km/h"), B - 48 * M, H - 88 * M, 36 * M, FLinearColor::White, 1); Karte(*K);
-	const FLinearColor PF = k.Platz == 1 ? FLinearColor(1, .8f, .1f) : k.Platz == 2 ? FLinearColor(.8f, .88f, 1) : k.Platz == 3 ? FLinearColor(1, .5f, .2f) : FLinearColor::White; Text(FString::Printf(TEXT("%d."), k.Platz), 48 * M, H - 190 * M, 150 * M * (1 + .25f * FMath::Clamp(K->PlatzAnzeige / .6f, 0.f, 1.f)), PF);
-	if (k.Item || k.Los > 0) { static const int32 Da[] = { 1, 2, 4, 5, 6, 7, 8, 11 }; const int32 I = k.Item ? k.Item : Da[(int32)(k.Los * 14) % 8]; const float G = 168 * M, X = 48 * M, Y = 72 * M; Kasten(X - 5 * M, Y - 5 * M, G + 10 * M, G + 10 * M, FLinearColor(1, .45f, .02f, .9f)); Kasten(X, Y, G, G, FLinearColor(.02f, .015f, .07f, .82f)); if (const TObjectPtr<UTexture2D>* t = Items.Find(I)) { FCanvasTileItem T(FVector2D(X + 6 * M, Y + 6 * M), (*t)->GetResource(), FVector2D(G - 12 * M, G - 12 * M), k.Item ? FLinearColor::White : FLinearColor(1, 1, 1, .7f)); T.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(T); } if (k.ItemN > 1) Text(FString::Printf(TEXT("%dx"), k.ItemN), X + G - 8 * M, Y + G - 54 * M, 44 * M, FLinearColor::White, 1); if (k.Item) Text(GK::ItemName(k.Item), X, Y + G + 18 * M, 28 * M); }
-	if (K->RufZeit > 0) Text(K->Ruf, B / 2, H * .3f, 90 * M, FLinearColor(1, .85f, .3f, FMath::Min(1.f, K->RufZeit * 3)), .5f); if (const double Zw = K->Rennen.Verfolger(0); Zw > 0) Text(FString::Printf(TEXT("Gartenzwerg hinter dir: %.0f m"), Zw), B / 2, H - 150 * M, 40 * M, Zw < 25 ? FLinearColor(1, .15f, .1f) : FLinearColor(1, .8f, .3f), .5f);
+	if (K->Rennen.K.Num() > 1) { const FLinearColor PF = k.Platz == 1 ? FLinearColor(1, .8f, .1f) : k.Platz == 2 ? FLinearColor(.8f, .88f, 1) : k.Platz == 3 ? FLinearColor(1, .5f, .2f) : FLinearColor::White; Text(FString::Printf(TEXT("%d."), k.Platz), 48 * M, H - 190 * M, 150 * M * (1 + .25f * FMath::Clamp(K->PlatzAnzeige / .6f, 0.f, 1.f)), PF); }
+	if (k.Item || k.Los > 0) { const int32 I = k.Item ? k.Item : 1 + (int32)(k.Los * 14) % 12; const float G = 168 * M, X = 48 * M, Y = 72 * M; Kasten(X - 5 * M, Y - 5 * M, G + 10 * M, G + 10 * M, FLinearColor(1, .45f, .02f, .9f)); Kasten(X, Y, G, G, FLinearColor(.02f, .015f, .07f, .82f)); if (const TObjectPtr<UTexture2D>* t = Items.Find(I)) { FCanvasTileItem T(FVector2D(X + 6 * M, Y + 6 * M), (*t)->GetResource(), FVector2D(G - 12 * M, G - 12 * M), k.Item ? FLinearColor::White : FLinearColor(1, 1, 1, .7f)); T.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(T); } if (k.ItemN > 1) Text(FString::Printf(TEXT("%dx"), k.ItemN), X + G - 8 * M, Y + G - 54 * M, 44 * M, FLinearColor::White, 1); if (k.Item) Text(GK::ItemName(k.Item), X, Y + G + 18 * M, 28 * M); }
+	if (K->RufZeit > 0) Text(K->Ruf, B / 2, H * .3f, 90 * M, FLinearColor(1, .85f, .3f, FMath::Min(1.f, K->RufZeit * 3)), .5f); Gefahr(*K);
 	if (k.Drift) { const FLinearColor F[3] = { FLinearColor(.12f, .62f, 1), FLinearColor(1, .36f, .02f), FLinearColor(1, .06f, .62f) }; const float X = B / 2 - 150 * M, Y = H - 86 * M; Kasten(X - 6 * M, Y - 6 * M, 312 * M, 28 * M, FLinearColor(.01f, .01f, .04f, .7f)); for (int32 i = 0; i < 3; i++) { const double a = i ? K->Werte.Stufe[i - 1] : 0; Kasten(X + i * 101 * M, Y, 98 * M * FMath::Clamp((k.Ladung - a) / (K->Werte.Stufe[i] - a), 0., 1.), 16 * M, F[i]); } }
-	if (k.Uhr < 0) { const int32 n = -k.Uhr / GK::HZ + (k.Uhr % GK::HZ ? 1 : 0); if (n <= 3) Text(FString::FromInt(n), B / 2, H * .24f, 190 * M * (1 + .25f * (float)FMath::Frac(-k.Uhr / 60.0)), FLinearColor(1, .8f, .25f), .5f); else { Text(K->Strecke.Titel, B / 2, H * .2f, 72 * M, FLinearColor::White, .5f); Text(GK::Ablauf().bCup ? FString::Printf(TEXT("%s-Cup, Rennen %d von 3"), *K->Strecke.Land, GK::Ablauf().Lauf + 1) : K->Strecke.Land, B / 2, H * .2f + 88 * M, 40 * M, FLinearColor(1, .45f, .75f), .5f); } }
+	if (k.Uhr < 0) { const int32 n = -k.Uhr / GK::HZ + (k.Uhr % GK::HZ ? 1 : 0); if (n <= 3) Text(FString::FromInt(n), B / 2, H * .24f, 190 * M * (1 + .25f * (float)FMath::Frac(-k.Uhr / 60.0)), FLinearColor(1, .8f, .25f), .5f); else { Text(A.Titel(), B / 2, H * .2f, 72 * M, FLinearColor::White, .5f); Text(A.Serie() ? FString::Printf(TEXT("%s, Rennen %d von %d"), *A.Name(), A.Nummer, A.Rennen()) : A.Regel == GK::R_ARENA ? A.Name() : A.Name() + TEXT(", ") + GK::Cups()[A.Cup].Land, B / 2, H * .2f + 88 * M, 40 * M, FLinearColor(1, .45f, .75f), .5f); } }
 	if (K->LosAnzeige > 0) Text(TEXT("Los!"), B / 2, H * .24f, 170 * M, FLinearColor(.45f, 1, .4f, FMath::Min(1.f, K->LosAnzeige * 3)), .5f); if (K->RundenAnzeige > 0) Text(TEXT("Rundenzeit ") + Zeit(k.Letzte), B / 2, H * .22f, 62 * M, FLinearColor(1, .85f, .35f, FMath::Min(1.f, K->RundenAnzeige * 2)), .5f);
 	if (k.Uhr < 0 && !K->Strecke.Hinweis.IsEmpty()) Text(K->Strecke.Hinweis, B / 2, H - 88 * M, 23 * M, FLinearColor(1, .88f, .5f), .5f); if (K->Rennzeit() < 9 && k.Uhr < 9 * GK::HZ) Text(TEXT("WASD oder Pfeile: fahren   Leertaste halten: driften   E: Item   R: zurück   Esc: Menü"), B / 2, H - 46 * M, 24 * M, FLinearColor(.85f, .87f, 1), .5f);
 	BildZeit = FMath::Lerp(BildZeit <= 0 ? GetWorld()->GetDeltaSeconds() : BildZeit, GetWorld()->GetDeltaSeconds(), .05f); Text(FString::Printf(TEXT("%.0f FPS"), 1 / FMath::Max(.0005f, BildZeit)), 32 * M, 28 * M, 24 * M, FLinearColor(.75f, 1, .75f));
