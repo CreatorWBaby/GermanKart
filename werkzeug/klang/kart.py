@@ -866,13 +866,38 @@ def nrw3():
 LIEDER = {'hamburg': hamburg, 'hamburg2': hamburg2, 'hamburg3': hamburg3, 'berlin': berlin, 'berlin2': berlin2, 'berlin3': berlin3, 'bayern': bayern, 'bayern2': bayern2, 'bayern3': bayern3, 'nrw': nrw, 'nrw2': nrw2, 'nrw3': nrw3}
 
 
+BAND = (30, 80, 160, 320, 640, 1250, 2500, 5000, 10000, 18000)
+ZIEL = (-8.7, -6.1, -8.2, -9.0, -9.5, -10.7, -13.9, -18.6, -24.0)     # übliche Verteilung der Energie auf diese Bereiche in dB
+
+
+def abstimmen(s, staerke=.35, grenze=2.5):
+    """Rückt den Klang sanft an eine warme, ausgewogene Verteilung. Rechnet im Kreis, die Schleife bleibt also nahtlos"""
+    f, p = signal.welch(s.mean(1), SR, nperseg=8192)
+    ist = np.array([10 * np.log10(p[(f >= a) & (f < b)].sum() / p.sum() + 1e-9) for a, b in zip(BAND, BAND[1:])])
+    g = np.clip((np.array(ZIEL) - ist) * staerke, -grenze, grenze)
+    mitte = np.log2([np.sqrt(a * b) for a, b in zip(BAND, BAND[1:])])
+    F = np.fft.rfftfreq(len(s), 1 / SR)
+    k = 10 ** (np.interp(np.log2(np.maximum(F, 20)), mitte, g) / 20)
+    return np.fft.irfft(np.fft.rfft(s, axis=0) * k[:, None], len(s), axis=0)
+
+
+def meistern(s, ziel=-15.0):
+    """Klang abstimmen, Lautheit setzen, Spitzen begrenzen; mit Rand gerechnet, damit Anfang und Ende zusammenpassen"""
+    import pyloudnorm
+    s, rand = abstimmen(s), SR
+    x = np.vstack([s[-rand:], s, s[:rand]])
+    for _ in range(3):
+        x = begrenze(x * 10 ** ((ziel - pyloudnorm.Meter(SR).integrated_loudness(x)) / 20))
+    return x[rand:-rand]
+
+
 def baue(name, ordner):
     L = LIEDER[name]()
     x, info = mische(L, ziel=-15.0, rt=RAUM.get(name, 1.0))
     ia, ie, n = int(round(L.sek(L.loop) * SR)), int(round(L.sek(L.ende) * SR)), int(.02 * SR)
     w = np.linspace(0, 1, n)[:, None]
     x[ie - n:ie] = x[ie - n:ie] * (1 - w) + x[ia - n:ia] * w           # beide Stellen sind dieselbe Musik
-    s = x[ia:ie]
+    s = meistern(x[ia:ie])
     schreibe(s, f'{ordner}/{name}.wav', 'wav')
     probe = np.vstack([s, s[:int(L.sek(32) * SR)]])                     # Hörprobe: einmal ganz, dann läuft sie sichtbar weiter
     probe[-2 * SR:] *= np.linspace(1, 0, 2 * SR)[:, None]
