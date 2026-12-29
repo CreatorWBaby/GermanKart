@@ -109,22 +109,23 @@ else if(art==3){float s=.5+.5*sin(T*(6+q*2)+ph);d.z-=s*a*13;d.y+=s*a*9;}return d
 
 def strasse():
     b = Bau('M_Strasse', tangent_space_normal=False); nutzen(b.m); lp, nl = b.raum(); tief, fr = lichtwinkel(b); vc = b.n('VertexColor'); uv = b.n('TextureCoordinate')
-    tex = b.bildtex(); fa = b.farbe('Farbe', (1, 1, 1)); nass = b.zahl('Naesse', .75)
+    tex = b.bildtex(); fa = b.farbe('Farbe', (1, 1, 1)); nass = b.zahl('Naesse', .75); bel = b.zahl('Belag', 0) # 0 Asphalt, 1 Erde, Stein und Holz, 2 Glas und Stahl
     c = b.code('float NV=1-FR;' + VOR + '''
 float2 q=p.xz;float e=1-smoothstep(.006,.03,w),e2=1-smoothstep(.03,.2,w);
 float korn=g.vn(q*55.),korn2=g.vn(q*23.),gross=g.fb(q*.16),mittel=g.vn(q*1.7);
 float r=g.riss(q*.8),spalt=.62*(1-smoothstep(.004,.013+w*.35,r))*smoothstep(.5,.66,g.vn(q*.13+4.))*(1-smoothstep(.03,.2,w));
 float netz=smoothstep(.62,.74,g.vn(q*.21+31.));if(netz>.01&&w<.06)spalt=max(spalt,.5*netz*(1-smoothstep(.006,.03+w*.5,g.riss(q*3.6+5.)))*(1-smoothstep(.015,.06,w)));
-float weiss=smoothstep(.45,.75,min(TEX.r,min(TEX.g,TEX.b))),ab=smoothstep(.50,.63,g.vn(q*2.1+3.)*.45+g.vn(q*7.3)*.33+g.vn(q*19.)*.22+.10*(gross-.5));float3 T0=lerp(TEX,TEX*.20+.02,weiss*(.12+.78*ab));
+float lose=step(.5,BELAG),glatt=step(1.5,BELAG);spalt*=1-lose;
+float weiss=(1-lose)*smoothstep(.45,.75,min(TEX.r,min(TEX.g,TEX.b))),ab=smoothstep(.50,.63,g.vn(q*2.1+3.)*.45+g.vn(q*7.3)*.33+g.vn(q*19.)*.22+.10*(gross-.5));float3 T0=lerp(TEX,TEX*.20+.02,weiss*(.12+.78*ab));
 float pf=smoothstep(.50,.64,gross*.62+.38*g.vn(q*.42+11.))*NAESSE;pf=saturate(pf*(1.2-.5*mittel));
 float feucht=NAESSE*.55;
-float3 c=T0*pow(max(VC,0),2.2)*FARBE;c*=lerp(float3(1.38,1.27,1.09),1,weiss);c*=.80+.4*gross+.14*(mittel-.5)+(korn-.5)*.34*e+(korn2-.5)*.22*e2;c*=1-spalt;c*=1+.55*step(.93,g.h21(q*26.))*e;
+float3 c=T0*pow(max(VC,0),2.2)*FARBE;c*=lerp(lerp(float3(1.38,1.27,1.09),float3(1,1,1),lose),1,weiss);c*=lerp(.80+.4*gross+.14*(mittel-.5),.86+.28*gross,lose)+((korn-.5)*.34*e+(korn2-.5)*.22*e2)*(1-glatt);c*=1-spalt;c*=1+.55*step(.93,g.h21(q*26.))*e*(1-lose);
 c*=lerp(1,.52,feucht)*lerp(1,.62,pf);
-RAUH=lerp(lerp(.86,.42,feucht)-.12*g.vn(q*.35)+.1*(korn2-.5)*e2,.035,smoothstep(.25,.75,pf));
+RAUH=lerp(lerp(.86,.42,feucht)-.12*g.vn(q*.35)+.1*(korn2-.5)*e2,.035,smoothstep(.25,.75,pf));RAUH=lerp(RAUH,lerp(.92,.24+.1*mittel,glatt),lose*(1-.6*saturate(NAESSE)));
 float d=.012;float h0=korn*.35+korn2*.65,hx=g.vn((q+float2(d,0))*55.)*.35+g.vn((q+float2(d,0))*23.)*.65,hy=g.vn((q+float2(0,d))*55.)*.35+g.vn((q+float2(0,d))*23.)*.65;
-float2 s=(float2(hx,hy)-h0)*.5*e*(1-smoothstep(.15,.6,pf));float3 nn=normalize(n+float3(-s.x,0,-s.y));NORM=float3(nn.x,nn.z,nn.y);
+float2 s=(float2(hx,hy)-h0)*.5*e*(1-glatt)*(1-smoothstep(.15,.6,pf));float3 nn=normalize(n+float3(-s.x,0,-s.y));NORM=float3(nn.x,nn.z,nn.y);
 return c;
-''', [('LP', lp), ('LN', nl), ('TIEFE', tief), ('FR', fr), ('VC', vc), ('TEX', (tex, 'RGB')), ('FARBE', fa), ('NAESSE', nass)], F3, [('RAUH', F1), ('NORM', F3)])
+''', [('LP', lp), ('LN', nl), ('TIEFE', tief), ('FR', fr), ('VC', vc), ('TEX', (tex, 'RGB')), ('FARBE', fa), ('NAESSE', nass), ('BELAG', bel)], F3, [('RAUH', F1), ('NORM', F3)])
     b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(c, 'RAUH', P.MP_ROUGHNESS); b.aus(c, 'NORM', P.MP_NORMAL); return b.fertig()
 
 def bild(name, leuchtet):
@@ -144,14 +145,15 @@ def wasser():
     b = Bau('M_Wasser', tangent_space_normal=False, two_sided=True); wp = b.n('WorldPosition'); zeit = b.n('Time'); tief = b.n('PixelDepth'); fa = b.farbe('Farbe', (.01, .06, .08)); flach = b.farbe('Flach', (.03, .2, .24)); uv = b.n('TextureCoordinate'); welle = b.zahl('Welle', 0); lang = b.zahl('Laenge', 172); breit = b.zahl('Breite', 20)
     c = b.code('''
 float2 q=WP.xy*.01;float t=T,na=1-smoothstep(50,260,TIEFE*.01);
-#define WV(P) (g.vn((P)*.16+float2(t*.12,t*.07))*2.4+g.vn((P)*.47-float2(t*.2,-t*.16))+g.vn((P)*1.3+float2(t*.35,-t*.3))*.34+g.vn((P)*3.1-float2(t*.6,t*.5))*.12+g.vn((P)*8.+float2(t*1.1,t*.8))*.03)
+#define WV(P) (g.vn((P)*.16+float2(t*.27,t*.16))*2.4+g.vn((P)*.47-float2(t*.42,-t*.33))*1.2+g.vn((P)*1.3+float2(t*.7,-t*.6))*.42+g.vn((P)*3.1-float2(t*1.2,t*1.))*.15+g.vn((P)*8.+float2(t*2.,t*1.5))*.035+sin(dot(P,float2(.8,.55))*.9-t*1.9+g.vn((P)*.2)*5.)*.16)
 float h=WV(q),e=.12+TIEFE*.00006;float2 d=float2(WV(q+float2(e,0))-h,WV(q+float2(0,e))-h)/e;
-NORM=normalize(float3(-d*.36*lerp(.2,1,na),1));
-float f=abs(g.vn(q*.55+float2(t*.16,0)+h*.5)-.5);float schaum=smoothstep(.035,.008,f)*smoothstep(1.7,2.5,h)*.6*na;
+NORM=normalize(float3(-d*.44*lerp(.2,1,na),1));
+float f=abs(g.vn(q*.55+float2(t*.34,t*.12)+h*.5)-.5);float schaum=smoothstep(.035,.008,f)*smoothstep(1.7,2.5,h)*.6*na;
 if(WELLE>0){float ufer=min(UV.y,LANG-UV.y)+sin(T*1.3)*.5+(g.vn(q*.9+T*.2)-.5)*3.;schaum=max(schaum,.85*smoothstep(-5.,-1.,UV.y)*smoothstep(3.6,.9,ufer)*smoothstep(.25,.6,g.vn(q*2.3+float2(T*.3,-T*.2))+smoothstep(2.,.6,ufer)));}
+float gz=smoothstep(.72,.9,g.vn(q*5.3+float2(t*1.3,-t*.9)))*smoothstep(.6,.85,g.vn(q*4.1-float2(t*1.1,t*1.4)))*smoothstep(1.6,2.8,h)*na;GLITZ=FLACH*9*gz;// Sonnenglitzer auf den Wellenkämmen
 RAUH=lerp(.06,.6,schaum);return lerp(lerp(FARBE,FLACH,smoothstep(1.,3.3,h)*.6),.85,schaum);
-''', [('WP', wp), ('T', zeit), ('TIEFE', tief), ('FARBE', fa), ('FLACH', flach), ('UV', uv), ('WELLE', welle), ('LANG', lang)], F3, [('NORM', F3), ('RAUH', F1)])
-    b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(c, 'RAUH', P.MP_ROUGHNESS); b.aus(c, 'NORM', P.MP_NORMAL)
+''', [('WP', wp), ('T', zeit), ('TIEFE', tief), ('FARBE', fa), ('FLACH', flach), ('UV', uv), ('WELLE', welle), ('LANG', lang)], F3, [('NORM', F3), ('RAUH', F1), ('GLITZ', F3)])
+    b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(c, 'RAUH', P.MP_ROUGHNESS); b.aus(c, 'NORM', P.MP_NORMAL); b.aus(c, 'GLITZ', P.MP_EMISSIVE_COLOR)
     o = b.code('float u=UV.y,d=UV.x;float h=.55*sin(u*.27-T*2.1+d*.09)+.22*sin(u*.61+d*.33-T*2.9),r=clamp(min(u,LANG-u)/14.,0,1);return float3(0,0,WELLE*100*lerp(max(h,0),h,r)*r*(1-smoothstep(BREIT,BREIT+13,abs(d))));', [('UV', uv), ('T', zeit), ('WELLE', welle), ('LANG', lang), ('BREIT', breit)], F3); b.aus(o, 'return', P.MP_WORLD_POSITION_OFFSET)
     return b.fertig()
 
@@ -197,6 +199,7 @@ def fassungen(daten, ordner, M, texturen):
         if 'glut' in d: vek('Glut', d['glut'])
         if d['art'] == 'schild' and d['tex'].startswith('T_Kart'): za('Leuchtkraft', .5)
         if d['art'] == 'wasser': za('Welle', d['welle'])
+        if d['art'] == 'strasse': za('Belag', d.get('belag', 0))
         if d['art'] == 'glas': za('Deckkraft', d['deckkraft'])
         if 'tex' in d: L.set_material_instance_texture_parameter_value(mi, 'Bild', texturen[d['tex']])
         if tag: # bei Tag leuchten Schilder und Lampen schwächer als die Sonne, und die Straße ist trocken

@@ -206,11 +206,12 @@ const SZENEN = {
   sachsen(L) { L.bahn({ margin: 26, over: 7.6, color: GOLD, trains: 4, cars: 4, v: 16, stop: 5, deck: 0xd9c28e }); L.verkehr(L.strasse(50), .8); },
   hessen(L) { L.bahn({ margin: 26, over: 7.6, color: 0x2f9a8a, trains: 5, cars: 5, v: 19, stop: 5 }); L.verkehr(L.strasse(50), 1.3); L.planes = 3; },
   heidelberg(L) { L.vogel = [[80, 40, 100, 80], [-120, 60, -140, 40]]; }, schwarzwald(L) { L.vogel = [[60, 35, -110, 70]]; }, stuttgart(L) { L.vogel = [[60, 50, -60, 80]]; },
+  frankfurt(L) { L.vogel = [[40, 30, 136, 80], [-60, 70, -100, 60]]; }, saalburg(L) { L.vogel = [[-74, 45, -122, 50], [160, 60, -240, 70]]; }, wilhelmshoehe(L) { L.vogel = [[40, 40, -40, 60], [-260, 70, 90, 60]]; },
   bw(L) { L.bahn({ margin: 28, over: .7, color: GOLD, trains: 4, cars: 4, v: 16, deck: 0xb8ae9c }); L.verkehr(L.strasse(54), .7); },
   kirmes(L) { L.bahn({ margin: 128, over: 7.6, color: RED, trains: 4, cars: 4, v: 16, stop: 5 }); L.vogel = [[60, 34, 40, 60], [-60, 40, -30, 70]]; },
   sh(L) { L.bahn({ margin: 34, over: .7, art: 'gueter', color: 0x1f5a8a, trains: 2, cars: 9, v: 14 }); L.verkehr(L.strasse(62), .5); },
 };
-const FLAGGE = { hamburg2: 'hamburg', hamburg3: 'hamburg', berlin2: 'berlin', berlin3: 'berlin', bayern2: 'bayern', bayern3: 'bayern', nrw2: 'nrw', nrw3: 'nrw', heidelberg: 'bw', schwarzwald: 'bw', stuttgart: 'bw' };
+const FLAGGE = { hamburg2: 'hamburg', hamburg3: 'hamburg', berlin2: 'berlin', berlin3: 'berlin', bayern2: 'bayern', bayern3: 'bayern', nrw2: 'nrw', nrw3: 'nrw', heidelberg: 'bw', schwarzwald: 'bw', stuttgart: 'bw', frankfurt: 'hessen', saalburg: 'hessen', wilhelmshoehe: 'hessen' };
 export function belebe(w) {
   const L = new Leben(w), id = w.T.def.id, T = w.T, q = w.q; if (!q) return L; for (const [x, z] of w.th.mills || []) w.block(x, z, 5); (SZENEN[id] ?? (l => l.verkehr(l.strasse(30))))(L);
   for (const [i, [x, y, z, a, c]] of (w.b.krane ?? []).entries()) L.kran(x, y, z, a, 34, y + 30, PAINT[(i * 3 + 1) % 7], i * 1.7);

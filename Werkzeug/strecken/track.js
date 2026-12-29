@@ -67,14 +67,50 @@ export const TRACKS = [
     oil: [{ at: 8.6, d: 3 }],
   },
   {
-    id: 'hessen', name: 'Hessen', ort: 'Frankfurt', soon: true, info: 'Frankfurt und Flughafen', tip: 'Grüne Laufbänder schieben dich an, rote bremsen dich aus. Such dir die richtige Spur!', shoulder: 4.5,
-    pts: [[0, 0, 0, 9], [90, 0, 0, 9], [165, -6, 0, 9], [214, -50, 1, 9], [204, -114, 3, 8.5], [144, -138, 4, 8.5], [84, -112, 3, 8.5], [30, -76, 1, 8.5], [-30, -82, 0, 9], [-64, -128, 0, 9], [-72, -186, 0, 9], [-124, -224, 0, 9.5], [-184, -190, 0, 9.5], [-194, -124, 0, 9.5], [-184, -56, 0, 9.5], [-144, -10, 0, 9], [-75, 0, 0, 9]],
-    ramps: [{ at: 5.75, len: 9, h: 2.4 }],
-    pads: [{ at: 3.5, d: 4 }, { at: 9.6, d: -3 }],
-    boxes: [1.4, 4.4, 8, 11.3, 15.2],
-    belts: [{ at: .45, len: 34, d: -4.5, v: 9 }, { at: .45, len: 34, d: 4.5, v: -9 }, { at: 12.35, len: 46, d: 4.7, v: 10 }, { at: 12.35, len: 46, d: -4.7, v: -9 }, { at: 13.25, len: 40, d: -4.7, v: 10 }, { at: 13.25, len: 40, d: 4.7, v: -9 }],
-    stacks: [{ at: 7.1, d: 0 }, { at: 10.5, d: 5 }],
-    oil: [{ at: 6.6, d: 3.5 }],
+    id: 'frankfurt', name: 'Hessen', ort: 'Frankfurter Skyline', info: 'Römerberg, Main und Bankentürme', tip: 'Kurz, breit und schnell: fünf Runden auf einer Acht. Oben schiebt das grüne Band, das rote bremst. In der letzten Runde drehen sie um!', shoulder: 4.5, runden: 5,
+    weg: [g(80, 0, 12), k(95, 70, 2, 11.5), g(50, 5), k(110, 60, 10, 11), k(65, 95, 15, 11.5), f(174.5, 15, 12), k(-80, 75, 15, 11.5), g(60, 12), k(-120, 55, 5, 11), g(40, 2), k(-70, 90, 0, 11.5), f(78.7, 0, 12)],
+    bruecken: [{ at: 2.3, to: 7.75, look: 'stein' }],
+    belag: [{ at: 11.12, to: 12.72, art: 'pflaster' }, { at: 2.95, to: 3.92, art: 'holz' }, { at: 5.03, to: 5.97, art: 'glas' }],
+    raender: [{ at: 5.0, to: 5.98, art: 'glas' }, { at: 11.12, to: 12.72, art: 'mauer' }],
+    tunnels: [{ at: 5.06, to: 5.94, style: 'skywalk', h: 9 }],
+    ramps: [{ at: 7.45, len: 9, h: 2.4 }],
+    pads: [{ at: .55, d: 4 }, { at: 2.4, d: -4 }, { at: 4.5, d: 3 }, { at: 7.2, d: 0 }, { at: 9.5, d: -4 }],
+    boxes: [.8, 2.6, 4.2, 5.5, 6.6, 8.9, 10.6],
+    belts: [{ at: 5.1, len: 60, d: -7, v: 8, wann: -1 }, { at: 5.1, len: 60, d: 7, v: -7, wann: -1 }, { at: 5.55, len: 60, d: 7, v: 8, wann: -1 }, { at: 5.55, len: 60, d: -7, v: -7, wann: -1 }, { at: 5.1, len: 60, d: -7, v: -8, wann: 1 }, { at: 5.1, len: 60, d: 7, v: 10, wann: 1 }, { at: 5.55, len: 60, d: 7, v: -8, wann: 1 }, { at: 5.55, len: 60, d: -7, v: 10, wann: 1 }],
+    stacks: [{ at: 1.5, d: -5 }, { at: 6.3, d: 5 }, { at: 10.3, d: 4 }],
+    oil: [{ at: 1.9, d: 4 }, { at: 9.2, d: 3 }],
+    abk: [{ at: 7.6, d: -8, to: 10.3, d2: 3 }],
+  },
+  {
+    id: 'saalburg', name: 'Hessen', ort: 'Saalburg und Limes', info: 'Rallye durch den Taunus zum Römerkastell', tip: 'Enge Rallye auf Erde, fast nur Kurven. Rote Kreise zeigen, wo gleich ein Fels einschlägt. In der letzten Runde feuern alle Katapulte!', shoulder: 3, runden: 3,
+    weg: [g(55, 0, 7.5), k(-115, 85, 2, 7), k(110, 22, 5, 6.4), k(-165, 30, 9, 6.4), k(75, 85, 14, 7), k(-155, 26, 18, 6.4), k(120, 30, 21, 6.4), k(-95, 85, 26, 7), k(105, 85, 31, 7), k(-150, 30, 34, 6.4), f(116.1, 34, 7.5), k(-120, 30, 30, 6.4), k(105, 60, 25, 7), k(105, 60, 20, 7), k(-90, 85, 14, 7), k(-85, 45, 10, 7), k(-80, 26, 7, 6.4), k(100, 20, 5, 6.4), k(-105, 36, 2, 7), k(80, 38, 0, 7), f(159.7, 0, 8)],
+    belag: [{ at: 20.02, to: 21.4, art: 'pflaster' }, { at: 2.1, to: 3.5, art: 'schotter' }, { at: 9.2, to: 11.6, art: 'schotter' }, { at: 14.1, to: 14.9, art: 'fels' }, { at: 12.1, to: 13.9, art: 'laub' }],
+    raender: [{ at: 4, to: 5, art: 'palisade' }, { at: 7, to: 8.95, art: 'palisade' }, { at: 10, to: 11.7, art: 'steine' }, { at: 14, to: 15, art: 'steine' }, { at: 20.02, to: 21.4, art: 'mauer' }],
+    wellen: [{ at: 1.1, to: 2, h: .35, l: 17 }, { at: 4.1, to: 5, h: .45, l: 19 }, { at: 7.1, to: 8.9, h: .45, l: 21 }, { at: 12.1, to: 13.9, h: .5, l: 20 }],
+    tunnels: [{ at: 14.25, to: 14.75, style: 'fels', h: 8.5 }],
+    ramps: [{ at: 7.55, len: 8, h: 1.8 }, { at: 10.75, len: 9, h: 2.4 }],
+    pads: [{ at: .5, d: 0 }, { at: 4.2, d: 3 }, { at: 8.3, d: -3 }, { at: 10.55, d: 0 }, { at: 14.85, d: 0 }, { at: 19.7, d: 0 }],
+    boxes: [.8, 3.4, 5.5, 7.3, 9.4, 11.5, 13.4, 14.5, 16.4, 18.5, 20.55],
+    stacks: [{ at: 4.6, d: -3.6 }, { at: 12.4, d: 3.6 }],
+    oil: [{ at: 6.4, d: 3 }, { at: 17.4, d: -3 }],
+    felsen: [{ at: 1.6, d: -3, phase: 0 }, { at: 4.8, d: 3, phase: 2.3 }, { at: 8.6, d: -2.5, phase: 1 }, { at: 20.3, d: 4, phase: 1 }, { at: 20.7, d: -4, phase: 3.2 }, { at: 7.8, d: 0, phase: 1.5, finale: 1 }, { at: 13.6, d: 0, phase: .5, finale: 1 }, { at: 20.2, d: -4, phase: 2.2, finale: 1 }, { at: 20.8, d: 4, phase: 0, finale: 1 }, { at: .4, d: 0, phase: 1.8, finale: 1 }],
+  },
+  {
+    id: 'wilhelmshoehe', name: 'Hessen', ort: 'Bergpark Wilhelmshöhe', info: 'Schloss, Löwenburg und Herkules', tip: 'Zwei lange Runden: in Kehren hinauf zum Herkules, dann 600 Meter die Kaskaden hinunter. In der letzten Runde stürzt das Wasser mit!', shoulder: 4, runden: 2,
+    weg: [g(110, 0, 9.5), k(90, 32, 3, 8.5), g(95, 8), k(-180, 24, 12, 8), g(125, 18), k(180, 28, 22), g(125, 28), k(-180, 23, 33), g(115, 39), k(180, 26, 44), g(70, 48), k(-90, 42, 52), g(120, 58), k(-90, 46, 64), f(161.1, 72), k(-90, 62, 78), g(50, 80, 10), g(620, 6, 10.5), k(-90, 50, -2.5), g(50, -2.5, 11), k(-90, 45, 0), f(182.9, 0)],
+    waters: [{ at: 18.45, to: 20.5 }],
+    belag: [{ at: 21.4, to: 22.6, art: 'platten' }, { at: 17.02, to: 18.2, art: 'stufen' }, { at: 6.1, to: 6.9, art: 'pflaster' }, { at: 12.05, to: 12.95, art: 'platten' }],
+    raender: [{ at: 6.05, to: 6.95, art: 'mauer' }, { at: 7.5, to: 11, art: 'steine' }, { at: 16.98, to: 18.3, art: 'mauer' }, { at: 18.3, to: 20.7, art: 'steine' }],
+    wellen: [{ at: 4.1, to: 4.9, h: .4, l: 24 }, { at: 8.1, to: 8.9, h: .5, l: 22 }, { at: 14.1, to: 14.9, h: .55, l: 26 }],
+    tunnels: [{ at: 6.35, to: 6.65, style: 'burg', h: 9 }],
+    ramps: [{ at: 17.2, len: 9, h: 1.8 }, { at: 17.45, len: 9, h: 1.8 }, { at: 17.7, len: 9, h: 2 }],
+    pads: [{ at: .5, d: 3 }, { at: 2.5, d: -3 }, { at: 6.2, d: 0 }, { at: 8.5, d: 3 }, { at: 12.5, d: -3 }, { at: 14.5, d: 3 }, { at: 17.03, d: 0 }, { at: 19.5, d: -5 }, { at: 21.3, d: 3 }],
+    boxes: [.7, 2.7, 4.5, 6.5, 8.3, 10.5, 12.3, 14.7, 16.5, 17.33, 17.58, 17.85, 19.3, 21.6],
+    stacks: [{ at: 2.3, d: 4 }, { at: 10.6, d: -4 }, { at: 14.3, d: 4 }],
+    oil: [{ at: 4.7, d: 3 }, { at: 8.7, d: -3 }],
+    geysire: [{ at: 4.3, d: -3.5, phase: 0 }, { at: 4.4, d: 3.5, phase: 2 }, { at: 12.7, d: 0, phase: 1 }, { at: 17.62, d: -5, phase: .5 }, { at: 17.63, d: 5, phase: 2.5 }, { at: 21.5, d: -4, phase: 0, finale: 1 }, { at: 21.55, d: 4, phase: 2, finale: 1 }, { at: .3, d: 0, phase: 1, finale: 1 }],
+    belts: [{ at: 17.05, len: 576, d: 0, w: 13, v: 7, wann: 1 }],
+    abk: [{ at: 14.88, d: -5.6, to: 16.6, d2: -3 }],
   },
   {
     id: 'heidelberg', name: 'Baden-Württemberg', ort: 'Heidelberger Schloss', info: 'Alte Brücke, Neckar und Schlossruine', tip: 'Über die Alte Brücke, durch den Neckar und hinauf zum Schloss. In der letzten Runde rollen dort die Weinfässer!', shoulder: 4,
@@ -243,7 +279,7 @@ export const WIND = { period: 7, force: 8.5 };
 export const CUPS = [
   ['Hamburg', 'hamburg', 'hamburg2', 'hamburg3'], ['Berlin', 'berlin', 'berlin2', 'berlin3'],
   ['Bayern', 'bayern', 'bayern2', 'bayern3'], ['Nordrhein-Westfalen', 'nrw2', 'nrw', 'nrw3'],
-  ['Sachsen', 'sachsen'], ['Hessen', 'hessen'], ['Baden-Württemberg', 'heidelberg', 'schwarzwald', 'stuttgart'], ['Schleswig-Holstein', 'sh'], ['Niedersachsen'], ['Bremen'], ['Mecklenburg-Vorpommern'], ['Brandenburg'], ['Rheinland-Pfalz'], ['Saarland'], ['Thüringen'], ['Sachsen-Anhalt'],
+  ['Sachsen', 'sachsen'], ['Hessen', 'frankfurt', 'saalburg', 'wilhelmshoehe'], ['Baden-Württemberg', 'heidelberg', 'schwarzwald', 'stuttgart'], ['Schleswig-Holstein', 'sh'], ['Niedersachsen'], ['Bremen'], ['Mecklenburg-Vorpommern'], ['Brandenburg'], ['Rheinland-Pfalz'], ['Saarland'], ['Thüringen'], ['Sachsen-Anhalt'],
 ].map(([name, ...orte]) => ({ name, land: 'Deutschland', places: orte.map(o => { const t = TRACKS.findIndex(q => q.id === o); return { name: t < 0 ? o : TRACKS[t].ort, track: t >= 0 && !TRACKS[t].soon ? t : -1 }; }) })).map(c => ({ ...c, tracks: c.places.map(p => p.track).filter(t => t >= 0) }));
 // Als ganzer Cup fahrbar, sobald alle drei Orte fertig sind. Einzelne fertige Orte gehen immer
 export const cupReady = i => !!CUPS[i] && CUPS[i].tracks.length === 3;
@@ -286,8 +322,10 @@ export function buildTrack(index) {
   }
   for (let i = 0; i < N; i++) { const a = mod(i - 1, N), b = (i + 1) % N, l = Math.hypot(x[b] - x[a], z[b] - z[a]); tx.push((x[b] - x[a]) / l); tz.push((z[b] - z[a]) / l); }
   for (let i = 0; i < N; i++) { const a = mod(i - 2, N), b = (i + 2) % N; k.push(((tx[b] - tx[a]) * -tz[i] + (tz[b] - tz[a]) * tx[i]) / (4 * step)); }   // rechts positiv
+  const at = bau ? u => { const m = bau.E.length - 1, j = Math.floor(u) % m, q = acc[bau.E[j]]; return mod(q + (acc[bau.E[j + 1]] - q) * (u - Math.floor(u)), total); } : u => { const i = Math.floor(u); return mod(acc[i % n * SUB] + (acc[(i % n) * SUB + SUB] - acc[i % n * SUB]) * (u - i), total); };
+  // Bodenwellen: h Meter hoch, alle l Meter eine, an den Enden flach
+  for (const w of def.wellen || []) { const a = at(w.at), L = mod(at(w.to) - a, total), z = Math.max(1, Math.round(L / w.l)); for (let i = 0; i < N; i++) { const u = mod(i * step - a, total); if (u < L) y[i] += w.h * (1 - Math.cos(u / L * z * 2 * Math.PI)) / 2; } }
   const T = { def, index, N, step, len: total, x, y, z, hw, tx, tz, k, shoulder: def.shoulder };
-  const at = bau ? u => { const i = Math.floor(u), a = acc[bau.E[i]]; return mod(a + (acc[bau.E[i + 1]] - a) * (u - i), total); } : u => { const i = Math.floor(u); return mod(acc[i % n * SUB] + (acc[(i % n) * SUB + SUB] - acc[i % n * SUB]) * (u - i), total); };
   T.ramps = (def.ramps || []).map(r => ({ s: at(r.at), len: r.len, h: r.h, from: r.from ?? -99, to: r.to ?? 99 }));
   T.pads = (def.pads || []).map(p => ({ s: at(p.at), d: p.d * 1.3, len: 6, w: 2.2 }));
   T.stacks = (def.stacks || []).map(p => ({ s: at(p.at), d: p.d * 1.3, r: 1.5 }));
@@ -295,13 +333,15 @@ export function buildTrack(index) {
   T.rollers = (def.rollers || []).map(p => ({ s: at(p.at), period: p.period, phase: p.phase, r: 1.5, amp: 10, look: p.look, finale: p.finale ? 1 : 0, pendel: p.look === 'pendel' ? 1 : 0 }));
   T.presses = (def.presses || []).map(p => ({ s: at(p.at), side: p.side, phase: p.phase, half: 3.2 }));
   T.trains = (def.trains || []).map(p => ({ s: at(p.at), phase: p.phase, look: p.look }));
-  T.belts = (def.belts || []).map(p => ({ s: at(p.at), len: p.len, d: p.d, w: 3.4, v: p.v }));
+  T.belts = (def.belts || []).map(p => ({ s: at(p.at), len: p.len, d: p.d, w: p.w ?? 3.4, v: p.v, finale: p.wann > 0 ? 1 : 0, vorher: p.wann < 0 ? 1 : 0 }));   // wann: 1 nur in der letzten Runde, -1 nur davor
+  T.felsen = (def.felsen || []).map(p => ({ s: at(p.at), d: p.d * 1.3, r: 2.6, phase: p.phase, finale: p.finale ? 1 : 0 }));
+  T.geysire = (def.geysire || []).map(p => ({ s: at(p.at), d: p.d * 1.3, r: 2.4, phase: p.phase, finale: p.finale ? 1 : 0 }));
   T.gears = (def.gears || []).map(p => ({ s: at(p.at), d: p.d, r: p.r, w: p.w }));
   T.tides = (def.tides || []).map(p => ({ s: at(p.at), len: p.len, phase: p.phase }));
   T.winds = (def.winds || []).map(p => ({ s: at(p.at), len: p.len, side: p.side, phase: p.phase }));
   // Abschnitte mit eigenem Belag oder Dach. under: unter Wasser, sonst Fahrt auf den Wellen. eis: Glatteis
   const span = z => { const s = at(z.at); return { ...z, s, len: mod(at(z.to) - s, total) }; };
-  T.waters = (def.waters || []).map(span); T.eis = (def.eis || []).map(span); T.belag = (def.belag || []).map(span); T.tunnels = (def.tunnels || []).map(z => ({ h: 7.5, ...span(z) }));
+  T.waters = (def.waters || []).map(span); T.eis = (def.eis || []).map(span); T.belag = (def.belag || []).map(span); T.raender = (def.raender || []).map(span); T.tunnels = (def.tunnels || []).map(z => ({ h: 7.5, ...span(z) }));
   // Brücken über die eigene Strecke. oben merkt sich, welche Punkte in der Luft liegen
   T.bruecken = (def.bruecken || []).map(span); T.oben = T.bruecken.length ? new Uint8Array(N) : null; for (const z of T.bruecken) for (let i = 0; i < N; i++) { const u = mod(i * step - z.s, total); if (u < z.len) T.oben[i] = 1; }
   T.gap = null;
@@ -316,7 +356,7 @@ T.herzen = [];
   T.abk = (def.abk || []).map(a => { const s0 = at(a.at), s1 = at(a.to), d0 = a.d * 1.3, d1 = a.d2 * 1.3, p = place(T, s0, d0), q = place(T, s1, d1), weit = Math.hypot(q.x - p.x, q.z - p.z); return { s0, s1, d0, d1, finale: !!a.finale, x: p.x, y: p.y, z: p.z, x1: q.x, y1: q.y, z1: q.z, dauer: weit / 34, hoch: 4 + weit * .08 }; });
   T.boxes = [];
   for (const u of def.boxes) { const s = at(u), w = sample(T, s).hw; for (let i = 0; i < 7; i++) T.boxes.push({ s, d: (i - 3) * (w * .27) }); }
-  for (const o of [...T.pads, ...T.stacks, ...T.oil, ...T.gears, ...T.boxes, ...T.herzen]) { const p = place(T, o.s, o.d); o.x = p.x; o.z = p.z; o.y = ground(T, o.s, o.d); }
+  for (const o of [...T.pads, ...T.stacks, ...T.oil, ...T.gears, ...T.felsen, ...T.geysire, ...T.boxes, ...T.herzen]) { const p = place(T, o.s, o.d); o.x = p.x; o.z = p.z; o.y = ground(T, o.s, o.d); }
   return T;
 }
 

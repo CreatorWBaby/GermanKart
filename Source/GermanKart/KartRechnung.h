@@ -11,14 +11,17 @@ namespace GK
 	constexpr double LEER = -1000;
 
 	struct FPunkt { double x = 0, y = 0, z = 0, hw = 0, tx = 0, tz = 1, k = 0; };
-	struct FStelle { double s = 0, d = 0, x = 0, y = 0, z = 0, len = 0, w = 0, r = 0, h = 0, von = -99, bis = 99, v = 0, Takt = 1, Phase = 0, Seite = 0, Weite = 0; bool Finale = false, Pendel = false; }; // Finale: erst in der letzten Runde da. Pendel: schwingt über der Straße
-	struct FAbschnitt { double s = 0, len = 0, h = 0; bool Unter = false; }; // Unter: Fahrt unter Wasser
+	struct FStelle { double s = 0, d = 0, x = 0, y = 0, z = 0, len = 0, w = 0, r = 0, h = 0, von = -99, bis = 99, v = 0, Takt = 1, Phase = 0, Seite = 0, Weite = 0; bool Finale = false, Pendel = false, Vorher = false; bool Da(bool bLetzte) const { return bLetzte ? !Vorher : !Finale; } }; // Vorher: nur bis zur letzten Runde da. Finale: erst in der letzten Runde da. Pendel: schwingt über der Straße
+	struct FAbschnitt { double s = 0, len = 0, h = 0; bool Unter = false; int32 Art = 0; }; // Unter: Fahrt unter Wasser. Art: Untergrund, siehe Grund
 	struct FKranluecke { double s0 = 0, s1 = 0, Mitte = 0, Griff = 0; };
 	struct FAbkuerzung { double s0 = 0, s1 = 0, d0 = 0, d1 = 0, x1 = 0, y1 = 0, z1 = 0, Dauer = 1, Hoch = 4; bool Finale = false; }; // Finale: öffnet erst in der letzten Runde
 	// Fahrplan von Hämmern und Zügen. Alles hängt nur an der Rennuhr, deshalb ist es für jeden überall gleich
 	constexpr double HAMMER_T = 4.6, HAMMER_WARN = 1.9, HAMMER_ZU = 2.5, HAMMER_UNTEN = 2.68, HAMMER_AUF = 3.7, ZUG_T = 9, ZUG_WARN = 2.4, ZUG_V = 24, ZUG_LEN = 17, ZUG_VON = -31, ZUG_HALB = 1.7, KRAN_T = 2.5;
 	double HammerUnten(const FStelle& h, double t); bool HammerWarnt(const FStelle& h, double t); double FassQuer(const FStelle& r, double t); constexpr double PENDEL_HOCH = 13, PENDEL_LANG = 11.5; double RolleHoch(const FStelle& r, double t); // Mitte von Fass oder Pendel über der Straße
 	 double ZugSpitze(const FStelle& z, double t); inline bool ZugWarnt(const FStelle& z, double t) { return ZugSpitze(z, t) - ZUG_LEN < 13; }
+
+	// Katapultfelsen: ab FELS_AB in der Luft, bei FELS_AUF schlägt er ein, bei FELS_WEG ist er zerbröselt. Fontäne: Höhe 0 bis 1
+	constexpr double FELS_AB = 1.3, FELS_AUF = 2.68, FELS_WEG = 3.9, GEYSIR_T = 4; double FelsTakt(const FStelle& f, double t); double GeysirHoch(const FStelle& f, double t);
 
 	// Fahrzeuge auf der Strecke. Auch sie hängen nur an der Rennuhr und sind online für alle am selben Ort
 	struct FAuto { int32 Art = 0; double s0 = 0, len = 0, v = 0, Phase = 0, Halb = 2.5, Breit = 1.2, Hoch = 2; int32 Seite = 1; }; // Seite: 1 rechts in Fahrtrichtung, -1 links und entgegen
@@ -28,9 +31,9 @@ namespace GK
 	{
 		int32 N = 0; double Schritt = 1, Laenge = 1, Rand = 4;
 		TArray<double> X, Y, Z, Hw, Tx, Tz, K;
-		TArray<FStelle> Schanzen, Schub, Hindernisse, Oel, Kisten, Rollen, Haemmer, Zuege, Baender, Raeder; // Raeder: liegende Zahnräder, die das Kart mitdrehen
-		TArray<FAbschnitt> Wasser, Tunnel, Eis; TArray<FAbkuerzung> Kurz; bool bKran = false; FKranluecke Kran;
-		FString Titel, Land, Hinweis; bool bNacht = false, bSchnee = false, bArena = false; double Pegel = -1e6; // Pegel: Höhe des Wassers
+		TArray<FStelle> Schanzen, Schub, Hindernisse, Oel, Kisten, Rollen, Haemmer, Zuege, Baender, Raeder, Felsen, Geysire; // Felsen: Ziele der Katapulte. Geysire: Fontänen in der Fahrbahn. Raeder: liegende Zahnräder, die das Kart mitdrehen
+		TArray<FAbschnitt> Wasser, Tunnel, Eis, Belag; TArray<FAbkuerzung> Kurz; bool bKran = false; FKranluecke Kran;
+		FString Titel, Land, Hinweis; bool bNacht = false, bSchnee = false, bArena = false; int32 Runden = 3, Fassung = 1; /* kurze Strecken fahren mehr, lange weniger Runden */ double Pegel = -1e6; // Pegel: Höhe des Wassers
 		TArray<FAuto> Verkehr; double AutoOrt(const FAuto& a, double t, double* Gross = nullptr) const; double AutoQuer(const FAuto& a, double s) const { return a.Seite * Punkt(s).hw * .5; } void VerkehrPlanen(const FString& Name);
 		double Innen = 0, Aussen = 0; TArray<FStelle> Herzen; // Arena: freier Kreis in der Mitte, Rand außen, Plätze der Lebkuchenherzen
 
@@ -42,7 +45,8 @@ namespace GK
 		double Welle(double s, double d, double t) const;
 		bool Luecke(double s) const; // Loch in der Strecke, über das der Kran hebt
 		const FAbschnitt* Schwimmt(double s) const; const FAbschnitt* Taucht(double s) const;
-		const FAbschnitt* Finde(const TArray<FAbschnitt>& L, double s) const;
+		const FAbschnitt* Finde(const TArray<FAbschnitt>& L, double s) const; int32 Grund(double s) const { const FAbschnitt* a = Finde(Belag, s); return a ? a->Art : 0; } // 0 fest, 1 Erde, 2 Schotter und Kies, 3 Schnee, 4 Sand
+		FString Zeitname(const FString& O) const { return Fassung > 1 ? FString::Printf(TEXT("%s_%d"), *O, Fassung) : O; } // umgebaute Strecken fangen mit neuen Bestzeiten an
 	};
 
 	enum ETaste : uint8 { GAS = 1, BREMSE = 2, DRIFT = 4, ZURUECK = 8, NUTZEN = 16 };

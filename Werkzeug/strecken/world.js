@@ -12,7 +12,9 @@ import { LANDS as KIRMES } from './kirmes.js';
 import { LANDS as BAYERN, schmuck } from './bayern.js';
 import { LANDS as NRW } from './nrw.js';
 import { LANDS as BW } from './bw.js';
-const LANDS = { ...EICHEN, ...HAMBURG, ...BERLIN, ...BAYERN, ...NRW, ...BW, ...KIRMES };
+import { LANDS as HESSEN, vorab } from './hessen.js';
+const LANDS = { ...EICHEN, ...HAMBURG, ...BERLIN, ...BAYERN, ...NRW, ...BW, ...HESSEN, ...KIRMES };
+import { Belag, LOSE } from './belag.js';
 import { NAME } from './name.js';
 
 const PI = Math.PI, W = 0xffffff, DARK = 0x2a2a38, GOLD = 0xffc62e, STEEL = 0x9fb0c2, WIN = 0x4b86b4, LIT = 0xffe08a;
@@ -30,11 +32,11 @@ const THEMES = {
   hamburg: { sky: ['#1f8fe0', '#bfe9ff'], fog: 0xbfe6fb, sun: 0xfff0d0, sunDir: [.5, .8, .45], ground: 0x8fcf6a, ground2: 0x7bbf5c, verge: 0xc9c3b4, road: '#5d6472', wall: [0xe22b26, 0xffffff], hills: 3, water: -2.6, fir: .1, lamps: true, cars: true, mills: [[-60, 128], [10, 150], [90, 140]] },
 };
 for (const id in LANDS) { THEMES[id] = LANDS[id].th; for (const k in LANDS[id].pats || {}) pat(k, ...LANDS[id].pats[k]); }
-function canvasTex(w, h, draw, rep = false) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+function canvasTex(w, h, draw, rep = false) { const c = document.createElement('canvas'); const S = rep ? 1 : Math.max(w, h) <= 1024 ? 2 : 1, g = c.getContext('2d'); c.width = w * S; c.height = h * S; g.scale(S, S); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
 
 export class World {
   constructor(T, quality = 2) {
-    this.T = T; this.th = THEMES[T.def.id]; this.kinds = new Map(KINDS); if (this.th.night) for (const c of [LIT, 0xfff3b0]) this.kinds.set(c, PAT.glow); this.q = quality; this.root = new THREE.Group(); this.tick = []; this.rnd = rng(T.index * 99 + 5); this.solid = []; this.pools = [];
+    vorab(T); this.T = T; this.th = THEMES[T.def.id]; this.kinds = new Map(KINDS); if (this.th.night) for (const c of [LIT, 0xfff3b0]) this.kinds.set(c, PAT.glow); this.q = quality; this.root = new THREE.Group(); this.tick = []; this.rnd = rng(T.index * 99 + 5); this.solid = []; this.pools = [];
     const R = this.root; this.b = new Build(this.kinds); this.moving = [];
     this.sky(); this.landmarks(); this.terrain(); this.road(); this.tunnels(); this.crossings(); this.props(); this.gate(); this.leben = belebe(this); this.nature(); this.life(); this.leben.finish();
     R.add(this.b.mesh()); for (const m of [...R.children]) if (m.isMesh && !m.isInstancedMesh) this.cells(m, m === this.sea ? 330 : 110);
@@ -112,7 +114,7 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
     const T = this.T, xs = T.x, zs = T.z, M = 230, x0 = Math.min(...xs) - M, x1 = Math.max(...xs) + M, z0 = Math.min(...zs) - M, z1 = Math.max(...zs) + M, n = [150, 200, 250, 280][this.q], g = new THREE.PlaneGeometry(1, 1, n, n), P = g.attributes.position, col = [], A = new THREE.Color(this.th.ground), B = new THREE.Color(this.th.ground2), C = new THREE.Color();
     for (let i = 0; i < P.count; i++) {
       const x = x0 + (P.getX(i) + .5) * (x1 - x0), z = z0 + (.5 - P.getY(i)) * (z1 - z0), h = this.height(x, z); P.setXYZ(i, x, h, z);
-      if (REAL) C.copy(A).lerp(B, clamp(.5 + .7 * Math.sin(x * .09 + Math.sin(z * .05) * 2) * Math.cos(z * .08), 0, 1)).multiplyScalar(.8); else C.copy((Math.floor(x / 16) + Math.floor(z / 16)) % 2 ? A : B); if (this.th.water !== undefined && h < -.8 || LANDS[T.def.id]?.sand?.(x, z)) C.set(0xd8c690); if (this.th.hills > 25 && h > 26) C.lerp(new THREE.Color(0x9aa58f), smooth(26, 34, h)); col.push(C.r, C.g, C.b);
+      if (REAL) C.copy(A).lerp(B, clamp(.5 + .7 * Math.sin(x * .09 + Math.sin(z * .05) * 2) * Math.cos(z * .08), 0, 1)).multiplyScalar(.8); else C.copy((Math.floor(x / 16) + Math.floor(z / 16)) % 2 ? A : B); if (this.th.water !== undefined && h < -.8 || LANDS[T.def.id]?.sand?.(x, z)) C.set(0xd8c690); if (this.th.hills > 25 && h > (this.th.kahlab ?? 26)) C.lerp(new THREE.Color(0x9aa58f), smooth(this.th.kahlab ?? 26, (this.th.kahlab ?? 26) + 8, h)); col.push(C.r, C.g, C.b);
     }
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('kind', new THREE.Float32BufferAttribute(new Float32Array(P.count).fill(this.th.snow ? PAT.plaster : PAT.grass), 1)); g.computeVertexNormals(); this.cutTerrain(g);
     const m = new THREE.Mesh(g, MAT); m.receiveShadow = true; m.frustumCulled = false; this.root.add(m);
@@ -154,14 +156,15 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
       c.fillStyle = th.road; for (let i = 0; i < 420; i++) { c.globalAlpha = .55; const q = [w * .035 + 9, w * .965 - 9, w / 2][i % 3]; c.beginPath(); c.arc(q + (r() - .5) * 26, r() * h, 1 + r() * 4, 0, 7); c.fill(); } c.globalAlpha = 1;
     }, true);
     const mats = roadMaterial(tex), wet = s => !!this.waterAt(s) && sample(T, s).y < th.water + .35;
-    this.strip(p => [[-p.hw, .02], [p.hw, .02]], { mat: mats, skip: wet, uv: T.arena ? (d, s) => { const p = place(T, s, d); return [p.x / 18, p.z / 36]; } : (d, s) => [d > 0 ? 1 : 0, s / 36] });
-    this.edge = (f, o) => this.strip(f, { ...o, skip: s => wet(s) || T.trains.some(q => Math.abs(s - q.s) < 2.6) });
+    this.boeden(canvasTex, wet); const alt = s => !this.boden(s), planke = s => !this.rand(s);
+    this.strip(p => [[-p.hw, .02], [p.hw, .02]], { mat: mats, skip: s => wet(s) || !alt(s), uv: T.arena ? (d, s) => { const p = place(T, s, d); return [p.x / 18, p.z / 36]; } : (d, s) => [d > 0 ? 1 : 0, s / 36] });
+    this.edge = (f, o) => this.strip(f, { ...o, skip: s => o.wo && !o.wo(s) || wet(s) || T.trains.some(q => Math.abs(s - q.s) < 2.6) });
     const seg = s => Math.floor(s / 2.6) % 2;
     for (const e of [-1, 1]) {
       const cr = f => p => e < 0 ? f(p).reverse() : f(p);
-      if (REAL) this.edge(cr(p => [[0, .01], [.05, .07], [.16, .115], [.45, .15], [.74, .115], [.86, .07], [.92, .01]].map(([d, y]) => [e * (p.hw + d), y])), { color: s => seg(s) ? 0xe22b26 : 0xf6f6f2, kind: PAT.gloss, smooth: true });
+      if (REAL) this.edge(cr(p => [[0, .01], [.05, .07], [.16, .115], [.45, .15], [.74, .115], [.86, .07], [.92, .01]].map(([d, y]) => [e * (p.hw + d), y])), { color: s => seg(s) ? 0xe22b26 : 0xf6f6f2, kind: PAT.gloss, smooth: true, wo: alt });
       else this.edge(cr(p => [[e * p.hw, .025], [e * (p.hw + .45), .12], [e * (p.hw + .9), .025]]), { color: s => seg(s) ? 0xe22b26 : W });
-      this.edge(cr(p => [[e * (p.hw + .85), .01], [e * (p.hw + sh + .4), .01]]), { color: () => th.verge, kind: th.grass ? PAT.grass : PAT.stone });
+      this.edge(cr(p => [[e * (p.hw + .85), .01], [e * (p.hw + sh + .4), .01]]), { color: () => th.verge, kind: th.grass ? PAT.grass : PAT.stone, wo: s => !LOSE.has(this.boden(s)) }); this.saum(e, cr, th, sh);
       const w = p => p.hw + sh, pan = s => th.wall[Math.floor(s / 4.5) % 2];
       if (!REAL) {
       this.edge(cr(p => [[e * (w(p) - .05), 0], [e * (w(p) - .05), .95], [e * (w(p) + .12), 1.1], [e * (w(p) + .4), 1.1], [e * (w(p) + .55), .95], [e * (w(p) + .55), -3.2]]), { color: (s, j) => j === 4 ? th.verge : pan(s) }).castShadow = true;
@@ -175,12 +178,12 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
         this.scatter(post.geo(), MAT, P, true);
       } else {
         // Sockel aus lackiertem Beton, darüber eine gewellte Leitplanke aus Stahl auf Pfosten
-        this.edge(cr(p => [[-.12, 0], [-.08, .3], [.0, .4], [.12, .44], [.42, .44], [.55, .36], [.58, .1]].map(([d, y]) => [e * (w(p) + d), y])), { color: pan, kind: PAT.gloss, smooth: true }).castShadow = true;
-        this.edge(cr(p => [[e * (w(p) + .58), .1], [e * (w(p) + .58), -3.2]]), { color: () => th.verge, kind: PAT.stone });
-        this.edge(cr(p => [[.13, .58], [.05, .6], [-.03, .66], [-.03, .72], [.07, .8], [.07, .84], [-.03, .92], [-.03, .98], [.05, 1.04], [.13, 1.06]].map(([d, y]) => [e * (w(p) + d), y])), { color: () => 0xc9d3de, kind: PAT.metal, smooth: true }).castShadow = true;
-        this.edge(cr(p => [[e * (w(p) + .13), 1.06], [e * (w(p) + .15), .82], [e * (w(p) + .13), .58]]), { color: () => 0x8b96a4, kind: PAT.metal });
+        this.edge(cr(p => [[-.12, 0], [-.08, .3], [.0, .4], [.12, .44], [.42, .44], [.55, .36], [.58, .1]].map(([d, y]) => [e * (w(p) + d), y])), { color: pan, kind: PAT.gloss, smooth: true, wo: planke }).castShadow = true;
+        this.edge(cr(p => [[e * (w(p) + .58), .1], [e * (w(p) + .58), -3.2]]), { color: () => th.verge, kind: PAT.stone, wo: planke }); this.raender(e, cr, w, s => !wet(s) && !inGap(T, s) && !T.trains.some(q => Math.abs(s - q.s) < 2.6));
+        this.edge(cr(p => [[.13, .58], [.05, .6], [-.03, .66], [-.03, .72], [.07, .8], [.07, .84], [-.03, .92], [-.03, .98], [.05, 1.04], [.13, 1.06]].map(([d, y]) => [e * (w(p) + d), y])), { color: () => 0xc9d3de, kind: PAT.metal, smooth: true, wo: planke }).castShadow = true;
+        this.edge(cr(p => [[e * (w(p) + .13), 1.06], [e * (w(p) + .15), .82], [e * (w(p) + .13), .58]]), { color: () => 0x8b96a4, kind: PAT.metal, wo: planke });
         const post = new Build(); post.add(G.rbox(.14, .85, .16, .03, 2), 0x9fb0c2, 0, .72, 0); post.add(G.cyl(.05, .05, .06, 8), 0x565d6b, 0, .82, -.2, PI / 2); const refl = new Build(); refl.add(G.rbox(.12, .1, .04, .015, 1), W, 0, 0, 0); const P = [], Q = [[], []];
-        for (let s = 0, i = 0; s < T.len; s += 2.6, i++) { if (wet(s) || T.trains.some(q => Math.abs(s - q.s) < 2.6) || inGap(T, s) || inGap(T, s + .3) || inGap(T, s - .3)) continue; const k = sample(T, s), a = place(T, s, e * (w(k) + .24)), y = Math.atan2(k.x - a.x, k.z - a.z) + PI; P.push([a.x, a.y, a.z, 1, y]); if (i % 3 === 0) { const f = place(T, s, e * (w(k) + .02)); Q[e > 0 ? 0 : 1].push([f.x, f.y + .82, f.z, 1, y]); } }
+        for (let s = 0, i = 0; s < T.len; s += 2.6, i++) { if (wet(s) || !planke(s) || T.trains.some(q => Math.abs(s - q.s) < 2.6) || inGap(T, s) || inGap(T, s + .3) || inGap(T, s - .3)) continue; const k = sample(T, s), a = place(T, s, e * (w(k) + .24)), y = Math.atan2(k.x - a.x, k.z - a.z) + PI; P.push([a.x, a.y, a.z, 1, y]); if (i % 3 === 0) { const f = place(T, s, e * (w(k) + .02)); Q[e > 0 ? 0 : 1].push([f.x, f.y + .82, f.z, 1, y]); } }
         this.scatter(post.geo(), MAT, P); Q.forEach((L, i) => this.scatter(refl.geo(), new THREE.MeshBasicMaterial({ color: i ? 0xffffff : 0xffb52e }), L));
       }
     }
@@ -343,11 +346,11 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
     oak.add(G.cyl(.38, .55, 3, 8), 0x9a6236, 0, 1.4, 0); for (const [x, y, z, s, c] of [[0, 4.6, 0, 2.2, 0x4dbb45], [1.4, 4, .5, 1.5, 0x44ab3f], [-1.3, 4.1, -.4, 1.6, 0x56c64c], [.2, 5.9, -.3, 1.5, 0x62d056]]) oak.add(G.ball(s, 10, 7), c, x, y, z);
     if (REAL) { const R = rng(11); for (const b of [fir, oak]) for (const k of ['p', 'n', 'c', 'i', 'e', 'kd']) b[k] = [];
       fir.add(G.cyl(.3, .48, 2.4, 9), 0x8a5630, 0, 1, 0); for (let i = 0; i < 5; i++) { const w = 2.6 - i * .46; fir.add(G.cone(w * .9, 2.5, 12), [0x237a40, 0x2c8a4a, 0x2f9450, 0x33994f, 0x3daa58][i], 0, 2.9 + i * 1.25, 0); fir.leaves(Array.from({ length: 9 }, (_, j) => [Math.cos(j * .7 + i) * w * .62, 2.25 + i * 1.25, Math.sin(j * .7 + i) * w * .62, w * .32, [0x2c8a4a, 0x3a9a56][j % 2]]), n / 5, .5 * big, R, .7); }
-      const B = [[0, 4.7, 0, 2.1, 0x4dbb45], [1.5, 4, .5, 1.45, 0x44ab3f], [-1.35, 4.1, -.4, 1.55, 0x56c64c], [.2, 6, -.3, 1.5, 0x62d056], [-.5, 4.3, 1.35, 1.3, 0x4dbb45], [.4, 3.9, -1.45, 1.3, 0x44ab3f]]; oak.add(G.cyl(.34, .58, 3, 10), 0x9a6236, 0, 1.4, 0); for (const e of [-1, 1]) oak.add(G.cyl(.14, .22, 1.8, 7), 0x9a6236, e * .55, 2.9, 0, 0, 0, -e * .7); for (const [x, y, z, s, c] of B) oak.add(G.ball(s * .93, 12, 8), new THREE.Color(c).multiplyScalar(.7).getHex(), x, y, z); oak.leaves(B, n, .62 * big, R); }
+      const LA = this.th.laub ?? [0x4dbb45, 0x44ab3f, 0x56c64c, 0x62d056], B = [[0, 4.7, 0, 2.1, LA[0]], [1.5, 4, .5, 1.45, LA[1]], [-1.35, 4.1, -.4, 1.55, LA[2]], [.2, 6, -.3, 1.5, LA[3]], [-.5, 4.3, 1.35, 1.3, LA[0]], [.4, 3.9, -1.45, 1.3, LA[1]]]; oak.add(G.cyl(.34, .58, 3, 10), 0x9a6236, 0, 1.4, 0); for (const e of [-1, 1]) oak.add(G.cyl(.14, .22, 1.8, 7), 0x9a6236, e * .55, 2.9, 0, 0, 0, -e * .7); for (const [x, y, z, s, c] of B) oak.add(G.ball(s * .93, 12, 8), new THREE.Color(c).multiplyScalar(.7).getHex(), x, y, z); oak.leaves(B, n, .62 * big, R); }
     return [fir, oak]; }, full = [0, 160, 320, 640][this.q], near = trees(full), simple = REAL ? trees(full / 5) : [];
     const N = (this.q > 1 ? 420 : 220) * (this.th.trees ?? 1), list = [[], []], share = this.th.fir; for (const [x, z, k] of this.baeume ?? []) list[k].push([x, this.height(x, z) - .2, z, 1.05 + r() * .3, r() * 6]);
     for (let i = 0; i < 6000 && list[0].length + list[1].length < N; i++) {
-      const s = r() * T.len, e = r() < .5 ? -1 : 1, d = 14 + r() ** 1.3 * 130, p = place(T, s, e * d), x = p.x, z = p.z; if (!this.free(x, z, 2.4, 4) || LANDS[id]?.baumlos?.(x, z)) continue; if (this.big().some(q => this.between(x, z, q))) continue; const y = this.height(x, z); if (y < -.6 || y > 40) continue;
+      const s = r() * T.len, e = r() < .5 ? -1 : 1, d = 14 + r() ** 1.3 * 130, p = place(T, s, e * d), x = p.x, z = p.z; if (!this.free(x, z, 2.4, 4) || LANDS[id]?.baumlos?.(x, z)) continue; if (this.big().some(q => this.between(x, z, q))) continue; const y = this.height(x, z); if (y < -.6 || y > (this.th.baumgrenze ?? 40)) continue;
       const k = .8 + r() * .7; list[r() < share ? 0 : 1].push([x, y - .2, z, k, r() * 6]); this.block(x, z, 1.4);
     }
     const o = new THREE.Object3D(); near.forEach((b, i) => { if (!list[i].length) return; const m = new THREE.InstancedMesh(b.geo(), TREE, list[i].length); list[i].forEach(([x, y, z, k, a], j) => { o.position.set(x, y, z); o.rotation.y = a; o.scale.set(k, k, k); o.updateMatrix(); m.setMatrixAt(j, o.matrix); }); m.castShadow = true; m.receiveShadow = REAL; m.frustumCulled = false; this.root.add(m); this.crowded(m, simple[i]?.geo(), 62); });
@@ -397,4 +400,4 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
   }
   dispose() { this.leben.dispose(); this.root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.isMesh && o.geometry !== undefined) { if (!Object.values(G).includes(o.geometry)) o.geometry.dispose(); const m = o.material; if (m?.map) m.map.dispose(); } }); }
 }
-Object.assign(World.prototype, Wege);
+Object.assign(World.prototype, Wege, Belag);

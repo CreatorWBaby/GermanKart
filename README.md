@@ -2,14 +2,14 @@
 
 Kart-Racer für den PC mit Strecken in ganz Deutschland. Dieser Zweig enthält die neue Fassung mit Unreal Engine 5.9. Das bisherige Spiel liegt im Zweig `main`.
 
-**Stand 0.5.0 (Early Access):** Fünfzehn Strecken in fünf Cups (Hamburg, Berlin, Bayern, Nordrhein-Westfalen, Baden-Württemberg) und der Kirmesplatz als Arena. 24 Fahrer, 30 Fahrzeuge, neun Reifen, sechs Lacke, zwölf Items. Fahrzeuge und Reifen haben Stärken und Schwächen auf Straße, Gras, Wasser und Eis. Die übrigen Bundesländer folgen als Updates.
+**Stand 0.6.0 (Early Access):** Achtzehn Strecken in sechs Cups (Hamburg, Berlin, Bayern, Nordrhein-Westfalen, Baden-Württemberg, Hessen) und der Kirmesplatz als Arena. 24 Fahrer, 36 Fahrzeuge, neun Reifen, sechs Lacke, zwölf Items. Fahrzeuge und Reifen haben Stärken und Schwächen auf Straße, Gras, Wasser und Eis. Die übrigen Bundesländer folgen als Updates.
 
 | | |
 |---|---|
 | Serien | Länder-Cup, Deutschland-Tour (nächstes Land selbst wählen), Grand-World-Cup, jeweils mit Siegerehrung |
 | Einzeln | Rennen, K.-o.-Rennen mit Kehrmaschine, Team-Rennen, Arena-Kampf um Lebkuchenherzen, Zeitrennen mit eigenem Geist |
 | Mit Freunden | Räume mit vier Buchstaben. Im Heimnetz ohne Einrichtung, übers Internet mit der Adresse des Gastgebers und weitergeleitetem UDP-Port 7787 |
-| Achievements | 43 Stück im Hauptmenü. Der Stand liegt auch in `%APPDATA%\W-BABY\Achievements\germankart.json`, dort liest ihn der Launcher |
+| Achievements | 44 Stück im Hauptmenü. Der Stand liegt auch in `%APPDATA%\W-BABY\Achievements\germankart.json`, dort liest ihn der Launcher |
 
 ## Projekt holen
 

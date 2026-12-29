@@ -79,6 +79,21 @@ void UBewegung::Geraete(const GK::FStrecke& T, double t, bool bFinale, const TAr
 		else if (a == TEXT("stempel") && T.Haemmer.IsValidIndex(g.Nr)) A->SetActorLocation(g.Grund.GetLocation() + FVector(0, 0, 950 * (1 - GK::HammerUnten(T.Haemmer[g.Nr], t)) + 5));
 		else if (a == TEXT("feld") && T.Haemmer.IsValidIndex(g.Nr)) A->SetActorHiddenInGame(!GK::HammerWarnt(T.Haemmer[g.Nr], t));
 		else if (a == TEXT("ampel") && T.Haemmer.IsValidIndex(g.Nr) && F) F->SetVectorParameterValue(TEXT("Farbe"), !GK::HammerWarnt(T.Haemmer[g.Nr], t) ? FLinearColor(.02f, .65f, .1f) : FMath::Sin(t * 22) > 0 || GK::HammerUnten(T.Haemmer[g.Nr], t) > .5 ? FLinearColor(1.6f, .03f, .01f) : FLinearColor(.2f, .008f, .005f));
+		else if (a == TEXT("band") && T.Baender.IsValidIndex(g.Nr)) { const GK::FStelle& b = T.Baender[g.Nr]; const bool bDa = b.Da(bFinale); A->SetActorHiddenInGame(!bDa); if (bDa) A->SetActorLocation(g.Grund.TransformPosition(FVector(0, (t * b.v - FMath::FloorToDouble(t * b.v / 4) * 4) * 100, 0))); }
+		else if (a == TEXT("geysir") && T.Geysire.IsValidIndex(g.Nr)) { const double h = T.Geysire[g.Nr].Da(bFinale) ? GK::GeysirHoch(T.Geysire[g.Nr], t) : 0; A->SetActorHiddenInGame(h < .01); if (h >= .01) { A->SetActorScale3D(FVector(.75 + .25 * h, .75 + .25 * h, h * (1 + .05 * FMath::Sin(t * 23)))); A->SetActorRotation(g.Grund.GetRotation() * FQuat(FVector::UpVector, t * 5)); } }
+		else if ((a == TEXT("fels") || a == TEXT("kreis") || a == TEXT("arm")) && T.Felsen.IsValidIndex(g.Nr))
+		{
+			// Der Arm schnellt hoch, der Fels fliegt im Bogen auf den Kreis, bleibt kurz liegen und zerbröselt
+			const GK::FStelle& f = T.Felsen[g.Nr]; const double c = GK::FelsTakt(f, t); const bool bDa = f.Da(bFinale);
+			if (a == TEXT("arm")) { const double w = !bDa ? 1.25 : c < GK::FELS_AB ? 1.25 : c < GK::FELS_AB + .16 ? 1.25 - 1.5 * (c - GK::FELS_AB) / .16 : c < 2.6 ? -.25 : FMath::Min(1.25, -.25 + 1.5 * (c - 2.6) / 1.6); A->SetActorRotation(g.Grund.GetRotation() * FQuat(FVector::ForwardVector, w)); }
+			else if (a == TEXT("kreis")) { const bool bAn = bDa && c > GK::FELS_AB - .3 && c < GK::FELS_AUF + .1; A->SetActorHiddenInGame(!bAn); if (bAn) A->SetActorScale3D(FVector(1 + .12 * FMath::Sin(t * 16), 1 + .12 * FMath::Sin(t * 16), 1)); }
+			else
+			{
+				const bool bAn = bDa && c > GK::FELS_AB + .1 && c < GK::FELS_WEG; A->SetActorHiddenInGame(!bAn); if (!bAn) continue;
+				const double u = FMath::Clamp((c - GK::FELS_AB - .1) / (GK::FELS_AUF - GK::FELS_AB - .1), 0., 1.), Rest = FMath::Clamp((GK::FELS_WEG - c) / .3, 0., 1.); const int32 S = f.d < 0 ? -1 : 1; double x, y, z, r; const double sk = f.s + 12; T.Ort(sk, S * (T.Punkt(sk).hw + T.Rand + 8), x, y, z, r);
+				const FVector V(x, z, y + 5), Z(f.x, f.z, f.y + 1.7); A->SetActorLocation((FMath::Lerp(V, Z, u) + FVector(0, 0, 4 * 13 * u * (1 - u))) * 100); A->SetActorRotation(FRotator(u * 340, g.Nr * 60, u * 200)); A->SetActorScale3D(FVector(FMath::Max(.05, Rest)));
+			}
+		}
 		else if (a == TEXT("zug") && T.Zuege.IsValidIndex(g.Nr)) { const double d = GK::ZugSpitze(T.Zuege[g.Nr], t); A->SetActorHiddenInGame(!(d > -g.Lim && d - GK::ZUG_LEN < g.Lim)); A->SetActorLocation(g.Grund.TransformPosition(FVector(0, d * 100, 0))); }
 		else if (a.StartsWith(TEXT("blink")) && T.Zuege.IsValidIndex(g.Nr) && F) F->SetVectorParameterValue(TEXT("Farbe"), GK::ZugWarnt(T.Zuege[g.Nr], t) && (FMath::Sin(t * 11) > 0) == (a == TEXT("blink1")) ? FLinearColor(2.5f, .03f, .01f) : FLinearColor(.05f, .001f, .001f));
 		else if (a == TEXT("schranke")) A->SetActorHiddenInGame(bFinale);

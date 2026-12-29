@@ -29,7 +29,7 @@ class Materialien {
     const ck = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : '', d = { farbe: m.color ? m.color.toArray().map(v => rund(v)) : [1, 1, 1] };
     if (m.isShaderMaterial) { d.art = m.blending === THREE.AdditiveBlending ? 'strahl' : 'auslassen'; if (m.uniforms.c) d.farbe = m.uniforms.c.value.toArray(); }
     else if (ck === 'water' || ck === 'swell') { d.art = 'wasser'; d.welle = ck === 'swell' ? 1 : 0; }
-    else if (ck.startsWith('road')) d.art = 'strasse';
+    else if (ck.startsWith('road')) { d.art = 'strasse'; d.belag = m.userData.belag ?? 0; }
     else if (ck.startsWith('ink') || (m.side === THREE.BackSide && !m.map)) d.art = 'auslassen';
     else if (m.isMeshBasicMaterial) d.art = m.blending === THREE.AdditiveBlending ? 'auslassen' : m.map ? 'schild' : m.transparent && m.opacity < .6 ? 'glas' : 'leucht';
     else if (m.map) d.art = 'bild'; else d.art = m.transparent ? 'glas' : 'welt';
@@ -44,6 +44,7 @@ class Netz {
   constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.k = []; this.i = []; }
   dazu(g, M, mat) {
     const P = g.attributes.position, N = g.attributes.normal, C = mat.ecken ? g.attributes.color : null, U = g.attributes.uv, K = g.attributes.kind, Z = g.attributes.zusatz, idx = g.index, n = idx ? idx.count : P.count, neu = new Map(), v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(M), dreht = M.determinant() < 0;
+    for (let j = 0; j < P.array.length; j++) if (!Number.isFinite(P.array[j])) { (window.kaputt ??= []).push([mat.name, P.count, j, g.type]); break; }
     const start = Math.max(0, g.drawRange.start), ende = Math.min(n, g.drawRange.count === Infinity ? n : start + g.drawRange.count), L = [];
     for (let j = start; j < ende; j++) {
       const a = idx ? idx.getX(j) : j; let b = neu.get(a);
@@ -92,6 +93,7 @@ function hindernisse(W) {
   const L = []; (W.rollers || []).forEach(({ g, m, p }, i) => { if (p) m.rotation.z = 0; L.push(p ? ['pendel', i, m, m] : ['rolle', i, g, m]); });
   (W.presses || []).forEach(({ st, lamp, mark }, i) => { const q = lamp.parent.children.filter(o => o !== st && o !== mark && o.material === lamp.material || o === lamp); L.push(['stempel', i, st, st.parent], ['feld', i, mark, st.parent]); q.forEach(o => L.push(['ampel', i, o, st.parent])); });
   (W.rails || []).forEach(({ g, m, lamps, lim }, i) => { L.push(['zug', i, m, g, lim]); lamps.forEach(([l, a]) => L.push([a ? 'blink1' : 'blink0', i, l, l])); });
+  (W.sonder || []).forEach(q => L.push(q)); // Laufbänder, Katapulte, Fontänen
   (W.tore || []).forEach((g, i) => L.push(['schranke', i, g, g])); if (W.grabs?.length) { W.grabs[0].visible = true; L.push(['greifer', 0, W.grabs[0], W.grabs[0]]); } return L;
 }
 export async function strecke(W, T, name, weglassen = new Set()) {
@@ -121,7 +123,7 @@ export async function strecke(W, T, name, weglassen = new Set()) {
   });
   await Promise.all(mat.warten); const A = [...zellen].map(([n, s]) => ({ name: n, stuecke: s }));
   await post(`${name}_Welt.glb`, glb(A)); await post(`${name}_Dinge.glb`, glb(instNetze)); await post(`${name}_Bewegt.glb`, glb(bNetze)); await post(`${name}_Bewegt.json`, JSON.stringify({ teile: bListe, fontaenen: (W.jets || []).map(([x, z]) => ort({ x, y: 0, z })) }));
-  const R = a => Array.from(a, v => rund(v, 4)), tr = { name, step: T.step, len: T.len, n: T.N, shoulder: T.shoulder, x: R(T.x), y: R(T.y), z: R(T.z), hw: R(T.hw), tx: R(T.tx), tz: R(T.tz), k: Array.from(T.k, v => rund(v, 6)), boxes: T.boxes, ramps: T.ramps, pads: T.pads, stacks: T.stacks, oil: T.oil, waters: T.waters, tunnels: T.tunnels, ort: T.def.ort, land: T.def.name, tip: T.def.tip, gap: T.gap, abk: T.abk, eis: T.eis, belts: T.belts, rollers: T.rollers, presses: T.presses, trains: T.trains, gears: T.gears, tides: T.tides, winds: T.winds, bruecken: T.bruecken, belag: T.belag };
+  const R = a => Array.from(a, v => rund(v, 4)), tr = { name, step: T.step, len: T.len, n: T.N, shoulder: T.shoulder, x: R(T.x), y: R(T.y), z: R(T.z), hw: R(T.hw), tx: R(T.tx), tz: R(T.tz), k: Array.from(T.k, v => rund(v, 6)), boxes: T.boxes, ramps: T.ramps, pads: T.pads, stacks: T.stacks, oil: T.oil, waters: T.waters, tunnels: T.tunnels, ort: T.def.ort, land: T.def.name, tip: T.def.tip, gap: T.gap, abk: T.abk, eis: T.eis, belts: T.belts, rollers: T.rollers, presses: T.presses, trains: T.trains, gears: T.gears, tides: T.tides, winds: T.winds, runden: T.def.runden ?? 3, felsen: T.felsen, geysire: T.geysire, bruecken: T.bruecken, fassung: T.def.fassung ?? 1, belag: [...T.belag.map(({ s, len, art }) => ({ s, len, art })), ...(W.th.boden ? [{ s: 0, len: T.len, art: W.th.boden }] : [])] };
   const lichter = W.pools.map(([x, y, z, r, , c]) => { const f = new THREE.Color(c); return { ort: ort({ x, y, z }), radius: r, farbe: [f.r, f.g, f.b].map(v => rund(v)) }; });
   const aus = { strecke: tr, thema: W.th, materialien: mat.list.map(({ key, ...d }) => d), instanzen: inst, lichter, zellen: A.map(a => a.name) }; await post(`${name}.json`, JSON.stringify(aus));
   return { zellen: A.length, inst: inst.map(i => [i.netz, i.mat, i.t.length / 10].join(' ')), mats: mat.list.length, weg, bewegt: bListe.map(b => [b.netz, b.n, b.sprung].join(' ')) };

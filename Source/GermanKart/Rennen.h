@@ -8,7 +8,7 @@ namespace GK
 {
 	enum EItem : int32 { I_KEINS = 0, I_WURST = 1, I_BREZEL = 2, I_SEIL = 3, I_FASS = 4, I_SCHIRM = 5, I_BLITZER = 6, I_RAKETE = 7, I_ZWERG = 8, I_SCHILD = 9, I_UHR = 10, I_KAFFEE = 11, I_ZETTEL = 12, I_ZAHL = 13 };
 	enum ERegel : int32 { R_RENNEN, R_KO, R_TEAM, R_ARENA, R_ZEIT }; // K.-o.: der Letzte fliegt. Team: Nord gegen Süd. Arena: Lebkuchenherzen sammeln. Zeit: allein gegen die Uhr
-	constexpr int32 KARTS = 12, RUNDEN = 3;
+	constexpr int32 KARTS = 12;
 	constexpr double KO_START = 24, KO_TAKT = 11, JAGD_T = 150, JAGD_NEU = 7, JAGD_GOLD = 25, HERZ_T = 14, SCHILD_T = 26, SCHILD_FLUG = .8; constexpr int32 JAGD_START = 3, JAGD_WERT = 5;
 	int32 PunkteFuer(int32 Platz);
 	const TCHAR* ItemName(int32 Item);
@@ -21,7 +21,7 @@ namespace GK
 	{
 		TArray<FKart> K; TArray<FGeschoss> G; TArray<double> Kisten; TArray<int32> Folge; TArray<FMeldung> Meldungen; TArray<FStarter> Wer;
 		int32 Staerke = 1; // Gegner: 0 leicht, 1 mittel, 2 stark
-		ERegel Regel = R_RENNEN; int32 Runden = RUNDEN, TeamIch = 0; bool bEnde = false, bGast = false; /* Gast: rechnet online nur voraus, Items verteilt der Gastgeber */ TArray<double> HerzT; TArray<bool> Mensch; // Mensch: wird von einem Spieler gefahren, sonst vom Rechner
+		ERegel Regel = R_RENNEN; int32 Runden = 3, TeamIch = 0; bool bEnde = false, bGast = false; /* Gast: rechnet online nur voraus, Items verteilt der Gastgeber */ TArray<double> HerzT; TArray<bool> Mensch; // Mensch: wird von einem Spieler gefahren, sonst vom Rechner
 
 		void Start(const FStrecke& T, const FFahrwerte& W, int32 Keim, int32 Stufe, const TArray<FStarter>& Feld, ERegel Art = R_RENNEN, const TArray<bool>* Leute = nullptr);
 		const TCHAR* Name(int32 Nr) const { return AlleFahrer()[Wer[Nr].Fahrer].Name; }

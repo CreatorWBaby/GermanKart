@@ -8,7 +8,7 @@ const PI = Math.PI, W = 0xffffff, DARK = 0x2a2a38, GOLD = 0xffc62e, STEEL = 0x9f
 const BLUETEN = [0xff4f6d, 0xffffff, 0xffcf1f, 0xe22b26, 0xc77bff, 0xff8a3a], HAUT = [0xffc9a0, 0xf2b184, 0xc98457, 0x8d5a3a], HAAR = [0x5a3018, 0xf3c64f, 0x1d1713, 0xb8482a, 0x8a5a30], BUNT = [RED, 0xffcf1f, BLAU, 0x37b34a, 0xff8a1f, 0xff6fa8];
 const PUTZ = [0xf7d9a6, 0xf2b39a, 0xcfe4c4, 0xbdd6ee, 0xf8ecd2, 0xf3cbd6, 0xf5c56a, 0xe9e1f2];
 const ring = (n, f) => { for (let i = 0; i < n; i++) f(i, i / n * PI * 2); };
-export function bild(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; }
+export function bild(w, h, draw) { const c = document.createElement('canvas'); const S = Math.max(w, h) <= 1024 ? 2 : 1, g = c.getContext('2d'); c.width = w * S; c.height = h * S; g.scale(S, S); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; }
 
 /* ---------- Häuser mit Tiefe. Die Vorderseite liegt bei +z und zeigt zur Straße ---------- */
 const bluete = (q, x, y, z, i, s = 1) => { q.add(G.cone(.1 * s, .14 * s, 5), BLUETEN[i % 6], x, y, z, .5, i, 0); q.add(G.ball(.04 * s, 4, 3), GOLD, x, y + .07 * s, z + .03); };

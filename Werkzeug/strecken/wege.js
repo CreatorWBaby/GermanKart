@@ -21,6 +21,8 @@ const STYLE = {
   dom: { wall: [0x9a93a6, 0x8a8498], kind: PAT.stone, stripe: 0x6b4a8a, lamp: 0xffd9a0, gap: 6, out: 0x8a8296, outKind: PAT.stone },
   fass: { round: 1, wall: [0xa8703c, 0x8a5630], kind: PAT.wood, stripe: 0x565d6b, lamp: 0xffd08a, gap: 6, out: 0x8a5630, outKind: PAT.wood },
   uhrwerk: { wall: [0x8a5630, 0x7a4a2c], kind: PAT.wood, stripe: 0xffc62e, lamp: 0xffe0a0, gap: 7, out: 0x7a4a2c, outKind: PAT.wood },
+  skywalk: { offen: 1, wall: [0xe9edf2, 0xe9edf2], kind: 0, lamp: 0xffffff, gap: 9, out: 0xe9edf2, outKind: 0 },
+  burg: { wall: [0xa8a096, 0x9a9288], kind: PAT.stone, stripe: 0x7a2f2a, lamp: 0xffc070, gap: 7, out: 0x9a9288, outKind: PAT.stone },
   fels: { round: 1, rough: 1, wall: [0x8d8496, 0x7b7386], kind: 0, lamp: 0xffd08a, gap: 12, out: 0x868f96, outKind: 0 },
 };
 const noise = (a, b) => { const q = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return q - Math.floor(q); };
@@ -57,7 +59,7 @@ export const Wege = {
   tunnels() {
     const T = this.T, b = this.b;
     for (const z of T.tunnels) {
-      const S = STYLE[z.style], A = z.s, E = z.s + z.len, step = S.rough ? 3 : 1.5, o = { from: A, to: E, step }, wall = S.wall.map(c => new THREE.Color(c)), str = S.stripe && new THREE.Color(S.stripe), C = new THREE.Color(), lampC = new THREE.Color(S.lamp);
+      const S = STYLE[z.style]; if (S.offen) continue; const A = z.s, E = z.s + z.len, step = S.rough ? 3 : 1.5, o = { from: A, to: E, step }, wall = S.wall.map(c => new THREE.Color(c)), str = S.stripe && new THREE.Color(S.stripe), C = new THREE.Color(), lampC = new THREE.Color(S.lamp);
       const glow = s => .55 + .45 * Math.cos((s - A) / S.gap * 2 * PI);
       this.strip((p, s) => this.arch(z, p, Math.min(E, s)), { ...o, kind: S.kind, smooth: !!S.round, color: (s, j) => { const n = S.round ? 16 : 13; C.copy(str && (j === 1 || j === n - 2) ? str : wall[Math.floor(s / 6) % 2]); if (S.rough) C.multiplyScalar(.8 + noise(Math.round(s / 3), j) * .4); return C.multiplyScalar(.72 + .5 * glow(s)).lerp(lampC, .12 * glow(s)); } }).castShadow = true;
       // Außenhaut dort, wo der Tunnel aus dem Boden schaut

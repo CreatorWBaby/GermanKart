@@ -30,12 +30,18 @@ namespace GK
 			{ TEXT("Sofa"), TEXT("Bequem und ausgeglichen"), RUND }, { TEXT("Schlitten"), TEXT("Leicht und flott, rutscht weit"), LEICHT }, { TEXT("U-Boot"), TEXT("Läuft ruhig und trifft jede Linie"), ZIELT }, { TEXT("Zeppelin"), TEXT("Leicht wie Luft, schnell auf der Geraden"), LEICHT },
 			{ TEXT("Dampflok"), TEXT("Braucht Dampf, ist dann kaum zu halten"), SCHWER }, { TEXT("Konzertflügel"), TEXT("Gewichtig, mit viel Tempo"), SCHWER }, { TEXT("Werkzeugkasten"), TEXT("Präzise mit gutem Endtempo"), ZIELT }, { TEXT("Autoscooter"), TEXT("Rund in allem"), RUND },
 			// Fahrzeuge mit eigenem Fahrwerk und eigenen Stärken und Schwächen
-			{ TEXT("Mofa"), TEXT("Flitzt los und dreht eng, wird aber leicht geschubst"), { -2, 2, 2, -2 }, -.03 },
+			{ TEXT("Mofa"), TEXT("Flitzt los und dreht eng, wird aber leicht geschubst"), { -1, 1, 2, -2 }, -.03 },
 			{ TEXT("Motorrad"), TEXT("Das Schnellste auf der Geraden, im Gras verloren"), { 3, 0, -2, -2 }, -.08, 1, -1, -1 },
 			{ TEXT("Quad"), TEXT("Pflügt durchs Gras, auf Asphalt etwas langsamer"), { -1, 1, 0, 1 }, .16, 1, 0, 1 },
 			{ TEXT("Buggy"), TEXT("Driftet am besten und mag Gelände, auf Eis unruhig"), { 0, 0, 0, -1 }, .08, 1.18, 0, -2 },
 			{ TEXT("Schwimmauto"), TEXT("Im Wasser zieht es allen davon, an Land träge"), { 0, 0, -1, 1 }, 0, 1, 3 },
-			{ TEXT("Schneepflug"), TEXT("Schwer und auf Eis nicht zu halten, kommt langsam los"), { 1, -1, 0, 3 }, .06, 1, -1, 3 } };
+			{ TEXT("Schneepflug"), TEXT("Schwer und auf Eis nicht zu halten, kommt langsam los"), { 1, -1, 1, 3 }, .06, 1, -1, 3 },
+			{ TEXT("Trike"), TEXT("Schnell und standfest, braucht aber weite Kurven"), { 2, 0, -2, 1 }, -.02, 1.08, -1, 0 },
+			{ TEXT("Kabinenroller"), TEXT("Schlüpft leicht und wendig durch jede Lücke, fliegt beim Rempeln weit"), { 0, 1, 2, -3 }, -.05, 1, -1, 0 },
+			{ TEXT("Hochrad"), TEXT("Lenkt am engsten von allen, kommt nur gemächlich los"), { 1, -1, 3, -2 }, .02, 1.1, 1, -1 },
+			{ TEXT("Luftkissenboot"), TEXT("Gleitet über Wasser, Gras und Eis, rutscht dafür in Kurven"), { 1, 1, -3, 0 }, .12, 1, 2, 1 },
+			{ TEXT("Formelflitzer"), TEXT("Rasend schnell auf Asphalt, überall sonst verloren"), { 3, 0, -1, -1 }, -.14, .9, -3, -3 },
+			{ TEXT("Trecker"), TEXT("Wühlt sich durch jede Wiese und schubst alle weg, ist aber langsam"), { -1, 1, 0, 3 }, .22, .95, 1, 0 } };
 		return L;
 	}
 	const TArray<FBauart>& AlleReifen()
@@ -50,7 +56,8 @@ namespace GK
 
 	const FStand& Stand(int32 Kart)
 	{
-		static const FStand N, Z[] = { { 0, .98, 1.02, 0, -.8, 1.02, .8, .2 }, { 0, 1.2, 1.2, 0, -.78, 1.32, 1, .36 }, { .7, .8, 1.3, .7, -.74, 1.3, 1.15, .22 }, { .76, .96, 1.05, .8, -.8, 1.38, .95, .2 } };
+		static const FStand N, Z[] = { { 0, .98, 1.02, 0, -.8, 1.02, .8, .2 }, { 0, 1.2, 1.2, 0, -.78, 1.32, 1, .36 }, { .7, .8, 1.3, .7, -.74, 1.3, 1.15, .22 }, { .76, .96, 1.05, .8, -.8, 1.38, .95, .2 }, N, N,
+			{ .001, 1.25, 1.25, .72, -.74, 1.35, 1.1, .25 }, { .64, .86, .9, .001, -.86, 1.0, .9, .1 }, { 0, .9, 2.1, 0, -.95, .8, .7, .2 }, { .5, .7, .6, .5, -.6, .6, .8, .1 }, { .78, 1.1, 1.05, .78, -.85, 1.3, 1.05, .05 }, { .6, 1.05, .95, .72, -.55, 1.75, .8, .35 } };
 		return Kart >= 24 && Kart < 24 + UE_ARRAY_COUNT(Z) ? Z[Kart - 24] : N;
 	}
 

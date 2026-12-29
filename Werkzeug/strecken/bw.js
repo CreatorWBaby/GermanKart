@@ -11,18 +11,21 @@ const SAND = 0xb8604a, SAND2 = 0x9c4c3a, SAND3 = 0xcf7c62, SCHIEFER = 0x4a5568, 
 const ring = (n, f) => { for (let i = 0; i < n; i++) f(i, i / n * PI * 2); };
 const HD = [['Mandelbrenner Ede', '#8c3b1f'], ['Bücher am Neckar', '#1f5f46'], ['Café Philosoph', '#2b5fa8'], ['Studentenkuss', '#b3306a'], ['Metzger Karle', '#a82a20'], ['Blumen Liesel', '#4b7a2a'], ['Antiquariat', '#3c3152'], ['Eis Romantik', '#1f7fa8']];
 const SG = [['Maultaschen Frieda', '#8c3b1f'], ['Brezel Bäck', '#1f5f46'], ['Café am Schloss', '#2b5fa8'], ['Spätzle Karle', '#b3306a'], ['Linsen und mehr', '#a82a20'], ['Besenwirtschaft', '#4b7a2a'], ['Zahnradle', '#3c3152'], ['Eis Königstraße', '#1f7fa8']];
-const zeile = (w, L, s0, s1, e, off, br = 9, st = 3) => reihe(w, s0, s1, e, off, (w, x, z, a, o) => haus(w, x, z, a, { ...o, st: st + (w.rnd() * 2 | 0), laeden: L }), br);
+export const zeile = (w, L, s0, s1, e, off, br = 9, st = 3) => reihe(w, s0, s1, e, off, (w, x, z, a, o) => haus(w, x, z, a, { ...o, st: st + (w.rnd() * 2 | 0), laeden: L }), br);
 // Bewaldete Kuppen am Horizont
-function kuppen(w, cx, cz, unten, hell, dunst, h0 = 40, h1 = 60) {
-  const r = w.rnd, al = new Build(), D = new THREE.Color(dunst), Q = new THREE.Color();
-  for (let i = 0; i < 66; i++) { const a = i / 66 * PI * 2 + r() * .08, lage = i % 3, d = 540 + lage * 90, R = 80 + r() * 70, h = h0 + r() * h1; al.add(G.ball(R, 16, 8), Q.set(i % 2 ? unten : hell).lerp(D, .18 + lage * .2).getHex(), cx + Math.sin(a) * d, -12, cz + Math.cos(a) * d, 0, r() * 3, 0, 1, h / R, 1); }
+export function kuppen(w, cx, cz, unten, hell, dunst, h0 = 40, h1 = 60) {
+  const r = w.rnd, al = new Build(), D = new THREE.Color(dunst), Q = new THREE.Color(), T = w.T, frei = (x, z) => { let m = 1e9; for (let i = 0; i < T.N; i += 12) m = Math.min(m, Math.hypot(T.x[i] - x, T.z[i] - z)); return m; };
+  for (let i = 0; i < 66; i++) { const a = i / 66 * PI * 2 + r() * .08, lage = i % 3, d = 540 + lage * 90, R = 80 + r() * 70, h = h0 + r() * h1; let D2 = d; while (frei(cx + Math.sin(a) * D2, cz + Math.cos(a) * D2) < R + 130 + lage * 90) D2 += 15; const X = cx + Math.sin(a) * D2, Z = cz + Math.cos(a) * D2, F = Q.set(i % 2 ? unten : hell).lerp(D, .05 + lage * .11).getHex();
+    al.add(G.ball(R, 24, 12), F, X, -12, Z, 0, r() * 3, 0, 1, h / R, 1); al.kind = PAT.leaf || 0; const laub = w.th.laub;
+    // Baumkronen auf den Kuppen, dichter nach oben hin
+    for (let j = 0; j < [10, 30, 70, 90][w.q]; j++) { const u = r() * PI * 2, v = .12 + r() * 1.25, k = 5 + r() * 6, f = laub && j % 3 ? laub[j % 4] : [unten, hell][j % 2]; al.add(G.ball(1, 8, 6), Q.set(f).lerp(D, .06 + lage * .12).multiplyScalar(.82 + r() * .3).getHex(), X + Math.sin(u) * Math.sin(v) * R, -12 + Math.cos(v) * h + k * .2, Z + Math.cos(u) * Math.sin(v) * R, 0, 0, 0, k, k * .8, k); } al.kind = 0; }
   fern(w, al);
 }
 // Dichter Wald an den Hängen, zusätzlich zu den verstreuten Bäumen
-function wald(w, zahl, weit, tanne, nicht = () => false) {
+export function wald(w, zahl, weit, tanne, nicht = () => false) {
   const T = w.T, r = w.rnd, A = [], B = []; for (let i = 0; i < zahl * 8 && A.length + B.length < zahl; i++) { const P = neben(w, r() * T.len, r() < .5 ? -1 : 1, 7 + r() ** 1.3 * weit); if (nicht(P.x, P.z) || !w.free(P.x, P.z, 2.2, 4)) continue; const y = w.height(P.x, P.z); if (y < .3) continue; (r() < tanne ? A : B).push([P.x, y - .4, P.z, .8 + r() * .9, r() * 6]); if (A.length % 3 === 0) w.block(P.x, P.z, 1.6); }
   const k = new Build(); k.kind = PAT.wood; k.add(G.cyl(.22, .34, 2, 7), 0x6b4028, 0, 1, 0); k.kind = PAT.leaf || 0; for (let i = 0; i < 5; i++) k.add(G.cone(2.5 - i * .45, 2.7, 9), [0x2a6b38, 0x317a40][i % 2], 0, 2.4 + i * 1.45, 0, 0, i); w.scatter(k.geo(), MAT, A, true);
-  const l = new Build(); l.kind = PAT.wood; l.add(G.cyl(.26, .4, 3, 7), 0x7a4a2c, 0, 1.5, 0); l.kind = PAT.leaf || 0; for (const [x, y, z, R] of [[0, 5, 0, 2.2], [1.3, 4.2, .4, 1.5], [-1.2, 4.3, -.5, 1.6], [.2, 4.2, 1.3, 1.4], [0, 6.4, -.2, 1.4]]) l.add(G.ball(R, 10, 8), x > .5 ? 0x5fa53c : 0x4d9436, x, y, z); w.scatter(l.geo(), MAT, B, true);
+  const LA = w.th.laub ?? [0x4d9436, 0x5fa53c, 0x4d9436, 0x4d9436], l = new Build(); l.kind = PAT.wood; l.add(G.cyl(.26, .4, 3, 7), 0x7a4a2c, 0, 1.5, 0); l.kind = PAT.leaf || 0; [[0, 5, 0, 2.2], [1.3, 4.2, .4, 1.5], [-1.2, 4.3, -.5, 1.6], [.2, 4.2, 1.3, 1.4], [0, 6.4, -.2, 1.4]].forEach(([x, y, z, R], i) => l.add(G.ball(R, 10, 8), LA[i % 4], x, y, z)); w.scatter(l.geo(), MAT, B, true);
 }
 // Weinreben in Zeilen an den Hängen
 function reben(w, x0, x1, z0, z1, weit = 34) {
@@ -30,7 +33,7 @@ function reben(w, x0, x1, z0, z1, weit = 34) {
   w.scatter(weinstock(), MAT, L, false);
 }
 // Ausflugsschiffe kreisen langsam auf dem Wasser. bahn: Mitte x, z, Halbachsen, Tempo, Farbe
-function dampfer(w, bahnen) {
+export function dampfer(w, bahnen) {
   bahnen.forEach(([x, z, a, b, v, farbe, gr = 1], i) => w.mover(k => { k.add(G.rbox(20 * gr, 2, 5.4 * gr, .7), farbe, 0, .4, 0); k.add(G.cone(2.8 * gr, 5 * gr, 4), farbe, 12 * gr, .4, 0, 0, 0, -PI / 2, .7, 1, 1); k.add(G.rbox(19 * gr, .4, 5.6 * gr, .2), W, 0, 1.5, 0); k.add(G.rbox(13 * gr, 2, 4.2 * gr, .4), W, -1, 2.6, 0); for (let c = -5; c <= 4; c += 1.6) for (const e of [-1, 1]) k.add(G.box(1, .9, .1), GLAS, c * gr, 2.8, e * 2.15 * gr); k.add(G.rbox(14 * gr, .25, 4.8 * gr, .1), [RED, BLAU, GOLD][i % 3], -1, 3.8, 0); k.add(G.cyl(.08, .08, 3, 6), W, -9 * gr, 3, 0); k.add(G.box(.08, .9, 1.5), i % 2 ? RED : GOLD, -9 * gr, 4, .8); },
     (m, t) => { const u = t * v + i * 2.1, dx = -Math.sin(u) * a, dz = Math.cos(u) * b; m.position.set(x + Math.cos(u) * a, w.th.water + .2 + Math.sin(t * 1.3 + i) * .08, z + Math.sin(u) * b); m.rotation.y = Math.atan2(-dz, dx); }));
 }

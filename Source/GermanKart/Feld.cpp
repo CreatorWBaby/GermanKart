@@ -4,6 +4,7 @@
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -28,7 +29,17 @@ void AFeld::Einkleiden(const FStarter& S, TConstArrayView<TObjectPtr<UStaticMesh
 		const bool Vorn = r < 2; const double s = r % 2 ? 1 : -1, g = Vorn ? Q.vr : Q.hr; USceneComponent* A = L[4 + r]->GetAttachParent(); if (Eigenes) A = A->GetAttachParent(); A->SetRelativeLocation(Innen(s * (Vorn ? Q.vx : Q.hx), .35 * g, Vorn ? Q.vz : Q.hz)); L[4 + r]->SetRelativeScale3D(FVector(g * Q.Breit, g, g)); if (Q.Zweirad() && r % 2 == 0) L[4 + r]->SetStaticMesh(nullptr);
 	}
 }
-void AFeld::Besetzen(const TArray<FStarter>& Wer) { for (int32 i = 1; i < Wer.Num(); i++) Einkleiden(Wer[i], MakeArrayView(Teile).Slice((i - 1) * 8, 8)); }
+void AFeld::Besetzen(const TArray<FStarter>& Wer)
+{
+	for (int32 i = 1; i < Wer.Num(); i++)
+	{
+		Einkleiden(Wer[i], MakeArrayView(Teile).Slice((i - 1) * 8, 8)); if (!Lampen.IsValidIndex(i - 1)) continue;
+		// Lampen dort, wo das Fahrzeug seine hat. Zweiräder und das Trike tragen sie in der Mitte
+		const int32 n = Wer[i].Kart; const bool Mitte = Stand(n).vx < .1; const FVector O = n == 32 ? Innen(0, 1.62, 1.05) : Mitte ? Innen(0, 1.02, .92) : Innen(0, .64, 1.28), H = n == 32 ? Innen(0, .74, -1.12) : Mitte && n != 30 ? Innen(0, .78, -1.28) : Innen(0, .6, -1.2);
+		TArray<FTransform> L; for (int32 j = 0; j < 4; j++) { const float x = (j % 2 ? 1 : -1) * (Mitte && !(n == 30 && j > 1) ? 0 : j < 2 ? 32 : 42); L.Add(FTransform(FQuat::Identity, (j < 2 ? O : H) + FVector(0, x, 0), FVector(j < 2 ? .42 : .3))); }
+		Lampen[i - 1]->BatchUpdateInstancesTransforms(0, L, false, true, true);
+	}
+}
 UStaticMeshComponent* AFeld::Netz(USceneComponent* An, const FString& Pfad, float Dreh)
 {
 	UStaticMeshComponent* c = NewObject<UStaticMeshComponent>(this); c->SetupAttachment(An); c->SetRelativeRotation(FRotator(0, Dreh, 0)); if (!Pfad.IsEmpty()) c->SetStaticMesh(Laden(Pfad)); c->SetCollisionEnabled(ECollisionEnabled::NoCollision); c->RegisterComponent(); return c;
@@ -46,12 +57,20 @@ void AFeld::Aufbauen(const FStrecke& T, const TArray<FStarter>& Wer, int32 Zahl)
 		Teile.Add(Netz(W, TEXT(""))); Teile.Add(Netz(W, TEXT(""))); Teile.Add(Netz(M, TEXT(""))); Teile.Add(Netz(K, TEXT("")));
 		for (int32 r = 0; r < 4; r++) { USceneComponent* R = Punkt(W, Innen(RX[r], .35 * RS[r], RZ[r])); UStaticMeshComponent* N = Netz(R, TEXT(""), RX[r] > 0 ? -90 : 90); N->SetRelativeScale3D(FVector(RS[r])); Teile.Add(N); Rolle.Add(R); }
 	}
+	// Bei Nacht fahren auch die Gegner mit Licht: ein Lichtkegel ohne Schatten, dazu leuchtende Lampen vorn und hinten
+	UMaterialInterface* Funke = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materialien/M_Funke"));
+	if (T.bNacht && Zahl > 1) for (USceneComponent* W : Wippe)
+	{
+		USpotLightComponent* s = NewObject<USpotLightComponent>(this); s->SetupAttachment(W); s->SetRelativeLocationAndRotation(Innen(0, 1, 1.7), FRotator(-9, 0, 0)); s->SetIntensityUnits(ELightUnits::Unitless); s->bUseInverseSquaredFalloff = false; s->LightFalloffExponent = 3; s->SetIntensity(1.5f); s->SetLightColor(FLinearColor(1, .86f, .66f)); s->SetAttenuationRadius(2600); s->SetInnerConeAngle(10); s->SetOuterConeAngle(38); s->SetCastShadows(false); s->SetVolumetricScatteringIntensity(1); s->MaxDrawDistance = 12000; s->MaxDistanceFadeRange = 3000; s->RegisterComponent();
+		UInstancedStaticMeshComponent* L = Menge(TEXT("/Engine/BasicShapes/Sphere"), 4); L->SetMaterial(0, Funke); L->SetCastShadow(false); L->AttachToComponent(W, FAttachmentTransformRules::KeepRelativeTransform); for (int32 i = 0; i < 4; i++) L->SetCustomData(i, i < 2 ? TArray<float>{ 3, 2.3f, 1.3f, 1 } : TArray<float>{ 2.6f, .08f, .04f, 1 }, i == 3); Lampen.Add(L);
+	}
 	Besetzen(Wer); for (int32 i = Zahl; i < KARTS; i++) if (i) Halter[i - 1]->SetVisibility(false, true);
 	Podest = Netz(Wurzel, TEXT("/Game/Sonder/Sonder_Podest")); Pokal = Netz(Wurzel, TEXT("/Game/Sonder/Sonder_Pokal")); Podest->SetVisibility(false); Pokal->SetVisibility(false); // schon hier laden, damit die Siegerehrung nicht ruckelt
 	if (T.bArena) { Herzen.Add(Menge(TEXT("/Game/Sonder/Sonder_Herz"), T.Herzen.Num())); Herzen.Add(Menge(TEXT("/Game/Sonder/Sonder_Herz"), 72)); Herzen.Add(Menge(TEXT("/Game/Sonder/Sonder_HerzGold"), 2)); UInstancedStaticMeshComponent* L = Menge(TEXT("/Engine/BasicShapes/Cylinder"), 2); L->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materialien/M_Funke"))); L->SetCastShadow(false); for (int32 i = 0; i < 2; i++) L->SetCustomData(i, { 1, .6f, .08f, .5f }, true); Herzen.Add(L); HerzGross.Init(1, T.Herzen.Num()); Krone = Netz(Wurzel, TEXT("/Game/Sonder/Sonder_Krone")); Krone->SetVisibility(false); }
 	for (int32 i = 0; i < KARTS; i++) { UStaticMeshComponent* s = Netz(Wurzel, TEXT("/Game/Items/Items_Schirm")); UStaticMeshComponent* r = Netz(Wurzel, TEXT("/Game/Items/Items_Rakete")); s->SetVisibility(false); r->SetVisibility(false); Schirme.Add(s); Raketen.Add(r); }
 	Glas = Menge(TEXT("/Game/Items/Items_Kiste"), T.Kisten.Num()); Glas->SetCastShadow(false); Fragen = Menge(TEXT("/Game/Items/Items_Frage"), T.Kisten.Num()); static const FLinearColor F[5] = { FLinearColor(1, .06f, .08f), FLinearColor(1, .45f, 0), FLinearColor(.02f, .55f, .1f), FLinearColor(.02f, .35f, 1), FLinearColor(.45f, .08f, 1) };
-	for (int32 i = 0; i < T.Kisten.Num(); i++) { const FLinearColor& c = F[(i + i / 5 * 2) % 5]; Glas->SetCustomData(i, { c.R, c.G, c.B, 1.f }, i == T.Kisten.Num() - 1); }
+	Leuchten = Menge(TEXT("/Engine/BasicShapes/Sphere"), T.Kisten.Num()); Leuchten->SetMaterial(0, Funke); Leuchten->SetCastShadow(false);
+	for (int32 i = 0; i < T.Kisten.Num(); i++) { const FLinearColor& c = F[(i + i / 5 * 2) % 5]; Glas->SetCustomData(i, { c.R, c.G, c.B, 1.f }, i == T.Kisten.Num() - 1); Leuchten->SetCustomData(i, { c.R + .12f, c.G + .12f, c.B + .12f, .26f }, i == T.Kisten.Num() - 1); }
 	Flug.Add(Menge(TEXT("/Game/Items/Items_Brezel"), 16)); Flug.Add(Menge(TEXT("/Game/Items/Items_Fass"), 24)); Flug.Add(Menge(TEXT("/Game/Items/Items_Zwerg"), 6)); Flug.Add(Menge(TEXT("/Game/Sonder/Sonder_Schild"), 16));
 }
 void AFeld::Verstecke(int32 i, bool b) { if (i > 0) Halter[i - 1]->SetVisibility(!b, true); if (b) { Schirme[i]->SetVisibility(false); Raketen[i]->SetVisibility(false); for (int32 a = 0; a < D_ZAHL; a++) Weg(i, (EDing)a); } }
@@ -126,13 +145,14 @@ void AFeld::Zeige(const FRennen& R, const TArray<FKart>& Davor, const FStrecke& 
 		const FKart &k = R.K[i], &p = Davor[i]; FBild& B = Bilder[i]; const double u = FMath::Square(k.x - p.x) + FMath::Square(k.z - p.z) > 60 ? 1 : a, x = FMath::Lerp(p.x, k.x, u) + V[i].X, y = FMath::Lerp(p.y, k.y, u) + V[i].Y, z = FMath::Lerp(p.z, k.z, u) + V[i].Z, g = p.Gier + FMath::UnwindRadians(k.Gier - p.Gier) * u + V[i].W, q = FMath::Lerp(p.Quer, k.Quer, u);
 		const FPunkt S = T.Punkt(k.s); const double Vor = FMath::Cos(g - FMath::Atan2(S.tx, S.tz)), h0 = T.Boden(k.s, k.d) + T.Welle(k.s, k.d, t), h1 = T.Boden(k.s + 1.4, k.d) + T.Welle(k.s + 1.4, k.d, t); B.Neigung = FMath::Lerp(B.Neigung, k.Luft ? FMath::Clamp((float)k.vy * 1.15f, -17.f, 17.f) : (float)FMath::RadiansToDegrees(FMath::Atan2(h1 - h0, 1.4) * Vor), Weich(Dt, 12));
 		B.Lenk = FMath::Lerp(B.Lenk, (float)k.Lenk, Weich(Dt, 14)); B.Drift = FMath::Lerp(B.Drift, (float)k.Drift, Weich(Dt, 9)); B.Schraeg = R.Wer.IsValidIndex(i) && Stand(R.Wer[i].Kart).Zweirad() ? B.Lenk * 17 + B.Drift * 11 : 0; B.Kreisel = k.Dreher > 0 ? B.Kreisel + Dt * 716 : FMath::Lerp(FMath::UnwindDegrees(B.Kreisel), 0.f, Weich(Dt, 9)); B.Ueber = k.Trick ? FMath::Min(1.f, B.Ueber + Dt * 2.2f) : 0; const int32 n = i - 1;
-		Halter[n]->SetWorldLocationAndRotation(FVector(x, z, y) * 100, FRotator(B.Neigung, 90 - FMath::RadiansToDegrees(g - q), 0)); Halter[n]->SetVisibility(!(k.Weg0 > 0 && k.Weg0 < .4) && !(k.Raus > 0 && k.Uhr * DT - k.Raus > 1.1), true); Wippe[n]->SetRelativeLocationAndRotation(FVector(0, 0, FMath::Abs(k.v) > 1 && !k.Luft ? FMath::Abs(FMath::Sin(t * 21 + i)) * 1.6f : 0), FRotator(0, B.Kreisel + 360 * FMath::SmoothStep(0.f, 1.f, B.Ueber), B.Schraeg)); Wippe[n]->SetRelativeScale3D(FVector(1, 1, k.Platt > 0 ? FMath::Clamp(1 - FMath::Min(k.Platt, .25) * 3, .28, 1.) : 1));
+		Halter[n]->SetWorldLocationAndRotation(FVector(x, z, y) * 100, FRotator(B.Neigung, 90 - FMath::RadiansToDegrees(g - q), 0)); Halter[n]->SetVisibility(!(k.Weg0 > 0 && k.Weg0 < .4) && !(k.Raus > 0 && k.Uhr * DT - k.Raus > 1.1), true); B.Tief = FMath::Lerp(B.Tief, k.ImWasser && !k.Luft && T.Schwimmt(k.s) ? 26 + 4 * FMath::Sin(t * 3.1 + i) : 0, Weich(Dt, 7)); Wippe[n]->SetRelativeLocationAndRotation(FVector(0, 0, (FMath::Abs(k.v) > 1 && !k.Luft ? FMath::Abs(FMath::Sin(t * 21 + i)) * 1.6f : 0) - B.Tief), FRotator(0, B.Kreisel + 360 * FMath::SmoothStep(0.f, 1.f, B.Ueber), B.Schraeg)); Wippe[n]->SetRelativeScale3D(FVector(1, 1, k.Platt > 0 ? FMath::Clamp(1 - FMath::Min(k.Platt, .25) * 3, .28, 1.) : 1));
 		Mann[n]->SetRelativeRotation(FRotator(0, B.Lenk * 10, -B.Lenk * 6 - B.Drift * 7)); Hals[n]->SetRelativeRotation(FRotator(0, FMath::Clamp(B.Lenk * 26 + B.Drift * 17, -40.f, 40.f), B.Lenk * 4 + B.Drift * 5)); B.Rad += FMath::Clamp((float)k.v / .4f, -22.f, 22.f) * Dt;
 		for (int32 r = 0; r < 4; r++) Rolle[n * 4 + r]->SetRelativeRotation((r < 2 ? FRotator(0, B.Lenk * 24 - B.Drift * 22, 0).Quaternion() : FQuat::Identity) * FQuat(FVector::RightVector, FMath::Fmod(B.Rad, 2 * PI))); Zubehoer(i, R, Halter[n]->GetComponentTransform(), Dt);
 	}
 	if (T.bArena) ZeigeHerzen(R, Dt); if (R.Regel == R_KO) Fege(R, T, Dt);
 	TArray<FTransform> L; L.SetNum(T.Kisten.Num()); for (int32 i = 0; i < L.Num(); i++) { const bool Da = R.Kisten[i] <= 0; Groesse[i] = Da ? FMath::Lerp(Groesse[i], 1.f, Weich(Dt, 9)) : 0; const FStelle& o = T.Kisten[i]; L[i] = Groesse[i] < .02f ? WEG : FTransform(FRotator(12 * FMath::Sin(t * .9 + i), t * 62 + i * 23, 10 * FMath::Cos(t * .8 + i)), FVector(o.x, o.z, o.y + 1.4 + .13 * FMath::Sin(t * 2.2 + i * .8)) * 100, FVector(Groesse[i])); }
-	Glas->BatchUpdateInstancesTransforms(0, L, true, true, true); for (int32 i = 0; i < L.Num(); i++) if (L[i].GetScale3D().X > .01) L[i].SetRotation(FRotator(0, t * 95 + i * 23, 0).Quaternion()); Fragen->BatchUpdateInstancesTransforms(0, L, true, true, true);
+	Glas->BatchUpdateInstancesTransforms(0, L, true, true, true); { TArray<FTransform> H = L; for (int32 i = 0; i < H.Num(); i++) if (H[i].GetScale3D().X > .01) H[i].SetScale3D(FVector(Groesse[i] * (3.0 + .4 * FMath::Sin(t * 3.4 + i * 1.3)))); Leuchten->BatchUpdateInstancesTransforms(0, H, true, true, true); } // pulsierender Lichtschein um die Kiste
+	 for (int32 i = 0; i < L.Num(); i++) if (L[i].GetScale3D().X > .01) L[i].SetRotation(FRotator(0, t * 95 + i * 23, 0).Quaternion()); Fragen->BatchUpdateInstancesTransforms(0, L, true, true, true);
 	for (int32 Art = 0; Art < 4; Art++)
 	{
 		const int32 Max = Flug[Art]->GetInstanceCount(); L.Init(WEG, Max); int32 n = 0; for (const FGeschoss& o : R.G)

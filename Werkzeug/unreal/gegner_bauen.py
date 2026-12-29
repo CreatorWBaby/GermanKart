@@ -23,11 +23,11 @@ def zuweisen(ordner, MI):
     return n
 # Kiste: schillerndes Glas, dessen Farbe mit dem Blickwinkel wandert
 b = MA.Bau('M_Kiste', blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, used_with_instanced_static_meshes=True); ic = b.n('PerInstanceCustomData3Vector', const_default_value=unreal.LinearColor(1, 1, 1, 1)); _, fr = MA.lichtwinkel(b); lp = b.n('LocalPosition'); zeit = b.n('Time')
-form = '''float3 w=P/80;float3 a=abs(w);float mi=a.x+a.y+a.z-max(a.x,max(a.y,a.z))-min(a.x,min(a.y,a.z)),ed=smoothstep(.78,.95,mi),k=saturate(1-FR);float h=w.z*.3+(w.x-w.y)*.18+k*.4+T*.07;float3 re=.5+.5*cos(6.2832*(h+float3(0,.33,.67)));float s=frac((w.x+w.z*1.5+w.y)*.2-T*.3),st=smoothstep(0,.05,s)*smoothstep(.17,.1,s);'''
-c = b.code(form + 'return lerp(C*1.1,re*re,.4)*.75+(ed*.45+st*.25)*(.4+.6*re);', [('P', lp), ('FR', fr), ('T', zeit), ('C', ic)], MA.F3); b.aus(c, 'return', P.MP_EMISSIVE_COLOR)
-c = b.code(form + 'return saturate(.14+ed*.5+st*.12+pow(1-k,2)*.3);', [('P', lp), ('FR', fr), ('T', zeit)], MA.F1); b.aus(c, 'return', P.MP_OPACITY); KISTE = b.fertig()
+form = '''float3 w=P/80;float3 a=abs(w);float mi=a.x+a.y+a.z-max(a.x,max(a.y,a.z))-min(a.x,min(a.y,a.z)),ed=smoothstep(.78,.95,mi),k=saturate(1-FR);float h=w.z*.3+(w.x-w.y)*.18+k*.4+T*.07;float3 re=.5+.5*cos(6.2832*(h+float3(0,.33,.67)));float s=frac((w.x+w.z*1.5+w.y)*.2-T*.3),st=smoothstep(0,.05,s)*smoothstep(.17,.1,s);float3 zq=w*4.7,zi=floor(zq);float zh=g.h21(zi.xy+zi.z*17.3+31),gl=smoothstep(.44,.16,length(frac(zq)-.5))*step(.55,zh)*pow(saturate(sin(T*(2+zh*3)+zh*60)),14);'''
+c = b.code(form + 'return lerp(C*1.3,re*re*re,.35)*1.05+(ed*1.5+st*.8)*(.3+.7*re)*lerp(1,C,.4)+gl*3.5+pow(k,3)*re*re*.4;', [('P', lp), ('FR', fr), ('T', zeit), ('C', ic)], MA.F3); b.aus(c, 'return', P.MP_EMISSIVE_COLOR)
+c = b.code(form + 'return saturate(.42+ed*.5+st*.3+gl+pow(1-k,2)*.3);', [('P', lp), ('FR', fr), ('T', zeit)], MA.F1); b.aus(c, 'return', P.MP_OPACITY); KISTE = b.fertig()
 D = json.load(open(os.path.join(N.QUELLE, 'Items.json'), encoding='utf8')); MI = MA.fassungen(D, '/Game/Items/Materialien', M, {}); vorne = dict(MI)
-L = MA.L; L.set_material_instance_vector_parameter_value(MI['welt_1'], 'Glut', unreal.LinearColor(.55, .22, .02, 1)); L.update_material_instance(MI['welt_1'])
+L = MA.L; L.set_material_instance_vector_parameter_value(MI['welt_1'], 'Glut', unreal.LinearColor(1.7, .8, .1, 1)); L.update_material_instance(MI['welt_1'])
 N.glb('Items.glb', '/Game/Items', False); log('Items', zuweisen('/Game/Items', MI)); unreal.load_asset('/Game/Items/Items_Kiste').set_material(0, KISTE)
 for n, x in bilder([os.path.splitext(os.path.basename(f))[0] for f in glob.glob(os.path.join(N.QUELLE, 'T_Item_*.png'))], '/Game/Anzeige').items():
     for k, v in dict(compression_settings=unreal.TextureCompressionSettings.TC_EDITOR_ICON, lod_group=unreal.TextureGroup.TEXTUREGROUP_UI, never_stream=True, address_x=unreal.TextureAddress.TA_CLAMP, address_y=unreal.TextureAddress.TA_CLAMP).items(): x.set_editor_property(k, v)

@@ -5,6 +5,8 @@ import import_netze as N, materialien as MA
 log = N.log; E = unreal.EditorAssetLibrary; AT = MA.AT; NAMEN = os.environ.get('GK_STRECKEN', 'Reeperbahn').split(',')
 t0 = time.time()
 
+def scharf(x):  # Bilder mit krummen Maßen bekämen sonst keine Verkleinerungsstufen: von weitem flimmern sie, von nahem sieht man Klötzchen
+    for n, v in dict(power_of_two_mode=unreal.TexturePowerOfTwoSetting.STRETCH_TO_POWER_OF_TWO, mip_gen_settings=unreal.TextureMipGenSettings.TMGS_SHARPEN2, compression_settings=unreal.TextureCompressionSettings.TC_BC7, never_stream=True).items(): x.set_editor_property(n, v)
 def texturen(daten, ordner):
     aus, auf = {}, []
     kach = {d['tex']: d.get('kachel', 0) for d in daten['materialien'] if 'tex' in d}
@@ -13,7 +15,7 @@ def texturen(daten, ordner):
     AT.import_asset_tasks(auf)
     for n, k in kach.items():
         x = unreal.load_asset(f'{ordner}/{n}'); m = unreal.TextureAddress.TA_WRAP if k else unreal.TextureAddress.TA_CLAMP; x.set_editor_property('address_x', m); x.set_editor_property('address_y', m); x.set_editor_property('srgb', True); aus[n] = x
-        x.set_editor_property('mip_gen_settings', unreal.TextureMipGenSettings.TMGS_SHARPEN2) if not k else None
+        if not k: scharf(x)
     return aus
 def zuweisen(ordner, MI, nanite=True):
     n = 0

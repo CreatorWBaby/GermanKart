@@ -96,7 +96,7 @@ def bauen(NAME):
         zahl += len(L_)
     log('Dinge', zahl, round(time.time() - t0))
     # Licht: Farben und Sonnenstand kommen aus dem Thema der Strecke
-    sd = TH['sunDir']; md = V(sd[0], sd[2], sd[1]); lin = MA.linear; sf = lin(TH['sun']); mild = lambda c, z, k: tuple(a + (b - a) * k for a, b in zip(c, z)) if not nacht and c[0] > c[2] else c; sf = mild(sf, (1, 1, 1), .5); mx = max(sf); sb = unreal.Color(r=int(255 * (sf[0] / mx) ** (1 / 2.2)), g=int(255 * (sf[1] / mx) ** (1 / 2.2)), b=int(255 * (sf[2] / mx) ** (1 / 2.2)), a=255)
+    sd = TH['sunDir']; md = V(sd[0], sd[2], sd[1]); lin = MA.linear; sf = lin(TH['sun']); mild = lambda c, z, k: tuple(a + (b - a) * k for a, b in zip(c, z)) if not nacht and not TH.get('abend') and c[0] > c[2] else c; sf = mild(sf, (1, 1, 1), .5); mx = max(sf); sb = unreal.Color(r=int(255 * (sf[0] / mx) ** (1 / 2.2)), g=int(255 * (sf[1] / mx) ** (1 / 2.2)), b=int(255 * (sf[2] / mx) ** (1 / 2.2)), a=255)
     sonne = neu(unreal.DirectionalLight, name='Mond' if nacht else 'Sonne'); s = sonne.light_component; sonne.set_actor_rotation(unreal.MathLibrary.find_look_at_rotation(md, V(0, 0, 0)), False)
     setz(s, mobility=unreal.ComponentMobility.MOVABLE, intensity=1.5 if kiez else 1.8 if nacht else 3.5 * TH.get('sunI', 1.05), light_color=unreal.Color(r=150, g=175, b=255, a=255) if kiez else sb, light_source_angle=.6, volumetric_scattering_intensity=.6, atmosphere_sun_light=False)
     x = D['strecke']; cx, cy = sum(x['x']) / x['n'] * 100, sum(x['z']) / x['n'] * 100
@@ -127,7 +127,7 @@ def bauen(NAME):
         for n, v in k.items():
             try: st.set_editor_property('override_' + n, True); st.set_editor_property(n, v)
             except Exception as e: log('Bild fehlt', n, str(e)[:90])
-    bild(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=1.3 if nacht else .5, bloom_intensity=.75 if nacht else .45, bloom_threshold=-1.0, motion_blur_amount=.28, motion_blur_max=3.0, vignette_intensity=.28, lumen_scene_lighting_quality=1.0, lumen_final_gather_quality=1.0, lumen_max_trace_distance=20000.0, color_saturation=unreal.Vector4(1.08, 1.08, 1.08, 1), color_contrast=unreal.Vector4(1.02, 1.02, 1.02, 1), film_grain_intensity=0.0, scene_fringe_intensity=0.0)
+    bild(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=1.3 if nacht else .5, bloom_intensity=.75 if nacht else .45, bloom_threshold=-1.0, motion_blur_amount=.1, motion_blur_max=1.2, vignette_intensity=.28, lumen_scene_lighting_quality=1.0, lumen_final_gather_quality=1.0, lumen_max_trace_distance=20000.0, color_saturation=unreal.Vector4(1.08, 1.08, 1.08, 1), color_contrast=unreal.Vector4(1.02, 1.02, 1.02, 1), film_grain_intensity=0.0, scene_fringe_intensity=0.0)
     pp.set_editor_property('settings', st)
     o, w = punkt(x['len'] - 8); neu(unreal.PlayerStart, V(o.x, o.y, o.z + 100), unreal.Rotator(roll=0, pitch=0, yaw=w), 'Start')
     if not x.get('arena') and NAME != 'Kirmes': rand(NAME, x, traeger)

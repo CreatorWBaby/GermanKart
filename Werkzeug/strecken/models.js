@@ -33,7 +33,7 @@ const withInk = (g, w) => { const r = new THREE.Group(), m = new THREE.Mesh(g, F
 
 const PLATE = new THREE.PlaneGeometry(.78, .19), plates = {}, TOWN = ['HH', 'S', 'E', 'HRO', 'M', 'B', 'K', 'N', 'KA', 'MS', 'DD', 'F', 'BN', 'H', 'EF', 'SB', 'L', 'HB', 'P', 'GÖ', 'J', 'WOB', 'WE', 'C'];
 function plateMat(d) {
-  if (plates[d]) return plates[d]; const c = document.createElement('canvas'); c.width = 384; c.height = 94; const x = c.getContext('2d'); x.fillStyle = '#1d1d1b'; x.fillRect(0, 0, 384, 94); x.fillStyle = '#fff'; x.fillRect(5, 5, 374, 84); x.fillStyle = '#1446a8'; x.fillRect(5, 5, 40, 84); x.fillStyle = '#fff'; x.font = '700 30px Barlow'; x.textAlign = 'center'; x.fillText('D', 25, 78); x.strokeStyle = '#ffcf1f'; x.lineWidth = 4; x.setLineDash([3, 4]); x.beginPath(); x.arc(25, 30, 12, 0, 7); x.stroke();
+  if (plates[d]) return plates[d]; const c = document.createElement('canvas'); c.width = 1152; c.height = 282; const x = c.getContext('2d'); x.scale(3, 3); x.fillStyle = '#1d1d1b'; x.fillRect(0, 0, 384, 94); x.fillStyle = '#fff'; x.fillRect(5, 5, 374, 84); x.fillStyle = '#1446a8'; x.fillRect(5, 5, 40, 84); x.fillStyle = '#fff'; x.font = '700 30px Barlow'; x.textAlign = 'center'; x.fillText('D', 25, 78); x.strokeStyle = '#ffcf1f'; x.lineWidth = 4; x.setLineDash([3, 4]); x.beginPath(); x.arc(25, 30, 12, 0, 7); x.stroke();
   const n = DRIVERS[d].name.replace('Dr. ', '').split(/[ -]/); x.fillStyle = '#1d1d1b'; x.font = '700 70px Barlow'; x.fillText(`${TOWN[d % TOWN.length]} ${n[0][0]}${n[1][0]} ${(d * 37) % 90 + 10}`, 212, 72); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return plates[d] = new THREE.MeshBasicMaterial({ map: t });
 }
 // Größe eines Bauteils, für gleichen Platz bei allen

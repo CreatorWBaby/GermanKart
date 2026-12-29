@@ -247,3 +247,6 @@ Kirmes_9=Lebkuchenherzen
 Fernsehturm_13={NAME}
 Heidelberg_13={NAME}
 Titisee_5={NAME}
+Skyline_16={NAME}
+Saalburg_13={NAME}
+Wilhelmshoehe_9={NAME}
