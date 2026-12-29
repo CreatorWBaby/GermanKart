@@ -222,8 +222,6 @@ namespace GK
 		// Liegt das Ziel innerhalb des Wendekreises: vom Gas. Bei weiten Bögen lohnt sich ein Drift
 		const double Kreis = 2 * v / (W.Drehung * k.Wendig) * FMath::Abs(FMath::Sin(Kl(Fehler, -1.57, 1.57))); if (FMath::Abs(Fehler) > .5 && l < Kreis && k.v > 11) E.Tasten = k.v > 17 ? BREMSE : 0; if (Eng && k.v > 15) E.Tasten = BREMSE;
 		if (Staerke > 0) { if (k.Drift) { if (Fehler * k.Drift > .06) E.Tasten |= DRIFT; } else if (k.Luft && (k.Vorher & DRIFT) && !k.Trick) E.Tasten |= DRIFT; else if (!k.Luft && FMath::Abs(Fehler) > .55 && l > Kreis * .8 && k.v > 19 && (E.Tasten & GAS)) { E.Tasten |= DRIFT; if (FMath::Abs(st) < .4) st = Vz(Fehler) * .4; } }
-		// Wer 6 Sekunden lang keine 20 Meter vorankommt, auch beim Pendeln an der Wand, wird wie nach einem Sturz auf die Strecke gesetzt
-		if (k.Weg - A.WegAlt > 20 || k.Fertig > 0 || k.Raus > 0 || k.Weg0 > 0 || k.Uhr <= 0) { A.WegAlt = k.Weg; A.Steht = 0; } else if ((A.Steht += DT) > 6) { A.Steht = 0; A.WegAlt = k.Weg; k.Weg0 = 1.1; k.v = k.Schub = k.Ladung = 0; k.Drift = 0; }
 		if (k.v < 3 && !(k.Dreher > 0) && !(k.Platt > 0)) A.Klemmt += DT; else A.Klemmt = FMath::Max(0., A.Klemmt - DT * .5); if (A.Klemmt > .7) { A.Klemmt = 0; A.Zurueck = .7 + (i % 3) * .15; A.Dreh = Fehler > 0 ? -.9 : .9; A.Denk = 0; }
 		E.Lenkung = Kl(st, -1, 1); if (!It) return E; if ((A.Warte -= DT) < -8) A.Warte = .6 + (i * 7 + (k.Uhr >> 5)) % 3; if (A.Warte > 0 || (k.Vorher & NUTZEN)) return E;
 		auto Sicht = [&](double Bis, double Genau, double Rueck = 1) { for (int32 j = 0; j < K.Num(); j++) { const FKart& o = K[j]; if (!Gegen(i, j) || o.Fest() || o.Schutz > 0) continue; const double ax = o.x - k.x, az = o.z - k.z, d = Weit(ax, az), t = Rueck > 0 ? d / 60 : 0, bx = ax + FMath::Sin(o.Gier) * o.v * t, bz = az + FMath::Cos(o.Gier) * o.v * t; if (d > 3 && d < Bis && (bx * fx + bz * fz) * Rueck > Weit(bx, bz) * Genau) return true; } return false; };
@@ -236,6 +234,8 @@ namespace GK
 	FEingabe FRennen::Denke(int32 i)
 	{
 		FKart& k = K[i]; FHirn& A = H[i]; FEingabe E; E.Tasten = GAS; if (k.Uhr < 0) { if (k.Uhr <= -(30 + (i * 13) % 50)) E.Tasten = 0; return E; } if (k.Fest()) return E; if (T->bArena) return Jage(i); if (k.Rakete > 0) return E;
+		// Wer 6 Sekunden lang keine 20 Meter vorankommt (schleift oder pendelt an der Wand), wird wie nach einem Sturz auf die Strecke gesetzt
+		if (k.Weg - A.WegAlt > 20 || k.Fertig > 0 || A.Halt) { A.WegAlt = k.Weg; A.Steht = 0; } else if ((A.Steht += DT) > 6) { A.Steht = 0; A.WegAlt = k.Weg; E.Tasten = ZURUECK; return E; }
 		if ((A.Fest = k.v < 5 && !A.Halt && !(k.Dreher > 0) ? A.Fest + 1 : 0) > 2.5 * HZ) { A.Fest = 0; E.Tasten = ZURUECK; return E; }
 		const double v = FMath::Max(6., k.v), Blick = 7 + v * .42; const FPunkt p = T->Punkt(k.s + Blick), Fern = T->Punkt(k.s + Blick + 14); const double Max = p.hw - 1.2; double Spur = Kl(A.Spur + Kl((p.k + Fern.k) * 55, -4, 4), -Max, Max); bool Halt = false; const double t = k.Uhr * DT;
 		if (T->bKran) { const double q = Rel(T->Kran.s0, k); if (q > -5 && q < 70) Spur = -4; }
