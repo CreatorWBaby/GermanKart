@@ -3,6 +3,7 @@
 #include "Dom/JsonObject.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
+#include "HAL/PlatformProcess.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
@@ -40,7 +41,7 @@ namespace GK
 	// Erst daneben schreiben, dann umbenennen. So liest der Launcher nie eine halbe Datei
 	static void Schreibe(const TSharedRef<FJsonObject>& J, const FString& Datei) { FString T; FJsonSerializer::Serialize(J, TJsonWriterFactory<>::Create(&T)); if (FFileHelper::SaveStringToFile(T, *(Datei + TEXT(".tmp")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) IFileManager::Get().Move(*Datei, *(Datei + TEXT(".tmp")), true, true); }
 	static FString Eigene() { return Ablage() / TEXT("Achievements.json"); }
-	static FString Launcher() { return Testlauf() ? Ablage() / TEXT("germankart.json") : FPlatformMisc::GetEnvironmentVariable(TEXT("APPDATA")) / TEXT("W-BABY/Achievements/germankart.json"); }
+	static FString Launcher() { return Testlauf() ? Ablage() / TEXT("germankart.json") : (PLATFORM_MAC ? FPaths::Combine(FPlatformProcess::UserHomeDir(), TEXT("Library/Application Support")) : FPlatformMisc::GetEnvironmentVariable(TEXT("APPDATA"))) / TEXT("W-BABY/Achievements/germankart.json"); }
 	bool FErfolge::TeilKaufen(ETeil T, int32 i) { if (TeilFrei(T, i)) return true; const int32 P = TeilPreis(T, i); if (Muenzen < P) return false; Muenzen -= P; if (T == T_LACK) Lacke.Add(AlleLacke()[i]); else Teile.Add(TeilId(T, i)); Sichern(); return true; }
 	bool FErfolge::CupKaufen(int32 i) { if (CupFrei(i)) return true; if (Muenzen < CUPPREIS) return false; Muenzen -= CUPPREIS; Laender.Add(Cups()[i].Land); Sichern(); return true; }
 	void FErfolge::Anpassen(FStarter& W, const FStarter& Statt) const { for (int32 t = 0; t < T_ZAHL; t++) { const ETeil T = (ETeil)t; if (!TeilFrei(T, W.Teil(T))) W.Setze(T, TeilFrei(T, Statt.Teil(T)) ? Statt.Teil(T) : T == T_FRONT || T == T_HECK ? W.Kart : 0); } }
