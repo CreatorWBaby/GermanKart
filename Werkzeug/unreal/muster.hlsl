@@ -10,6 +10,9 @@ struct GK {
     float az=floor(atan2(n.z,n.x)*3.8197186+.5)*.2617994;float3 t=abs(n.y)>.96?float3(1,0,0):float3(sin(az),0,-cos(az));float3 b=cross(n,t);float2 u=float2(dot(p,t),dot(p,b));if(b.y<0)u.y=-u.y;
     float2 q,f;float r,e,v,m;
     // Brunnenbecken und Teiche: laufende Kräusel und Lichtnetz am Grund
+    // Riffelblech der Schanzen: erhabene Rauten, verschraubte Platten, abgefahrener Lack
+    if(k>18.5){q=p.xz/.24;float2 ci=floor(q);f=frac(q)-.5;f=fmod(abs(ci.x+ci.y),2.)>.5?float2(f.x+f.y,f.x-f.y)*.7071:float2(f.x-f.y,f.x+f.y)*.7071;e=1.-smoothstep(.03,.16,w);float ra=1.-smoothstep(.30,.42,length(f*float2(1.,3.2)));float2 P=float2(2.4,2.4),g=frac(p.xz/P),d=min(g,1-g)*P;e=max(e,0);float e4=1.-smoothstep(.1,.5,w),fu=1-smoothstep(.02,.045,min(d.x,d.y)),bo=1-smoothstep(.05,.07,length(d-.17));
+        float ab=smoothstep(.50,.66,vn(p.xz*.9)*.45+vn(p.xz*4.1)*.33+vn(p.xz*13.)*.22+.10*ra*e),sm=fb(p.xz*.45);float3 cc=lerp(c*(.62+.5*sm),float3(.30,.29,.28)*(.7+.6*vn(p.xz*7.)),ab*.85);cc*=lerp(1.,.72+.42*ra,e)*(1-.7*fu*e4)*lerp(1.,.55,bo*e4);return float4(cc,(ra*.006*e+bo*.012*e4-fu*.012*e4));}
     if(k>17.5){float tt=View.GameTime;q=p.xz;float r1=vn(q*2.6+float2(tt*.9,-tt*.6)),r2=vn(q*5.7-float2(tt*1.3,tt*1.1)),r3=vn(q*12.+float2(-tt*1.9,tt*1.6));e=1.-smoothstep(.05,.5,w);float net=1.-smoothstep(.0,.16,riss(q*1.9+float2(r1,r2)*.5+tt*.12));
       return float4(c*(.42+.34*r1+.2*r2)+float3(.35,.5,.5)*net*.22*e,e*(r1*.045+r2*.022+r3*.008));}
     if(k>16.5){float hell=dot(c,.333),z=hell>.55?.4:1;float ga=vn(float2(u.x*.07+vn(u*.02)*3.,u.y*.013)),gb=vn(float2(u.x*.21+vn(u*.05)*2.,u.y*.045)),fl=fb(u*.035),kl=fb(u*.4),fe=fb(u*2.5);e=1.-smoothstep(.15,.9,w);

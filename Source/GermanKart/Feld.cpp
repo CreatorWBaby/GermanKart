@@ -1,4 +1,5 @@
 #include "Feld.h"
+#include "Bewegung.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
@@ -52,7 +53,7 @@ void AFeld::Besetzen(const TArray<FStarter>& Wer)
 }
 UStaticMeshComponent* AFeld::Netz(USceneComponent* An, const FString& Pfad, float Dreh)
 {
-	UStaticMeshComponent* c = NewObject<UStaticMeshComponent>(this); c->SetupAttachment(An); c->SetRelativeRotation(FRotator(0, Dreh, 0)); if (!Pfad.IsEmpty()) c->SetStaticMesh(Laden(Pfad)); c->SetCollisionEnabled(ECollisionEnabled::NoCollision); c->RegisterComponent(); return c;
+	UStaticMeshComponent* c = NewObject<UStaticMeshComponent>(this); c->SetupAttachment(An); c->SetRelativeRotation(FRotator(0, Dreh, 0)); if (!Pfad.IsEmpty()) c->SetStaticMesh(Laden(Pfad)); c->SetCollisionEnabled(ECollisionEnabled::NoCollision); c->SetReceivesDecals(false); c->RegisterComponent(); return c;
 }
 UInstancedStaticMeshComponent* AFeld::Menge(const TCHAR* Pfad, int32 Zahl)
 {
@@ -63,7 +64,7 @@ void AFeld::Aufbauen(const FStrecke& T, const TArray<FStarter>& Wer, int32 Zahl)
 	Bilder.SetNum(KARTS); Lagen.Init(WEG, KARTS); KaeferZeit.Init(9, KARTS); Dinge.SetNum(KARTS * D_ZAHL); Groesse.Init(1, T.Kisten.Num()); const double RX[4] = { -.68, .68, -.7, .7 }, RZ[4] = { .78, .78, -.72, -.72 }; const float RS[4] = { 1, 1, 1.12f, 1.12f };
 	for (int32 i = 1; i < KARTS; i++)
 	{
-		USceneComponent* H = Punkt(Wurzel, FVector::ZeroVector); USceneComponent* W = Punkt(H, FVector::ZeroVector); USceneComponent* M = Punkt(W, Innen(0, .02, -.12)); USceneComponent* K = Punkt(M, Innen(0, 1.3, 0)); Halter.Add(H); Wippe.Add(W); Mann.Add(M); Hals.Add(K);
+		USceneComponent* H = Punkt(Wurzel, FVector::ZeroVector); USceneComponent* W = Punkt(H, FVector::ZeroVector); USceneComponent* M = Punkt(W, Innen(0, .02, -.12)); USceneComponent* K = Punkt(M, Innen(0, 1.3, 0)); Halter.Add(H); Wippe.Add(W); Mann.Add(M); Hals.Add(K); UBewegung::Bodenschatten(H, 138, 200);
 		Teile.Add(Netz(W, TEXT(""))); Teile.Add(Netz(W, TEXT(""))); Teile.Add(Netz(M, TEXT(""))); Teile.Add(Netz(K, TEXT("")));
 		for (int32 r = 0; r < 4; r++) { USceneComponent* R = Punkt(W, Innen(RX[r], .35 * RS[r], RZ[r])); UStaticMeshComponent* N = Netz(R, TEXT(""), RX[r] > 0 ? -90 : 90); N->SetRelativeScale3D(FVector(RS[r])); Teile.Add(N); Rolle.Add(R); } for (int32 j = 0; j < 5; j++) Teile.Add(Netz(W, TEXT(""))); // Front, Heck, Motor, Aerodynamik, Auspuff
 	}

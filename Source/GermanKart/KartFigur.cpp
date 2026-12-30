@@ -86,6 +86,7 @@ void AKartFigur::BeginPlay()
 	GConfig->GetInt(TEXT("GermanKart"), TEXT("Gegner"), Staerke, GGameUserSettingsIni); Staerke = FMath::Clamp(Staerke, 0, 2);
 	Feld = GetWorld()->SpawnActor<AFeld>(); if (Ablauf().Wer.Num() != KARTS) Ablauf().Mischen();
 	UOnline* const O = Online(); bNetz = O && O->Aktiv() && O->Phase == UOnline::EPhase::Rennen && !bVorfuehrung; if (bNetz) { O->Angekommen(); Staerke = O->Staerke; } Feld->Aufbauen(Strecke, Ablauf().Wer, !bVorfuehrung && Ablauf().Regel == R_ZEIT ? 1 : KARTS); Ankleiden(); Neustart();
+	for (UStaticMeshComponent* c : Netze) c->SetReceivesDecals(false); UBewegung::Bodenschatten(Wurzel, 138, 200);
 }
 UOnline* AKartFigur::Online() const { const UGameInstance* G = GetGameInstance(); return G ? G->GetSubsystem<UOnline>() : nullptr; }
 void AKartFigur::Ruetteln(float K, float D) { if (bVorfuehrung) return; if (APlayerController* P = Cast<APlayerController>(GetController())) P->PlayDynamicForceFeedback(K, D, true, true, true, true, EDynamicForceFeedbackAction::Start, FLatentActionInfo()); }

@@ -2,6 +2,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/DecalComponent.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
@@ -71,9 +72,15 @@ void UBewegung::Tick(float Dt)
 	C->BatchUpdateInstancesTransforms(0, Lage, true, true, true);
 }
 
+void UBewegung::Bodenschatten(USceneComponent* An, float Breit, float Lang, const FVector& Ort)
+{
+	UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materialien/M_Bodenschatten")); AActor* A = An ? An->GetOwner() : nullptr; if (!M || !A) return;
+	UDecalComponent* D = NewObject<UDecalComponent>(A); D->SetupAttachment(An); D->DecalSize = FVector(55, Breit, Lang); D->SetRelativeLocationAndRotation(Ort, FRotator(-90, 0, 0)); D->SetDecalMaterial(M); D->SetFadeScreenSize(.004f); D->RegisterComponent();
+}
+
 void UBewegung::Geraete(const GK::FStrecke& T, double t, bool bFinale, const TArray<FTransform>& Karts, const TArray<bool>& Haengt)
 {
-	if (!bAutosDa) { bAutosDa = true; for (const GK::FAuto& a : T.Verkehr) { AStaticMeshActor* S = nullptr; if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Verkehr/Auto_%s"), GK::Autoarten()[a.Art].Netz))) { S = GetWorld()->SpawnActor<AStaticMeshActor>(); S->SetMobility(EComponentMobility::Movable); S->GetStaticMeshComponent()->SetStaticMesh(M); S->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision); } Autos.Add(S); } UE_LOG(LogTemp, Display, TEXT("GK Verkehr: %d Fahrzeuge"), Autos.Num()); }
+	if (!bAutosDa) { bAutosDa = true; for (const GK::FAuto& a : T.Verkehr) { AStaticMeshActor* S = nullptr; if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Verkehr/Auto_%s"), GK::Autoarten()[a.Art].Netz))) { S = GetWorld()->SpawnActor<AStaticMeshActor>(); S->SetMobility(EComponentMobility::Movable); S->GetStaticMeshComponent()->SetStaticMesh(M); S->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision); S->GetStaticMeshComponent()->SetReceivesDecals(false); const FVector B = M->GetBounds().BoxExtent; Bodenschatten(S->GetStaticMeshComponent(), B.Y * 1.36f, B.X * 1.24f); } Autos.Add(S); } UE_LOG(LogTemp, Display, TEXT("GK Verkehr: %d Fahrzeuge"), Autos.Num()); }
 	for (int32 i = 0; i < Autos.Num() && i < T.Verkehr.Num(); i++) if (AActor* A = Autos[i].Get())
 	{
 		const GK::FAuto& a = T.Verkehr[i]; double g, x, y, z, r; const double s = T.AutoOrt(a, t, &g); FVector P[2]; for (int32 j = 0; j < 2; j++) { const double q = s + (j ? 1 : -1) * a.Seite * a.Halb * .6, d = T.AutoQuer(a, q); T.Ort(q, d, x, y, z, r); P[j] = FVector(x, z, T.Boden(q, d)) * 100; }

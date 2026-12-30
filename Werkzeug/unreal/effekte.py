@@ -30,6 +30,9 @@ float s=step(.62,z)*smoothstep(.55+.35*z,0,f)*smoothstep(.52+.25*g.h21(float2(i+
 float w2=atan2(q.y,q.x)*8+sin(T*1.3)*.5;float i2=floor(w2),f2=abs(frac(w2)-.5)*2;float h=g.h21(float2(i2+60,11)),lauf=frac(T*(1.1+h*.9)+h*7);float3 far=saturate(abs(frac(h*3.+T*.12+float3(0,.666,.333))*6-3)-1);
 float s2=smoothstep(1,.35,f2)*smoothstep(.62,1.02,r+.10*h)*(.45+.55*smoothstep(0,.25,lauf)*smoothstep(1,.5,lauf));
 return SC.rgb*(1-.45*s2*BU)+float3(.85,.92,1)*s*.42*ST+(far*.95+.08)*s2*.75*BU;''', [('UV', (sp, 'ViewportUV')), ('SC', (sc, 'Color')), ('T', zeit), ('ST', st), ('BU', bu)], F3); b.aus(c, 'return', P.MP_EMISSIVE_COLOR); b.fertig()
+# Weicher Bodenschatten unter Karts und Autos, auch dort, wo keine Sonne hinkommt
+b = MA.Bau('M_Bodenschatten', material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL, blend_mode=B.BLEND_TRANSLUCENT); uv = b.n('TextureCoordinate')
+c = b.code('float2 q=abs(UV*2-1);float r=length(max(q-.5,0))/.5;return .9*smoothstep(1,0,r);', [('UV', uv)], F1); b.aus(b.farbe('Farbe', (.002, .002, .003)), '', P.MP_BASE_COLOR); b.aus(b.zahl('Rau', 1), '', P.MP_ROUGHNESS); b.aus(c, 'return', P.MP_OPACITY); b.fertig()
 auf = []
 def hole(datei, ziel, name): t = unreal.AssetImportTask(); t.filename = datei; t.destination_path = ziel; t.destination_name = name; t.automated = True; t.replace_existing = True; t.save = True; auf.append(t)
 for f in glob.glob(os.path.join(N.QUELLE, 'S_*.wav')): hole(f, '/Game/Klang', os.path.splitext(os.path.basename(f))[0])

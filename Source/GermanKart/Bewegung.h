@@ -6,7 +6,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "Bewegung.generated.h"
 
-class AActor; class UInstancedStaticMeshComponent; class UMaterialInstanceDynamic;
+class AActor; class USceneComponent; class UInstancedStaticMeshComponent; class UMaterialInstanceDynamic;
 
 UCLASS()
 class GERMANKART_API UBewegung : public UTickableWorldSubsystem
@@ -18,6 +18,7 @@ public:
 	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UBewegung, STATGROUP_Tickables); }
 	// t: Rennuhr in Sekunden. Karten: Lage aller Karts, Haengt: ob der Kran sie gerade hält
 	void Geraete(const GK::FStrecke& T, double t, bool bFinale, const TArray<FTransform>& Karts, const TArray<bool>& Haengt);
+	static void Bodenschatten(USceneComponent* An, float Breit, float Lang, const FVector& Ort = FVector::ZeroVector); // halbe Maße in cm, Lang entlang der x-Achse
 	FString Pruefen(bool bAnfang); // Selbstprüfung für Testfahrten: Was steht still, welche Modelle fehlen?
 private:
 	TMap<TWeakObjectPtr<AActor>, FTransform> Vorher;

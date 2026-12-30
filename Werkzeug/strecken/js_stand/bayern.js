@@ -71,7 +71,19 @@ export function haus(w, x, z, a, o = {}) {
     // Ecksteine, Fallrohr, Seiten- und Rückfenster
     for (let i = 0; i < (H - eg) / .5; i++) for (const e of [-1, 1]) q.add(G.box(i % 2 ? .5 : .72, .42, .12), STEIN, e * (br / 2 - (i % 2 ? .25 : .36)), eg + .5 + i * .5, F + .02);
     q.add(G.cyl(.09, .09, H, 6), 0x7d8a99, br / 2 - .9, H / 2, F + .2);
-    for (let f = 0; f < st; f++) { const yy = eg + f * FH + 1.65; for (const e of [-1, 1]) for (const zz of [-tf / 4, tf / 4]) { q.add(G.box(.14, 1.8, 1.25), W, e * br / 2, yy, zz); q.add(G.box(.2, 1.55, 1), GLAS, e * br / 2, yy, zz); } for (let i = 0; i < sp; i++) { const u = (i + .5) * br / sp - br / 2; q.add(G.box(1.25, 1.85, .1), W, u, yy, -F); q.add(G.box(1.05, 1.65, .16), GLAS, u, yy, -F); } }
+    for (let f = 0; f < st; f++) { const yy = eg + f * FH + 1.65; for (const e of [-1, 1]) for (const zz of [-tf / 4, tf / 4]) {
+        q.add(G.box(.14, 1.8, 1.25), W, e * br / 2, yy, zz); q.as(PAT.gloss, () => q.add(G.box(.2, 1.55, 1), GLAS, e * br / 2, yy, zz)); if (!fein) continue;
+        const X = e * (br / 2 + .1); q.add(G.box(.08, 1.6, .08), W, X, yy, zz); q.add(G.box(.08, .08, 1.05), W, X, yy + .28, zz); q.add(G.box(.42, .14, 1.55), STEIN, X, yy - .98, zz); q.add(G.box(.3, .24, 1.55), STEIN, X, yy + 1.02, zz); q.add(G.box(.36, .1, 1.7), STEIN2, X, yy + 1.18, zz);
+        for (const v of [-1, 1]) { q.add(G.box(.09, 1.75, .5), laden, X, yy, zz + v * .92); if (fein > 1) for (let k = -3; k <= 3; k++) q.add(G.box(.05, .05, .4), 0xf1e6cf, X + e * .04, yy + k * .22, zz + v * .92); }
+      } for (let i = 0; i < sp; i++) { const u = (i + .5) * br / sp - br / 2; q.add(G.box(1.25, 1.85, .1), W, u, yy, -F); q.add(G.box(1.05, 1.65, .16), GLAS, u, yy, -F); } }
+    // Giebelseiten: Quadersockel, Gesimse, Ecksteine, Fallrohr, Lüftungsgitter und an manchen Häusern Efeu
+    if (fein) for (const e of [-1, 1]) { const X = e * (br / 2 + .05), gruen = (Math.abs(Math.round(x * 5 + z * 3 + e * 2)) % 3) === 0;
+      q.as(PAT.stone, () => q.add(G.box(.16, eg - .1, tf + .1), STEIN2, X, eg / 2 - .05, -.02)); for (let f = 0; f <= st; f++) q.add(G.box(.3, .18, tf + .2), STEIN, X, eg + f * FH + (f === st ? -.1 : .06), 0);
+      for (let i = 0; i < (H - eg) / .5; i++) for (const v of [-1, 1]) q.add(G.box(.12, .42, i % 2 ? .5 : .72), STEIN, X, eg + .5 + i * .5, v * (F - (i % 2 ? .25 : .36)));
+      q.add(G.cyl(.09, .09, H, 6), 0x7d8a99, X + e * .1, H / 2, -F + 1); for (let i = 1; i < 5; i++) q.add(G.cyl(.13, .13, .1, 6), 0x5d6a79, X + e * .1, i * H / 5, -F + 1);
+      for (const zz of [-tf / 4, tf / 4]) { q.add(G.box(.12, .9, 1.1), 0x3a4048, X + e * .06, 1.5, zz); for (let k = -3; k <= 3; k++) q.add(G.cyl(.035, .035, .95, 5), EISEN, X + e * .15, 1.5, zz + k * .15); }
+      if (gruen) q.as(PAT.leaf, () => { for (let i = 0; i < 46; i++) { const v = i / 46, zz = Math.sin(i * 2.4) * (1.7 - v * 1.1) + Math.sin(v * 5) * .5, g = .62 - v * .24 + (i % 3) * .07; q.add(G.ball(g, 7, 5), [0x2f7a35, 0x3f9440, 0x56a94a][i % 3], X, .2 + v * (H - 1.2), zz, 0, 0, 0, .42, 1, 1.1); } });
+    }
     // Dach: Treppengiebel, Walmdach mit Gauben oder Satteldach
     if (stil === 0) { for (let i = 0; i < 4; i++) { const b2 = br * (1 - i * .23); q.add(G.box(b2, 1.1, .5), putz, 0, H + .75 + i * 1.1, F - .25); q.add(G.box(b2 + .3, .18, .75), STEIN, 0, H + 1.36 + i * 1.1, F - .22); } q.add(G.ball(.3, 8, 6), GOLD, 0, H + 5.1, F - .25); q.add(G.cyl(.65, .65, .2, 16), W, 0, H + 1.9, F + .02, PI / 2); q.add(G.tor(.65, .09, 6, 18), STEIN2, 0, H + 1.9, F + .12); q.add(G.prism(br - .7, br * .34, tf - .6), dach, 0, H + .15, -.3); }
     else { const hd = stil === 1 ? tf * .62 : tf * .48; q.add(G.prism(tf + .9, hd, br + .5), dach, 0, H + .2, 0, 0, PI / 2); q.add(G.box(br + .7, .2, .3), 0x8a4a38, 0, H + hd + .2, 0);

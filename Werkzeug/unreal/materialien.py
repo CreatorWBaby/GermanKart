@@ -84,15 +84,15 @@ def welt(name, bewegt=0, kart=False, **eig):
     vc = b.n('VertexColor'); k = b.n('TextureCoordinate', coordinate_index=1); ic = b.n('PerInstanceCustomData3Vector', const_default_value=unreal.LinearColor(1, 1, 1, 1)); inst = b.zahl('Instanzfarbe', 0)
     fa = b.farbe('Farbe', (1, 1, 1)); gl = b.farbe('Glut', (0, 0, 0)); cv = b.n('CameraVectorWS'); cl = b.n('Transform', transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_INSTANCE); L.connect_material_expressions(cv, '', cl, ''); rau = b.zahl('Rau', .8); met = b.zahl('Metall', 0); leucht = b.zahl('Leuchtkraft', 14); nass = b.zahl('Nass', .35)
     c = b.code((LACK if kart else '') + 'float NV=1-FR;' + VOR + '''
-float3 c=pow(max(VC,0),2.2)*FARBE*lerp(float3(1,1,1),IC,''' + ('step(4,UV1.y)' if bewegt == 2 else 'INST') + ''');float k=floor(UV1.x+.5);
+float3 c=pow(max(VC,0),2.2)*FARBE*lerp(float3(1,1,1),IC,''' + ('step(4,UV1.y)' if bewegt == 2 else 'INST') + ''');float k=floor(UV1.x+.5);if(k==9&&c.r>.97&&(abs(c.g-.658)+abs(c.b-.042)<.025||abs(c.g-.254)+abs(c.b-.0137)<.025))k=19;
 ''' + ('c+=UV1.y*BERUF;' if kart else '') + '''
 // Aus der Nähe wandert das Muster mit dem Blick: Fugen und Ziegel bekommen echte Tiefe
 float HM=k<.5?0:k<1.5?.022:k<2.5?.045:k<3.5?.016:k<4.5?.026:k>14.5&&k<15.5?.016:0;
 [branch] if(HM>0&&w<.03){float3 v=normalize(float3(CV.x,CV.z,CV.y)+1e-5);float vz=max(dot(v,n),.22);float3 vt=(v-n*dot(v,n))/vz*1.7*(1-smoothstep(.014,.03,w));float3 p0=p;p=p0-vt*max(0,HM-g.muster(c,k,p0,n,w).w);p=p0-vt*max(0,HM-g.muster(c,k,p,n,w).w);}
 float4 m=g.muster(c,k,p,n,w);float3 t=abs(n.y)>.96?float3(1,0,0):normalize(cross(float3(0,1,0),n)),bb=cross(n,t);
-float3 nn=n;if(k<7.5&&k>-1||k>11.5&&k<12.5||k>13.5){float e=max(w,k>16.5?.25:.004);float3 cc=k>5.5&&k<6.5?float3(-1,0,0):c;float h1=g.muster(cc,k,p+t*e,n,w).w,h2=g.muster(cc,k,p+bb*e,n,w).w;float2 d=clamp(float2(h1-m.w,h2-m.w)/e*1.5,-1.4,1.4);nn=normalize(n-t*d.x-bb*d.y);}
+float3 nn=n;if(k<7.5&&k>-1||k>11.5&&k<12.5||k>13.5){float e=max(w,k>16.5&&k<18.5?.25:.004);float3 cc=k>5.5&&k<6.5?float3(-1,0,0):c;float h1=g.muster(cc,k,p+t*e,n,w).w,h2=g.muster(cc,k,p+bb*e,n,w).w;float2 d=clamp(float2(h1-m.w,h2-m.w)/e*1.5,-1.4,1.4);nn=normalize(n-t*d.x-bb*d.y);}
 RAUH=RAU;MET=METALL;
-if(k>7.5){if(k<8.5){MET=.9;RAUH=.32+.12*g.vn(p.xz*3+p.y);}else if(k<9.5){RAUH=.16;MET=.0;}else if(k<10.5)RAUH=.62;else if(k<11.5)RAUH=.42;else if(k<13.5)RAUH=.9;else if(k<14.5)RAUH=.5;else if(k<15.5)RAUH=.8+.15*(g.vn(p.xz*2+p.y*2)-.5);else if(k<16.5){RAUH=.34+.16*g.vn(p.xz*1.3+p.y*.8);MET=.12;}else if(k<17.5)RAUH=.92;else RAUH=.05;}
+if(k>7.5){if(k<8.5){MET=.9;RAUH=.32+.12*g.vn(p.xz*3+p.y);}else if(k<9.5){RAUH=.16;MET=.0;}else if(k<10.5)RAUH=.62;else if(k<11.5)RAUH=.42;else if(k<13.5)RAUH=.9;else if(k<14.5)RAUH=.5;else if(k<15.5)RAUH=.8+.15*(g.vn(p.xz*2+p.y*2)-.5);else if(k<16.5){RAUH=.34+.16*g.vn(p.xz*1.3+p.y*.8);MET=.12;}else if(k<17.5)RAUH=.92;else if(k<18.5)RAUH=.05;else RAUH=.42+.2*g.vn(p.xz*3.);}
 else if(k>.5)RAUH=.78+.16*(g.vn(p.xz*2+p.y*2)-.5);
 float oben=smoothstep(.75,.98,n.y)*NASS*(k==6||k==5||k>16.5?0:1);RAUH=lerp(RAUH,.12,oben*smoothstep(.35,.65,g.fb(p.xz*.35)));
 GLUEH=GLUT*c;if(k>12.5&&k<13.5)GLUEH=c*LEUCHT;
@@ -128,13 +128,19 @@ float r=g.riss(q*.8),spalt=.62*(1-smoothstep(.004,.013+w*.35,r))*smoothstep(.5,.
 float netz=smoothstep(.62,.74,g.vn(q*.21+31.));if(netz>.01&&w<.06)spalt=max(spalt,.5*netz*(1-smoothstep(.006,.03+w*.5,g.riss(q*3.6+5.)))*(1-smoothstep(.015,.06,w)));
 float lose=step(.5,BELAG),glatt=step(1.5,BELAG);spalt*=1-lose;
 float weiss=(1-lose)*smoothstep(.45,.75,min(TEX.r,min(TEX.g,TEX.b))),ab=smoothstep(.50,.63,g.vn(q*2.1+3.)*.45+g.vn(q*7.3)*.33+g.vn(q*19.)*.22+.10*(gross-.5));float3 T0=lerp(TEX,TEX*.20+.02,weiss*(.12+.78*ab));
+// Heller Stein wird gedämpft und bekommt Poren und Flecken, Schnee bekommt Wehen mit bläulichem Schatten und Glitzern
+float sn=lose*smoothstep(.0,.05,TEX.b-TEX.r)*smoothstep(.5,.72,TEX.r),hell=lose*(1-sn)*smoothstep(.30,.62,dot(TEX,.333));float wel=g.fb(float2(q.x*.55+q.y*.22,q.y*1.5-q.x*.3)),por=smoothstep(.52,.74,g.fb(q*3.1+7.));
+T0*=lerp(1,.66-.20*por*e2+.16*(g.vn(q*.7+3.)-.5),hell);T0*=lerp(float3(1,1,1),lerp(float3(.50,.62,.82),float3(.93,.96,1),smoothstep(.30,.66,wel))*(.9+.16*g.vn(q*.23)),sn);
+// Wiese: Halme, Klee, trockene Stellen und festgefahrene Erde
+float gn=lose*smoothstep(.03,.12,TEX.g-max(TEX.r,TEX.b)),ha=g.vn(q*float2(46.,17.))*.55+g.vn(q*float2(21.,39.))*.45,tr=smoothstep(.50,.70,g.fb(q*.33+21.)),er=smoothstep(.60,.74,g.fb(q*.9+5.)+.10*(ha-.5));
+T0=lerp(T0,lerp(T0*lerp(float3(.62,.70,.62),float3(1.06,1.02,.9),smoothstep(.3,.7,g.fb(q*1.9+2.)))*lerp(1,.55+.9*ha,e2),float3(.30,.27,.08)*(.6+.7*ha),tr*.45),gn);T0=lerp(T0,float3(.17,.105,.05)*(.7+.6*g.vn(q*6.)),gn*er*.7);
 float pf=smoothstep(.50,.64,gross*.62+.38*g.vn(q*.42+11.))*NAESSE;pf=saturate(pf*(1.2-.5*mittel));
 float feucht=NAESSE*.55;
 float3 c=T0*pow(max(VC,0),2.2)*FARBE;c*=lerp(lerp(float3(1.38,1.27,1.09),float3(1,1,1),lose),1,weiss);c*=lerp(.80+.4*gross+.14*(mittel-.5),.86+.28*gross,lose)+((korn-.5)*.34*e+(korn2-.5)*.22*e2)*(1-glatt);c*=1-spalt;c*=1+.55*step(.93,g.h21(q*26.))*e*(1-lose);
-c*=lerp(1,.52,feucht)*lerp(1,.62,pf);
+c*=lerp(1,.52,feucht)*lerp(1,.62,pf);c+=sn*step(.988,g.h21(floor(q*70.)))*e*.5;
 RAUH=lerp(lerp(.86,.42,feucht)-.12*g.vn(q*.35)+.1*(korn2-.5)*e2,.035,smoothstep(.25,.75,pf));RAUH=lerp(RAUH,lerp(.92,.24+.1*mittel,glatt),lose*(1-.6*saturate(NAESSE)));
 float d=.012;float h0=korn*.35+korn2*.65,hx=g.vn((q+float2(d,0))*55.)*.35+g.vn((q+float2(d,0))*23.)*.65,hy=g.vn((q+float2(0,d))*55.)*.35+g.vn((q+float2(0,d))*23.)*.65;
-float2 s=(float2(hx,hy)-h0)*.5*e*(1-glatt)*(1-smoothstep(.15,.6,pf));float hh=(dot(TEX,.333)*.030*(1-weiss)*(1-.7*glatt)-spalt*.022+weiss*.004+(g.fb(q*1.1)-.5)*.03*(1-glatt)+(g.vn(q*9.)-.5)*.004)*(1-smoothstep(.25,.7,pf))*(1-smoothstep(.02,.11,w));
+float2 s=(float2(hx,hy)-h0)*.5*e*(1-glatt)*(1-smoothstep(.15,.6,pf));float hh=(dot(TEX,.333)*.030*(1-weiss)*(1-.7*glatt)-spalt*.022+weiss*.004+(g.fb(q*1.1)-.5)*.03*(1-glatt)+(g.vn(q*9.)-.5)*.004+sn*((wel-.5)*.075+(g.vn(q*5.)-.5)*.012)-hell*por*.006+gn*((ha-.5)*.022-er*.012))*(1-smoothstep(.25,.7,pf))*(1-smoothstep(.02,.11,w));
 float3 px=ddx(p),py=ddy(p),r1=cross(py,n),r2=cross(n,px);float dt=dot(px,r1);float3 gr=sign(dt)*(ddx(hh)*r1+ddy(hh)*r2);float gl=length(gr)/max(abs(dt),1e-9);gr*=min(1,.9/max(gl,1e-5))/max(abs(dt),1e-9);
 float3 nn=normalize(n+float3(-s.x,0,-s.y)-gr);NORM=float3(nn.x,nn.z,nn.y);
 return c;
