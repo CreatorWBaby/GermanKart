@@ -198,10 +198,7 @@ Links hebt dich der Kran über die Elbe, rechts springst du mit Schub. Danach ge
 Sammle Lebkuchenherzen und halte sie fest. Wer getroffen wird, verliert welche. => Collect gingerbread hearts and hold on to them. Get hit and you lose some.
 Über die Elbe rutscht dein Kart, also früh einlenken. Zurück geht es tief unter dem Fluss durch den Elbtunnel. => Your kart slides across the Elbe, so turn in early. The way back leads deep under the river through the Elbtunnel.
 Im Bahnhof unter der Erde kreuzt ein Zug die Straße. Blinkt das Licht, brems lieber ab! => A train crosses the road in the underground station. When the light flashes, better brake!
-In den Serpentinen lohnt sich Driften. Oben geht es durch den Festsaal und über die Marienbrücke, dann kreist du unter ihr hindurch. => Drifting pays off on the winding road. At the top you race through the great hall and over the Marienbrücke, then loop underneath it.
-Enge Gassen, dann die Welle im Eisbach. Zum Schluss geht es über die Holzachterbahn mitten ins Festzelt! => Narrow lanes, then the Eisbach wave. At the end the wooden coaster takes you right into the beer tent!
 Im Stollen schlagen die Hämmer im Takt. Achte auf die Lichter! => In the mine the hammers strike to a beat. Watch the lights!
-Auf blankem Eis rutscht dein Kart weiter, als du lenkst. Vom Gipfel springst du über die Schanze ins Tal! => On bare ice your kart slides further than you steer. From the summit you jump off the ramp into the valley!
 Bäcker => Baker
 Schornsteinfegerin => Chimney sweep
 Bergmann => Miner
@@ -419,3 +416,6 @@ Sechs schnelle Runden auf nassem Asphalt. An der Ampel kreuzt sich die Strecke s
 Am Kreisel mit der Siegessäule hast du die Wahl: links liegen die Schubfelder, rechts die Boxen. Auf den breiten Alleen lohnt sich Windschatten! => At the roundabout with the Victory Column the choice is yours: boost pads on the left, boxes on the right. On the wide avenues slipstreaming pays off!
 Auf dem Platz fährst du quer, wie du willst: an der Weltzeituhr und am Brunnen links oder rechts vorbei. Dann die Treppe runter in die Röhren! => On the square you can drive wherever you like: past the World Clock and the fountain on the left or right. Then down the stairs into the tubes!
 Sieben Runden Vollgas! In den Steilkurven bremst dich das Lenken nicht. Bleib dicht hinter anderen und zieh aus dem Windschatten vorbei. => Seven laps flat out! In the banked curves steering does not slow you down. Stay close behind others and pull out of the slipstream to pass.
+Drei weite Kehren führen über Schotter hinauf zum Schloss: Drifte früh und lange! Auf dem Parkett im Festsaal rutscht es ein wenig, danach geht es über die Schlucht. => Three wide hairpins lead up a gravel road to the castle: drift early and keep it long! The parquet in the great hall is a little slippery, then you cross the gorge.
+Heute fährst du auf den Holzbohlen der Achterbahn! In den Senken wirst du schnell, auf den Hügeln kannst du springen. => Today you race on the planks of the wooden coaster! The dips make you fast, and the hills are made for jumping.
+Du startest am Gipfel! Auf der breiten Piste bringt Windschatten am meisten, auf blankem Eis rutscht dein Kart weiter, als du lenkst. Hinauf ziehen dich die Schubfelder unter der Seilbahn. => You start on the summit! Slipstreaming pays off most on the wide ski run, and on bare ice your kart slides further than you steer. The boost pads under the cable car pull you back up.
