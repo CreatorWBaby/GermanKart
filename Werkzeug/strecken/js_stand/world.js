@@ -35,7 +35,7 @@ function canvasTex(w, h, draw, rep = false) { const c = document.createElement('
 
 export class World {
   constructor(T, quality = 2) {
-    vorab(T); this.T = T; this.th = THEMES[T.def.id]; this.kinds = new Map(KINDS); if (this.th.night) for (const c of [LIT, 0xfff3b0]) this.kinds.set(c, PAT.glow); this.q = quality; this.root = new THREE.Group(); this.tick = []; this.rnd = rng(T.index * 99 + 5); this.solid = []; this.pools = [];
+    vorab(T); for (const l of [NRW.nrw3, ...Object.values(BW)]) l.w = { T }; this.T = T; this.th = THEMES[T.def.id]; this.kinds = new Map(KINDS); if (this.th.night) for (const c of [LIT, 0xfff3b0]) this.kinds.set(c, PAT.glow); this.q = quality; this.root = new THREE.Group(); this.tick = []; this.rnd = rng(T.index * 99 + 5); this.solid = []; this.pools = [];
     const R = this.root; this.b = new Build(this.kinds); this.moving = [];
     this.sky(); this.landmarks(); this.terrain(); this.road(); this.tunnels(); this.crossings(); this.props(); this.gate(); this.leben = belebe(this); this.nature(); this.life(); this.leben.finish();
     R.add(this.b.mesh()); for (const m of [...R.children]) if (m.isMesh && !m.isInstancedMesh) this.cells(m, m === this.sea ? 330 : 110);
@@ -71,9 +71,9 @@ export class World {
     }
   }
   // Nächster Streckenpunkt am Boden. Brücken zählen fürs Gelände nicht, aber frei sagt, wie weit auch sie weg sind
-  near(x, z) { const T = this.T, oben = T.oben; let best = 1e9, bi = 0, hoch = 1e9; for (let i = 0; i < T.N; i += 4) { const d = (T.x[i] - x) ** 2 + (T.z[i] - z) ** 2; if (oben && oben[i]) { if (d < hoch) hoch = d; } else if (d < best) { best = d; bi = i; } } const e = Math.sqrt(best) - T.hw[bi] - T.shoulder; return { d: (x - T.x[bi]) * -T.tz[bi] + (z - T.z[bi]) * T.tx[bi], e, frei: oben ? Math.min(e, Math.sqrt(hoch) - T.hw[bi] - T.shoulder) : e, y: T.y[bi], i: bi, s: bi * T.step }; }
+  near(x, z) { const T = this.T, oben = T.oben; let best = 1e9, bi = 0, hoch = 1e9; for (let i = 0; i < T.N; i += 4) { const d = (T.x[i] - x) ** 2 + (T.z[i] - z) ** 2; if (oben && oben[i]) { if (d < hoch) hoch = d; } else if (d < best) { best = d; bi = i; } } const e = Math.sqrt(best) - T.hw[bi] - T.shoulder; return { quer: Math.abs(T.q?.[bi] ?? 0), d: (x - T.x[bi]) * -T.tz[bi] + (z - T.z[bi]) * T.tx[bi], e, frei: oben ? Math.min(e, Math.sqrt(hoch) - T.hw[bi] - T.shoulder) : e, y: T.y[bi] + (T.q?.[bi] ? T.q[bi] * Math.max(-T.hw[bi] - T.shoulder, Math.min(T.hw[bi] + T.shoulder, (x - T.x[bi]) * -T.tz[bi] + (z - T.z[bi]) * T.tx[bi])) : 0), i: bi, s: bi * T.step }; }
   height(x, z, n = this.near(x, z)) {
-    const land = this.land(x, z, n), q = this.special(x, z, n, land); return q ?? land;
+    const land = this.land(x, z, n), q = this.special(x, z, n, land); return (q ?? land) - (n.e < 1 && n.quer > .02 ? .9 : 0); // unter überhöhten Kurven liegt das Gelände tiefer, sonst sticht Gras durch die Fahrbahn
   }
   land(x, z, n) {
     const id = this.T.def.id, w = wave(x, z);
@@ -212,18 +212,20 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
     const T = this.T, sh = T.shoulder;
     for (const z of T.bruecken) {
       if (z.look === 'container') { this.containerdach(z); continue; }
-      const holz = z.look !== 'stein', deck = holz ? 0x8a5630 : 0xd9cdb8, hell = holz ? 0xc78a4e : 0xe6dbc6, o = { from: z.s, to: z.s + z.len, step: 1.5 }, b = this.b;
-      this.strip(p => [[p.hw + sh + .75, -1.3], [-(p.hw + sh + .75), -1.3]], { ...o, color: () => deck, kind: holz ? PAT.wood : PAT.stone }).castShadow = true;
-      for (const e of [-1, 1]) this.strip(p => { const d = e * (p.hw + sh + .75); return e > 0 ? [[d, .1], [d, -1.3]] : [[d, -1.3], [d, .1]]; }, { ...o, color: s => Math.floor(s / 3) % 2 ? deck : hell, kind: holz ? PAT.wood : PAT.stone });
+      const stahl = z.look === 'stahl', holz = z.look !== 'stein', F = this.th.stahl ?? [0x59626e, 0x8c97a8], deck = stahl ? F[0] : holz ? 0x8a5630 : 0xd9cdb8, hell = stahl ? F[1] : holz ? 0xc78a4e : 0xe6dbc6, schritt = z.joch ?? 8, o = { from: z.s, to: z.s + z.len, step: 1.5 }, b = this.b;
+      this.strip(p => [[p.hw + sh + .75, -1.3], [-(p.hw + sh + .75), -1.3]], { ...o, color: () => deck, kind: stahl ? PAT.metal : holz ? PAT.wood : PAT.stone }).castShadow = true;
+      for (const e of [-1, 1]) this.strip(p => { const d = e * (p.hw + sh + .75); return e > 0 ? [[d, .1], [d, -1.3]] : [[d, -1.3], [d, .1]]; }, { ...o, color: s => Math.floor(s / 3) % 2 ? deck : hell, kind: stahl ? PAT.metal : holz ? PAT.wood : PAT.stone });
+      // Auch tiefer liegende Teile derselben Brücke müssen frei bleiben
+      const weg = (x, z, y) => { for (let i = 0; i < T.N; i += 2) if (T.oben?.[i] && T.y[i] < y - 3 && Math.hypot(T.x[i] - x, T.z[i] - z) < T.hw[i] + sh + 1.6) return false; return true; };
       let n = 0;
-      for (let s = z.s + 3; s < z.s + z.len - 2; s += 8, n++) {
-        const p = sample(T, s), w = p.hw + sh + .2, a = Math.atan2(p.tx, p.tz), fuss = [-1, 1].map(e => { const q = place(T, s, e * w); return { q, g: this.height(q.x, q.z), e, ok: this.near(q.x, q.z).e > 1.4 }; });
+      for (let s = z.s + 3; s < z.s + z.len - 2; s += schritt, n++) {
+        const p = sample(T, s), w = p.hw + sh + .2, a = Math.atan2(p.tx, p.tz), fuss = [-1, 1].map(e => { const q = place(T, s, e * w); return { q, g: this.height(q.x, q.z), e, ok: this.near(q.x, q.z).e > 1.4 && weg(q.x, q.z, p.y) }; });
         b.at(p.x, p.y, p.z, a, k => { k.add(G.box(2 * w + 1.2, .55, .7), hell, 0, -1.55, 0); });
         for (const f of fuss) {
           if (!f.ok || p.y - f.g < 2.6) continue; const h = p.y - 1.6 - f.g;
           b.at(f.q.x, f.g, f.q.z, a, k => { k.add(holz ? G.box(.7, 1, .7) : G.box(1.8, 1, 1.8), deck, 0, h / 2, 0, 0, 0, 0, 1, h, 1); k.add(G.box(1.5, .7, 1.5), 0x8d8496, 0, .2, 0); });
           // Kreuzstreben zum nächsten Joch
-          const s2 = s + 8; if (holz && s2 < z.s + z.len - 2) { const q2 = place(T, s2, f.e * (sample(T, s2).hw + sh + .2)), dx = q2.x - f.q.x, dz = q2.z - f.q.z, l = Math.hypot(dx, dz), g2 = this.height(q2.x, q2.z); if (this.near(q2.x, q2.z).e > 1.4 && this.near(f.q.x + dx / 2, f.q.z + dz / 2).e > 1.4) { const lo = Math.max(f.g, g2) + .5, hi = Math.min(p.y, sample(T, s2).y) - 2; if (hi - lo > 1.5) { const d = Math.hypot(l, hi - lo), steil = Math.atan2(hi - lo, l), ay = Math.atan2(dx, dz); for (const v of [-1, 1]) b.at(f.q.x + dx / 2, (lo + hi) / 2, f.q.z + dz / 2, ay, k => k.add(G.box(.24, .24, 1), hell, 0, 0, 0, v * steil, 0, 0, 1, 1, d)); b.at(f.q.x + dx / 2, (lo + hi) / 2, f.q.z + dz / 2, ay, k => k.add(G.box(.3, .3, 1), deck, 0, 0, 0, 0, 0, 0, 1, 1, l)); } } }
+          const s2 = s + schritt; if (holz && s2 < z.s + z.len - 2) { const q2 = place(T, s2, f.e * (sample(T, s2).hw + sh + .2)), dx = q2.x - f.q.x, dz = q2.z - f.q.z, l = Math.hypot(dx, dz), g2 = this.height(q2.x, q2.z); if (this.near(q2.x, q2.z).e > 1.4 && this.near(f.q.x + dx / 2, f.q.z + dz / 2).e > 1.4 && weg(q2.x, q2.z, p.y) && [.25, .5, .75].every(u => weg(f.q.x + dx * u, f.q.z + dz * u, p.y))) { const lo = Math.max(f.g, g2) + .5, hi = Math.min(p.y, sample(T, s2).y) - 2; if (hi - lo > 1.5) { const d = Math.hypot(l, hi - lo), steil = Math.atan2(hi - lo, l), ay = Math.atan2(dx, dz); for (const v of [-1, 1]) b.at(f.q.x + dx / 2, (lo + hi) / 2, f.q.z + dz / 2, ay, k => k.add(G.box(.24, .24, 1), hell, 0, 0, 0, v * steil, 0, 0, 1, 1, d)); b.at(f.q.x + dx / 2, (lo + hi) / 2, f.q.z + dz / 2, ay, k => k.add(G.box(.3, .3, 1), deck, 0, 0, 0, 0, 0, 0, 1, 1, l)); } } }
         }
       }
     }

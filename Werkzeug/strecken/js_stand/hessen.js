@@ -13,7 +13,7 @@ const FFM = [['Apfelwein Adolf', '#8c3b1f'], ['Bembel Bärbel', '#1f5f46'], ['Ca
 const setze = (w, u, e, off, r, bau, tief = .5) => { const P = neben(w, w.at_(u), e, off); w.block(P.x, P.z, r); w.b.at(P.x, w.height(P.x, P.z) - tief, P.z, P.a, bau); return P; };
 
 // Hang rund um die Strecke: überall stetig, auch zwischen Kehren in verschiedener Höhe, und nie über der tieferen Straße
-const hang = (w, x, z, n, st, steil = 1.1) => { const T = w.T; let h = -99; for (let i = 0; i < T.N; i += 5) { if (T.oben?.[i]) continue; const v = T.y[i] - .55 - Math.max(0, Math.hypot(T.x[i] - x, T.z[i] - z) - T.hw[i] - T.shoulder - 1.5) * st; if (v > h) h = v; } return Math.min(Math.max(0, h), n.y - .55 + (n.e - 1.5) * steil); };
+export const hang = (w, x, z, n, st, steil = 1.1) => { const T = w.T; let h = -99; for (let i = 0; i < T.N; i += 5) { if (T.oben?.[i]) continue; const v = T.y[i] - .55 - Math.max(0, Math.hypot(T.x[i] - x, T.z[i] - z) - T.hw[i] - T.shoulder - 1.5) * st; if (v > h) h = v; } return Math.min(Math.max(0, h), n.y - .55 + (n.e - 1.5) * steil); };
 /* ---------- Besonderheiten, die an der Rennuhr hängen. Der Export gibt ihnen eine Marke, bewegt werden sie im Spiel ---------- */
 const sonder = (w, art, nr, x, y, z, dreh, bau) => { const g = new THREE.Group(), k = new Build(); g.position.set(x, y, z); g.rotation.set(dreh[0], dreh[1], 0, 'YXZ'); bau(k); const m = k.mesh(); g.add(m); w.root.add(g); (w.sonder ??= []).push([art, nr, m, g]); return m; };
 // Laufbänder und Wasserströmung: Stücke von 12 Metern, deren Pfeile oder Schaumstreifen um 4 Meter weiterlaufen

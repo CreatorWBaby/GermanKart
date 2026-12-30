@@ -1,5 +1,6 @@
 // Alles, was im Hintergrund unterwegs ist: Züge, Autos, Leute, Tiere, Boote, Vögel, Seilbahnen und Fahnen.
 // Die Wege stehen in einer Textur, und die Grafikkarte setzt jedes Fahrzeug selbst an seine Stelle. Der Prozessor hat damit keine Arbeit pro Bild.
+import { WEGE } from './hamburg.js';
 import * as THREE from 'three';
 import { G, Build, PAT, REAL, CLOCK, toon, detailed, setFine, fine } from './gfx.js';
 import { sample, place, mod, clamp, inGap } from './track.js';
@@ -120,8 +121,8 @@ export class Leben {
   keep(route, r) { const P = this.R.rows[route].P, st = Math.max(1, Math.round(9 / (this.R.rows[route].len / N))); for (let i = 0; i < N; i += st) this.w.block(P[i][0], P[i][2], r); }
   pillars(route, every, make) { const row = this.R.rows[route], w = this.w, st = Math.max(1, Math.round(every / (row.len / N))); for (let i = 0; i < N - st / 2; i += st) { const [x, y, z] = row.P[i], g = w.height(x, z); if (y - g < 2.2 || w.near(x, z).e < 1.5 || this.road && this.road.P.some(p => Math.hypot(p[0] - x, p[2] - z) < 6.5) && row !== this.road) continue; w.b.at(x, g - 1, z, yawAt(row, i), k => make(k, y - g + 1)); } }
 
-  strasse(margin = 30) {
-    const w = this.w, b = w.b, id = this.R.add(this.around(margin)), row = this.R.rows[id]; this.lift(id, .22, .13); this.road = row; const hi = i => row.P[i][1] - row.ground[i] > 2.4;
+  strasse(margin = 30, pts = null) {
+    const w = this.w, b = w.b, id = this.R.add(pts ?? this.around(margin)), row = this.R.rows[id]; this.lift(id, .22, .13); this.road = row; const hi = i => row.P[i][1] - row.ground[i] > 2.4;
     band(b, row, [[-4.1, 0], [4.1, 0]], w.th.night ? 0x4a4d57 : 0x686c77); for (const e of [-1, 1]) { band(b, row, e > 0 ? [[4.1, 0], [4.1, .2], [6, .2], [6.1, -4]] : [[-6.1, -4], [-6, .2], [-4.1, .2], [-4.1, 0]], 0xc9ced8); band(b, row, e > 0 ? [[3.6, .04], [3.8, .04]] : [[-3.8, .04], [-3.6, .04]], OFF); band(b, row, e > 0 ? [[5.8, .2], [5.8, 1.15], [6, 1.15], [6, .2]] : [[-6, .2], [-6, 1.15], [-5.8, 1.15], [-5.8, .2]], 0x8fa3b8, { when: hi }); }
     band(b, row, [[-.12, .04], [.12, .04]], OFF, { step: 1, when: i => i % 3 === 0 }); band(b, row, [[6, -.9], [-6, -.9]], 0xb7bdc8, { when: hi }); this.pillars(id, 26, (k, h) => { for (const e of [-1, 1]) k.add(G.cyl(.8, .95, h, 10), 0xc9ced8, e * 3.4, h / 2, 0); k.add(G.rbox(9.4, 1, 1.8, .2, 1), 0xc9ced8, 0, h - 1, 0); }); this.keep(id, 6.6); return id;
   }
@@ -187,22 +188,22 @@ function flagGeo(art) {
 const HH = [[0xf4f6f9, RED, 0x1d7a4a], [0x1d7a4a, GOLD, 0x2f8fe0]], FELL = [0x7a4326, 0x3a2a22, 0x9a5a34];
 const SZENEN = {
   hamburg(L) {
-    L.bahn({ margin: 26, over: .6, art: 'gueter', color: 0x2f6fc0, trains: 4, cars: 13, v: 14 }); L.verkehr(L.strasse(48));
-    L.boote([['boot', -150, -138, 250, 12, 6.5, 3, HH[0]], ['boot', -330, -240, 170, 5, 5.5, 2, HH[1]], ['segel', -150, -146, 210, 7, 3.4, 4, [W, 0xffcf1f, 0x9fd3e8, RED]]]); L.vogel = [[-196, 26, -160, 48], [100, 40, -90, 46], [30, 18, -210, 60], [-400, 20, -170, 60]];
+    L.bahn({ pts: WEGE.hafenbahn, over: .6, art: 'gueter', color: 0x2f6fc0, trains: 2, cars: 14, v: 12 }); L.verkehr(L.strasse(48, WEGE.hafenstrasse));
+    L.boote([['boot', 690, -120, 46, 170, 6.5, 4, HH[0]], ['segel', 640, 60, 60, 60, 3.4, 3, [W, 0xffcf1f, RED]]]); L.vogel = [[470, 34, -160, 70], [180, 40, -90, 60], [40, 26, -210, 60], [600, 24, -60, 60]];
   },
   hamburg2(L) {
-    L.bahn({ margin: 34, over: 8, color: 0xffb92e, trains: 6, cars: 4, v: 15, stop: 5, deck: 0x5f7f93 }); L.verkehr(L.strasse(56));
-    L.boote([['boot', -70, -118, 150, 14, 6.5, 3, HH[0]], ['boot', -90, -206, 130, 10, 5.2, 2, HH[1]], ['segel', -90, -170, 130, 16, 3.3, 4, [W, 0xffcf1f, 0x9fd3e8, RED]]]); L.vogel = [[60, 26, -80, 60], [-60, 20, -150, 80], [-120, 34, -320, 60], [220, 22, -110, 50]];
+    L.bahn({ pts: WEGE.ubahn, over: 8, color: 0xffb92e, trains: 4, cars: 4, v: 15, stop: 5, deck: 0x5f7f93 });
+    L.boote([['boot', 222, -190, 40, 60, 5, 2, HH[0]], ['boot', 190, -524, 200, 10, 6, 3, HH[1]], ['boot', -125, -145, 34, 150, 5.2, 3, HH[0]], ['segel', 505, -300, 50, 60, 3.3, 4, [W, 0xffcf1f, 0x9fd3e8, RED]]]); L.vogel = [[60, 26, -50, 60], [300, 30, -150, 80], [-20, 24, -220, 60], [180, 32, -300, 70]];
   },
   hamburg3(L) { L.bahn({ margin: 34, over: 8, color: 0xd8322a, trains: 6, cars: 5, v: 17, stop: 5, deck: 0x4a5568 }); L.verkehr(L.strasse(54), 1.4); },
   berlin(L) {
-    L.bahn({ margin: 30, over: 8, color: 0xffcf1f, trains: 5, cars: 5, v: 17, stop: 5, deck: 0x4f907c }); L.verkehr(L.strasse(54), 1.2); const z = L.w.T.waters[0]; L.ufer(z, -1, 15, 25, 'boot', 3, 5.5, [0xf4f6f9, 0x2f8fe0, RED]); L.ufer(z, 1, 14, 23, 'boot', 2, 4.5, [GOLD, 0xf4f6f9]); L.ufer(z, -1, 8, 11, 'segel', 3, 2.6, [W, 0xffcf1f, RED]); L.vogel = [[-26, 60, 92, 60], [-60, 20, 330, 80], [150, 30, 80, 50]];
+    L.bahn({ margin: 30, over: 8, color: 0xffcf1f, trains: 5, cars: 5, v: 17, stop: 5, deck: 0x4f907c }); L.verkehr(L.strasse(54), 1.2); L.boote([['boot', 318, 340, 12, 110, 4, 2, [0xf4f6f9, 0x2f8fe0, RED]], ['segel', 322, 440, 9, 90, 2.6, 3, [W, 0xffcf1f, RED]], ['boot', 150, 90, 90, 9, 3.6, 2, [GOLD, 0xf4f6f9]], ['boot', -230, 138, 130, 9, 4, 2, [0xf4f6f9, 0x2f8fe0]]]); L.vogel = [[122, 60, 152, 60], [310, 20, 330, 80], [150, 30, 80, 50]];
   },
   berlin2(L) { L.bahn({ margin: 30, over: .6, color: 0xffcf1f, trains: 7, cars: 3, v: 13, stop: 6, deck: 0x8fa3b8 }); L.verkehr(L.strasse(50), 1.5); },
-  berlin3(L) { L.bahn({ margin: 30, over: 4, color: 0xc8362a, trains: 5, cars: 4, v: 18, stop: 5, deck: 0xb8ae9c }); L.verkehr(L.strasse(54), .8); L.boote([['segel', -95, -432, 120, 26, 3, 7, [W, 0xffcf1f, RED, 0x9fd3e8]], ['boot', -95, -440, 100, 14, 4, 1, HH[0]]]); L.herde('eber', [[-186, -128, 8], [196, -214, 9], [120, -270, 8], [-296, -170, 8]], 6, [0x5a4030, 0x4a3426, 0x6b4d38]); L.vogel = [[-95, 22, -400, 80], [214, 58, -300, 40], [10, 46, -50, 80]]; },
-  bayern(L) { L.vogel = [[30, 40, -105, 60]]; }, bayern2(L) { L.verkehr(L.strasse(46), .7); L.vogel = [[0, 45, 60, 90]]; }, bayern3(L) { L.vogel = [[80, 70, -135, 40]]; },
-  nrw(L) { L.bahn({ margin: 70, over: .6, art: 'gueter', color: 0x8a5630, trains: 3, cars: 11, v: 12 }); L.verkehr(L.strasse(100), .9); L.vogel = [[40, 40, -90, 70]]; },
-  nrw2(L) { L.verkehr(L.strasse(60), .9); L.vogel = [[120, 30, 150, 60], [-40, 60, -20, 30]]; }, nrw3(L) { L.vogel = [[-130, 35, -100, 50], [190, 70, -270, 30]]; },
+  berlin3(L) { L.bahn({ margin: 66, over: 4, color: 0xc8362a, trains: 5, cars: 4, v: 18, stop: 5, deck: 0xb8ae9c }); L.verkehr(L.strasse(88), .8); L.vogel = [[214, 58, -330, 40], [2, 70, 80, 80]]; },
+  bayern(L) { L.vogel = [[95, 40, 72, 60], [262, 60, -200, 40]]; }, bayern2(L) { L.verkehr(L.strasse(46), .7); L.vogel = [[90, 60, 60, 90]]; }, bayern3(L) { L.vogel = [[96, 135, -58, 40]]; },
+  nrw(L) { L.bahn({ margin: 90, over: .6, art: 'gueter', color: 0x8a5630, trains: 3, cars: 11, v: 12 }); L.vogel = [[74, 60, 72, 50]]; },
+  nrw2(L) { L.vogel = [[20, 30, 130, 60], [56, 70, -141, 50]]; }, nrw3(L) { L.vogel = [[-200, 35, -150, 50], [100, 75, -132, 40]]; },
   sachsen(L) { L.bahn({ margin: 26, over: 7.6, color: GOLD, trains: 4, cars: 4, v: 16, stop: 5, deck: 0xd9c28e }); L.verkehr(L.strasse(50), .8); },
   hessen(L) { L.bahn({ margin: 26, over: 7.6, color: 0x2f9a8a, trains: 5, cars: 5, v: 19, stop: 5 }); L.verkehr(L.strasse(50), 1.3); L.planes = 3; },
   heidelberg(L) { L.vogel = [[80, 40, 100, 80], [-120, 60, -140, 40]]; }, schwarzwald(L) { L.vogel = [[60, 35, -110, 70]]; }, stuttgart(L) { L.vogel = [[60, 50, -60, 80]]; },

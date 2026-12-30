@@ -10,6 +10,7 @@ const STYLE = {
   elbe: { round: 1, wall: [0xf1ece0, 0xe6e0d2], kind: PAT.brick, stripe: 0x9fb8ac, lamp: 0xfff0d2, gap: 9, out: 0xb98a5a, outKind: PAT.stone },
   ubahn: { wall: [0xf2c744, 0xeab92f], kind: PAT.brick, stripe: 0x2c4a78, lamp: 0xfff4dc, gap: 8, out: 0xd9cdb8, outKind: PAT.stone },
   halle: { wall: [0xf4efe2, 0xe9e2d0], kind: PAT.brick, stripe: 0x2f8a5a, lamp: 0xfff4dc, gap: 7, side: 9.5, out: 0xd9cdb8, outKind: PAT.stone },
+  werkhalle: { wall: [0xa8432f, 0x9c3f2c], kind: PAT.brick, stripe: 0xf2c230, lamp: 0xffd9a0, gap: 8, out: 0xa8432f, outKind: PAT.brick },
   alex: { wall: [0x8accc4, 0x78bdb5], kind: PAT.brick, stripe: 0x1f6f78, lamp: 0xfff4dc, gap: 7, side: 9.5, out: 0xd9cdb8, outKind: PAT.stone },
   kloster: { wall: [0xf6ead0, 0xecdcb8], kind: PAT.brick, stripe: 0xb8432f, lamp: 0xffe9c0, gap: 7, side: 9.5, out: 0xd9cdb8, outKind: PAT.stone },
   speicher: { hall: 1, side: 4, wall: [0xa8432f, 0x9c3f2c], kind: PAT.brick, stripe: 0x7a3426, lamp: 0xffd9a0, gap: 9, out: 0xa8432f, outKind: PAT.brick, roof: 0x4fa58b },

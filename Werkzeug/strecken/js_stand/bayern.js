@@ -133,10 +133,10 @@ const plakat = A => bild(512, 768, (c, w, h) => {
 });
 
 /* ---------- Volksfest in München ---------- */
-const isar = { from: 16, to: 19.9 }, VZ0 = -78;
+const VZ0 = -78;
 const fest = {
   sea: true,
-  th: { sky: ['#2a86e0', '#ffdfb4'], fog: 0xf3ddc4, sun: 0xffdca6, sunDir: [-.55, .62, .5], sunI: 1.05, hemiI: 1.1, ground: 0x84c65a, ground2: 0x6db249, verge: 0xc9b08c, road: '#a98a70', pflaster: true, wall: [0xf6f6f2, 0x2f6fd0], hills: 3, water: -2.1, river: true, ufer: [5, 9], grass: false, fir: .15, licht: .3, mills: [] },
+  th: { night: true, flut: 1.5, sky: ['#2b2a72', '#ff9a5e'], fog: 0x9a6a78, sun: 0xffb27a, sunDir: [-.6, .4, .5], sunI: 1.1, hemiI: 2.2, envI: 1, ground: 0x7fa854, ground2: 0x6a9446, verge: 0xc9b08c, road: '#a98a70', wall: [0xf6f6f2, 0x2f6fd0], hills: 3, grass: false, fir: .15, licht: .7, lamps: false, mills: [] },
   pats: { stone: [STEIN, STEIN2], wood: [HOLZ, HOLZ2], plaster: PUTZ, tiles: [0x3f8f78] },
   height(h, x, z, n) { return n.e < 1.5 ? n.y - .55 : Math.max(-.45, n.y - .55 - Math.max(0, n.e - 1.5) * .45); },
   build(w) {
@@ -169,7 +169,7 @@ const fest = {
     }); }
 
     // Rathaus mit Uhrturm mitten in der Altstadt
-    { const s = at(10.5), P = neben(s, -1, 16); if (platz(P.x, P.z, 9, 1)) { w.block(P.x, P.z, 14); b.at(P.x, -.5, P.z, P.a, q => {
+    { const s = at(.62), P = neben(s, -1, 16); if (platz(P.x, P.z, 9, 1)) { w.block(P.x, P.z, 14); b.at(P.x, -.5, P.z, P.a, q => {
       q.kind = PAT.stone; q.add(G.box(26, 17, 9), STEIN, 0, 8.5, 0); q.add(G.box(7, 34, 7), STEIN, 0, 17, .6); q.kind = 0;
       for (let i = 0; i < 9; i++) { const x = -12 + i * 3; q.add(G.tor(1.15, .3, 6, 12, PI), STEIN2, x, 3.6, 4.55); q.add(G.box(2.3, 3.6, .2), 0x4a3b2e, x, 1.8, 4.45); for (const e of [-1, 1]) q.add(G.cyl(.25, .28, 3.6, 10), STEIN2, x + e * 1.3, 1.8, 4.8); for (const y of [7.5, 12]) { q.add(G.box(1.5, 2.9, .2), GLAS, x, y, 4.55); q.add(G.prism(2, 1.2, .4), STEIN2, x, y + 1.6, 4.6); q.add(G.box(2.1, .25, .7), STEIN2, x, y - 1.55, 4.7); } q.add(G.cone(.5, 3.2, 6), STEIN2, x + 1.5, 18.4, 4.4); q.add(G.ball(.16, 6, 5), GOLD, x + 1.5, 20.1, 4.4); }
       q.add(G.prism(11, 6, 27), 0x3f8f78, 0, 17, 0, 0, PI / 2); q.add(G.box(8.4, 2.6, 1.6), STEIN2, 0, 19, 4.4); for (let i = 0; i < 6; i++) { const x = -2.9 + i * 1.15; q.add(G.caps(.22, .55, 8), BUNT[i], x, 19.2, 5.25); q.add(G.ball(.24, 8, 6), HAUT[i % 4], x, 20, 5.25); }
@@ -178,20 +178,18 @@ const fest = {
 
     // Altstadt: dichte Häuserzeilen auf beiden Seiten, dahinter eine zweite Reihe
     const zeile = (s0, s1, e, off, tief = false) => { for (let s = s0; s < s1;) { const br = 9 + r() * 4.5, P = neben(s + br / 2, e, off + 4.6); if (platz(P.x, P.z, br * .42, .4) && w.near(P.x, P.z).e > off + 2.4) haus(w, P.x, P.z, P.a, { br, tf: 8.5, st: tief ? 3 + (r() * 2 | 0) : 2 + (r() * 2 | 0), fern: tief }); s += br + (r() < .12 ? 3.5 : .25); } };
-    for (const e of [-1, 1]) { zeile(at(1.6), at(14.6), e, 2.6); zeile(at(2), at(14), e, 14.5, true); }
-    zeile(at(.35), at(1.6), 1, 3); zeile(at(.35), at(1.6), -1, 3); zeile(at(21), at(25.6), 1, 3.2); zeile(at(21), at(25.6), -1, 3.2);
-    zeile(at(29.86), T.len, -1, 3); zeile(at(29.86), T.len, 1, 3); zeile(at(29.05), at(29.4), -1, 3);
+    zeile(at(.03), at(.98), -1, 3); zeile(at(.03), at(.98), -1, 15, true); zeile(at(14.05), at(14.95), 1, 3); zeile(at(13.05), at(13.9), 1, 3); zeile(at(1.05), at(1.9), -1, 5);
 
     // Buden, Biergärten und Zuschauerplätze
-    let n = 0; for (let s = at(.45); s < T.len; s += 21) { if (!w.open(s) || s > at(2) && s < at(14.5)) continue; const e = n++ % 2 ? 1 : -1, P = neben(s, e, 4.4); if (platz(P.x, P.z, 3.4, .4)) bude(w, P.x, P.z, P.a, n); const Q = neben(s + 9, -e, 4); if (platz(Q.x, Q.z, 2.2, .5)) garten(w, Q.x, Q.z, Q.a, n + 2); }
-    for (let s = at(2); s < at(14.5); s += 33) { const P = neben(s, (s | 0) % 2 ? 1 : -1, 1.9); if (platz(P.x, P.z, 1.5, .1)) garten(w, P.x, P.z, P.a, s | 0); }
+    let n = 0; for (let s = at(.45); s < T.len; s += 21) { if (!w.open(s) || T.oben?.[s / T.step % T.N | 0]) continue; const e = n++ % 2 ? 1 : -1, P = neben(s, e, 4.4); if (platz(P.x, P.z, 3.4, .4)) bude(w, P.x, P.z, P.a, n); const Q = neben(s + 9, -e, 4); if (platz(Q.x, Q.z, 2.2, .5)) garten(w, Q.x, Q.z, Q.a, n + 2); }
+    for (let s = at(11); s < at(14.5); s += 33) { const P = neben(s, (s | 0) % 2 ? 1 : -1, 1.9); if (platz(P.x, P.z, 1.5, .1)) garten(w, P.x, P.z, P.a, s | 0); }
 
     // Maibaum auf der Festwiese
-    { const X = -60, Z = 110; if (platz(X, Z, 3, 2)) { w.block(X, Z, 4); b.at(X, -.5, Z, 0, q => { for (let i = 0; i < 30; i++) q.add(G.cyl(.42, .45, 1.02, 12), i % 2 ? W : BLAU, Math.sin(i * .5) * .04, .5 + i, 0); for (let i = 0; i < 5; i++) { const y = 10 + i * 4; q.add(G.box(7 - i * .8, .16, .16), HOLZ, 0, y, 0); for (const e of [-1, 1]) { const x = e * (3.3 - i * .4); q.add(G.rbox(1.5, 1.5, .2, .1, 1), [BLAU, RED, 0x2f8a46, GOLD][i % 4], x, y + .9, 0); q.add(G.ball(.42, 8, 6), W, x, y + .9, .18, 0, 0, 0, 1, 1, .4); } } q.add(G.tor(1.7, .3, 8, 26), 0x2c8a4a, 0, 29.5, 0, PI / 2); ring(12, (i, a) => q.add(G.box(.12, 3.4, .03), i % 2 ? W : BLAU, Math.sin(a) * 1.7, 27.8, Math.cos(a) * 1.7, 0, a)); q.add(G.cone(.9, 2.4, 10), 0x2c8a4a, 0, 31.6, 0); }); } }
+    { const X = 118, Z = 42; if (platz(X, Z, 3, 2)) { w.block(X, Z, 4); b.at(X, -.5, Z, 0, q => { for (let i = 0; i < 30; i++) q.add(G.cyl(.42, .45, 1.02, 12), i % 2 ? W : BLAU, Math.sin(i * .5) * .04, .5 + i, 0); for (let i = 0; i < 5; i++) { const y = 10 + i * 4; q.add(G.box(7 - i * .8, .16, .16), HOLZ, 0, y, 0); for (const e of [-1, 1]) { const x = e * (3.3 - i * .4); q.add(G.rbox(1.5, 1.5, .2, .1, 1), [BLAU, RED, 0x2f8a46, GOLD][i % 4], x, y + .9, 0); q.add(G.ball(.42, 8, 6), W, x, y + .9, .18, 0, 0, 0, 1, 1, .4); } } q.add(G.tor(1.7, .3, 8, 26), 0x2c8a4a, 0, 29.5, 0, PI / 2); ring(12, (i, a) => q.add(G.box(.12, 3.4, .03), i % 2 ? W : BLAU, Math.sin(a) * 1.7, 27.8, Math.cos(a) * 1.7, 0, a)); q.add(G.cone(.9, 2.4, 10), 0x2c8a4a, 0, 31.6, 0); }); } }
 
     // Kettenkarussell und Riesenrad stehen auf der Festwiese, sie bewegen sich (siehe life)
-    w.rad = [-285, 165, PI / 2]; w.block(-285, 165, 30); b.at(-285, -.5, 165, PI / 2, q => { for (const e of [-1, 1]) for (const f of [-1, 1]) q.add(G.rbox(1.1, 36, 1.1, .2), W, f * 6.9, 16.6, e * 3.6, 0, 0, f * .4); q.add(G.rbox(26, 1.6, 13, .3), RED, 0, .6, 0); for (let i = 0; i < 12; i++) q.add(G.rbox(1.6, 1.1, .2, .06), i % 2 ? GOLD : W, -11.6 + i * 2.1, 1.9, 6.4); });
-    w.kett = [-92, 60]; w.block(-92, 60, 13); b.at(-92, -.5, 60, 0, q => { q.add(G.cyl(8, 8.4, 1, 24), 0x59616b, 0, .4, 0); ring(24, (i, a) => q.add(G.box(1.9, 1.2, .3), i % 2 ? RED : W, Math.sin(a) * 8.3, .9, Math.cos(a) * 8.3, 0, a)); q.add(G.cyl(1.2, 1.5, 19, 14), GOLD, 0, 10, 0); for (let i = 0; i < 6; i++) q.add(G.tor(1.3, .16, 6, 20), BUNT[i], 0, 2.5 + i * 2.8, 0, PI / 2); });
+    w.rad = [118, 176, 0]; w.block(118, 176, 30); b.at(118, -.5, 176, 0, q => { for (const e of [-1, 1]) for (const f of [-1, 1]) q.add(G.rbox(1.1, 36, 1.1, .2), W, f * 6.9, 16.6, e * 3.6, 0, 0, f * .4); q.add(G.rbox(26, 1.6, 13, .3), RED, 0, .6, 0); for (let i = 0; i < 12; i++) q.add(G.rbox(1.6, 1.1, .2, .06), i % 2 ? GOLD : W, -11.6 + i * 2.1, 1.9, 6.4); });
+    w.kett = [122, 122]; w.block(122, 122, 13); b.at(122, -.5, 122, 0, q => { q.add(G.cyl(8, 8.4, 1, 24), 0x59616b, 0, .4, 0); ring(24, (i, a) => q.add(G.box(1.9, 1.2, .3), i % 2 ? RED : W, Math.sin(a) * 8.3, .9, Math.cos(a) * 8.3, 0, a)); q.add(G.cyl(1.2, 1.5, 19, 14), GOLD, 0, 10, 0); for (let i = 0; i < 6; i++) q.add(G.tor(1.3, .16, 6, 20), BUNT[i], 0, 2.5 + i * 2.8, 0, PI / 2); });
 
     // Viadukt für die Dampfbahn hinter der Startgeraden
     const VZ = VZ0; w.viadukt = [VZ, -330, 330, 11]; for (let x = -330; x <= 330; x += 15) { if (w.near(x, VZ).frei > 3) b.at(x, 0, VZ, 0, q => { q.kind = PAT.brick; q.add(G.box(3, 10, 6), 0xb0533a, 0, 4.5, 0); q.kind = 0; q.add(G.box(3.6, .6, 6.6), STEIN, 0, 8.8, 0); }); b.at(x + 7.5, 0, VZ, 0, q => { for (const e of [-1, 1]) q.add(G.tor(6, .65, 6, 16, PI), STEIN, 0, 4.2, e * 2.6); }); w.block(x, VZ, 4); }
@@ -206,8 +204,9 @@ const fest = {
         if (q < .3) bude(w, X, Z, a, fn); else if (q < .52) garten(w, X, Z, a, fn); else if (q < .86) { (w.baeume ??= []).push([X, Z, fn % 2]); w.block(X, Z, 2); }
         else { const y = w.height(X, Z); w.block(X, Z, 2); b.at(X, y, Z, r() * 6, k => { for (const [u, v] of [[-.8, .6], [.8, .6], [0, 1.6]]) { k.add(G.cyl(.7, .7, 1.4, 14), 0xe8c25a, u, v, 0, PI / 2); k.add(G.tor(.45, .05, 4, 14), 0xc99c3a, u, v, .72); } }); } } }
 
-    // Eisbach: Steinufer und die stehende Welle
-    for (let s = at(isar.from) + 4; s < at(isar.to) - 4; s += 3.2) for (const e of [-1, 1]) { const P = neben(s, e, 4.6), y = -1.9; b.at(P.x, y, P.z, P.a, q => { q.kind = PAT.stone; q.add(G.box(3.3, 2.2, 1.1), (s | 0) % 2 ? STEIN : STEIN2, 0, .9, 0); q.kind = 0; }); w.block(P.x, P.z, 1.6); }
+    // Lichterketten an beiden Seiten der Achterbahn, Laternenlicht auf den Wegen am Boden
+    for (let s = at(2.2), i = 0; s < at(9.6); s += 2.6, i++) for (const e of [-1, 1]) { const p = place(T, s, e * (sample(T, s).hw + T.shoulder + .5)); b.at(p.x, p.y, p.z, p.yaw, q => { q.kind = PAT.glow; q.add(G.ball(.2, 8, 6), BUNT[i % 6], 0, 1.75, 0); q.kind = PAT.wood; q.add(G.box(.12, 1.7, .12), HOLZ, 0, .8, 0); q.kind = 0; }); }
+    for (let s = 10; s < T.len; s += 15) for (const e of [-1, 1]) { const p = place(T, s, e * (sample(T, s).hw - 1)); w.pools.push([p.x, p.y + .1, p.z, 11, 0, 0xffc774]); }
 
     // Ferne: ein Ring aus Stadthäusern und dahinter die Alpen
     { const m = new Build(); for (let i = 0; i < 150; i++) { const a = i / 150 * PI * 2, d = 340 + (i % 4) * 26 + r() * 20, x = Math.sin(a) * d, z = 140 + Math.cos(a) * d, h = 9 + r() * 14, br = 10 + r() * 10; m.add(G.box(br, h, 9), PUTZ[i % PUTZ.length], x, h / 2 - 1, z, 0, a); m.add(G.prism(10, 5, br), i % 3 ? 0xb4472e : 0x8a4a38, x, h - 1, z, 0, a + PI / 2); if (i % 23 === 0) { m.add(G.box(7, 34, 7), STEIN, x * .97, 16, 140 + (z - 140) * .97); m.add(G.cone(5.4, 17, 8), 0x3f8f78, x * .97, 41, 140 + (z - 140) * .97); } } w.root.add(m.mesh(toon({ vertexColors: true }), { cast: false, get: false }));
@@ -247,8 +246,6 @@ const fest = {
       const wagen = Array.from({ length: 4 }, (_, i) => w.mover(k => { k.add(G.rbox(8.4, 3, 2.9, .3), [0x8a2f28, 0x1f57a8, 0x8a2f28, 0x1f57a8][i], 0, 2.6, 0); k.add(G.rbox(8.8, .45, 3.1, .15), 0x3b4055, 0, 4.3, 0); k.add(G.box(8.45, .14, 2.95), GOLD, 0, 1.7, 0); for (let j = 0; j < 6; j++) for (const e of [-1, 1]) { k.add(G.box(.95, 1.2, .08), LICHT, -3.3 + j * 1.32, 3, e * 1.47); k.add(G.box(1.1, .1, .12), GOLD, -3.3 + j * 1.32, 3.66, e * 1.47); } for (const x of [-3, -1.8, 1.8, 3]) for (const e of [-1, 1]) k.add(G.tor(.45, .12, 5, 14), DARK, x, .75, e * 1.15); }, () => {}));
       const rauch = Array.from({ length: 14 }, (_, i) => { const s = new Build(); s.add(G.ball(1, 10, 8), i % 2 ? W : 0xeee8e0, 0, 0, 0); s.add(G.ball(.7, 8, 6), W, .7, .3, .2); const m = s.mesh(toon({ vertexColors: true, emissive: 0x776a5a, emissiveIntensity: .35 }), { cast: false, get: false }); w.root.add(m); return m; });
       w.tick.push(t => { const X = x0 + mod(t * 13, L + 60); lok.position.set(X, y, VZ); lok.visible = X < x1; wagen.forEach((m, i) => { const u = X - 10 - i * 9.4; m.position.set(u, y, VZ); m.visible = u > x0 && u < x1; }); rauch.forEach((m, i) => { const alt = mod(t * 1.6 + i / 14 * 3, 3), u = X + 3 - alt * 13; m.visible = u > x0 && u < x1; m.position.set(u, y + 5.4 + alt * 2.6, VZ + Math.sin(i * 2 + alt) * .8); m.scale.setScalar(.45 + alt * .8); }); }); }
-    // Surfer auf der Eisbachwelle, neben der Fahrbahn
-    for (let i = 0; i < 4; i++) { const s = at(isar.from) + 30 + i * 34, e = i % 2 ? 1 : -1, p = place(T, s, e * (sample(T, s).hw + T.shoulder + 2.6)); const g = w.mover(k => { k.add(G.ball(1, 14, 8), BUNT[i], 0, 0, 0, 0, 0, 0, .42, .07, 1.3); for (const x of [-1, 1]) { k.add(G.caps(.11, .5, 7), 0x23303f, x * .2, .45, x * .25, x * .25, 0, x * -.2); k.add(G.caps(.07, .5, 7), HAUT[i], x * .5, 1.35, 0, 0, 0, x * 1.2); } k.add(G.caps(.23, .42, 9), BUNT[(i + 2) % 6], 0, 1.1, 0); k.add(G.ball(.25, 12, 9), HAUT[i], 0, 1.72, 0); k.add(G.dome(.27, 12), HAAR[i], 0, 1.76, -.03, -.2); }, (m, t) => { m.position.set(p.x, w.th.water + .55 + Math.sin(t * 3 + i) * .18, p.z); m.rotation.set(Math.sin(t * 2.2 + i) * .08, p.yaw + Math.sin(t * .9 + i) * .7, Math.sin(t * 1.7 + i) * .16); }); }
     // Heißluftballons
     for (let i = 0; i < 6; i++) { const X = [-240, 120, 320, -60, 230, -340][i], Z = [-140, -190, 160, 420, 330, 260][i], c = BUNT[i]; w.mover(k => { k.add(G.ball(7, 20, 16), c, 0, 0, 0, 0, 0, 0, 1, 1.15, 1); for (let j = 0; j < 8; j++) k.add(G.tor(7.02, .22, 4, 24, PI), j % 2 ? W : GOLD, 0, 0, 0, 0, j * PI / 8, PI / 2, 1.15, 1, 1); k.add(G.cone(3.4, 4, 14), c, 0, -8.6, 0, PI); k.add(G.rbox(2.4, 1.7, 2.4, .3), HOLZ2, 0, -13, 0); for (const x of [-1, 1]) for (const z of [-1, 1]) k.add(G.cyl(.05, .05, 4, 5), DARK, x, -10.4, z); }, (m, t) => m.position.set(X + Math.sin(t * .05 + i) * 30, 58 + i * 7 + Math.sin(t * .3 + i) * 3, Z + Math.cos(t * .04 + i) * 25)); }
   },
@@ -262,9 +259,9 @@ export const sanft = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); re
 export const huegel = (x, z) => .5 + .3 * Math.sin(x * .021 + Math.sin(z * .013) * 2.2) + .2 * Math.sin(z * .034 - x * .011);
 export const fern = (w, k) => w.root.add(k.mesh(toon({ vertexColors: true, fog: false }), { cast: false, get: false }));
 // Gezackte Gipfel im Kreis um die Strecke, unten Wiese oder Fels, oben Schnee
-export function gipfel(w, cx, cz, dunstfarbe, unten, mitte, d0 = 560) {
+export function gipfel(w, cx, cz, dunstfarbe, unten, mitte, d0 = 560, lang = 0) {
   const r = w.rnd, al = new Build(), Q = new THREE.Color(), D = new THREE.Color(dunstfarbe);
-  for (let i = 0; i < 54; i++) { const a = i / 54 * PI * 2 + r() * .06, d = d0 + (i % 3) * 65, h = 90 + r() * 120, br = 75 + r() * 60, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d, n = 11, eck = Array.from({ length: n }, () => .7 + r() * .6), g = Array.from({ length: n }, () => .55 + r() * .22), dunst = .2 + (i % 3) * .18;
+  const zahl = 54 + (lang / 9 | 0); for (let i = 0; i < zahl; i++) { const a = i / zahl * PI * 2 + r() * .06, d = d0 + (i % 3) * 65, h = 90 + r() * 120, br = 75 + r() * 60, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * (d + lang), n = 11, eck = Array.from({ length: n }, () => .7 + r() * .6), g = Array.from({ length: n }, () => .55 + r() * .22), dunst = .2 + (i % 3) * .18;
     const P = (k, u) => { const j = k % n, q = j / n * PI * 2, R = br * (1 - u) * (u ? .8 + .25 * eck[j] : eck[j]); return [x + Math.cos(q) * R, -14 + h * u * (u ? .86 + .2 * eck[j] : 1), z + Math.sin(q) * R]; }, F = (c, hell) => Q.set(c).multiplyScalar(hell).lerp(D, dunst).getHex();
     for (let k = 0; k < n; k++) { const hell = .88 + .24 * Math.sin(k * 1.9 + i), A = P(k, 0), B = P(k + 1, 0), M1 = P(k, .3), M2 = P(k + 1, .3), C = P(k + 1, g[(k + 1) % n]), E = P(k, g[k]), S = [x, h - 14, z]; al.quad(B, A, M1, M2, F(unten, hell)); al.quad(M2, M1, E, C, F(mitte, hell)); al.tri(C, E, S, F(0xf6fbff, .94 + .1 * hell)); } }
   fern(w, al);
@@ -307,7 +304,7 @@ export function reihe(w, s0, s1, e, off, haus_, br = 11) {
 }
 
 /* ---------- Schloss Neuschwanstein: Alpsee, Bergdorf, Marienbrücke und der Sängersaal ---------- */
-const WEISS = 0xfdfaf2, KALK = 0xece3d0, SCHIEFER = 0x3f73b8, SEE = [30, -105];
+const WEISS = 0xfdfaf2, KALK = 0xece3d0, SCHIEFER = 0x3f73b8, SEE = [95, 72], KLAMM = 262, KZ = -330;
 export function turm(q, x, y, z, R, h, dach = SCHIEFER, spitz = 4.2) {
   q.kind = PAT.stone; q.add(G.cyl(R, R * 1.06, h, 20), WEISS, x, y + h / 2, z); q.kind = 0;
   for (const u of [.34, .62]) q.add(G.tor(R * 1.01, .18, 5, 24), KALK, x, y + h * u, z, PI / 2);
@@ -317,14 +314,14 @@ export function turm(q, x, y, z, R, h, dach = SCHIEFER, spitz = 4.2) {
 }
 const schloss = {
   sea: true,
-  th: { sky: ['#1a7fe6', '#d2eeff'], fog: 0xcfe8fa, sun: 0xfff2d4, sunDir: [-.5, .7, .4], sunI: 1.05, hemiI: 1.1, ground: 0x6fc24a, ground2: 0x55a83a, verge: 0x93c862, road: '#8d8078', pflaster: true, wall: [0xf6f6f2, 0x2f6fd0], hills: 30, water: -2.5, river: true, ufer: [5, 9], grass: true, fir: .85, trees: 2.6, licht: .25, mills: [] },
+  th: { sky: ['#3f86d6', '#ffe9c4'], fog: 0xf0dcb8, sun: 0xffe0a4, sunDir: [-.5, .5, .5], sunI: 1.1, hemiI: 1.05, ground: 0xa3b04a, ground2: 0x8c9a3e, verge: 0xa8a052, road: '#8d8078', wall: [0xf6f6f2, 0x2f6fd0], hills: 30, water: -2.5, river: true, ufer: [5, 9], grass: true, fir: .3, trees: 3, licht: .3, mills: [], laub: [0xe0922a, 0xc85a22, 0xe8b83a, 0xa83c20] },
   height(h, x, z, n) {
     if (n.e < 1.5) return n.y - .55;
-    const tal = Math.max(0, n.y - .55 - (n.e - 1.5) * .42), berg = sanft(45, 150, n.e) * (10 + 38 * huegel(x, z)), see = 1 - sanft(42, 72, Math.hypot(x - SEE[0], (z - SEE[1]) * .8));
-    const g = Math.max(tal, berg + huegel(z, x) * 2 * sanft(4, 20, n.e));
-    return g + (-7 - g) * see * sanft(3, 14, n.e);
+    const tal = Math.max(0, n.y - .55 - (n.e - 1.5) * .42), berg = sanft(45, 150, n.e) * (10 + 38 * huegel(x, z)), see = 1 - sanft(30, 46, Math.hypot((x - SEE[0]) * .42, z - SEE[1])), quer = Math.abs(x - KLAMM - 7 * Math.sin(z * .035)), klamm = -5 + 9 * sanft(40, 240, -z) + Math.max(0, quer - 8) * 1.7;
+    const g = Math.max(tal, berg + huegel(z, x) * 2 * sanft(4, 20, n.e)), g2 = z < 70 && z > KZ ? g + (Math.min(g, klamm) - g) * sanft(1.5, 7, n.e) : g;
+    return g2 + (-7 - g2) * see * sanft(3, 14, n.e);
   },
-  kahl: (x, z) => Math.hypot(x - SEE[0], (z - SEE[1]) * .8) < 70,
+  kahl: (x, z) => Math.hypot((x - SEE[0]) * .42, z - SEE[1]) < 42,
   build(w) {
     const b = w.b, r = w.rnd, T = w.T, at = w.at_ = meter(w);
     // Das Schloss: Flügel links und rechts neben dem Sängersaal, Torbauten an beiden Enden und Türme
@@ -354,20 +351,20 @@ const schloss = {
     // Sängersaal innen: Kronleuchter und Wappen
     for (let s = at(12.1) + 7; s < at(12.9) - 5; s += 12) { const p = place(T, s, 0), W2 = sample(T, s).hw + T.shoulder; b.at(p.x, p.y, p.z, p.yaw, q => { q.add(G.cyl(.05, .05, 2, 5), GOLD, 0, 8.4, 0); q.add(G.tor(1.5, .1, 6, 24), GOLD, 0, 7.4, 0, PI / 2); q.add(G.tor(.8, .08, 6, 18), GOLD, 0, 8, 0, PI / 2); q.kind = PAT.glow; ring(12, (i, a) => q.add(G.cone(.1, .34, 6), LICHT, Math.sin(a) * 1.5, 7.75, Math.cos(a) * 1.5)); ring(12, (i, a) => q.add(G.ball(.09, 5, 4), W, Math.sin(a) * 1.2, 7, Math.cos(a) * 1.2)); q.kind = 0; for (const e of [-1, 1]) { q.add(G.box(.16, 2.6, 1.8), e < 0 ? RED : SCHIEFER, e * (W2 - .1), 5.2, 0); q.add(G.ball(.55, 10, 8), GOLD, e * (W2 - .25), 5.5, 0, 0, 0, 0, .3, 1, 1); } }); }
     // Bergdorf an Start und Ziel
-    for (const e of [-1, 1]) { reihe(w, 0.45, 0.98, e, 3, almhaus); reihe(w, 28.05, 28.95, e, 3, almhaus); reihe(w, 26.05, 26.9, e, 4, almhaus); }
-    reihe(w, 2.1, 2.9, 1, 4, almhaus); reihe(w, 4.02, 4.95, -1, 5, almhaus, 13); reihe(w, 24.1, 24.9, 1, 4, almhaus);
+    for (const e of [-1, 1]) { reihe(w, 0.02, 0.98, e, 3, almhaus); reihe(w, 23.05, 23.95, e, 3, almhaus); reihe(w, 21.55, 21.97, e, 4, almhaus); }
+    reihe(w, 1.1, 2.9, 1, 4, almhaus); reihe(w, 21.05, 21.4, -1, 5, almhaus, 13);
     // Festbogen am Start
     { const s = 26, p = place(T, s, 0), W2 = sample(T, s).hw + T.shoulder + .8; b.at(p.x, p.y, p.z, p.yaw, q => { for (const e of [-1, 1]) turm(q, e * (W2 + .9), 0, 0, 1.1, 8, SCHIEFER, 3); q.kind = PAT.wood; q.add(G.box(2 * W2, .5, .6), HOLZ, 0, 8.6, 0); q.add(G.box(2 * W2, .4, .6), HOLZ, 0, 6.2, 0); q.kind = 0; for (let i = 0; i < 40; i++) { const x = -W2 + .6 + i * (2 * W2 - 1.2) / 39; q.add(G.ball(.3, 7, 5), 0x2f9a46, x, 9 + Math.sin(i) * .1, 0); bluete(q, x, 9.35, .1, i, 1.8); } }); w.tafel('Schloss Neuschwanstein', p.x, p.y + 7.4, p.z, p.yaw + PI, 2 * W2 - 3, 1.8, '#1f57a8'); }
     // Kirche mit Zwiebelturm
-    for (const [s, e] of [[at(1.5), -1], [at(27.5), -1]]) { const P = neben(w, s, e, 17); if (!w.free(P.x, P.z, 8, 1)) continue; w.block(P.x, P.z, 12); b.at(P.x, w.height(P.x, P.z) - .5, P.z, P.a, q => { q.add(G.box(9, 9, 15), 0xfff6dc, 0, 4, -4); q.add(G.prism(10, 6, 16), 0xb4472e, 0, 8.5, -4); q.add(G.box(5.4, 21, 5.4), 0xfff6dc, 0, 10, 5); for (const y of [9, 15]) q.add(G.box(5.9, .4, 5.9), STEIN2, 0, y, 5); q.add(G.cyl(1.3, 1.3, .3, 18), W, 0, 17.5, 7.8, PI / 2); q.add(G.box(.12, .9, .1), DARK, 0, 17.8, 8); q.add(G.box(.7, .12, .1), DARK, .3, 17.5, 8); q.add(G.lathe([[3.2, 0], [2.3, .8], [3.3, 2.4], [3, 4], [1.2, 6], [.6, 7], [1, 7.8], [.15, 9.6]], 18), 0x3f8f78, 0, 20.5, 5); q.add(G.ball(.4, 8, 6), GOLD, 0, 30.5, 5); for (const z of [-9, -5, -1]) for (const x of [-4.55, 4.55]) { q.add(G.box(.2, 3, 1.2), GLAS, x, 4.5, z); q.add(G.tor(.6, .14, 4, 10, PI), STEIN2, x, 6, z, 0, PI / 2); } q.add(G.box(2.2, 3.6, .2), 0x5a3018, 0, 1.8, 7.75); }); }
+    for (const [s, e] of [[at(.62), -1], [at(22.5), -1]]) { const P = neben(w, s, e, 17); if (!w.free(P.x, P.z, 8, 1)) continue; w.block(P.x, P.z, 12); b.at(P.x, w.height(P.x, P.z) - .5, P.z, P.a, q => { q.add(G.box(9, 9, 15), 0xfff6dc, 0, 4, -4); q.add(G.prism(10, 6, 16), 0xb4472e, 0, 8.5, -4); q.add(G.box(5.4, 21, 5.4), 0xfff6dc, 0, 10, 5); for (const y of [9, 15]) q.add(G.box(5.9, .4, 5.9), STEIN2, 0, y, 5); q.add(G.cyl(1.3, 1.3, .3, 18), W, 0, 17.5, 7.8, PI / 2); q.add(G.box(.12, .9, .1), DARK, 0, 17.8, 8); q.add(G.box(.7, .12, .1), DARK, .3, 17.5, 8); q.add(G.lathe([[3.2, 0], [2.3, .8], [3.3, 2.4], [3, 4], [1.2, 6], [.6, 7], [1, 7.8], [.15, 9.6]], 18), 0x3f8f78, 0, 20.5, 5); q.add(G.ball(.4, 8, 6), GOLD, 0, 30.5, 5); for (const z of [-9, -5, -1]) for (const x of [-4.55, 4.55]) { q.add(G.box(.2, 3, 1.2), GLAS, x, 4.5, z); q.add(G.tor(.6, .14, 4, 10, PI), STEIN2, x, 6, z, 0, PI / 2); } q.add(G.box(2.2, 3.6, .2), 0x5a3018, 0, 1.8, 7.75); }); }
     // Wasserfall unter der Marienbrücke
-    { const s = at(14.6), e = -1, P = neben(w, s, e, 11); w.fall = [P.x, P.y, P.z, P.a]; b.at(P.x, 0, P.z, P.a, q => { q.kind = PAT.stone; for (let i = 0; i < 46; i++) q.add(new THREE.IcosahedronGeometry(2 + r() * 2.6, 0), i % 2 ? 0x8d8a86 : 0x79766f, (i % 2 ? 1 : -1) * (3 + r() * 5), r() * P.y * 1.05, -2.5 - r() * 3, r() * 3, r() * 3, 0); q.kind = 0; }); w.block(P.x, P.z, 9); }
+    { const p = place(T, at(13.5), 0), P = { x: KLAMM + 7 * Math.sin((p.z - 40) * .035), y: p.y - 3, z: KZ - 3, a: 0 }; w.fall = [P.x, P.y, P.z, P.a]; b.at(P.x, 0, P.z, P.a, q => { q.kind = PAT.stone; for (let i = 0; i < 46; i++) q.add(new THREE.IcosahedronGeometry(2 + r() * 2.6, 0), i % 2 ? 0x8d8a86 : 0x79766f, (i % 2 ? 1 : -1) * (3 + r() * 5), r() * P.y * 1.05, -2.5 - r() * 3, r() * 3, r() * 3, 0); q.kind = 0; }); w.block(P.x, P.z, 9); }
     // Wiesen mit Kühen, Heuballen und Zäunen
     { let n = 0; for (let i = 0; i < 700 && n < 46; i++) { const s = r() * T.len, P = neben(w, s, r() < .5 ? -1 : 1, 5 + r() * 26); if (!w.free(P.x, P.z, 2, 1.5)) continue; const y = w.height(P.x, P.z); if (y < -.5 || y > 34) continue; n++; w.block(P.x, P.z, 2);
       b.at(P.x, y, P.z, r() * 6, k => { if (n % 4 === 0) { k.add(G.cyl(.9, .9, 1.5, 14), 0xe8c25a, 0, .9, 0, 0, 0, PI / 2); k.add(G.tor(.6, .06, 4, 14), 0xc99c3a, .77, .9, 0, 0, PI / 2); return; } const fell = n % 3 ? W : 0xa4673a, fleck = n % 3 ? 0x2a2420 : W;
         k.add(G.caps(.55, 1, 12), fell, 0, 1.15, 0, PI / 2); for (const [u, v, z] of [[.45, 1.35, .3], [-.48, 1.1, -.35], [.2, 1.6, -.45]]) k.add(G.ball(.28, 8, 6), fleck, u, v, z, 0, 0, 0, .7, .7, 1.1); for (const e of [-1, 1]) for (const z of [-.6, .6]) k.add(G.cyl(.13, .11, .75, 8), fell, e * .32, .38, z); k.add(G.ball(.36, 12, 9), fell, 0, 1.6, 1.15, .4, 0, 0, .85, .85, 1.1); k.add(G.ball(.24, 10, 8), 0xffb7a8, 0, 1.46, 1.48); for (const e of [-1, 1]) { k.add(G.ball(.06, 5, 4), DARK, e * .16, 1.74, 1.45); k.add(G.cone(.07, .3, 6), KALK, e * .26, 2, 1.1, 0, 0, -e * .6); k.add(G.ball(.14, 6, 4), fleck, e * .42, 1.72, 1.05, 0, 0, 0, 1.2, .5, .5); } k.add(G.ball(.13, 6, 5), GOLD, 0, 1.12, 1.15); k.add(G.cyl(.04, .04, .8, 5), fell, 0, 1.1, -1.15, -.4); }); } }
     for (let s = at(3); s < at(11.6); s += 3) for (const e of [-1, 1]) { const P = neben(w, s, e, 3.6), y = w.height(P.x, P.z); if (!w.free(P.x, P.z, .6, .4) || P.y - y > 1.5) continue; b.at(P.x, y, P.z, P.a, q => { q.kind = PAT.wood; q.add(G.box(.2, 1.2, .2), HOLZ, 0, .5, 0); for (const v of [.55, .95]) q.add(G.box(3.1, .12, .1), HOLZ2, 0, v, 0); q.kind = 0; }); }
-    gipfel(w, 20, -180, 0xcfe8fa, 0x5f9a5c, 0x8a9fb6);
+    gipfel(w, 110, -60, 0xf0dcb8, 0xa08a48, 0x9a9a9e);
   },
   life(w) {
     const T = w.T, r = w.rnd, fein = w.q, at = w.at_;
@@ -375,18 +372,18 @@ const schloss = {
     w.scatter(laterne(), MAT, lat, false);
     zuschauer(w, [0, 150, 320, 460][fein]);
     // Wimpelketten im Dorf
-    for (let s = at(27.9); s < T.len; s += 17) { const p = place(T, s, 0), W2 = sample(T, s).hw + T.shoulder + 1.4; w.b.at(p.x, p.y, p.z, p.yaw, k => { const Y = x => 6.4 + 1.3 * (x / W2) ** 2; for (let i = 0; i < 22; i++) { const x0 = -W2 + i * W2 / 11, x1 = x0 + W2 / 11, A = [x0, Y(x0), 0], B = [x1, Y(x1), 0], C = [(x0 + x1) / 2, Y(x0) - .9, 0], c = i % 2 ? W : BLAU; w.raw(k, [A, B, C], c); w.raw(k, [B, A, C], c); } }); }
+    for (let s = at(22.1); s < T.len; s += 17) { const p = place(T, s, 0), W2 = sample(T, s).hw + T.shoulder + 1.4; w.b.at(p.x, p.y, p.z, p.yaw, k => { const Y = x => 6.4 + 1.3 * (x / W2) ** 2; for (let i = 0; i < 22; i++) { const x0 = -W2 + i * W2 / 11, x1 = x0 + W2 / 11, A = [x0, Y(x0), 0], B = [x1, Y(x1), 0], C = [(x0 + x1) / 2, Y(x0) - .9, 0], c = i % 2 ? W : BLAU; w.raw(k, [A, B, C], c); w.raw(k, [B, A, C], c); } }); }
     // Schwäne und Ruderboote auf dem Alpsee
     for (let i = 0; i < 12; i++) { const boot = i % 3 === 2, R = 10 + (i % 5) * 6, v = (boot ? .05 : .03) * (i % 2 ? 1 : -1); w.mover(k => { if (boot) { k.kind = PAT.wood; k.add(G.ball(1, 16, 10), HOLZ2, 0, .25, 0, 0, 0, 0, 1, .45, 2.3); k.add(G.box(1.4, .1, 2.6), HOLZ, 0, .55, 0); k.kind = 0; k.add(G.caps(.25, .4, 9), BUNT[i % 6], 0, 1.1, -.4); k.add(G.ball(.27, 12, 9), HAUT[i % 4], 0, 1.72, -.4); k.add(G.dome(.29, 12), HAAR[i % 5], 0, 1.76, -.43, -.2); for (const e of [-1, 1]) k.add(G.cyl(.05, .05, 2.6, 5), HOLZ, e * 1.3, .7, 0, 0, 0, e * 1.3); } else { k.add(G.ball(.6, 12, 9), W, 0, .2, 0, 0, 0, 0, .8, .65, 1.3); k.add(G.cone(.3, .7, 8), W, 0, .45, -.85, -1); k.add(G.tor(.34, .11, 6, 12, PI * 1.2), W, 0, .75, .62, 0, PI / 2, -.3); k.add(G.ball(.18, 10, 8), W, 0, 1.04, .88); k.add(G.cone(.08, .28, 6), 0xff8a1f, 0, .98, 1.1, PI / 2); for (const e of [-1, 1]) k.add(G.ball(.3, 8, 6), W, e * .35, .42, -.1, 0, 0, 0, .35, .7, 1.7); } }, (m, t) => { const a = t * v + i * 1.7; m.position.set(SEE[0] + Math.cos(a) * R, -2.45 + Math.sin(t * 1.6 + i) * .05, SEE[1] + Math.sin(a) * R * 1.2); m.rotation.y = Math.atan2(-Math.sin(a) * v, Math.cos(a) * v * 1.2); }); }
     // Fallendes Wasser
     { const [x, y, z, a] = w.fall, G2 = new THREE.Group(); G2.position.set(x, 0, z); G2.rotation.y = a; w.root.add(G2); const k = new Build(); for (let i = 0; i < 5; i++) k.add(G.caps(.16 + (i % 3) * .07, 1.5, 6), i % 2 ? W : 0xbfe4ff, (i - 2) * .55, 0, (i % 2) * .25); const geo = k.geo(), n = 26, im = new THREE.InstancedMesh(geo, MAT, n), o = new THREE.Object3D(); im.frustumCulled = false; G2.add(im);
       w.tick.push(t => { for (let i = 0; i < n; i++) { const u = mod(t * .7 + i / n, 1); o.position.set(Math.sin(i * 5) * .5, y * (1 - u * u) + .5, -1 + u * 2.4); o.scale.set(1 + u * .8, 1, 1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); } im.instanceMatrix.needsUpdate = true; }); }
-    ballons(w, [[-230, -60], [250, -330], [-190, -420], [260, -40]], 85);
+    ballons(w, [[-130, -90], [380, -300], [60, -380], [390, 60]], 85);
   },
 };
 
 /* ---------- Zugspitze: Bergstation, Seilbahn, Skischanze, Eisgrotte und Gipfelkreuz ---------- */
-const SCHNEE = 0xf4f9ff, KREUZ = [80, -135];
+const SCHNEE = 0xf4f9ff, KREUZ = [96, -58];
 function tanne() {
   const k = new Build(); k.add(G.cyl(.3, .45, 2, 8), 0x6a4024, 0, 1, 0);
   for (let i = 0; i < 4; i++) { const br = 2.5 - i * .5, y = 2.8 + i * 1.35; k.add(G.cone(br, 2.3, 11), [0x1f5f46, 0x256b4e, 0x2b7656, 0x32825e][i], 0, y, 0); k.add(G.cone(br * .72, 1.25, 11), SCHNEE, 0, y + .68, 0); for (let j = 0; j < 5; j++) k.add(G.ball(.26, 5, 4), SCHNEE, Math.cos(j * 1.256 + i) * br * .82, y - .85, Math.sin(j * 1.256 + i) * br * .82, 0, 0, 0, 1, .6, 1); }
@@ -400,41 +397,40 @@ function skifahrer(i) {
 }
 const zugspitze = {
   sea: false,
-  th: { sky: ['#1668d8', '#cfe6ff'], fog: 0xd6e8fb, sun: 0xfff4e2, sunDir: [-.6, .55, .45], sunI: .9, hemiI: 1.0, ground: 0xe6eff9, ground2: 0xd3e2f3, verge: 0xdbe7f4, road: '#77879e', wall: [0xf6f6f2, 0xd93a32], hills: 34, grass: false, snow: true, trees: 0, fir: 1, licht: .2, mills: [] },
+  th: { sky: ['#1668d8', '#cfe6ff'], fog: 0xd6e8fb, sun: 0xfff4e2, sunDir: [-.6, .55, .45], sunI: .9, hemiI: 1.0, ground: 0xe6eff9, ground2: 0xd3e2f3, verge: 0xdbe7f4, road: '#77879e', wall: [0xf6f6f2, 0xd93a32], hills: 34, grass: false, snow: true, kahlab: 999, trees: 0, fir: 1, licht: .2, mills: [] },
   kahl: () => true,
   height(h, x, z, n) {
     if (n.e < 1.5) return n.y - .55;
     const tal = n.y - .55 - Math.max(0, n.e - 1.5) * .5, berg = sanft(30, 130, n.e) * (6 + 34 * huegel(x * 1.3, z * 1.3)) - 4, c = Math.hypot(x - KREUZ[0], z - KREUZ[1]);
-    return Math.max(tal, berg, c < 62 ? 52 * (1 - c / 62) * sanft(2, 26, n.e) : -9, -4) + huegel(z * 3, x * 3) * 1.6 * sanft(3, 12, n.e);
+    return Math.max(tal, berg, (108 - c * .9) * sanft(2, 22, n.e), -4) + huegel(z * 3, x * 3) * 1.6 * sanft(3, 12, n.e);
   },
   build(w) {
     const b = w.b, r = w.rnd, T = w.T, at = w.at_ = meter(w), alm = (w_, x, z, a, o) => almhaus(w_, x, z, a, { ...o, schnee: true });
-    for (const e of [-1, 1]) { reihe(w, 0.05, 0.98, e, 3.2, alm, 12); reihe(w, 31.05, 31.9, e, 3.2, alm, 12); }
-    reihe(w, 8.02, 8.4, -1, 5, alm); reihe(w, 27.05, 27.95, 1, 4, alm); reihe(w, 4.05, 4.9, 1, 4, alm);
+    for (const e of [-1, 1]) { reihe(w, 12.02, 12.98, e, 3.2, alm, 12); reihe(w, 11.3, 11.95, e, 4, alm); reihe(w, 14.05, 14.8, e, 4, alm); }
     // Zielbogen mit Schneekappen
     { const s = 26, p = place(T, s, 0), W2 = sample(T, s).hw + T.shoulder + .8; b.at(p.x, p.y, p.z, p.yaw, q => { q.kind = PAT.wood; for (const e of [-1, 1]) { for (let i = 0; i < 9; i++) q.add(G.cyl(.7, .7, 2, 10), i % 2 ? HOLZ : HOLZ2, e * (W2 + .8), .4 + i * .92, 0, i % 2 ? PI / 2 : 0, 0, i % 2 ? 0 : PI / 2); } q.add(G.box(2 * W2 + 3, 2.4, .5), HOLZ, 0, 8, 0); q.kind = 0; q.add(G.rbox(2 * W2 + 3.6, .7, 1.2, .3, 2), SCHNEE, 0, 9.4, 0); for (let i = 0; i < 30; i++) q.add(G.cone(.1, .5 + (i % 4) * .22, 4), 0xcfeaff, -W2 + i * W2 / 14.5, 6.6 - (i % 4) * .1, 0, PI); }); w.tafel('ZUGSPITZE 2962 m', p.x, p.y + 8, p.z + .4, p.yaw + PI, 2 * W2 - 2, 1.8, '#1f57a8'); w.tafel('ZUGSPITZE 2962 m', p.x, p.y + 8, p.z - .4, p.yaw, 2 * W2 - 2, 1.8, '#1f57a8'); }
     // Gipfel mit goldenem Kreuz
     { const [x, z] = KREUZ, y = w.height(x, z); w.block(x, z, 22); b.at(x, y - 1.5, z, -.5, q => { q.kind = PAT.stone; for (let i = 0; i < 40; i++) { const a = i * 2.4, d = 2 + i * .42; q.add(new THREE.IcosahedronGeometry(2.6 + r() * 2.4, 0), i % 3 ? 0x8d8a92 : 0x74717b, Math.cos(a) * d, -d * .72, Math.sin(a) * d, r() * 3, r() * 3, 0); } q.kind = 0; q.add(G.cone(4, 3, 7), SCHNEE, 0, 1, 0); q.add(G.rbox(.9, 11, .9, .2), GOLD, 0, 6.5, 0); q.add(G.rbox(5.4, .9, .9, .2), GOLD, 0, 9, 0); ring(8, (i, a) => q.add(G.box(.14, 1.7, .14), GOLD, Math.sin(a) * 1.3, 9 + Math.cos(a) * 1.3, 0, 0, 0, -a)); }); feuerwerk(w, x, y + 34, z, 90); }
     // Bergstation mit Kuppel und Funkmast
-    { const P = neben(w, at(16.5), -1, 26); w.station = [P.x, w.height(P.x, P.z), P.z]; w.block(P.x, P.z, 16); b.at(P.x, w.height(P.x, P.z) - 1, P.z, P.a, q => { q.add(G.box(20, 10, 12), 0xdfe6ee, 0, 4, 0); for (const y of [3, 6.6]) for (let i = 0; i < 8; i++) q.add(G.box(1.7, 2, .2), GLAS, -7.9 + i * 2.26, y, 6.05); q.add(G.box(21, .6, 13), 0xc0392b, 0, 9.2, 0); q.add(G.dome(4.4, 20), 0xb8c6d6, -4, 9.4, 0); q.add(G.cyl(.2, .45, 24, 8), STEEL, 6, 21, 0); for (let i = 0; i < 5; i++) q.add(G.tor(.7, .08, 4, 12), RED, 6, 14 + i * 4.4, 0, PI / 2); q.add(G.ball(.5, 8, 6), RED, 6, 33.4, 0); }); }
+    { const P = neben(w, at(.12), -1, 14); w.station = [P.x, w.height(P.x, P.z), P.z]; w.block(P.x, P.z, 16); b.at(P.x, w.height(P.x, P.z) - 1, P.z, P.a, q => { q.add(G.box(20, 10, 12), 0xdfe6ee, 0, 4, 0); for (const y of [3, 6.6]) for (let i = 0; i < 8; i++) q.add(G.box(1.7, 2, .2), GLAS, -7.9 + i * 2.26, y, 6.05); q.add(G.box(21, .6, 13), 0xc0392b, 0, 9.2, 0); q.add(G.dome(4.4, 20), 0xb8c6d6, -4, 9.4, 0); q.add(G.cyl(.2, .45, 24, 8), STEEL, 6, 21, 0); for (let i = 0; i < 5; i++) q.add(G.tor(.7, .08, 4, 12), RED, 6, 14 + i * 4.4, 0, PI / 2); q.add(G.ball(.5, 8, 6), RED, 6, 33.4, 0); }); }
     // Tannen in Gruppen, Schneemänner, Stangen am Rand und Fangnetze
-    { const L = []; for (let i = 0; i < 4000 && L.length < [120, 260, 420, 560][w.q]; i++) { const s = r() * T.len, P = neben(w, s, r() < .5 ? -1 : 1, 3 + r() ** 1.4 * 60); if (!w.free(P.x, P.z, 2, 2.5)) continue; w.block(P.x, P.z, 1.6); L.push([P.x, w.height(P.x, P.z) - .3, P.z, .75 + r() * .75, r() * 6]); } w.tannen = L; }
+    { const L = []; for (let i = 0; i < 9000 && L.length < [160, 420, 800, 1300][w.q]; i++) { const s = r() * T.len, P = neben(w, s, r() < .5 ? -1 : 1, 3 + r() ** 1.4 * 60); if (!w.free(P.x, P.z, 2, 2.5)) continue; w.block(P.x, P.z, 1.6); L.push([P.x, w.height(P.x, P.z) - .3, P.z, .75 + r() * .75, r() * 6]); } w.tannen = L; }
     { let n = 0; for (let s = at(.4); s < T.len && n < 26; s += 61) { const P = neben(w, s, n % 2 ? 1 : -1, 2.6); if (!w.open(s) || !w.free(P.x, P.z, 1, .3)) continue; n++; w.block(P.x, P.z, 1.2); b.at(P.x, w.height(P.x, P.z) - .1, P.z, P.a + PI, q => { q.add(G.ball(.9, 16, 12), SCHNEE, 0, .75, 0); q.add(G.ball(.64, 14, 11), SCHNEE, 0, 1.9, 0); q.add(G.ball(.45, 14, 11), SCHNEE, 0, 2.75, 0); q.add(G.cone(.1, .55, 8), 0xff8a1f, 0, 2.75, .65, PI / 2); for (const e of [-1, 1]) { q.add(G.ball(.06, 5, 4), DARK, e * .16, 2.9, .41); q.add(G.cyl(.05, .05, 1.3, 5), HOLZ, e * 1.05, 2.1, 0, 0, 0, -e * 1.1); } for (let j = 0; j < 3; j++) q.add(G.ball(.07, 5, 4), DARK, 0, 1.6 + j * .3, .62); q.add(G.tor(.46, .12, 6, 16), BUNT[n % 6], 0, 2.4, 0, PI / 2); q.add(G.cyl(.34, .34, .6, 14), DARK, 0, 3.35, 0); q.add(G.cyl(.55, .55, .08, 14), DARK, 0, 3.08, 0); }); } }
     for (let s = 6; s < T.len; s += 7) for (const e of [-1, 1]) { if (!w.open(s) || T.oben?.[s / T.step % T.N | 0]) continue; const P = neben(w, s, e, 1.1); if (w.near(P.x, P.z).e < .6) continue; b.at(P.x, P.y - .2, P.z, P.a, q => { for (let j = 0; j < 4; j++) q.add(G.cyl(.08, .08, .45, 6), j % 2 ? W : RED, 0, .25 + j * .45, 0); q.add(G.ball(.14, 6, 4), SCHNEE, 0, 1.95, 0); }); }
     // Skischanzen mit Anlaufturm neben der Strecke
-    { const P = neben(w, at(17.3), 1, 30); if (w.free(P.x, P.z, 8, 3)) { w.block(P.x, P.z, 20); b.at(P.x, w.height(P.x, P.z) - 1, P.z, P.a, q => { for (const [x, z, h] of [[-3, -14, 26], [3, -14, 26], [-3, -6, 18], [3, -6, 18]]) q.add(G.rbox(.8, h, .8, .2), STEEL, x, h / 2, z); for (let i = 0; i < 14; i++) { const u = i / 13, y = 5 + 22 * (1 - u) ** 2, z = -15 + u * 24; q.add(G.box(5.4, .5, 2.3), SCHNEE, 0, y, z, Math.atan(1.8 * (1 - u))); for (const e of [-1, 1]) q.add(G.box(.25, 1.2, 2.3), RED, e * 2.8, y + .6, z, Math.atan(1.8 * (1 - u))); } q.add(G.box(7, 3, 4), HOLZ, 0, 29, -16); q.add(G.rbox(8, .7, 5, .3, 2), SCHNEE, 0, 30.8, -16); }); } }
-    gipfel(w, 90, -140, 0xd6e8fb, 0x66708a, 0x8f9fbf, 520);
+    { const P = neben(w, at(10.35), -1, 30); if (w.free(P.x, P.z, 8, 3)) { w.block(P.x, P.z, 20); b.at(P.x, w.height(P.x, P.z) - 1, P.z, P.a, q => { for (const [x, z, h] of [[-3, -14, 26], [3, -14, 26], [-3, -6, 18], [3, -6, 18]]) q.add(G.rbox(.8, h, .8, .2), STEEL, x, h / 2, z); for (let i = 0; i < 14; i++) { const u = i / 13, y = 5 + 22 * (1 - u) ** 2, z = -15 + u * 24; q.add(G.box(5.4, .5, 2.3), SCHNEE, 0, y, z, Math.atan(1.8 * (1 - u))); for (const e of [-1, 1]) q.add(G.box(.25, 1.2, 2.3), RED, e * 2.8, y + .6, z, Math.atan(1.8 * (1 - u))); } q.add(G.box(7, 3, 4), HOLZ, 0, 29, -16); q.add(G.rbox(8, .7, 5, .3, 2), SCHNEE, 0, 30.8, -16); }); } }
+    gipfel(w, 40, 520, 0xd6e8fb, 0x66708a, 0x8f9fbf, 480, 400);
   },
   life(w) {
     const T = w.T, r = w.rnd, fein = w.q;
     w.scatter(tanne(), MAT, w.tannen, fein > 1);
     zuschauer(w, [0, 110, 240, 340][fein], skifahrer);
     // Seilbahn vom Tal zur Bergstation
-    { const [sx, sy, sz] = w.station, A = new THREE.Vector3(-260, 8, 40), B = new THREE.Vector3(sx, sy + 9, sz), d = B.clone().sub(A), len = d.length(), k = new Build(), P = u => A.clone().addScaledVector(d, u).setY(A.y + d.y * u - Math.sin(PI * u) * 9);
-      for (let i = 0; i < 40; i++) { const a = P(i / 40), c = P((i + 1) / 40), v = c.clone().sub(a); for (const e of [-2.2, 2.2]) k.add(G.box(.12, .12, v.length() + .05), DARK, (a.x + c.x) / 2 + e, (a.y + c.y) / 2, (a.z + c.z) / 2, -Math.asin(v.y / v.length()), Math.atan2(v.x, v.z)); }
-      for (const u of [.25, .55, .8]) { const a = P(u), h = a.y + 12; if (w.near(a.x, a.z).frei > 3) { k.add(G.cyl(.5, 1.3, h, 8), STEEL, a.x, a.y - h / 2, a.z); k.add(G.box(6, .5, .8), STEEL, a.x, a.y, a.z); } }
+    { const at = w.at_, s0 = at(17.9), s1 = at(19.8), len = s1 - s0, k = new Build(), P = u => { const q = neben(w, s0 + len * u, -1, 11); return new THREE.Vector3(q.x, q.y + 15 - Math.sin(PI * mod(u * 8, 1)) * 1.6, q.z); };
+      for (let i = 0; i < 96; i++) { const a = P(i / 96), c = P(Math.min(.9999, (i + 1) / 96)), v = c.clone().sub(a); for (const e of [-2.2, 2.2]) k.add(G.box(.12, .12, v.length() + .05), DARK, (a.x + c.x) / 2 + e, (a.y + c.y) / 2, (a.z + c.z) / 2, -Math.asin(v.y / v.length()), Math.atan2(v.x, v.z)); }
+      for (let j = 0; j < 9; j++) { const u = Math.min(.9999, j / 8); const a = P(u), h = a.y + 12; if (w.near(a.x, a.z).frei > 3) { k.add(G.cyl(.5, 1.3, h, 8), STEEL, a.x, a.y - h / 2, a.z); k.add(G.box(6, .5, .8), STEEL, a.x, a.y, a.z); } }
       w.root.add(k.mesh());
-      for (let i = 0; i < 6; i++) { const e = i % 2 ? 2.2 : -2.2; w.mover(q => { q.add(G.cyl(.08, .08, 2.2, 5), DARK, 0, -1.1, 0); q.add(G.rbox(3, 2.6, 3.6, .5), i % 3 ? RED : BLAU, 0, -3.5, 0); q.add(G.box(3.06, 1, 3), LICHT, 0, -3.2, 0); q.add(G.rbox(3.1, .3, 3.7, .12), SCHNEE, 0, -2.15, 0); }, (m, t) => { const u = mod(t * 7 / len + (i >> 1) / 3, 1), a = P(e > 0 ? u : 1 - u); m.position.set(a.x + e, a.y, a.z); }); } }
+      for (let i = 0; i < 12; i++) { const e = i % 2 ? 2.2 : -2.2; w.mover(q => { q.add(G.cyl(.08, .08, 2.2, 5), DARK, 0, -1.1, 0); q.add(G.rbox(3, 2.6, 3.6, .5), i % 3 ? RED : BLAU, 0, -3.5, 0); q.add(G.box(3.06, 1, 3), LICHT, 0, -3.2, 0); q.add(G.rbox(3.1, .3, 3.7, .12), SCHNEE, 0, -2.15, 0); }, (m, t) => { const u = mod(t * 7 / len + (i >> 1) / 6, 1), a = P(e > 0 ? u : 1 - u); m.position.set(a.x + e, a.y, a.z); }); } }
     // Skifahrer auf den Hängen
     { let n = 0; for (let i = 0; i < 300 && n < 18; i++) { const s = r() * T.len, e = r() < .5 ? -1 : 1, P = neben(w, s, e, 12 + r() * 25); if (!w.free(P.x, P.z, 7, 4)) continue; n++; const geo = skifahrer(n), m = new THREE.Mesh(geo, MAT); m.castShadow = true; w.root.add(m); w.tick.push(t => { const u = t * .5 + n, x = P.x + Math.sin(u) * 6, z = P.z + Math.sin(u * 2) * 3; m.position.set(x, w.height(x, z) - .05, z); m.rotation.set(0, Math.atan2(Math.cos(u) * 6, Math.cos(u * 2) * 6), -Math.sin(u) * .22); }); } }
     // Schneeflocken rund um die Kamera, in der letzten Runde ein Schneesturm
