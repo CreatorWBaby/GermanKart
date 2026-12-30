@@ -1,4 +1,4 @@
-**SpazzerX 0.8.1, World Edition (Early Access)**: Alle 18 Strecken sind neu gebaut, dein Fahrzeug baust du dir jetzt selbst zusammen.
+**SpazzerX 0.8.2, World Edition (Early Access)**: Alle 18 Strecken sind neu gebaut, dein Fahrzeug baust du dir jetzt selbst zusammen.
 
 - Early Access: Das Spiel wächst noch. 6 von 16 Cups sind fertig (Hamburg, Berlin, Bayern, Nordrhein-Westfalen, Baden-Württemberg, Hessen), die übrigen zehn Bundesländer kommen mit Updates
 - 18 völlig unterschiedliche Strecken mit eigener Länge, Rundenzahl und eigenen Böden

@@ -84,14 +84,14 @@ void AFeld::Aufbauen(const FStrecke& T, const TArray<FStarter>& Wer, int32 Zahl)
 	if (const int32 m = T.Muenzen.Num()) { Muenze = Menge(TEXT("/Game/Sonder/Sonder_Muenze"), m); MuenzSchein = Menge(TEXT("/Engine/BasicShapes/Sphere"), m); MuenzSchein->SetMaterial(0, Funke); MuenzSchein->SetCastShadow(false); for (int32 i = 0; i < m; i++) MuenzSchein->SetCustomData(i, { 1, .55f, .06f, .2f }, i == m - 1); }
 	Flug.Add(Menge(TEXT("/Game/Items/Items_Brezel"), 16)); Flug.Add(Menge(TEXT("/Game/Items/Items_Fass"), 24)); Flug.Add(Menge(TEXT("/Game/Items/Items_Zwerg"), 6)); Flug.Add(Menge(TEXT("/Game/Sonder/Sonder_Schild"), 16));
 }
-// Die Münzen drehen sich alle im gleichen Takt wie eine laufende Welle. Eingesammelte springen hoch und verschwinden, später wachsen sie nach
+// Die Münzen sind auf zwei Drittel verkleinert, der Fangbereich in KartFigur bleibt groß. Sie drehen sich alle im gleichen Takt wie eine laufende Welle. Eingesammelte springen hoch und verschwinden, später wachsen sie nach
 void AFeld::Muenzen(const FStrecke& T, const TArray<double>& Weg, double Uhr)
 {
 	if (!Muenze) return; const double t = GetWorld()->GetTimeSeconds(); TArray<FTransform> L, H; L.SetNum(T.Muenzen.Num()); H.SetNum(L.Num());
 	for (int32 i = 0; i < L.Num(); i++)
 	{
-		const FStelle& o = T.Muenzen[i]; const double u = Uhr - Weg[i]; double g = 1, y = 1.15 + .1 * FMath::Sin(t * 2.6 - i * .5), w = t * 150 - i * 24; if (u < .38) { y += u * 7; g = 1 - u / .38; w += u * 1400; } else if (u < MUENZ_T) g = 0; else if (u < MUENZ_T + .4) g = (u - MUENZ_T) / .4;
-		if (g < .02) { L[i] = H[i] = WEG; continue; } if (T.Schwimmt(o.s)) y += T.Welle(o.s, o.d, t); const FVector P = FVector(o.x, o.z, o.y + y) * 100; L[i] = FTransform(FRotator(0, w, 0), P, FVector(g)); H[i] = FTransform(FRotator::ZeroRotator, P, FVector(g * (1.75 + .3 * FMath::Sin(t * 4 + i * 1.7))));
+		const FStelle& o = T.Muenzen[i]; const double u = Uhr - Weg[i]; double g = 1, y = .86 + .08 * FMath::Sin(t * 2.6 - i * .5), w = t * 150 - i * 24; if (u < .38) { y += u * 7; g = 1 - u / .38; w += u * 1400; } else if (u < MUENZ_T) g = 0; else if (u < MUENZ_T + .4) g = (u - MUENZ_T) / .4;
+		if (g < .02) { L[i] = H[i] = WEG; continue; } g *= .66; if (T.Schwimmt(o.s)) y += T.Welle(o.s, o.d, t); const FVector P = FVector(o.x, o.z, o.y + y) * 100; L[i] = FTransform(FRotator(0, w, 0), P, FVector(g)); H[i] = FTransform(FRotator::ZeroRotator, P, FVector(g * (1.75 + .3 * FMath::Sin(t * 4 + i * 1.7))));
 	}
 	Muenze->BatchUpdateInstancesTransforms(0, L, true, true, true); MuenzSchein->BatchUpdateInstancesTransforms(0, H, true, true, true);
 }
