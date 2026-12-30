@@ -258,13 +258,20 @@ export const neben = (w, s, e, off) => { const p = place(w.T, s, e * (sample(w.T
 export const sanft = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const huegel = (x, z) => .5 + .3 * Math.sin(x * .021 + Math.sin(z * .013) * 2.2) + .2 * Math.sin(z * .034 - x * .011);
 export const fern = (w, k) => w.root.add(k.mesh(toon({ vertexColors: true, fog: false }), { cast: false, get: false }));
-// Gezackte Gipfel im Kreis um die Strecke, unten Wiese oder Fels, oben Schnee
+// Gebirge im Kreis um die Strecke: Grate und Rinnen, Felsbänder, zerfranste Schneegrenze (in Rinnen tiefer), unten Bergwald
+const korn = n => { let a = n >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 export function gipfel(w, cx, cz, dunstfarbe, unten, mitte, d0 = 560, lang = 0) {
-  const r = w.rnd, al = new Build(), Q = new THREE.Color(), D = new THREE.Color(dunstfarbe);
-  const zahl = 54 + (lang / 9 | 0); for (let i = 0; i < zahl; i++) { const a = i / zahl * PI * 2 + r() * .06, d = d0 + (i % 3) * 65, h = 90 + r() * 120, br = 75 + r() * 60, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * (d + lang), n = 11, eck = Array.from({ length: n }, () => .7 + r() * .6), g = Array.from({ length: n }, () => .55 + r() * .22), dunst = .2 + (i % 3) * .18;
-    const P = (k, u) => { const j = k % n, q = j / n * PI * 2, R = br * (1 - u) * (u ? .8 + .25 * eck[j] : eck[j]); return [x + Math.cos(q) * R, -14 + h * u * (u ? .86 + .2 * eck[j] : 1), z + Math.sin(q) * R]; }, F = (c, hell) => Q.set(c).multiplyScalar(hell).lerp(D, dunst).getHex();
-    for (let k = 0; k < n; k++) { const hell = .88 + .24 * Math.sin(k * 1.9 + i), A = P(k, 0), B = P(k + 1, 0), M1 = P(k, .3), M2 = P(k + 1, .3), C = P(k + 1, g[(k + 1) % n]), E = P(k, g[k]), S = [x, h - 14, z]; al.quad(B, A, M1, M2, F(unten, hell)); al.quad(M2, M1, E, C, F(mitte, hell)); al.tri(C, E, S, F(0xf6fbff, .94 + .1 * hell)); } }
-  fern(w, al);
+  const r = w.rnd, al = new Build(), Q = new THREE.Color(), D = new THREE.Color(dunstfarbe), fels = new THREE.Color(mitte).multiplyScalar(.72).getHex();
+  const zahl = 54 + (lang / 9 | 0); for (let i = 0; i < zahl; i++) { const a = i / zahl * PI * 2 + r() * .06, d = d0 + (i % 3) * 65, h = 90 + r() * 120, br = 75 + r() * 60, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * (d + lang), eck = Array.from({ length: 11 }, () => .7 + r() * .6); Array.from({ length: 11 }, r); const dunst = .2 + (i % 3) * .18, o = korn(4201 + i * 97), n = 30, m = 14, f1 = o() * 7, f2 = o() * 7, f3 = o() * 7;
+    const grat = q => Math.sin(q * 3 + f1) * .55 + Math.sin(q * 5 + f2) * .28 + Math.sin(q * 11 + f3) * .17;
+    const V = []; for (let j = 0; j < m; j++) { const u = j / m, R = []; for (let k = 0; k < n; k++) { const q = (k + (j % 2) * .5) / n * PI * 2, g = grat(q + u * 1.3), rad = br * Math.pow(1 - u, 1.12) * (.92 + .3 * g * (1 - u * .5) + (eck[k % 11] - 1) * .28 + (o() - .5) * .17); R.push([x + Math.cos(q) * rad, -14 + h * (u + (j ? (o() - .5) * .045 + g * .03 : 0)), z + Math.sin(q) * rad, g]); } V.push(R); }
+    const S = [x + (o() - .5) * br * .1, h - 14, z + (o() - .5) * br * .1, 0], grenze = .5 + o() * .14;
+    const malen = (A, B, C) => { const u = ((A[1] + B[1] + C[1]) / 3 + 14) / h, g = (A[3] + B[3] + C[3]) / 3, schnee = u > grenze + g * .16 + (o() - .5) * .13, c = schnee ? 0xf6fbff : u < .2 + (o() - .5) * .08 ? unten : Math.sin(u * 46 + g * 3 + f1) > .45 ? fels : mitte, hell = (schnee ? .93 : .86) + g * (schnee ? .08 : .17) + (o() - .5) * .14;
+      al.kind = schnee ? PAT.plaster : PAT.rock; al.tri(A.slice(0, 3), B.slice(0, 3), C.slice(0, 3), Q.set(c).multiplyScalar(hell).lerp(D, dunst).getHex()); };
+    for (let j = 0; j < m - 1; j++) for (let k = 0; k < n; k++) { const A = V[j][k], B = V[j][(k + 1) % n], E = V[j + 1][k], C = V[j + 1][(k + 1) % n]; if (j % 2) { malen(B, A, C); malen(A, E, C); } else { malen(B, A, E); malen(B, E, C); } }
+    for (let k = 0; k < n; k++) malen(V[m - 1][(k + 1) % n], V[m - 1][k], S);
+    if (i % 3 < 2) { al.kind = PAT.leaf; for (let t = 0; t < 46; t++) { const j = o() * 3.4 | 0, k = o() * n | 0, A = V[j][k], B = V[j][(k + 1) % n], E = V[j + 1][k], u = o(), v = o() * (1 - u), P = [0, 1, 2].map(c => A[c] + (B[c] - A[c]) * u + (E[c] - A[c]) * v), s = 2.4 + o() * 3.2; al.add(G.cone(1, 2.8, 6), Q.set(o() < .5 ? 0x2f5f3a : 0x3f7040).lerp(D, dunst + .08).getHex(), P[0], P[1] + s * 1.1, P[2], 0, o() * 6, 0, s * .6, s, s * .6); } } }
+  al.kind = 0; fern(w, al);
 }
 export function ballons(w, orte, hoch = 70) {
   orte.forEach(([X, Z], i) => { const c = BUNT[i % 6]; w.mover(k => { k.add(G.ball(7, 20, 16), c, 0, 0, 0, 0, 0, 0, 1, 1.15, 1); for (let j = 0; j < 8; j++) k.add(G.tor(7.02, .22, 4, 24, PI), j % 2 ? W : GOLD, 0, 0, 0, 0, j * PI / 8, PI / 2, 1.15, 1, 1); k.add(G.cone(3.4, 4, 14), c, 0, -8.6, 0, PI); k.add(G.rbox(2.4, 1.7, 2.4, .3), HOLZ2, 0, -13, 0); for (const x of [-1, 1]) for (const z of [-1, 1]) k.add(G.cyl(.05, .05, 4, 5), DARK, x, -10.4, z); }, (m, t) => m.position.set(X + Math.sin(t * .05 + i) * 30, hoch + i * 8 + Math.sin(t * .3 + i) * 3, Z + Math.cos(t * .04 + i) * 25)); });

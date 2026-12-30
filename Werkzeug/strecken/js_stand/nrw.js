@@ -1,5 +1,7 @@
 // Kulissen des NRW-Cups: Kölner Dom und Rhein, Zeche Zollverein und Drachenfels.
 // Aufbau wie in bayern.js, gemeinsame Bausteine kommen von dort.
+import { fernwald } from './bw.js';
+import { koelnTurm, fernhaus } from './turm.js';
 import * as THREE from 'three';
 import { G, Build, MAT, PAT, toon } from './gfx.js';
 import { sample, place, mod } from './track.js';
@@ -74,8 +76,13 @@ function hohenzollern(w, s0, s1) {
 
 // Kranhäuser am Rheinauhafen: wie auf dem Kopf stehende L
 function kranhaus(w, x, z, a) {
-  w.block(x, z, 20); w.b.at(x, -1, z, a, q => { q.add(G.box(9, 40, 9), 0xdfe8ee, 0, 20, -10); q.add(G.box(10, 12, 34), 0xbfd4e2, 0, 46, 2);
-    for (let y = 3; y < 38; y += 3.2) q.add(G.box(9.2, 1.4, 9.2), GLAS, 0, y, -10); for (let y = 42; y < 52; y += 3) q.add(G.box(10.2, 1.4, 34.2), GLAS, 0, y, 2); });
+  // Glasfassade mit Rahmen, Sprossen, Schrägstütze, Dachaufbauten und Eingang
+  w.block(x, z, 20); w.b.at(x, -1, z, a, q => { const R = 0xe4ecf2, S = 0x8fa6b8; q.as(PAT.concrete, () => { q.add(G.box(9, 40, 9), 0xdfe8ee, 0, 20, -10); q.add(G.box(10, 12, 34), 0xbfd4e2, 0, 46, 2); q.add(G.box(12, 1.6, 12), 0xb9b4aa, 0, .8, -10); });
+    q.as(PAT.gloss, () => { for (let y = 3.4; y < 39; y += 3.2) q.add(G.box(9.2, 2.2, 9.2), 0x3d607c, 0, y, -10); for (let y = 42; y < 52; y += 3) q.add(G.box(10.2, 2, 34.2), 0x3d607c, 0, y, 2); q.add(G.box(9.4, 3, 9.4), 0x2b4256, 0, 2.6, -10); });
+    for (let y = 1.8; y < 40; y += 3.2) q.add(G.box(9.6, .28, 9.6), R, 0, y, -10); for (let y = 40.6; y < 53; y += 3) q.add(G.box(10.8, .3, 34.8), R, 0, y, 2);
+    for (let k = -2; k <= 2; k++) { for (const e of [-1, 1]) { q.add(G.box(.22, 38, .22), S, k * 1.8, 21, -10 + e * 4.62); q.add(G.box(.22, 38, .22), S, e * 4.62, 21, -10 + k * 1.8); q.add(G.box(.22, 11.6, .22), S, k * 2, 46, 2 + e * 17.12); } }
+    for (let k = -8; k <= 8; k++) for (const e of [-1, 1]) q.add(G.box(.22, 11.6, .22), S, e * 5.12, 46, 2 + k * 2); q.add(G.box(1, .8, 22), R, 0, 39.4, 6); for (const e of [-1, 1]) q.add(G.cyl(.35, .35, 17, 8), S, e * 3, 33, -2, .72);
+    for (let i = 0; i < 5; i++) q.add(G.box(2.6, 1.1, 2.6), 0x9aa6b0, 0, 52.9, -9 + i * 6); q.add(G.cyl(.08, .12, 7, 6), S, 3, 55.6, -12); });
 }
 // Karnevalswagen mit großer Figur und Konfetti
 function wagen(w, x, z, a, i) {
@@ -106,12 +113,12 @@ const dom = {
     for (let x = -170; x < 210; x += 11) for (const [z, a] of [[42, 0], [212, PI], [-226, 0]]) if (w.free(x, z, 6, 1.5) && w.near(x, z).frei > 5) haus(w, x, z, a, { br: 9.6, st: 3 + (w.rnd() * 2 | 0), laeden: LAEDEN });
     for (const [x, z, a] of [[150, 236, PI], [196, 236, PI], [-100, 240, PI], [-150, 240, PI]]) if (w.free(x, z, 18, 2)) kranhaus(w, x, z, a);
     // Fernsehturm
-    { const x = -150, z = -90; w.block(x, z, 6); w.b.at(x, w.height(x, z) - 1, z, 0, q => { q.add(G.cyl(1.4, 3.4, 90, 14), 0xd9d9d9, 0, 45, 0); q.add(G.cyl(7, 4, 4, 20), W, 0, 74, 0); q.add(G.cyl(7, 7, 2.4, 20), GLAS, 0, 77, 0); q.add(G.cyl(4, 7, 3, 20), W, 0, 79.6, 0); for (let i = 0; i < 5; i++) q.add(G.cyl(.5, .5, 4, 8), i % 2 ? W : RED, 0, 92 + i * 4, 0); }); }
+    { const x = -150, z = -90; w.block(x, z, 6); w.b.at(x, w.height(x, z) - 1, z, 0, koelnTurm); }
     // Festbogen am Start mit Narrenkappen
     { const T = w.T, s = 26, p = place(T, s, 0), W2 = sample(T, s).hw + T.shoulder + .8; w.b.at(p.x, p.y, p.z, p.yaw, q => { for (const e of [-1, 1]) { for (let i = 0; i < 9; i++) q.add(G.cyl(.55, .55, 1, 12), i % 2 ? W : RED, e * W2, .5 + i, 0); q.add(G.cone(1.1, 2.4, 10), e < 0 ? 0xffcf1f : 0x37b34a, e * W2, 10.2, 0); q.add(G.ball(.35, 8, 6), GOLD, e * W2, 11.6, 0); }
       q.add(G.box(2 * W2, .5, .5), RED, 0, 8.6, 0); for (let i = 0; i < 46; i++) q.add(G.ball(.36, 10, 8), BUNT[i % 6], -W2 + .6 + i * (2 * W2 - 1.2) / 45, 9.2 + Math.abs(Math.sin(i * .7)) * .5, 0); }); }
     // Skyline in der Ferne statt Berge: Köln liegt flach
-    { const r = w.rnd, k = new Build(); for (let i = 0; i < 90; i++) { const q = i / 90 * PI * 2 + r() * .05, d = 520 + (i % 3) * 50, h = 18 + r() * r() * 70, x = 40 + Math.sin(q) * d, z = 60 + Math.cos(q) * d, c = [0xa9bfd6, 0x97adc8, 0xb8cbe0][i % 3]; k.add(G.box(20 + r() * 26, h, 16), c, x, h / 2 - 8, z, 0, q); if (i % 7 === 0) k.add(G.cone(6, 34, 6), c, x, h + 8, z); } w.root.add(k.mesh(toon({ vertexColors: true, fog: false }), { cast: false, get: false })); }
+    { const r = w.rnd, k = new Build(); for (let i = 0; i < 90; i++) { const q = i / 90 * PI * 2 + r() * .05, d = 520 + (i % 3) * 50, h = 18 + r() * r() * 70, x = 40 + Math.sin(q) * d, z = 60 + Math.cos(q) * d, c = [0xa9bfd6, 0x97adc8, 0xb8cbe0][i % 3]; fernhaus(k, x, -8, z, q, 20 + r() * 26, h, 16, c, r); if (i % 7 === 0) { k.add(G.box(9, h + 14, 9), c, x, h / 2 - 1, z, 0, q); k.add(G.cone(7, 30, 4), 0x6f8f92, x, h + 21, z, 0, q + PI / 4); k.add(G.cyl(.25, .25, 5, 5), 0xffc62e, x, h + 38, z); for (const u of [.4, .62, .84]) k.add(G.box(3, 5, 9.4), 0x5a6f88, x, (h + 14) * u - 8, z, 0, q); } } w.root.add(k.mesh(toon({ vertexColors: true, fog: false }), { cast: false, get: false })); }
   },
   life(w) {
     const T = w.T, fein = w.q, at = w.at_;
@@ -199,7 +206,7 @@ function drache(w) {
 function siebengebirge(w) {
   const r = w.rnd, al = new Build(), D = new THREE.Color(0xd3dccf), Q = new THREE.Color();
   for (let i = 0; i < 64; i++) { const a = i / 64 * PI * 2 + r() * .08, lage = i % 3, d = 520 + lage * 90, x = 20 + Math.sin(a) * d, z = -170 + Math.cos(a) * d; if (x < UFER - 120) { if (lage < 2) continue; }
-    const R = 80 + r() * 70, h = 40 + r() * 60; al.add(G.ball(R, 16, 8), Q.set(i % 2 ? 0x4f8a3e : 0x66a04a).lerp(D, .18 + lage * .2).getHex(), x, -12, z, 0, r() * 3, 0, 1, h / R, 1); }
+    const R = 80 + r() * 70, h = 40 + r() * 60; al.kind = PAT.grass; al.add(G.ball(R, 36, 18), Q.set(i % 2 ? 0x4f8a3e : 0x66a04a).lerp(D, .1 + lage * .13).getHex(), x, -12, z, 0, r() * 3, 0, 1, h / R, 1); fernwald(al, r, x, z, R, h, i, [10, 30, 170, 170][w.q], (f, t, d) => Q.set(f < 3 ? [0x4f8a3e, 0x66a04a, 0x3f7a3a][f] : f).lerp(D, d).multiplyScalar(t).getHex(), .1 + lage * .13); }
   fern(w, al);
 }
 const fels = {

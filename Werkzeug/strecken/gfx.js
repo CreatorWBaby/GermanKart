@@ -27,12 +27,14 @@ vec3 lackFarbe(float k,vec3 p,vec3 n){
   vec2 u=vec2(p.x+p.y*.5,p.z+p.y*.8);float a=vn(u*4.+vec2(0.,t*.45)),b=vn(u*9.-vec2(t*.3,0.));float r=1.-abs(a*.65+b*.35-.5)*2.;float g=smoothstep(.84,.99,r);
   lGlow=vec3(1.3,.4,.02)*g*(.85+.15*sin(t*4.));return mix(vec3(.05,.012,.008),vec3(1.,.3,.01),g)+vec3(1.,.75,.1)*smoothstep(.93,1.,r);
 }`;
-export const PAT = { brick: 1, tiles: 2, wood: 3, stone: 4, leaf: 5, grass: 6, plaster: 7, metal: 8, gloss: 9, rubber: 10, skin: 11, cloth: 12, glow: 13, hair: 14 };
+export const PAT = { brick: 1, tiles: 2, wood: 3, stone: 4, leaf: 5, grass: 6, plaster: 7, metal: 8, gloss: 9, rubber: 10, skin: 11, cloth: 12, glow: 13, hair: 14, concrete: 15, blech: 16, rock: 17, nass: 18 };
 const PATTERN = `
 float h21(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 vec3 pattern(vec3 c,float k,vec3 p,vec3 n){
   if(k>19.5)return c;
+  if(k>16.5)return c*(.55+.5*vn(vec2(p.x+p.z,p.y*.3)*.06)+.35*vn(vec2(p.x-p.z,p.y*.5)*.2));
+  if(k>14.5)return c*(.8+.22*vn(vec2(p.x+p.z,p.y*.2)*1.6)+.2*vn(vec2(p.x-p.z,p.y)*.4));
   if(k>13.5){float a=atan(p.x,p.z+.05),y=p.y;return c*(.7+.42*vn(vec2(a*34.+.7*sin(y*13.),y*7.))+.28*vn(vec2(a*92.+sin(y*17.),y*13.)));}
   if(k>12.5)return c;
   if(k>11.5){vec2 u=abs(n.z)>.5?p.xy:abs(n.x)>.5?p.zy:p.xz;float w=max(fwidth(u.x),fwidth(u.y)),e=1.-smoothstep(.0008,.0026,w);vec2 g=sin(u*820.);return c*(1.+.1*g.x*g.y*e+.12*(vn(u*9.)-.5));}
@@ -131,6 +133,19 @@ export const G = {
 };
 const COMMON = new Map([[0x9fb0c2, 8], [0xaebccb, 8], [0x8c97a8, 8], [0xffc62e, 8], [0x565d6b, 8], [0x8b94a3, 8], [0x2a2a38, 10], [0x2d2d3a, 10], [0xffc9a0, 11], [0xf2b184, 11], [0xc98457, 11], [0x8d5a3a, 11], [0xc78a4e, 3], [0x9c6433, 3]]);
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), N3 = new THREE.Matrix3();
+// Große Flächen ohne eigenes Muster bekommen eine passende Oberfläche: Beton, Putz, Blech, Holz oder Ziegel. Glas spiegelt
+const GLAS = new Set([0x7fb7dd, 0x35506b, 0x8fc4e6, 0x5f7f93]);
+export const glas = c => GLAS.add(c);
+const maler = (color, form = '') => {
+  const r = color >> 16 & 255, g = color >> 8 & 255, b = color & 255, hi = Math.max(r, g, b), lo = Math.min(r, g, b), sat = hi ? (hi - lo) / hi : 0; if (hi < 26) return 0;
+  const h = hi === lo ? 0 : hi === r ? ((g - b) / (hi - lo) + 6) % 6 : hi === g ? 2 + (b - r) / (hi - lo) : 4 + (r - g) / (hi - lo);
+  if (form === 'Sphere') return sat > .25 && h > 1.1 && h < 2.8 ? 6 : sat > .3 ? 0 : 7; if (form === 'Cone') return sat < .2 ? 15 : 0; if (form === 'Flaeche') return sat > .25 && h > 1.1 && h < 2.8 ? 6 : sat < .13 ? hi > 225 ? 7 : 15 : sat < .4 && h < 1.2 ? 7 : 0;
+  if (sat < .16) return hi > 222 ? 7 : hi < 60 ? 16 : 15; if (h < 1.1 && sat < .42 && hi > 150) return 7; if (h > .15 && h < .75 && hi < 205 && sat > .3) return 3; if (form === 'Extrude' && (h < .5 || h > 5.6)) return 2; return 16;
+};
+const grob = (g, color, sx, sy, sz, k) => {
+  if (GLAS.has(color)) return 9; if (!g.boundingBox) g.computeBoundingBox(); const q = g.boundingBox, d = [(q.max.x - q.min.x) * sx, (q.max.y - q.min.y) * sy, (q.max.z - q.min.z) * sz].map(Math.abs).sort((a, b) => b - a);
+  if (d[1] < 2.4) return k; const m = maler(color, g.type.replace('Geometry', '')); return k === 9 ? m && !/Sphere|Capsule/.test(g.type) ? 16 : 9 : m;
+};
 export class Build {
   // kinds: Zuordnung Farbe -> Muster. min: Teile, die kleiner sind, fallen weg (für Modelle in der Ferne)
   constructor(kinds = null, min = 0) { this.kinds = kinds; this.min = min; this.kind = 0; this.kd = []; this.p = []; this.n = []; this.c = []; this.i = []; this.e = []; this.edge = 1; this.stack = [new THREE.Matrix4()]; }
@@ -140,7 +155,7 @@ export class Build {
   add(g, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
     if (this.min) { if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere.radius * Math.max(sx, sy, sz) < this.min) return this; }
     M.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S.set(sx, sy, sz)).premultiply(this.top); N3.getNormalMatrix(M); C.set(color);
-    const ck = COMMON.get(color), kd = ck > 7 ? ck : this.kind || this.kinds?.get(color) || ck || 0, base = this.p.length / 3, P = g.attributes.position, N = g.attributes.normal;
+    const ck = COMMON.get(color), k0 = ck > 7 ? ck : this.kind || this.kinds?.get(color) || ck || 0, kd = k0 && k0 !== 9 ? k0 : grob(g, color, sx, sy, sz, k0), base = this.p.length / 3, P = g.attributes.position, N = g.attributes.normal;
     for (let i = 0; i < P.count; i++) { V.fromBufferAttribute(P, i).applyMatrix4(M); this.p.push(V.x, V.y, V.z); V.fromBufferAttribute(N, i).applyMatrix3(N3).normalize(); this.n.push(V.x, V.y, V.z); this.c.push(C.r, C.g, C.b); this.e.push(this.edge); this.kd.push(kd); }
     if (g.index) for (let i = 0; i < g.index.count; i++) this.i.push(base + g.index.getX(i)); else for (let i = 0; i < P.count; i++) this.i.push(base + i);
     return this;
@@ -148,8 +163,8 @@ export class Build {
   // Fertiges Netz mit eigenen Farben und Mustern anhängen
   geo2(g) { const base = this.p.length / 3, A = n => g.attributes[n], P = A('position'), N = A('normal'), c = A('color').array, e = A('edge').array, k = A('kind').array; N3.getNormalMatrix(this.top); for (let i = 0; i < P.count; i++) { V.fromBufferAttribute(P, i).applyMatrix4(this.top); this.p.push(V.x, V.y, V.z); V.fromBufferAttribute(N, i).applyMatrix3(N3).normalize(); this.n.push(V.x, V.y, V.z); this.c.push(c[i * 3], c[i * 3 + 1], c[i * 3 + 2]); this.e.push(e[i]); this.kd.push(k[i]); } for (let i = 0; i < g.index.count; i++) this.i.push(base + g.index.getX(i)); return this; }
   tri(a, b, c, color) {                       // einzelne Fläche, Normale aus der Reihenfolge
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = V.set(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]).normalize(), base = this.p.length / 3; C.set(color);
-    for (const q of [a, b, c]) { this.p.push(...q); this.n.push(n.x, n.y, n.z); this.c.push(C.r, C.g, C.b); this.e.push(1); this.kd.push(this.kind); } this.i.push(base, base + 1, base + 2); return this;
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = V.set(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]).normalize(), base = this.p.length / 3, kd = this.kind || (Math.hypot(...u) > 3 && Math.hypot(...v) > 3 ? maler(typeof color === 'number' ? color : 0, 'Flaeche') : 0); C.set(color);
+    for (const q of [a, b, c]) { this.p.push(...q); this.n.push(n.x, n.y, n.z); this.c.push(C.r, C.g, C.b); this.e.push(1); this.kd.push(kd); } this.i.push(base, base + 1, base + 2); return this;
   }
   quad(a, b, c, d, color) { return this.tri(a, b, c, color).tri(a, c, d, color); }
   // Teile ohne Umrisslinie, zum Beispiel dünne Bügel

@@ -107,22 +107,22 @@ def bauen(NAME):
     dom = neu(unreal.StaticMeshActor, V(cx, cy, 0), name='Himmel'); c = dom.static_mesh_component; c.set_static_mesh(unreal.load_asset('/Engine/EngineSky/SM_SkySphere')); c.set_material(0, H); setz(c, mobility=unreal.ComponentMobility.MOVABLE, cast_shadow=False); c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); dom.set_actor_scale3d(V(400, 400, 400))
     sk = neu(unreal.SkyLight, name='Himmelslicht'); setz(sk.light_component, mobility=unreal.ComponentMobility.MOVABLE, real_time_capture=True, intensity=5.2 if kiez else 4.4 * TH.get('flut', 1) if nacht else 2.6 * TH.get('hemiI', 1.05), light_color=unreal.Color(255, 255, 255, 255) if nacht else unreal.Color(r=255, g=232, b=200, a=255))
     nb = neu(unreal.ExponentialHeightFog, V(cx, cy, -300), name='Dunst')
-    if nacht: setz(nb.component, fog_density=.012, fog_height_falloff=.08, start_distance=1500.0, enable_volumetric_fog=True, volumetric_fog_scattering_distribution=.35, volumetric_fog_extinction_scale=1.2, volumetric_fog_distance=9000.0)
-    else: setz(nb.component, fog_density=.0055 * TH.get('dunst', 1), fog_height_falloff=.03, start_distance=6000.0, fog_max_opacity=.72, fog_cutoff_distance=160000.0, enable_volumetric_fog=False)
+    if nacht: setz(nb.component, fog_density=.008, fog_height_falloff=.08, start_distance=4500.0, enable_volumetric_fog=True, volumetric_fog_scattering_distribution=.35, volumetric_fog_extinction_scale=1.2, volumetric_fog_distance=9000.0)
+    else: setz(nb.component, fog_density=.0026 * TH.get('dunst', 1), fog_height_falloff=.03, start_distance=16000.0, fog_max_opacity=.55, fog_cutoff_distance=160000.0, enable_volumetric_fog=False)
     for prop in ('fog_inscattering_luminance', 'fog_inscattering_color'):
         try: nb.component.set_editor_property(prop, unreal.LinearColor(*((.030, .018, .075) if kiez else mild(lin(TH['fog'], .35 if nacht else .62), (.30, .44, .62), .42)), 1)); break
         except Exception: pass
     def punkt(sm, d=0):
         i = int(round(sm / x['step'])) % x['n']; return V((x['x'][i] - x['tz'][i] * d) * 100, (x['z'][i] + x['tx'][i] * d) * 100, x['y'][i] * 100), math.degrees(math.atan2(x['tz'][i], x['tx'][i]))
     # Bei Tag sind Tunnel, Säle und Stollen innen beleuchtet
-    if not nacht or NAME == 'Zollverein': # Werkhalle und Stollen brauchen auch nachts etwas Licht
+    if not nacht or NAME in ('Zollverein', 'Denkmal'): # Werkhalle und Stollen brauchen auch nachts etwas Licht
         for t in x['tunnels']:
             for i in range(max(1, round(t['len'] / 17))):
                 o, w = punkt(t['s'] + (i + .5) * t['len'] / max(1, round(t['len'] / 17))); a = neu(unreal.PointLight, V(o.x, o.y, o.z + (t['h'] - 2.4) * 100), name=f"Tunnel_{i}"); setz(a.point_light_component, mobility=unreal.ComponentMobility.MOVABLE, intensity_units=unreal.LightUnits.CANDELAS, intensity=60.0 if nacht else 150.0, attenuation_radius=2800.0, source_radius=50.0, light_color=unreal.Color(r=255, g=230, b=196, a=255), cast_shadows=False)
         # Führt die Strecke unter sich selbst durch, hängt unter der oberen Fahrbahn Licht. Kurze Brücken brauchen keins
         q = 15.0; m = int(x['len'] / q); P = [punkt(i * q)[0] for i in range(m)]; tief = [any((a.x - b.x) ** 2 + (a.y - b.y) ** 2 < 900 ** 2 and 450 < b.z - a.z < 3000 for b in P) for a in P]
         for i in range(m):
-            if tief[i] and (tief[i - 1] or tief[(i + 1) % m]): a = neu(unreal.PointLight, V(P[i].x, P[i].y, P[i].z + 440), name=f'Rampe_{i}'); setz(a.point_light_component, mobility=unreal.ComponentMobility.MOVABLE, intensity_units=unreal.LightUnits.CANDELAS, intensity=90.0, attenuation_radius=2600.0, source_radius=60.0, light_color=unreal.Color(r=255, g=214, b=170, a=255), cast_shadows=False)
+            if tief[i] and (tief[i - 1] or tief[(i + 1) % m]): a = neu(unreal.PointLight, V(P[i].x, P[i].y, P[i].z + 440), name=f'Rampe_{i}'); setz(a.point_light_component, mobility=unreal.ComponentMobility.MOVABLE, intensity_units=unreal.LightUnits.CANDELAS, intensity=52.0 if kiez else 90.0, attenuation_radius=2600.0, source_radius=60.0, light_color=unreal.Color(r=255, g=214, b=170, a=255), cast_shadows=False)
         log('Licht unter Rampen', sum(tief))
     for i, p in enumerate(D['lichter']):
         f = p['farbe']; o = p['ort']; a = neu(unreal.PointLight, V(o[0], o[1], o[2] + 480), name=f'Licht_{i}'); c = a.point_light_component; mx = max(f) or 1
@@ -132,7 +132,7 @@ def bauen(NAME):
         for n, v in k.items():
             try: st.set_editor_property('override_' + n, True); st.set_editor_property(n, v)
             except Exception as e: log('Bild fehlt', n, str(e)[:90])
-    bild(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=1.3 if nacht else .5, bloom_intensity=.75 if nacht else .45, bloom_threshold=-1.0, motion_blur_amount=.1, motion_blur_max=1.2, vignette_intensity=.28, lumen_scene_lighting_quality=1.0, lumen_final_gather_quality=1.0, lumen_max_trace_distance=20000.0, color_saturation=unreal.Vector4(1.08, 1.08, 1.08, 1), color_contrast=unreal.Vector4(1.02, 1.02, 1.02, 1), film_grain_intensity=0.0, scene_fringe_intensity=0.0)
+    bild(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=1.3 if nacht else .32, bloom_intensity=.75 if nacht else .45, bloom_threshold=-1.0, motion_blur_amount=0.0, motion_blur_max=0.0, vignette_intensity=.28, lumen_scene_lighting_quality=1.0, lumen_final_gather_quality=1.0, lumen_max_trace_distance=20000.0, color_saturation=unreal.Vector4(1.08, 1.08, 1.08, 1), color_contrast=unreal.Vector4(1.02, 1.02, 1.02, 1), film_grain_intensity=0.0, scene_fringe_intensity=0.0)
     pp.set_editor_property('settings', st)
     o, w = punkt(x['len'] - 8); neu(unreal.PlayerStart, V(o.x, o.y, o.z + 100), unreal.Rotator(roll=0, pitch=0, yaw=w), 'Start')
     if not x.get('arena') and NAME != 'Kirmes': rand(NAME, x, traeger)

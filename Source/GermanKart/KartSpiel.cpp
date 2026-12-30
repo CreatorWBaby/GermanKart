@@ -1,4 +1,5 @@
 #include "KartSpiel.h"
+#include "Scalability.h"
 #include "GeneralProjectSettings.h"
 #include "Erfolge.h"
 #include "KartFigur.h"
@@ -37,11 +38,18 @@ static FString Herzen(int32 n) { return n == 1 ? FString(TEXT("1 Herz")) : FStri
 
 AKartSpielModus::AKartSpielModus() { DefaultPawnClass = AKartFigur::StaticClass(); HUDClass = AKartAnzeige::StaticClass(); PlayerControllerClass = AKartSteuerung::StaticClass(); }
 
+// Schärfe: bei niedriger Auflösung wird das Bild größer berechnet und dann verkleinert, dazu schärfere Texturen in der Ferne. Nur auf Hoch und Ultra
+static void Schaerfen()
+{
+	const int32 Q = Scalability::GetQualityLevels().AntiAliasingQuality; const float H = FMath::Max(480, GSystemResolution.ResY); auto Setz = [](const TCHAR* n, float v) { if (IConsoleVariable* c = IConsoleManager::Get().FindConsoleVariable(n)) c->Set(v, ECVF_SetByGameOverride); };
+	Setz(TEXT("r.ScreenPercentage.Default"), Q >= 3 ? FMath::Clamp(155000 / H, 100.f, 143.f) : Q == 2 ? FMath::Clamp(108000 / H, 67.f, 100.f) : Q == 1 ? FMath::Clamp(84000 / H, 50.f, 78.f) : FMath::Clamp(68000 / H, 50.f, 63.f));
+	Setz(TEXT("r.Tonemapper.Sharpen"), Q >= 3 ? .55f : .8f); Setz(TEXT("r.ViewTextureMipBias.Offset"), Q >= 2 ? -.6f : -.3f); Setz(TEXT("r.MotionBlurQuality"), 0);
+}
 AKartSteuerung::AKartSteuerung() { bShowMouseCursor = false; bShouldPerformFullTickWhenPaused = true; PrimaryActorTick.bTickEvenWhenPaused = true; }
 void AKartSteuerung::BeginPlay()
 {
 	Super::BeginPlay(); SetInputMode(FInputModeGameOnly()); UGameUserSettings* E = GEngine->GetGameUserSettings(); bool bDa = false; GConfig->GetBool(*TEIL, TEXT("Eingerichtet"), bDa, GGameUserSettingsIni);
-	if (!bDa && !FParse::Param(FCommandLine::Get(), TEXT("RenderOffscreen"))) { E->SetFrameRateLimit(400); E->SetVSyncEnabled(false); E->SetFullscreenMode(EWindowMode::WindowedFullscreen); E->SetScreenResolution(E->GetDesktopResolution()); E->SetOverallScalabilityLevel(2); GConfig->SetBool(*TEIL, TEXT("Eingerichtet"), true, GGameUserSettingsIni); Uebernehmen(); }
+	if (!bDa && !FParse::Param(FCommandLine::Get(), TEXT("RenderOffscreen"))) { E->SetFrameRateLimit(400); E->SetVSyncEnabled(false); E->SetFullscreenMode(EWindowMode::WindowedFullscreen); E->SetScreenResolution(E->GetDesktopResolution()); E->SetOverallScalabilityLevel(2); GConfig->SetBool(*TEIL, TEXT("Eingerichtet"), true, GGameUserSettingsIni); Uebernehmen(); } Schaerfen();
 	// Tests: -GKStrecke=Name springt direkt auf eine Strecke, -GKCup=0 fährt einen ganzen Cup
 	static bool bErst = true; const FString Hier = UGameplayStatics::GetCurrentLevelName(this);
 	if (bErst)
@@ -57,7 +65,7 @@ void AKartSteuerung::BeginPlay()
 }
 UOnline* AKartSteuerung::Online() const { const UGameInstance* G = GetGameInstance(); return G ? G->GetSubsystem<UOnline>() : nullptr; }
 void AKartSteuerung::Ton(const TCHAR* N, float V) const { if (USoundBase* s = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Klang/S_%s"), N))) UGameplayStatics::PlaySound2D(this, s, GK::Effekt(V)); }
-void AKartSteuerung::Uebernehmen() { UGameUserSettings* E = GEngine->GetGameUserSettings(); E->ApplySettings(false); E->SaveSettings(); GConfig->Flush(false, GGameUserSettingsIni); }
+void AKartSteuerung::Uebernehmen() { UGameUserSettings* E = GEngine->GetGameUserSettings(); E->ApplySettings(false); Schaerfen(); E->SaveSettings(); GConfig->Flush(false, GGameUserSettingsIni); }
 void AKartSteuerung::Zeige(ESeite S) { if (AKartFigur* K = Cast<AKartFigur>(GetPawn())) K->Werkstatt(S == ESeite::Werkstatt); if (GK::FStarter& I = GK::Ablauf().Ich; S == ESeite::Werkstatt) { Passt = I; Zuletzt = 0; } else if (Seite == ESeite::Werkstatt && Angebot()) { GK::Erfolge().Anpassen(I, Passt); GK::Ablauf().Merken(); if (AKartFigur* K = Cast<AKartFigur>(GetPawn())) K->Ankleiden(); } Seite = S; Zeile = 0; }
 FString AKartSteuerung::FAngebot::Name() const { return Cup >= 0 ? FString::Printf(TEXT("%s freischalten: %d SPX Coins"), GK::Cups()[Cup].Land, Preis) : FString::Printf(TEXT("%s kaufen: %d SPX Coins"), GK::TeilName((GK::ETeil)Teil, Nr), Preis); }
 AKartSteuerung::FAngebot AKartSteuerung::Angebot() const
@@ -254,7 +262,7 @@ void AKartAnzeige::BeginPlay()
 float AKartAnzeige::Breite(const FString& T, float H) const { float b = 0; for (TCHAR c : GK::Tr(T)) if (const FZeichen* z = Zeichen.Find(c)) b += z->Vor; return b * H / 84; }
 void AKartAnzeige::Text(const FString& T, float X, float Y, float H, FLinearColor F, float Lage)
 {
-	if (!Schrift) return; const float s = H / 84; X -= Breite(T, H) * Lage; for (TCHAR c : GK::Tr(T)) if (const FZeichen* z = Zeichen.Find(c)) { FCanvasTileItem I(FVector2D(X - 12 * s, Y - 26 * s), Schrift->GetResource(), FVector2D(z->B * s, 128 * s), FVector2D(z->X / 2048, z->Y / 1024), FVector2D((z->X + z->B) / 2048, (z->Y + 128) / 1024), F); I.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(I); X += z->Vor * s; }
+	if (!Schrift) return; const float s = H / 84; X -= Breite(T, H) * Lage; for (TCHAR c : GK::Tr(T)) if (const FZeichen* z = Zeichen.Find(c)) { FCanvasTileItem I(FVector2D(X - 12 * s, Y - 26 * s), Schrift->GetResource(), FVector2D(z->B * s, 128 * s), FVector2D(z->X / 2048, z->Y / 512), FVector2D((z->X + z->B) / 2048, (z->Y + 128) / 512), F); I.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(I); X += z->Vor * s; }
 }
 void AKartAnzeige::Kasten(float X, float Y, float B, float H, FLinearColor F) { FCanvasTileItem I(FVector2D(X, Y), FVector2D(B, H), F); I.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(I); }
 static FString Zeit(double t) { const int32 m = (int32)(t / 60); return FString::Printf(TEXT("%d:%05.2f"), m, t - m * 60); }

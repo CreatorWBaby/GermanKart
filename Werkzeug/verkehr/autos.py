@@ -54,6 +54,24 @@ def lichter(m, b, y, vorn, hinten, r=.17, hoch=1):
     for e in (-1, 1): m.kasten(e * b, y, vorn, r * 1.15, r * hoch, .07, .06, CHROM, METALL); m.kasten(e * b, y, vorn + .03, r * .9, r * .75 * hoch, .07, .06, (1, .95, .78), LICHT); m.kasten(e * b, y + .05, hinten, r * .9, r * .8, .06, .05, (1, .05, .03), LICHT)
 def schild(m, vorn, hinten, y): 
     for z in (vorn, hinten): m.kasten(0, y, z, .36, .1, .03, .02, (.95, .95, .95), GLATT); m.kasten(.31, y, z + (.006 if z > 0 else -.006), .05, .09, .03, .01, (.05, .2, .65), GLATT)
+# Kleinteile, die man beim Überholen sieht: Türfugen, Griffe, Wischer, Kühlergrill, Blinker, Auspuff, Antenne, Tankdeckel, Nummernschilder mit Zeichen
+def fein(m, b, L, gurt, unten, tueren, wischer, farbe, dach, grill=.42, gy=.8, form=None):
+    K = SCHWARZ; ORANGE = (1, .5, .04); d = tuple(x * .45 for x in farbe)
+    for e in (-1, 1):
+        for z in tueren: m.kasten(e * b, (gurt + unten) / 2, z, .012, (gurt - unten) / 2, .014, .004, K, GLATT, form, 1)
+        for z in tueren[:-1]: m.kasten(e * (b + .02), gurt - .1, z - .24, .03, .025, .1, .02, CHROM, METALL, None, 2); m.kasten(e * (b + .004), gurt - .1, z - .24, .012, .05, .13, .01, d, GLATT, None, 1)
+        m.kasten(e * (b + .005), gurt + .01, (tueren[0] + tueren[-1]) / 2, .012, .018, (tueren[0] - tueren[-1]) / 2 + .3, .008, CHROM, METALL, None, 1)
+        m.kasten(e * b * .92, gy - .13, L + .01, .09, .045, .04, .02, ORANGE, LICHT, None, 2); m.kasten(e * b * .92, gy - .13, -L + .0, .08, .045, .04, .02, ORANGE, LICHT, None, 2); m.kasten(e * b * .6, .36, -L - .08, .05, .05, .12, .04, CHROM, METALL, None, 3)
+        for i in range(3): m.kasten(e * (b + .006), unten + .1 + i * .035, tueren[0] + .42, .01, .008, .1, .004, K, GLATT, None, 1)
+    m.kasten(b + .008, gurt - .16, -L * .62, .012, .08, .08, .01, d, GLATT, None, 2)
+    for i in range(6): m.kasten(0, gy - .075 + i * .03, L + .035, grill, .007, .02, .004, CHROM if i % 2 else K, METALL, None, 1)
+    for x in (-grill, grill): m.kasten(x, gy, L + .035, .012, .1, .022, .006, CHROM, METALL, None, 1)
+    m.kasten(0, gy, L + .06, .06, .06, .015, .012, CHROM, METALL, None, 2)
+    for x in (-.32, .32): m.kasten(x, wischer[0], wischer[1], .012, .2, .012, .005, K, GLATT, lambda X, Y, Z, x=x: (X + (Y - wischer[0]) * .7, Y, Z - (Y - wischer[0]) * wischer[2]), 1)
+    m.kasten(b * .5, dach + .3, -L * .2, .008, .32, .008, .004, K, GLATT, lambda X, Y, Z: (X, Y, Z - (Y - dach) * .4), 1)
+    for z in (L + .165, -L - .165):
+        for i in range(6): m.kasten(-.24 + i * .085 + (.05 if i > 1 else 0), .56, z, .024, .05, .006, .003, K, GLATT, None, 1)
+    return m
 def pkw(farbe, taxi=False, kombi=False):
     m = Netz(); L = 2.35 if not kombi else 2.45; dunkel = tuple(x * .55 for x in farbe)
     m.kasten(0, .78, 0, 1.14, .36, L, .26, farbe, form=lambda x, y, z: (x * (1 - .10 * max(0, abs(z) / L - .7) / .3), y - .10 * max(0, z / L - .3), z)); m.kasten(0, .47, 0, 1.09, .2, L - .12, .14, SCHWARZ, GLATT)
@@ -70,21 +88,31 @@ def pkw(farbe, taxi=False, kombi=False):
     if kombi:
         for e in (-1, 1): m.kasten(e * .62, 2.0, hin - .1, .03, .03, 1.0, .02, CHROM, METALL, None, 2)
         m.kasten(0, 2.12, hin - .1, .55, .13, .6, .08, (.62, .36, .16), HOLZ); m.kasten(0, 2.12, hin - .1, .57, .14, .06, .04, (.25, .14, .08), GLATT)
-    return m
+    return fein(m, 1.145, L - .02, 1.1, .5, [hin + 1.1, hin + .05, hin - .95], [1.32, hin + l + .12, .62], farbe, 1.93)
 def transporter(farbe, streif):
     m = Netz(); L = 2.9; F = verjuengt(1.35, 2.75, .92, .90, -.16, -.2); m.kasten(0, .95, 0, 1.22, .48, L, .24, farbe); m.kasten(0, 1.95, -.32, 1.215, .82, L - .45, .24, farbe, LACK, F); m.kasten(0, .5, 0, 1.16, .2, L - .15, .12, SCHWARZ, GLATT)
     m.kasten(0, 1.98, 1.78, 1.06, .40, .40, .1, GLAS, LACK, verjuengt(1.35, 2.75, .92, .62, -.12, 1.4))
     for e in (-1, 1):
         m.kasten(e * 1.18, 1.95, 1.30, .05, .36, .42, .05, GLAS, LACK, F); m.kasten(e * 1.215, 1.28, -.5, .025, .13, L - .95, .02, streif, LACK, None, 2); m.kasten(e * 1.205, 1.85, -1.05, .02, .30, .85, .02, streif, LACK, F, 2); m.kasten(e * 1.38, 1.7, 1.9, .1, .2, .08, .05, SCHWARZ, GLATT)
         for z in (1.78, -1.75): m.reifen(e * 1.06, .5, z, .5, .38); m.rad(e * 1.06, .54, z, [(-.18, .51), (-.18, .62), (.18, .62), (.18, .51)], SCHWARZ, GLATT, bogen=True)
-    m.kasten(0, .62, L, 1.1, .16, .13, .1, SCHWARZ, GLATT); m.kasten(0, .62, -L, 1.1, .16, .13, .1, SCHWARZ, GLATT); m.kasten(0, 1.02, L - .02, .55, .11, .06, .05, SCHWARZ, GLATT); lichter(m, .92, 1.05, L - .03, -L); schild(m, L + .13, -L - .13, .64); return m
+    m.kasten(0, .62, L, 1.1, .16, .13, .1, SCHWARZ, GLATT); m.kasten(0, .62, -L, 1.1, .16, .13, .1, SCHWARZ, GLATT); m.kasten(0, 1.02, L - .02, .55, .11, .06, .05, SCHWARZ, GLATT); lichter(m, .92, 1.05, L - .03, -L); schild(m, L + .13, -L - .13, .64); return fein(m, 1.222, L, 1.4, .6, [1.95, 1.0, -.9], [1.78, 2.32, .3], farbe, 2.75, .52, 1.02)
 def bus(farbe, unten):
     m = Netz(); L = 5.6; m.kasten(0, 1.0, 0, 1.45, .55, L, .22, unten); m.kasten(0, 2.62, 0, 1.45, .62, L, .24, farbe); m.kasten(0, 1.95, 0, 1.425, .75, L - .03, .2, GLAS); m.kasten(0, .48, 0, 1.38, .18, L - .15, .1, SCHWARZ, GLATT); m.kasten(0, 3.3, -.9, 1.0, .13, 2.4, .1, (.86, .87, .88), LACK)
     for e in (-1, 1):
         for i in range(8): m.kasten(e * 1.425, 1.95, -L + .45 + i * 1.5, .035, .62, .07, .03, farbe, LACK, None, 2)
         for z in (3.7, -3.2): m.reifen(e * 1.26, .56, z, .56, .42); m.rad(e * 1.26, .6, z, [(-.2, .57), (-.2, .69), (.2, .69), (.2, .57)], SCHWARZ, GLATT, bogen=True)
         m.kasten(e * 1.68, 2.15, L - .02, .1, .26, .1, .06, SCHWARZ, GLATT)
-    m.kasten(0, 2.86, L - .02, .95, .17, .05, .03, SCHWARZ, GLATT); m.kasten(0, 2.86, L, .78, .09, .05, .02, (1, .62, .08), LICHT); m.kasten(0, 2.86, -L, .3, .12, .05, .02, (1, .62, .08), LICHT); lichter(m, 1.12, .92, L - .02, -L + .02, .19); schild(m, L + .04, -L - .04, .62); return m
+    m.kasten(0, 2.86, L - .02, .95, .17, .05, .03, SCHWARZ, GLATT); m.kasten(0, 2.86, L, .78, .09, .05, .02, (1, .62, .08), LICHT); m.kasten(0, 2.86, -L, .3, .12, .05, .02, (1, .62, .08), LICHT); lichter(m, 1.12, .92, L - .02, -L + .02, .19); schild(m, L + .04, -L - .04, .62)
+    for e in (-1, 1):
+        for z in (4.55, -.55):  # Türen mit Rahmen, Scheiben und Griffstangen
+            m.kasten(e * 1.452, 1.75, z, .016, 1.12, .62, .02, SCHWARZ, GLATT, None, 2)
+            for dz in (-.3, .3): m.kasten(e * 1.466, 1.95, z + dz, .014, .78, .24, .03, GLAS, LACK, None, 2); m.kasten(e * 1.49, 1.55, z + dz * .3, .012, .3, .012, .01, (1, .78, .18), METALL, None, 1)
+        for i in range(9): m.kasten(e * 1.456, .72, -4.6 + i * 1.02, .012, .2, .012, .004, (.3, .3, .32), GLATT, None, 1)
+        m.kasten(e * 1.456, 1.17, 0, .012, .02, L - .3, .008, CHROM, METALL, None, 1); m.kasten(e * .95, 1.24, L + .02, .1, .05, .03, .02, (1, .5, .04), LICHT, None, 2); m.kasten(e * .95, 1.24, -L - .02, .1, .05, .03, .02, (1, .5, .04), LICHT, None, 2)
+        m.kasten(e * .5, 1.62, L + .03, .012, .42, .012, .005, SCHWARZ, GLATT, lambda X, Y, Z, e=e: (X + (Y - 1.3) * .5 * e, Y, Z), 1)
+    for i in range(3): m.kasten(0, 3.42, -2.4 + i * 1.5, .62, .07, .5, .05, (.7, .72, .75), LACK, None, 2); m.rad(0, 3.5, -2.4 + i * 1.5, [(-.02, 0), (-.02, .02), (.02, .02), (.02, 0)], SCHWARZ)
+    for i in range(6): m.kasten(0, .85 + i * .055, -L - .02, .7, .012, .02, .005, SCHWARZ, GLATT, None, 1)
+    return m
 def laster(farbe, ladung):
     m = Netz(); L = 4.4; v = 3.35; m.kasten(0, .72, -.2, .62, .14, L - .3, .08, SCHWARZ, METALL); m.kasten(0, 1.25, v, 1.32, .55, 1.03, .24, farbe); m.kasten(0, 2.25, v - .06, 1.31, .72, .95, .22, farbe, LACK, verjuengt(1.6, 2.95, .93, .86, -.08, v)); m.kasten(0, 2.2, v + .72, 1.12, .38, .26, .08, GLAS, LACK, verjuengt(1.6, 2.95, .93, .8, -.1, v + .5))
     for e in (-1, 1):
@@ -92,6 +120,14 @@ def laster(farbe, ladung):
         for z in (v - .05, -1.3, -2.6): m.reifen(e * 1.12, .58, z, .58, .44)
         m.kasten(e * 1.12, 1.26, v - .05, .26, .06, .72, .05, SCHWARZ, GLATT)
     m.kasten(0, .62, v + .98, 1.25, .2, .14, .1, SCHWARZ, GLATT); m.kasten(0, 1.25, v + 1.0, .7, .2, .06, .05, SCHWARZ, GLATT); lichter(m, 1.02, .98, v + 1.02, -L - .05, .18); schild(m, v + 1.13, -L - .08, .62); m.kasten(0, .72, -L, 1.2, .1, .08, .05, SCHWARZ, GLATT)
+    for e in (-1, 1):  # Fahrerhaus und Rahmen: Türfuge, Griff, Tank, Auspuffrohr, Blinker, Seitenleuchten
+        m.kasten(e * 1.325, 1.6, v - .42, .012, .75, .014, .004, SCHWARZ, GLATT, None, 1); m.kasten(e * 1.325, 1.6, v + .55, .012, .75, .014, .004, SCHWARZ, GLATT, None, 1); m.kasten(e * 1.34, 1.5, v - .25, .025, .03, .12, .02, CHROM, METALL, None, 2)
+        m.kasten(e * 1.0, .68, .75, .22, .24, .62, .16, CHROM, METALL); m.kasten(e * 1.05, 2.9, v - 1.0, .06, .85, .06, .05, CHROM, METALL, None, 3); m.kasten(e * 1.12, .82, v + 1.0, .1, .05, .05, .02, (1, .5, .04), LICHT, None, 2)
+        for i in range(4): m.kasten(e * .98, .86, -3.9 + i * 1.2, .03, .04, .06, .02, (1, .5, .04), LICHT, None, 2)
+        for i in range(2): m.kasten(e * 1.2, .5 + i * .3, v + .05, .12, .025, .3, .02, (.35, .36, .38), METALL, None, 2)
+        m.kasten(e * .4, 2.05, v + 1.0, .012, .3, .012, .005, SCHWARZ, GLATT, lambda X, Y, Z, e=e: (X + (Y - 1.8) * .6, Y, Z - (Y - 1.8) * .1), 1)
+    for i in range(7): m.kasten(0, 1.08 + i * .055, v + 1.06, .66, .012, .02, .005, CHROM if i % 2 else SCHWARZ, METALL, None, 1)
+    for i in range(5): m.kasten(-.6 + i * .3, 3.02, v + .3, .05, .04, .05, .02, (1, .62, .1), LICHT, None, 2)
     if ladung == 'fass':
         m.kasten(0, .98, -1.25, 1.3, .12, 3.1, .06, (.55, .33, .16), HOLZ)
         for z in (-3.3, -1.95, -.6, .75):

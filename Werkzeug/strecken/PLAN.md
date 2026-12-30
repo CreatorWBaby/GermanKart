@@ -24,3 +24,11 @@ Jeder Abschnitt hat eigenen Boden, eigene Farbe und eigenes Licht. Der Boden ist
 | Fernsehturm Stuttgart | Wendel hinauf | 1400 m, 4 | Beton, Weinberg | Sonnenuntergang | drei volle Umdrehungen am Turm |
 | Heidelberg | Gassen und Brücke | 1450 m, 3 | Pflaster | Frühling | engste Gassen, zwei Wege zum Schloss |
 | Titisee | See und Uhrwerk | 1900 m, 3 | Holz, Wasser | Vormittag | Fahrt im Inneren einer Kuckucksuhr |
+
+Sachsen (Cup 7):
+
+| Strecke | Form | Länge, Runden | Boden | Licht | Das gibt es nur hier |
+|---|---|---|---|---|---|
+| Dresdner Altstadt | zweimal über die Elbe | 1434 m, 4 | Pflaster, Wiese, Parkett, Kies | warmer Mittag | Fahrt auf dem Deck eines Raddampfers und über die Opernbühne |
+| Bastei | hinauf, über Felsen, Klamm, Fluss | 2160 m, 2 | Sand, Fels, Holz, Wasser | Westernsonne | Sprünge über Hängebrücken, Wildwasser auf der Elbe |
+| Völkerschlachtdenkmal | Schleife um den Denkmalhügel | 1118 m, 5 | Platten, Pflaster, Wasser | Fackelnacht | Ruhmeshalle, große Treppe in den See, Kanonenkugeln |

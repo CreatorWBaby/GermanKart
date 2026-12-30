@@ -1,0 +1,5 @@
+param([string]$Ziel,[string[]]$Paare,[string]$TV='Vorher',[string]$TN='Nachher')
+Add-Type -AssemblyName System.Drawing; $P=($Paare -join ',') -split ','; $w=1280;$h=720;$n=$P.Count
+$B=New-Object Drawing.Bitmap ($w*2+12),(($h+12)*$n-12); $g=[Drawing.Graphics]::FromImage($B); $g.InterpolationMode='HighQualityBicubic'; $g.Clear([Drawing.Color]::White); $f=New-Object Drawing.Font 'Segoe UI',30,([Drawing.FontStyle]::Bold)
+for($i=0;$i -lt $n;$i++){ $q=$P[$i] -split '\|'; for($k=0;$k -lt 2;$k++){ $im=[Drawing.Image]::FromFile($q[$k]); $x=$k*($w+12);$y=$i*($h+12); $g.DrawImage($im,$x,$y,$w,$h); $im.Dispose(); $t=@($TV,$TN)[$k]; $s=$g.MeasureString($t,$f); $g.FillRectangle((New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(190,10,16,30))),$x+16,$y+$h-76,$s.Width+16,58); $g.DrawString($t,$f,[Drawing.Brushes]::White,$x+24,$y+$h-74) } }
+$g.Dispose(); $c=[Drawing.Imaging.ImageCodecInfo]::GetImageEncoders()|?{$_.MimeType -eq 'image/jpeg'}; $e=New-Object Drawing.Imaging.EncoderParameters 1; $e.Param[0]=New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality),90L; $B.Save($Ziel,$c,$e); $B.Dispose()

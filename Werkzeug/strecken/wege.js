@@ -1,4 +1,5 @@
 // Besondere Abschnitte: Tunnel, U-Bahnhof, Stollen, Fahrten über und unter Wasser, Bahnübergänge.
+import { wagenseiten, drehgestell, front } from './turm.js';
 import * as THREE from 'three';
 import { G, Build, MAT, SWAY, PAT, REAL, waterMaterial } from './gfx.js';
 import { sample, place, mod, clamp, zone, inGap, trainD, trainWarn, TRAIN } from './track.js';
@@ -23,6 +24,8 @@ const STYLE = {
   fass: { round: 1, wall: [0xa8703c, 0x8a5630], kind: PAT.wood, stripe: 0x565d6b, lamp: 0xffd08a, gap: 6, out: 0x8a5630, outKind: PAT.wood },
   uhrwerk: { wall: [0x8a5630, 0x7a4a2c], kind: PAT.wood, stripe: 0xffc62e, lamp: 0xffe0a0, gap: 7, out: 0x7a4a2c, outKind: PAT.wood },
   skywalk: { offen: 1, wall: [0xe9edf2, 0xe9edf2], kind: 0, lamp: 0xffffff, gap: 9, out: 0xe9edf2, outKind: 0 },
+  oper: { wall: [0xa3182c, 0x8e1424], kind: PAT.cloth, stripe: 0xffc62e, lamp: 0xffe0a8, gap: 6, out: 0xcdb184, outKind: PAT.stone },
+  ruhm: { wall: [0x9c928a, 0x8a8078], kind: PAT.stone, stripe: 0x6b5a4a, lamp: 0xffb870, gap: 7, out: 0x766d67, outKind: PAT.stone },
   burg: { wall: [0xa8a096, 0x9a9288], kind: PAT.stone, stripe: 0x7a2f2a, lamp: 0xffc070, gap: 7, out: 0x9a9288, outKind: PAT.stone },
   fels: { round: 1, rough: 1, wall: [0x8d8496, 0x7b7386], kind: 0, lamp: 0xffd08a, gap: 12, out: 0x868f96, outKind: 0 },
 };
@@ -178,11 +181,11 @@ export const Wege = {
 };
 
 // Ein U-Bahn-Wagen, Fahrtrichtung +z. Eigene Gestaltung in Gelb mit grünem Band, als S-Bahn in Rot mit hellem Band
-function metro(k, front, back, len = 12.4, [c1, c2] = [0xffcf1f, 0x2f8a5a]) {
-  k.as(PAT.gloss, () => { k.add(G.rbox(2.8, 2.7, len, .3), c1, 0, 1.95, 0); k.add(G.rbox(2.84, .34, len - .2, .1), c2, 0, 1.2, 0); k.add(G.rbox(2.4, .3, len - .6, .14), 0xe9eef5, 0, 3.35, 0); }); k.add(G.rbox(2.5, .6, len - .8, .1), DARK, 0, .5, 0);
-  const n = Math.round(len / 2.4); for (let i = 0; i < n; i++) for (const e of [-1, 1]) k.add(G.rbox(.06, 1.05, 1.75, .02, 1), 0x35506b, e * 1.41, 2.2, (i - (n - 1) / 2) * 2.35);
-  for (const [on, z] of [[front, 1], [back, -1]]) if (on) { k.add(G.rbox(2.2, 1.2, .1, .05), 0x35506b, 0, 2.5, z * len / 2); for (const x of [-.9, .9]) k.add(G.ball(.18, 10, 8), z > 0 ? 0xfff6cf : 0xff4a3a, x, 1.15, z * len / 2); k.add(G.rbox(2.4, .3, .4, .1), STEEL, 0, .65, z * len / 2); }
-  for (const z of [-len * .32, len * .32]) for (const x of [-.8, .8]) k.add(G.cyl(.42, .42, .16, 16), 0x565d6b, x, .42, z, 0, 0, PI / 2);
+function metro(k, vorn, back, len = 12.4, [c1, c2] = [0xffcf1f, 0x2f8a5a]) {
+  k.as(PAT.blech, () => { k.add(G.rbox(2.8, 2.7, len, .3), c1, 0, 1.95, 0); k.add(G.rbox(2.84, .34, len - .2, .1), c2, 0, 1.2, 0); k.add(G.rbox(2.4, .3, len - .6, .14), 0xb8c0ca, 0, 3.35, 0); }); k.add(G.rbox(2.5, .4, len - .8, .1), DARK, 0, .6, 0);
+  wagenseiten(k, len, { yf: 2.3, tueren: [-len * .3, 0, len * .3], dach: 3.48, tuer: c1 });
+  for (const [on, z] of [[vorn, 1], [back, -1]]) if (on) { k.as(PAT.rubber, () => k.add(G.rbox(2.36, 1.36, .08, .05), 0x1a1c24, 0, 2.5, z * len / 2)); k.add(G.rbox(2.2, 1.2, .12, .05), 0x35506b, 0, 2.5, z * len / 2); for (const x of [-.9, .9]) k.add(G.ball(.18, 10, 8), z > 0 ? 0xfff6cf : 0xff4a3a, x, 1.15, z * len / 2); front(k, z * len / 2, z, .9, 1.15); }
+  drehgestell(k, len * .32);
 }
 // Schmalspurdampflok mit zwei kleinen Wagen, Spitze bei z = 0, zusammen TRAIN.len lang
 function steam(k) {

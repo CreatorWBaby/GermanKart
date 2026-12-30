@@ -15,9 +15,9 @@ const setze = (w, u, e, off, r, bau, tief = .5) => { const P = neben(w, w.at_(u)
 // Hang rund um die Strecke: überall stetig, auch zwischen Kehren in verschiedener Höhe, und nie über der tieferen Straße
 export const hang = (w, x, z, n, st, steil = 1.1) => { const T = w.T; let h = -99; for (let i = 0; i < T.N; i += 5) { if (T.oben?.[i]) continue; const v = T.y[i] - .55 - Math.max(0, Math.hypot(T.x[i] - x, T.z[i] - z) - T.hw[i] - T.shoulder - 1.5) * st; if (v > h) h = v; } return Math.min(Math.max(0, h), n.y - .55 + (n.e - 1.5) * steil); };
 /* ---------- Besonderheiten, die an der Rennuhr hängen. Der Export gibt ihnen eine Marke, bewegt werden sie im Spiel ---------- */
-const sonder = (w, art, nr, x, y, z, dreh, bau) => { const g = new THREE.Group(), k = new Build(); g.position.set(x, y, z); g.rotation.set(dreh[0], dreh[1], 0, 'YXZ'); bau(k); const m = k.mesh(); g.add(m); w.root.add(g); (w.sonder ??= []).push([art, nr, m, g]); return m; };
+export const sonder = (w, art, nr, x, y, z, dreh, bau) => { const g = new THREE.Group(), k = new Build(); g.position.set(x, y, z); g.rotation.set(dreh[0], dreh[1], 0, 'YXZ'); bau(k); const m = k.mesh(); g.add(m); w.root.add(g); (w.sonder ??= []).push([art, nr, m, g]); return m; };
 // Laufbänder und Wasserströmung: Stücke von 12 Metern, deren Pfeile oder Schaumstreifen um 4 Meter weiterlaufen
-function baender(w) {
+export function baender(w) {
   const T = w.T; T.belts.forEach((b, i) => {
     const n = Math.round(b.len / 12), L = b.len / n, nass = b.w > 5, gr = b.v > 0; if (!nass && b.finale === 0) { w.strip(() => [[b.d - b.w, 0], [b.d + b.w, 0]], { from: b.s, to: b.s + b.len, step: 1.5, lift: .05, color: s => Math.floor(s / 1.5) % 2 ? 0x3a4150 : 0x434b5c }); for (const e of [-1, 1]) w.strip(() => [[b.d + e * b.w - .18, 0], [b.d + e * b.w + .18, 0]], { from: b.s, to: b.s + b.len, step: 1.5, lift: .09, color: () => GOLD }); }
     for (let j = 0; j < n; j++) { const s = b.s + (j + .5) * L, p = place(T, s, b.d), y0 = sample(T, s - L / 2).y, y1 = sample(T, s + L / 2).y, m = sonder(w, 'band', i, p.x, (y0 + y1) / 2 + (nass ? .16 + (j % 2) * .02 : .1), p.z, [-Math.atan2(y1 - y0, L), p.yaw], k => {
@@ -37,9 +37,9 @@ function katapulte(w) {
   });
 }
 // Fontänen in der Fahrbahn: Steinring mit Düse, die Wassersäule schießt im Takt hoch
-function fontaenen(w) {
+export function fontaenen(w) {
   const T = w.T; T.geysire.forEach((f, i) => {
-    const a = place(T, f.s, 0).yaw; w.b.at(f.x, f.y, f.z, a, q => { q.kind = PAT.stone; q.add(G.tor(f.r, .3, 5, 30), STEIN, 0, .03, 0, PI / 2, 0, 0, 1, 1, .3); q.kind = PAT.gloss; q.add(G.cyl(f.r - .15, f.r - .15, .06, 28), 0x4fb0d8, 0, .06, 0); q.kind = 0; ring(6, (j, b) => q.add(G.cyl(.16, .2, .1, 8), GOLD, Math.sin(b) * 1.3, .1, Math.cos(b) * 1.3)); });
+    const a = place(T, f.s, 0).yaw; w.b.at(f.x, f.y, f.z, a, q => { q.kind = PAT.stone; q.add(G.tor(f.r, .3, 5, 30), STEIN, 0, .03, 0, PI / 2, 0, 0, 1, 1, .3); q.kind = PAT.nass; q.add(G.cyl(f.r - .15, f.r - .15, .06, 28), 0x4fb0d8, 0, .06, 0); q.kind = 0; ring(6, (j, b) => q.add(G.cyl(.16, .2, .1, 8), GOLD, Math.sin(b) * 1.3, .1, Math.cos(b) * 1.3)); });
     sonder(w, 'geysir', i, f.x, f.y + .1, f.z, [0, a], k => { k.kind = PAT.gloss; k.add(G.lathe([[1.5, 0], [.95, 1.5], [.75, 4], [.9, 7], [1.5, 8.6], [1.1, 9.3], [0, 9.6]], 18), 0x9fe0f8, 0, 0, 0); k.kind = 0; for (let j = 0; j < 46; j++) { const u = j / 46, b = j * 2.4, R = u < .7 ? 1 + (j % 3) * .15 : 1.4 + (u - .7) * 5; k.add(G.ball(.2 + (j % 4) * .09, 6, 5), j % 3 ? W : 0xcdf0fc, Math.sin(b) * R, u * 9.4 - (u > .7 ? (j % 5) * .35 : 0), Math.cos(b) * R); } ring(12, (j, b) => k.add(G.ball(.45, 7, 5), W, Math.sin(b) * 1.9, .15, Math.cos(b) * 1.9, 0, 0, 0, 1, .6, 1)); });
   });
 }
@@ -92,7 +92,7 @@ const frankfurt = {
     const b = w.b, r = w.rnd, T = w.T, at = w.at_ = meter(w), sw = T.tunnels[0];
     // Römerberg am Start, dahinter der Dom, gegenüber die Ostzeile aus Fachwerk
     setze(w, .76, -1, 14, 21, roemer); setze(w, 1.75, -1, 26, 22, kaiserdom); { const fz = (w_, x, z, a) => fachwerk(w_, x, z, a); reihe(w, .4, 1.6, 1, 3, fz, 11); reihe(w, 11.02, 11.95, 1, 3, fz, 11); reihe(w, 11.02, 11.95, -1, 3, fz, 11); reihe(w, 1.02, 1.5, -1, 3, fz, 11); }
-    setze(w, 11.4, 1, 5, 5, q => { q.kind = PAT.stone; q.add(G.cyl(3.4, 3.6, 1.2, 8), SANDROT, 0, .8, 0); q.add(G.cyl(.7, 1, 4, 8), SANDROT2, 0, 3, 0); q.kind = PAT.gloss; q.add(G.cyl(3, 3, .1, 24), 0x4fb0d8, 0, 1.4, 0); q.kind = PAT.metal; q.add(G.cone(1, 2.4, 12), BRONZE, 0, 6, 0); q.add(G.ball(.4, 9, 7), BRONZE, 0, 7.5, 0); q.add(G.caps(.12, 1.2, 6), BRONZE, .8, 7, 0, 0, 0, -1); q.add(G.box(1.8, .08, .08), GOLD, 1.5, 7.6, 0); for (const e of [-.8, .8]) q.add(G.dome(.36, 10), GOLD, 1.5 + e, 7, 0, PI); q.kind = 0; });
+    setze(w, 11.4, 1, 5, 5, q => { q.kind = PAT.stone; q.add(G.cyl(3.4, 3.6, 1.2, 8), SANDROT, 0, .8, 0); q.add(G.cyl(.7, 1, 4, 8), SANDROT2, 0, 3, 0); q.kind = PAT.nass; q.add(G.cyl(3, 3, .1, 24), 0x4fb0d8, 0, 1.4, 0); q.kind = PAT.metal; q.add(G.cone(1, 2.4, 12), BRONZE, 0, 6, 0); q.add(G.ball(.4, 9, 7), BRONZE, 0, 7.5, 0); q.add(G.caps(.12, 1.2, 6), BRONZE, .8, 7, 0, 0, 0, -1); q.add(G.box(1.8, .08, .08), GOLD, 1.5, 7.6, 0); for (const e of [-.8, .8]) q.add(G.dome(.36, 10), GOLD, 1.5 + e, 7, 0, PI); q.kind = 0; });
     // Eiserner Steg: Fachwerkbögen links und rechts der Fahrbahn
     { const s0 = at(2.95), s1 = at(3.92), L = s1 - s0, n = 22, hh = u => 3 + 9 * Math.abs(Math.cos(u * PI * 2)), stab = (P, Q, d, c) => { const x = Q[0] - P[0], y = Q[1] - P[1], z = Q[2] - P[2], l = Math.hypot(x, z); b.at((P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2, (P[2] + Q[2]) / 2, l > .01 ? Math.atan2(x, z) : 0, q => { q.kind = PAT.metal; q.add(G.box(d, d, 1), c, 0, 0, 0, -Math.atan2(y, l), 0, 0, 1, 1, Math.hypot(l, y) + d * .5); q.kind = 0; }); }, kn = (i, e, y) => { const s = s0 + i * L / n, p = place(T, s, e * (sample(T, s).hw + T.shoulder + 1.1)); return [p.x, p.y + y, p.z]; };
       for (let i = 0; i < n; i++) { const a = hh(i / n), c = hh((i + 1) / n), C = 0x4f7f78; for (const e of [-1, 1]) { stab(kn(i, e, a), kn(i + 1, e, c), .6, C); stab(kn(i, e, 0), kn(i, e, a), .42, C); stab(kn(i, e, 1.3), kn(i + 1, e, 1.3), .4, C); if (i % 2) stab(kn(i, e, a), kn(i + 1, e, 1.3), .24, 0x6a9a92); else stab(kn(i, e, 1.3), kn(i + 1, e, c), .24, 0x6a9a92); } if (a > 9) stab(kn(i, -1, a), kn(i, 1, a), .5, C);

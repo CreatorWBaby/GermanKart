@@ -43,7 +43,7 @@ class Bau:
 F1, F2, F3, F4 = CO.CMOT_FLOAT1, CO.CMOT_FLOAT2, CO.CMOT_FLOAT3, CO.CMOT_FLOAT4
 VOR = '''
 float3 p=float3(LP.x,LP.z,LP.y)*.01;float3 n=normalize(float3(LN.x,LN.z,LN.y)+1e-5);
-float w=TIEFE*.01*.0011/max(.25,NV);
+float w=TIEFE*.01*.00068/max(.38,NV);
 '''
 def nutzen(m):
     for u in ('used_with_nanite', 'used_with_instanced_static_meshes', 'used_with_static_lighting'):
@@ -82,20 +82,23 @@ struct LACKE { float3 glow; float3 farbe(float k,float3 p,float3 n,float t){
 def welt(name, bewegt=0, kart=False, **eig):
     b = Bau(name, tangent_space_normal=False, **eig); nutzen(b.m); lp, nl = b.raum(); tief, fr = lichtwinkel(b)
     vc = b.n('VertexColor'); k = b.n('TextureCoordinate', coordinate_index=1); ic = b.n('PerInstanceCustomData3Vector', const_default_value=unreal.LinearColor(1, 1, 1, 1)); inst = b.zahl('Instanzfarbe', 0)
-    fa = b.farbe('Farbe', (1, 1, 1)); gl = b.farbe('Glut', (0, 0, 0)); rau = b.zahl('Rau', .8); met = b.zahl('Metall', 0); leucht = b.zahl('Leuchtkraft', 14); nass = b.zahl('Nass', .35)
+    fa = b.farbe('Farbe', (1, 1, 1)); gl = b.farbe('Glut', (0, 0, 0)); cv = b.n('CameraVectorWS'); cl = b.n('Transform', transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_INSTANCE); L.connect_material_expressions(cv, '', cl, ''); rau = b.zahl('Rau', .8); met = b.zahl('Metall', 0); leucht = b.zahl('Leuchtkraft', 14); nass = b.zahl('Nass', .35)
     c = b.code((LACK if kart else '') + 'float NV=1-FR;' + VOR + '''
 float3 c=pow(max(VC,0),2.2)*FARBE*lerp(float3(1,1,1),IC,''' + ('step(4,UV1.y)' if bewegt == 2 else 'INST') + ''');float k=floor(UV1.x+.5);
 ''' + ('c+=UV1.y*BERUF;' if kart else '') + '''
+// Aus der Nähe wandert das Muster mit dem Blick: Fugen und Ziegel bekommen echte Tiefe
+float HM=k<.5?0:k<1.5?.022:k<2.5?.045:k<3.5?.016:k<4.5?.026:k>14.5&&k<15.5?.016:0;
+[branch] if(HM>0&&w<.03){float3 v=normalize(float3(CV.x,CV.z,CV.y)+1e-5);float vz=max(dot(v,n),.22);float3 vt=(v-n*dot(v,n))/vz*1.7*(1-smoothstep(.014,.03,w));float3 p0=p;p=p0-vt*max(0,HM-g.muster(c,k,p0,n,w).w);p=p0-vt*max(0,HM-g.muster(c,k,p,n,w).w);}
 float4 m=g.muster(c,k,p,n,w);float3 t=abs(n.y)>.96?float3(1,0,0):normalize(cross(float3(0,1,0),n)),bb=cross(n,t);
-float3 nn=n;if(k<7.5&&k>.5||k>11.5&&k<12.5||k>13.5){float e=max(w,.004);float h1=g.muster(c,k,p+t*e,n,w).w,h2=g.muster(c,k,p+bb*e,n,w).w;float2 d=clamp(float2(h1-m.w,h2-m.w)/e,-1.2,1.2);nn=normalize(n-t*d.x-bb*d.y);}
+float3 nn=n;if(k<7.5&&k>-1||k>11.5&&k<12.5||k>13.5){float e=max(w,k>16.5?.25:.004);float3 cc=k>5.5&&k<6.5?float3(-1,0,0):c;float h1=g.muster(cc,k,p+t*e,n,w).w,h2=g.muster(cc,k,p+bb*e,n,w).w;float2 d=clamp(float2(h1-m.w,h2-m.w)/e*1.5,-1.4,1.4);nn=normalize(n-t*d.x-bb*d.y);}
 RAUH=RAU;MET=METALL;
-if(k>7.5){if(k<8.5){MET=.9;RAUH=.32+.12*g.vn(p.xz*3+p.y);}else if(k<9.5){RAUH=.16;MET=.0;}else if(k<10.5)RAUH=.62;else if(k<11.5)RAUH=.42;else if(k<13.5)RAUH=.9;else RAUH=.5;}
+if(k>7.5){if(k<8.5){MET=.9;RAUH=.32+.12*g.vn(p.xz*3+p.y);}else if(k<9.5){RAUH=.16;MET=.0;}else if(k<10.5)RAUH=.62;else if(k<11.5)RAUH=.42;else if(k<13.5)RAUH=.9;else if(k<14.5)RAUH=.5;else if(k<15.5)RAUH=.8+.15*(g.vn(p.xz*2+p.y*2)-.5);else if(k<16.5){RAUH=.34+.16*g.vn(p.xz*1.3+p.y*.8);MET=.12;}else if(k<17.5)RAUH=.92;else RAUH=.05;}
 else if(k>.5)RAUH=.78+.16*(g.vn(p.xz*2+p.y*2)-.5);
-float oben=smoothstep(.75,.98,n.y)*NASS*(k==6||k==5?0:1);RAUH=lerp(RAUH,.12,oben*smoothstep(.35,.65,g.fb(p.xz*.35)));
+float oben=smoothstep(.75,.98,n.y)*NASS*(k==6||k==5||k>16.5?0:1);RAUH=lerp(RAUH,.12,oben*smoothstep(.35,.65,g.fb(p.xz*.35)));
 GLUEH=GLUT*c;if(k>12.5&&k<13.5)GLUEH=c*LEUCHT;
 ''' + ('''if(LACKNR>.5&&(k==12||(UV1.y>.24&&(k==9||k==0)))){LACKE L;m.xyz=L.farbe(LACKNR,p,nn,ZEIT);GLUEH=L.glow*GLANZ;oben=0;MET=LACKNR<1.5?.1:LACKNR<3.5?.75:.15;RAUH=LACKNR<1.5?.25:LACKNR<3.5?.18:.3;}
 ''' if kart else '') + '''NORM=float3(nn.x,nn.z,nn.y);return m.xyz*(1-.35*oben);
-''', [('LP', lp), ('LN', nl), ('TIEFE', tief), ('FR', fr), ('VC', vc), ('UV1', k), ('IC', ic), ('INST', inst), ('FARBE', fa), ('GLUT', gl), ('RAU', rau), ('METALL', met), ('LEUCHT', leucht), ('NASS', nass)] + ([('BERUF', b.n('VectorParameter', parameter_name='Beruf', default_value=unreal.LinearColor(1, .45, .03, 1), use_custom_primitive_data=True, primitive_data_index=0)), ('LACKNR', b.n('ScalarParameter', parameter_name='Lack', default_value=0, use_custom_primitive_data=True, primitive_data_index=4)), ('GLANZ', b.zahl('Glanz', 1)), ('ZEIT', b.n('Time'))] if kart else []), F3, [('RAUH', F1), ('MET', F1), ('GLUEH', F3), ('NORM', F3)])
+''', [('CV', cl), ('LP', lp), ('LN', nl), ('TIEFE', tief), ('FR', fr), ('VC', vc), ('UV1', k), ('IC', ic), ('INST', inst), ('FARBE', fa), ('GLUT', gl), ('RAU', rau), ('METALL', met), ('LEUCHT', leucht), ('NASS', nass)] + ([('BERUF', b.n('VectorParameter', parameter_name='Beruf', default_value=unreal.LinearColor(1, .45, .03, 1), use_custom_primitive_data=True, primitive_data_index=0)), ('LACKNR', b.n('ScalarParameter', parameter_name='Lack', default_value=0, use_custom_primitive_data=True, primitive_data_index=4)), ('GLANZ', b.zahl('Glanz', 1)), ('ZEIT', b.n('Time'))] if kart else []), F3, [('RAUH', F1), ('MET', F1), ('GLUEH', F3), ('NORM', F3)])
     nw = b.n('Transform', transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_INSTANCE, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD); L.connect_material_expressions(c, 'NORM', nw, ''); no = b.n('Normalize'); L.connect_material_expressions(nw, '', no, '')
     b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(c, 'RAUH', P.MP_ROUGHNESS); b.aus(c, 'MET', P.MP_METALLIC); b.aus(c, 'GLUEH', P.MP_EMISSIVE_COLOR); b.aus(no, '', P.MP_NORMAL)
     if bewegt:
@@ -131,7 +134,9 @@ float3 c=T0*pow(max(VC,0),2.2)*FARBE;c*=lerp(lerp(float3(1.38,1.27,1.09),float3(
 c*=lerp(1,.52,feucht)*lerp(1,.62,pf);
 RAUH=lerp(lerp(.86,.42,feucht)-.12*g.vn(q*.35)+.1*(korn2-.5)*e2,.035,smoothstep(.25,.75,pf));RAUH=lerp(RAUH,lerp(.92,.24+.1*mittel,glatt),lose*(1-.6*saturate(NAESSE)));
 float d=.012;float h0=korn*.35+korn2*.65,hx=g.vn((q+float2(d,0))*55.)*.35+g.vn((q+float2(d,0))*23.)*.65,hy=g.vn((q+float2(0,d))*55.)*.35+g.vn((q+float2(0,d))*23.)*.65;
-float2 s=(float2(hx,hy)-h0)*.5*e*(1-glatt)*(1-smoothstep(.15,.6,pf));float3 nn=normalize(n+float3(-s.x,0,-s.y));NORM=float3(nn.x,nn.z,nn.y);
+float2 s=(float2(hx,hy)-h0)*.5*e*(1-glatt)*(1-smoothstep(.15,.6,pf));float hh=(dot(TEX,.333)*.030*(1-weiss)*(1-.7*glatt)-spalt*.022+weiss*.004+(g.fb(q*1.1)-.5)*.03*(1-glatt)+(g.vn(q*9.)-.5)*.004)*(1-smoothstep(.25,.7,pf))*(1-smoothstep(.02,.11,w));
+float3 px=ddx(p),py=ddy(p),r1=cross(py,n),r2=cross(n,px);float dt=dot(px,r1);float3 gr=sign(dt)*(ddx(hh)*r1+ddy(hh)*r2);float gl=length(gr)/max(abs(dt),1e-9);gr*=min(1,.9/max(gl,1e-5))/max(abs(dt),1e-9);
+float3 nn=normalize(n+float3(-s.x,0,-s.y)-gr);NORM=float3(nn.x,nn.z,nn.y);
 return c;
 ''', [('LP', lp), ('LN', nl), ('TIEFE', tief), ('FR', fr), ('VC', vc), ('TEX', (tex, 'RGB')), ('FARBE', fa), ('NAESSE', nass), ('BELAG', bel)], F3, [('RAUH', F1), ('NORM', F3)])
     b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(c, 'RAUH', P.MP_ROUGHNESS); b.aus(c, 'NORM', P.MP_NORMAL); return b.fertig()
@@ -162,19 +167,30 @@ def strahl():
     b = Bau('M_Strahl', blend_mode=unreal.BlendMode.BLEND_ADDITIVE, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True); uv = b.n('TextureCoordinate'); fa = b.farbe('Farbe', (1, 1, 1)); kraft = b.zahl('Leuchtkraft', .25)
     c = b.code('return lerp(FARBE,1,.4)*KRAFT*pow(saturate(1-UV.y),1.6);', [('UV', uv), ('FARBE', fa), ('KRAFT', kraft)], F3); b.aus(c, 'return', P.MP_EMISSIVE_COLOR); return b.fertig()
 
-def wasser():
-    b = Bau('M_Wasser', tangent_space_normal=False, two_sided=True); wp = b.n('WorldPosition'); zeit = b.n('Time'); tief = b.n('PixelDepth'); fa = b.farbe('Farbe', (.01, .06, .08)); flach = b.farbe('Flach', (.03, .2, .24)); uv = b.n('TextureCoordinate'); welle = b.zahl('Welle', 0); lang = b.zahl('Laenge', 172); breit = b.zahl('Breite', 20)
+def wasser(): # echtes Wasser: man sieht ein Stück hinein, darin wird Licht geschluckt und gestreut. Wellenzüge aus vielen Richtungen, Böen, Schaumkronen
+    b = Bau('M_Wasser', tangent_space_normal=False, two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_SINGLE_LAYER_WATER); wp = b.n('WorldPosition'); zeit = b.n('Time'); tief = b.n('PixelDepth'); fa = b.farbe('Farbe', (.01, .06, .08)); flach = b.farbe('Flach', (.03, .2, .24)); uv = b.n('TextureCoordinate'); welle = b.zahl('Welle', 0); lang = b.zahl('Laenge', 172); breit = b.zahl('Breite', 20)
     c = b.code('''
-float2 q=WP.xy*.01;float t=T,na=1-smoothstep(50,260,TIEFE*.01);
-#define WV(P) (g.vn((P)*.16+float2(t*.27,t*.16))*2.4+g.vn((P)*.47-float2(t*.42,-t*.33))*1.2+g.vn((P)*1.3+float2(t*.7,-t*.6))*.42+g.vn((P)*3.1-float2(t*1.2,t*1.))*.15+g.vn((P)*8.+float2(t*2.,t*1.5))*.035+sin(dot(P,float2(.8,.55))*.9-t*1.9+g.vn((P)*.2)*5.)*.16)
-float h=WV(q),e=.12+TIEFE*.00006;float2 d=float2(WV(q+float2(e,0))-h,WV(q+float2(0,e))-h)/e;
-NORM=normalize(float3(-d*.44*lerp(.2,1,na),1));
-float f=abs(g.vn(q*.55+float2(t*.34,t*.12)+h*.5)-.5);float schaum=smoothstep(.035,.008,f)*smoothstep(1.7,2.5,h)*.32*na;
-if(WELLE>0){float ufer=min(UV.y,LANG-UV.y)+sin(T*1.3)*.5+(g.vn(q*.9+T*.2)-.5)*3.;schaum=max(schaum,.85*smoothstep(-5.,-1.,UV.y)*smoothstep(3.6,.9,ufer)*smoothstep(.25,.6,g.vn(q*2.3+float2(T*.3,-T*.2))+smoothstep(2.,.6,ufer)));}
-float gz=smoothstep(.72,.9,g.vn(q*5.3+float2(t*1.3,-t*.9)))*smoothstep(.6,.85,g.vn(q*4.1-float2(t*1.1,t*1.4)))*smoothstep(1.6,2.8,h)*na;GLITZ=FLACH*9*gz;// Sonnenglitzer auf den Wellenkämmen
-RAUH=lerp(.06,.6,schaum);return lerp(lerp(FARBE,FLACH,smoothstep(1.,3.3,h)*.6),.85,schaum);
-''', [('WP', wp), ('T', zeit), ('TIEFE', tief), ('FARBE', fa), ('FLACH', flach), ('UV', uv), ('WELLE', welle), ('LANG', lang)], F3, [('NORM', F3), ('RAUH', F1), ('GLITZ', F3)])
-    b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(c, 'RAUH', P.MP_ROUGHNESS); b.aus(c, 'NORM', P.MP_NORMAL); b.aus(c, 'GLITZ', P.MP_EMISSIVE_COLOR)
+struct W_{GK g;float T,na;
+float3 zug(float2 q,float2 r,float k,float a,float s,float ph){float f=dot(q,r)*k-T*s+ph,o=sin(f)*.5+.5,h=pow(o,1.7);return float3(h*a,r*k*a*.85*pow(max(o,1e-3),.7)*cos(f));}
+float3 hoch(float2 q){float2 v=q+float2(g.vn(q*.07+T*.05),g.vn(q*.07+9.-T*.04))*7.;float boe=.45+.9*smoothstep(.25,.75,g.vn(q*.021+float2(T*.05,T*.03)));float3 s=0;
+s+=zug(v,float2(.80,.60),.55,.26,1.5,0.);s+=zug(v,float2(.36,.93),.83,.17,1.9,1.7);s+=zug(v,float2(.99,-.12),1.21,.12,2.3,4.1);s+=zug(v,float2(-.31,.95),1.77,.075,2.9,2.3);
+s+=zug(v,float2(.64,-.77),2.6,.05*boe,3.5,.4)*na;s+=zug(v,float2(.88,.47),3.9,.034*boe,4.4,5.2)*na;s+=zug(v,float2(.12,.99),5.7,.022*boe,5.3,3.3)*na;s+=zug(v,float2(-.7,.71),8.3,.013*boe,6.6,1.1)*na;
+return s;}};
+W_ W;float2 q=WP.xy*.01;float t=T;W.T=T;W.na=1-smoothstep(22,130,TIEFE*.01);float na=W.na,nah=1-smoothstep(6,38,TIEFE*.01);
+float3 H=W.hoch(q);float h=H.x;float2 d=H.yz;float boe=.35+.9*smoothstep(.25,.75,g.vn(q*.021+float2(t*.05,t*.03)));
+#define RI(P) (g.vn((P)*2.7+float2(t*.9,t*.5))*.5+g.vn((P)*6.1-float2(t*1.1,-t*.8))*.24+g.vn((P)*13.+float2(-t*1.7,t*1.9))*.11*nah)
+float e=.03+TIEFE*.00003,r0=RI(q);d+=float2(RI(q+float2(e,0))-r0,RI(q+float2(0,e))-r0)/e*.11*boe*(.15+.85*na);
+NORM=normalize(float3(-d*lerp(.13,.86,na*na),1));
+// Schaumkronen: Netz aus Bläschen, nur auf hohen Wellen in Böen
+float zell=smoothstep(.17,.02,g.riss(q*2.6+float2(t*.12,-t*.08)+d*.25)),fein=g.vn(q*17.+t*.4);float krone=smoothstep(.34,.56,h)*smoothstep(.75,1.15,boe)*na;float schaum=krone*saturate(zell*.8+fein*.35)*.75;
+if(WELLE>0){float ufer=min(UV.y,LANG-UV.y)+sin(T*1.3)*.5+(g.vn(q*.9+T*.2)-.5)*3.;schaum=max(schaum,.9*smoothstep(-5.,-1.,UV.y)*smoothstep(3.6,.9,ufer)*saturate(zell*.7+smoothstep(.3,.7,g.vn(q*2.3+float2(T*.3,-T*.2)))*.6+smoothstep(1.6,.4,ufer)*.6));}
+float gz=smoothstep(.72,.9,g.vn(q*5.3+float2(t*1.3,-t*.9)))*smoothstep(.6,.85,g.vn(q*4.1-float2(t*1.1,t*1.4)))*smoothstep(.3,.6,h)*na;GLITZ=FLACH*7*gz;
+DECK=schaum;STREU=(FLACH*.5+FARBE*.9)*.0052*(1+1.6*smoothstep(.25,.65,h)*na);SCHLUCK=float3(.0082,.0030,.0025)*(1.35-saturate(FLACH*2.2));
+RAUH=lerp(.05+.15*(1-na)*(.6+.4*boe),.7,schaum);return .85;
+''', [('WP', wp), ('T', zeit), ('TIEFE', tief), ('FARBE', fa), ('FLACH', flach), ('UV', uv), ('WELLE', welle), ('LANG', lang)], F3, [('NORM', F3), ('RAUH', F1), ('GLITZ', F3), ('DECK', F1), ('STREU', F3), ('SCHLUCK', F3)])
+    b.aus(c, 'return', P.MP_BASE_COLOR); b.aus(c, 'RAUH', P.MP_ROUGHNESS); b.aus(c, 'NORM', P.MP_NORMAL); b.aus(c, 'GLITZ', P.MP_EMISSIVE_COLOR); b.aus(c, 'DECK', P.MP_OPACITY); b.aus(b.zahl('Glanz', .5), '', P.MP_SPECULAR)
+    w = b.n('SingleLayerWaterMaterialOutput'); log('Wasserausgang', L.get_material_expression_input_names(w))
+    for pin, q in zip(L.get_material_expression_input_names(w), ('STREU', 'SCHLUCK')): log(pin, L.connect_material_expressions(c, q, w, pin))
     o = b.code('float u=UV.y,d=UV.x;float h=.55*sin(u*.27-T*2.1+d*.09)+.22*sin(u*.61+d*.33-T*2.9),r=clamp(min(u,LANG-u)/14.,0,1);return float3(0,0,WELLE*100*lerp(max(h,0),h,r)*r*(1-smoothstep(BREIT,BREIT+13,abs(d))));', [('UV', uv), ('T', zeit), ('WELLE', welle), ('LANG', lang), ('BREIT', breit)], F3); b.aus(o, 'return', P.MP_WORLD_POSITION_OFFSET)
     return b.fertig()
 
@@ -233,7 +249,7 @@ def fassungen(daten, ordner, M, texturen):
             if d['art'] == 'strasse': za('Naesse', .03)
         if d['art'] == 'wasser' and TH is not None:
             if W: za('Laenge', W[0]['len']); za('Breite', max(ST['hw']) + ST['shoulder'])
-            if tag: vek('Farbe', linear(0x1c6a78 if TH.get('river') else 0x0d6fae, .55)); vek('Flach', linear(0x4fb09a if TH.get('river') else 0x35b4d8, .8))
+            if tag: vek('Farbe', linear(0x1c6a78 if TH.get('river') else 0x0f5c8c, .5)); vek('Flach', linear(0x4a9c8c if TH.get('river') else 0x3a9db8, .6))
         L.update_material_instance(mi); E.save_loaded_asset(mi); aus[d['name']] = mi
     return aus
 if __name__ == '__main__':

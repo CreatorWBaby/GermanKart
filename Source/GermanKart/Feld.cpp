@@ -79,6 +79,7 @@ void AFeld::Aufbauen(const FStrecke& T, const TArray<FStarter>& Wer, int32 Zahl)
 	if (T.bArena) { Herzen.Add(Menge(TEXT("/Game/Sonder/Sonder_Herz"), T.Herzen.Num())); Herzen.Add(Menge(TEXT("/Game/Sonder/Sonder_Herz"), 72)); Herzen.Add(Menge(TEXT("/Game/Sonder/Sonder_HerzGold"), 2)); UInstancedStaticMeshComponent* L = Menge(TEXT("/Engine/BasicShapes/Cylinder"), 2); L->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materialien/M_Funke"))); L->SetCastShadow(false); for (int32 i = 0; i < 2; i++) L->SetCustomData(i, { 1, .6f, .08f, .5f }, true); Herzen.Add(L); HerzGross.Init(1, T.Herzen.Num()); Krone = Netz(Wurzel, TEXT("/Game/Sonder/Sonder_Krone")); Krone->SetVisibility(false); }
 	for (int32 i = 0; i < KARTS; i++) { UStaticMeshComponent* s = Netz(Wurzel, TEXT("/Game/Items/Items_Schirm")); UStaticMeshComponent* r = Netz(Wurzel, TEXT("/Game/Items/Items_Rakete")); s->SetVisibility(false); r->SetVisibility(false); Schirme.Add(s); Raketen.Add(r); }
 	Glas = Menge(TEXT("/Game/Items/Items_Kiste"), T.Kisten.Num()); Glas->SetCastShadow(false); Fragen = Menge(TEXT("/Game/Items/Items_Frage"), T.Kisten.Num()); static const FLinearColor F[5] = { FLinearColor(1, .06f, .08f), FLinearColor(1, .45f, 0), FLinearColor(.02f, .55f, .1f), FLinearColor(.02f, .35f, 1), FLinearColor(.45f, .08f, 1) };
+	if (!T.bArena) { Ampel = Menge(TEXT("/Engine/BasicShapes/Sphere"), 12); Ampel->SetMaterial(0, Funke); Ampel->SetCastShadow(false); }
 	Leuchten = Menge(TEXT("/Engine/BasicShapes/Sphere"), T.Kisten.Num()); Leuchten->SetMaterial(0, Funke); Leuchten->SetCastShadow(false);
 	for (int32 i = 0; i < T.Kisten.Num(); i++) { const FLinearColor& c = F[(i + i / 5 * 2) % 5]; Glas->SetCustomData(i, { c.R, c.G, c.B, 1.f }, i == T.Kisten.Num() - 1); Leuchten->SetCustomData(i, { c.R + .12f, c.G + .12f, c.B + .12f, .26f }, i == T.Kisten.Num() - 1); }
 	if (const int32 m = T.Muenzen.Num()) { Muenze = Menge(TEXT("/Game/Sonder/Sonder_Muenze"), m); MuenzSchein = Menge(TEXT("/Engine/BasicShapes/Sphere"), m); MuenzSchein->SetMaterial(0, Funke); MuenzSchein->SetCastShadow(false); for (int32 i = 0; i < m; i++) MuenzSchein->SetCustomData(i, { 1, .55f, .06f, .2f }, i == m - 1); }
@@ -159,9 +160,22 @@ bool AFeld::Ehrung(const TArray<int32>& Folge, const FTransform& B, FTransform& 
 	return Dabei;
 }
 
+// Startampel unter dem Banner: je Sekunde geht eine rote Lampe mehr an, beim Start werden alle grün. Das Gehäuse gehört zur Strecke
+void AFeld::Startampel(const FStrecke& T, int32 Uhr)
+{
+	const int32 n = Uhr >= 0 ? (Uhr < 5 * HZ ? 4 : 0) : FMath::Clamp(4 - (-Uhr + HZ - 1) / HZ, 0, 3); if (!Ampel || n == AmpelStand) return; AmpelStand = n;
+	const FPunkt p = T.Punkt(0); TArray<FTransform> L; L.SetNum(12);
+	for (int32 i = 0; i < 6; i++)
+	{
+		const bool Rot = i < 3, An = Rot ? n < 4 && i < n : n == 4; const double x = (i % 3 - 1) * 1.9, y = Rot ? 5.78 : 4.72, z = -.5; const FVector O(p.x + p.tz * x + p.tx * z, p.z - p.tx * x + p.tz * z, p.y + y);
+		L[i] = FTransform(FRotator::ZeroRotator, O * 100, FVector(An ? .74 : .66)); L[i + 6] = An ? FTransform(FRotator::ZeroRotator, O * 100, FVector(1.18)) : WEG;
+		Ampel->SetCustomData(i, Rot ? (An ? TArray<float>{ 9, .25f, .1f, 1 } : TArray<float>{ .16f, .012f, .01f, 1 }) : (An ? TArray<float>{ .3f, 8, 1.1f, 1 } : TArray<float>{ .01f, .13f, .03f, 1 }), false); Ampel->SetCustomData(i + 6, Rot ? TArray<float>{ 1, .05f, .03f, .3f } : TArray<float>{ .06f, 1, .2f, .3f }, i == 5);
+	}
+	Ampel->BatchUpdateInstancesTransforms(0, L, true, true, true);
+}
 void AFeld::Zeige(const FRennen& R, const TArray<FKart>& Davor, const FStrecke& T, double a, float Dt, const TArray<FVector4>& V)
 {
-	const double t = GetWorld()->GetTimeSeconds();
+	Startampel(T, R.K[0].Uhr); const double t = GetWorld()->GetTimeSeconds();
 	for (int32 i = 1; i < R.K.Num(); i++)
 	{
 		const FKart &k = R.K[i], &p = Davor[i]; FBild& B = Bilder[i]; const double u = FMath::Square(k.x - p.x) + FMath::Square(k.z - p.z) > 60 ? 1 : a, x = FMath::Lerp(p.x, k.x, u) + V[i].X, y = FMath::Lerp(p.y, k.y, u) + V[i].Y, z = FMath::Lerp(p.z, k.z, u) + V[i].Z, g = p.Gier + FMath::UnwindRadians(k.Gier - p.Gier) * u + V[i].W, q = FMath::Lerp(p.Quer, k.Quer, u);

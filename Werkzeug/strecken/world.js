@@ -1,6 +1,7 @@
 // Kulisse: Gelände, Fahrbahn, Hindernisse und die Wahrzeichen der Bundesländer.
 import * as THREE from 'three';
 import { belebe } from './leben.js';
+import { szenen } from './szenen.js';
 import { setFine, fine, G, Build, toon, roadMaterial, waterMaterial, CLOCK, REAL, MAT, TREE, SWAY, CROWD, PAT } from './gfx.js';
 import { Boxes } from './boxes.js';
 import { sample, place, mod, clamp, pressDown, pressWarn, rollerD, PENDEL, ground, inGap, waveH, hang } from './track.js';
@@ -12,8 +13,9 @@ import { LANDS as KIRMES } from './kirmes.js';
 import { LANDS as BAYERN, schmuck } from './bayern.js';
 import { LANDS as NRW } from './nrw.js';
 import { LANDS as BW } from './bw.js';
+import { LANDS as SACHSEN } from './sachsen.js';
 import { LANDS as HESSEN, vorab } from './hessen.js';
-const LANDS = { ...EICHEN, ...HAMBURG, ...BERLIN, ...BAYERN, ...NRW, ...BW, ...HESSEN, ...KIRMES };
+const LANDS = { ...EICHEN, ...HAMBURG, ...BERLIN, ...BAYERN, ...NRW, ...BW, ...HESSEN, ...SACHSEN, ...KIRMES };
 import { Belag, LOSE } from './belag.js';
 import { NAME } from './name.js';
 
@@ -33,11 +35,17 @@ const THEMES = {
 for (const id in LANDS) { THEMES[id] = LANDS[id].th; for (const k in LANDS[id].pats || {}) pat(k, ...LANDS[id].pats[k]); }
 function canvasTex(w, h, draw, rep = false) { const c = document.createElement('canvas'); const S = rep ? 1 : Math.max(w, h) <= 1024 ? 2 : 1, g = c.getContext('2d'); c.width = w * S; c.height = h * S; g.scale(S, S); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
 
+// Startampel: hängt an Rohren unter dem Banner. Die Lampen selbst leuchten im Spiel, hier entstehen Gehäuse, Blenden, Schrauben und Kabel
+const startampel = b => { const Z = 0x1c1d26, R = 0x343845, GELB = 0xffc21a; b.as(PAT.blech, () => { b.add(G.rbox(6.3, 2.36, .62, .14), Z, 0, 5.25, 0); b.add(G.rbox(6.62, .16, .8, .05), R, 0, 6.42, 0); b.add(G.rbox(6.62, .16, .8, .05), R, 0, 4.08, 0); for (const e of [-1, 1]) b.add(G.rbox(.16, 2.5, .8, .05), R, e * 3.24, 5.25, 0); });
+  for (const x of [-2.5, -.95, .95, 2.5]) { b.add(G.cyl(.075, .075, .6, 10), STEEL, x, 6.7, 0); b.add(G.cyl(.17, .17, .07, 12), STEEL, x, 6.5, 0); } for (const e of [-1, 1]) for (let i = 0; i < 3; i++) b.add(G.tor(.32 + i * .05, .025, 6, 14, PI), 0x14151c, e * (1.4 + i * .1), 6.5, .2, 0, 0, 0);
+  for (const x of [-1.9, 0, 1.9]) { b.as(PAT.blech, () => b.add(G.rbox(1.62, 2.12, .16, .08), 0x0f1016, x, 5.25, -.36)); for (const y of [5.78, 4.72]) { b.add(G.tor(.43, .055, 10, 28), STEEL, x, y, -.46); b.add(G.cyl(.4, .4, .05, 28), 0x08090c, x, y, -.45, PI / 2); b.as(PAT.blech, () => { b.add(new THREE.CylinderGeometry(.5, .47, .62, 22, 1, true, -PI * .62, PI * 1.24), 0x15161e, x, y, -.76, -PI / 2, 0, 0); b.add(new THREE.CylinderGeometry(.47, .44, .62, 22, 1, true, -PI * .62, PI * 1.24), 0x23252f, x, y, -.76, -PI / 2, 0, 0, -1, 1, 1); }); for (let k = 0; k < 6; k++) b.add(G.cyl(.028, .028, .05, 6), 0xd9dde4, x + Math.sin(k * PI / 3 + .5) * .56, y + Math.cos(k * PI / 3 + .5) * .5, -.45, PI / 2); } }
+  for (const x of [-.95, .95]) b.add(G.box(.05, 2, .06), 0x4a4f5c, x, 5.25, -.36); for (let i = 0; i < 14; i++) b.add(G.box(.42, .1, .03), i % 2 ? GELB : 0x15161e, -2.76 + i * .425, 4.08, -.42); for (const e of [-1, 1]) for (const y of [4.3, 6.2]) b.add(G.cyl(.045, .045, .05, 6), 0xd9dde4, e * 3.02, y, -.34, PI / 2);
+  for (let i = 0; i < 9; i++) b.add(G.box(.9, .035, .03), 0x4a4f5c, i % 3 * 1.9 - 1.9, 4.9 + (i / 3 | 0) * .25, .33); for (const e of [-1, 1]) { b.add(G.cyl(.11, .13, .1, 12), 0x2a2a38, e * 2.95, 6.56, 0); b.as(PAT.glow, () => b.add(G.dome(.1, 12), 0xffa02a, e * 2.95, 6.6, 0)); } };
 export class World {
   constructor(T, quality = 2) {
-    vorab(T); for (const l of [NRW.nrw3, ...Object.values(BW)]) l.w = { T }; this.T = T; this.th = THEMES[T.def.id]; this.kinds = new Map(KINDS); if (this.th.night) for (const c of [LIT, 0xfff3b0]) this.kinds.set(c, PAT.glow); this.q = quality; this.root = new THREE.Group(); this.tick = []; this.rnd = rng(T.index * 99 + 5); this.solid = []; this.pools = [];
+    vorab(T); for (const l of [NRW.nrw3, ...Object.values(BW), ...Object.values(SACHSEN)]) l.w = { T }; this.T = T; this.th = THEMES[T.def.id]; this.kinds = new Map(KINDS); if (this.th.night) for (const c of [LIT, 0xfff3b0]) this.kinds.set(c, PAT.glow); this.q = quality; this.root = new THREE.Group(); this.tick = []; this.rnd = rng(T.index * 99 + 5); this.solid = []; this.pools = [];
     const R = this.root; this.b = new Build(this.kinds); this.moving = [];
-    this.sky(); this.landmarks(); this.terrain(); this.road(); this.tunnels(); this.crossings(); this.props(); this.gate(); this.leben = belebe(this); this.nature(); this.life(); this.leben.finish();
+    this.sky(); this.landmarks(); this.terrain(); this.road(); this.tunnels(); this.crossings(); this.props(); this.gate(); this.leben = belebe(this); this.szenen = szenen(this); this.nature(); this.life(); this.leben.finish();
     R.add(this.b.mesh()); for (const m of [...R.children]) if (m.isMesh && !m.isInstancedMesh) this.cells(m, m === this.sea ? 330 : 110);
   }
   // Teilt ein großes Netz nach Lage in Stücke, damit die Grafikkarte nur sieht, was im Bild liegt. Der Rest hängt als Kind am ersten Stück
@@ -166,7 +174,7 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
       this.edge(cr(p => [[e * (w(p) - .07), .22], [e * (w(p) - .07), .4]]), { color: () => W });
       } else if (th.pflaster) {
         this.edge(cr(p => [[-.12, 0], [-.1, .2], [.02, .26], [.5, .26], [.55, .1]].map(([d, y]) => [e * (w(p) + d), y])), { color: () => 0xe6dbc6, kind: PAT.stone }).castShadow = true;
-        this.edge(cr(p => [[e * (w(p) + .55), .1], [e * (w(p) + .55), -3.2]]), { color: () => th.verge, kind: PAT.stone });
+        this.edge(cr(p => [[e * (w(p) + .55), .1], [e * (w(p) + .55), -3.2]]), { color: () => th.grass ? 0xcdc5b6 : th.verge, kind: PAT.concrete });
         for (const [y0, y1] of [[.56, .72], [.96, 1.12]]) this.edge(cr(p => [[.2, y0], [.14, y0], [.14, y1], [.2, y1], [.2, y0]].map(([d, y]) => [e * (w(p) + d), y])), { color: () => 0xa8683a, kind: PAT.wood }).castShadow = true;
         const post = new Build(); post.add(G.rbox(.18, 1.05, .18, .04, 2), 0x8a5630, 0, .75, 0); post.add(G.cone(.15, .16, 4), 0xc78a4e, 0, 1.36, 0, 0, Math.PI / 4); const P = [];
         for (let s = 0; s < T.len; s += 2.4) { if (wet(s) || inGap(T, s)) continue; const k = sample(T, s), a = place(T, s, e * (w(k) + .24)); P.push([a.x, a.y, a.z, 1, Math.atan2(k.x - a.x, k.z - a.z)]); }
@@ -174,7 +182,7 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
       } else {
         // Sockel aus lackiertem Beton, darüber eine gewellte Leitplanke aus Stahl auf Pfosten
         this.edge(cr(p => [[-.12, 0], [-.08, .3], [.0, .4], [.12, .44], [.42, .44], [.55, .36], [.58, .1]].map(([d, y]) => [e * (w(p) + d), y])), { color: pan, kind: PAT.gloss, smooth: true, wo: planke }).castShadow = true;
-        this.edge(cr(p => [[e * (w(p) + .58), .1], [e * (w(p) + .58), -3.2]]), { color: () => th.verge, kind: PAT.stone, wo: planke }); this.raender(e, cr, w, s => !wet(s) && !inGap(T, s) && !T.trains.some(q => Math.abs(s - q.s) < 2.6));
+        this.edge(cr(p => [[e * (w(p) + .58), .1], [e * (w(p) + .58), -3.2]]), { color: () => th.grass ? 0xcdc5b6 : th.verge, kind: PAT.concrete, wo: planke }); this.raender(e, cr, w, s => !wet(s) && !inGap(T, s) && !T.trains.some(q => Math.abs(s - q.s) < 2.6));
         this.edge(cr(p => [[.13, .58], [.05, .6], [-.03, .66], [-.03, .72], [.07, .8], [.07, .84], [-.03, .92], [-.03, .98], [.05, 1.04], [.13, 1.06]].map(([d, y]) => [e * (w(p) + d), y])), { color: () => 0xc9d3de, kind: PAT.metal, smooth: true, wo: planke }).castShadow = true;
         this.edge(cr(p => [[e * (w(p) + .13), 1.06], [e * (w(p) + .15), .82], [e * (w(p) + .13), .58]]), { color: () => 0x8b96a4, kind: PAT.metal, wo: planke });
         const post = new Build(); post.add(G.rbox(.14, .85, .16, .03, 2), 0x9fb0c2, 0, .72, 0); post.add(G.cyl(.05, .05, .06, 8), 0x565d6b, 0, .82, -.2, PI / 2); const refl = new Build(); refl.add(G.rbox(.12, .1, .04, .015, 1), W, 0, 0, 0); const P = [], Q = [[], []];
@@ -213,8 +221,8 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
     for (const z of T.bruecken) {
       if (z.look === 'container') { this.containerdach(z); continue; }
       const stahl = z.look === 'stahl', holz = z.look !== 'stein', F = this.th.stahl ?? [0x59626e, 0x8c97a8], deck = stahl ? F[0] : holz ? 0x8a5630 : 0xd9cdb8, hell = stahl ? F[1] : holz ? 0xc78a4e : 0xe6dbc6, schritt = z.joch ?? 8, o = { from: z.s, to: z.s + z.len, step: 1.5 }, b = this.b;
-      this.strip(p => [[p.hw + sh + .75, -1.3], [-(p.hw + sh + .75), -1.3]], { ...o, color: () => deck, kind: stahl ? PAT.metal : holz ? PAT.wood : PAT.stone }).castShadow = true;
-      for (const e of [-1, 1]) this.strip(p => { const d = e * (p.hw + sh + .75); return e > 0 ? [[d, .1], [d, -1.3]] : [[d, -1.3], [d, .1]]; }, { ...o, color: s => Math.floor(s / 3) % 2 ? deck : hell, kind: stahl ? PAT.metal : holz ? PAT.wood : PAT.stone });
+      this.strip(p => [[p.hw + sh + .75, -1.3], [-(p.hw + sh + .75), -1.3]], { ...o, color: () => deck, kind: stahl ? PAT.metal : holz ? PAT.wood : PAT.concrete }).castShadow = true;
+      for (const e of [-1, 1]) this.strip(p => { const d = e * (p.hw + sh + .75); return e > 0 ? [[d, .1], [d, -1.3]] : [[d, -1.3], [d, .1]]; }, { ...o, color: s => Math.floor(s / 3) % 2 ? deck : hell, kind: stahl ? PAT.metal : holz ? PAT.wood : PAT.concrete });
       // Auch tiefer liegende Teile derselben Brücke müssen frei bleiben
       const weg = (x, z, y) => { for (let i = 0; i < T.N; i += 2) if (T.oben?.[i] && T.y[i] < y - 3 && Math.hypot(T.x[i] - x, T.z[i] - z) < T.hw[i] + sh + 1.6) return false; return true; };
       let n = 0;
@@ -280,7 +288,7 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
     this.strip(k => [[-k.hw, 0], [k.hw, 0]], { from: 0, to: 2.4, step: 1.2, mat: toon({ map: chk }), lift: .05, uv: (d, s) => [d > 0 ? 1 : 0, s / 2.4] });
     const ban = canvasTex(1024, 160, (c, W2, H) => { const g = c.createLinearGradient(0, 0, 0, H); c.fillStyle = '#0b57a4'; c.fillRect(0, 0, W2, H); c.strokeStyle = '#fff'; c.lineWidth = 8; c.beginPath(); c.roundRect(12, 12, W2 - 24, H - 24, 26); c.stroke(); c.fillStyle = '#fff'; c.font = '100px Titan'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(NAME, W2 / 2, H / 2 + 6); });
     const mat = toon({ map: ban });
-    this.b.at(p.x, p.y, p.z, p.yaw, b => { for (const e of [-1, 1]) { b.add(G.cyl(.55, .7, 10, 18), W, e * (w + .6), 5, 0); for (let i = 0; i < 3; i++) b.add(G.cyl(.72, .72, .9, 18), [DARK, 0xe22b26, GOLD][i], e * (w + .6), 3.4 - i * .9, 0); b.add(G.ball(.95), GOLD, e * (w + .6), 10.3, 0); } b.add(G.rbox(2 * w + 1, 3.9, .8, .3), 0x083f78, 0, 8.4, 0); });
+    this.b.at(p.x, p.y, p.z, p.yaw, b => { for (const e of [-1, 1]) { b.add(G.cyl(.55, .7, 10, 18), W, e * (w + .6), 5, 0); for (let i = 0; i < 3; i++) b.add(G.cyl(.72, .72, .9, 18), [DARK, 0xe22b26, GOLD][i], e * (w + .6), 3.4 - i * .9, 0); b.add(G.ball(.95), GOLD, e * (w + .6), 10.3, 0); } b.add(G.rbox(2 * w + 1, 3.9, .8, .3), 0x083f78, 0, 8.4, 0); startampel(b); });
     for (const e of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2 * w - 1.5, 3.3), mat); m.position.set(p.x + Math.sin(p.yaw) * e * .45, p.y + 8.4, p.z + Math.cos(p.yaw) * e * .45); m.rotation.y = p.yaw + (e > 0 ? 0 : PI); this.root.add(m); }
     // Ortsschild
     const o = canvasTex(512, 320, (c, w, h) => { c.fillStyle = '#ffcf1f'; c.fillRect(0, 0, w, h); c.strokeStyle = '#1d1d1b'; c.lineWidth = 12; c.beginPath(); c.roundRect(12, 12, w - 24, h - 24, 30); c.stroke(); c.fillStyle = '#1d1d1b'; c.textAlign = 'center'; const parts = T.def.name.length > 12 ? T.def.name.split('-').map((x, i, a) => i < a.length - 1 ? x + '-' : x) : [T.def.name]; c.font = `700 ${parts.length > 1 ? 88 : 104}px Barlow`; parts.forEach((x, i) => c.fillText(x, w / 2, parts.length > 1 ? 105 + i * 86 : 145)); c.font = '500 40px Barlow'; c.fillText(T.def.info, w / 2, 265, w - 60); });
