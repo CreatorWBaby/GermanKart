@@ -7,6 +7,12 @@ def eigen(b): return b.n('PerInstanceCustomData3Vector', const_default_value=unr
 AN = dict(used_with_instanced_static_meshes=True); U = unreal.MaterialShadingModel.MSM_UNLIT; B = unreal.BlendMode
 b = MA.Bau('M_Funke', blend_mode=B.BLEND_ADDITIVE, shading_model=U, **AN); c3, a = eigen(b); _, fr = MA.lichtwinkel(b)
 c = b.code('float k=saturate(1-FR);return (C*k+max(C.r,max(C.g,C.b))*.5*pow(k,6))*A;', [('C', c3), ('A', a), ('FR', fr)], F3); b.aus(c, 'return', P.MP_EMISSIVE_COLOR); b.fertig()
+# Funkenflug beim Driften: Strich mit weißem Kern und weichem Hof, Lichtfleck auf der Straße, Schein am Reifen
+b = MA.Bau('M_Glut', blend_mode=B.BLEND_ADDITIVE, shading_model=U, translucency_pass=unreal.MaterialTranslucencyPass.MTP_AFTER_MOTION_BLUR, two_sided=True, **AN); c3, a = eigen(b); uv = b.n('TextureCoordinate'); heiss = b.n('PerInstanceCustomData', data_index=4, const_default_value=1.0); art = b.n('PerInstanceCustomData', data_index=5, const_default_value=0.0); tf = b.n('DepthFade', opacity_default=1.0, fade_distance_default=14.0); zeit = b.n('Time')
+c = b.code('''float m=max(C.r,max(C.g,C.b));if(MO>1.5){float2 q=UV*2-1;float r=length(q),w=atan2(q.y,q.x);float s=pow(saturate(.5+.5*sin(w*5+T*23)),9)*.6+pow(saturate(.5+.5*sin(w*7-T*31)),12)*.5;float k=pow(saturate(1-r),4);return (C*(k*3+s*pow(saturate(1-r),2.6)*2.2)+lerp(C,m,.8)*pow(saturate(1-r*2.6),3)*5)*A*DF;}
+if(MO>.5){float r=length(UV*2-1);return C*pow(saturate(1-r),2.4)*A;}
+float x=UV.x,y=abs(UV.y*2-1);float b=max(.001,(.03+.25*pow(x,1.6))*sqrt(saturate((1-x)*5.5)));float kern=smoothstep(b,b*.2,y)*pow(x,1.7),hof=pow(saturate(1-y),2.6)*pow(x,2.2)*smoothstep(1.,.72,x);
+return (lerp(C,float3(1,.93,.8)*m,H*H*.7)*kern*(2.2+5*H*H)+C*hof*1.5)*A*DF;''', [('C', c3), ('A', a), ('UV', uv), ('H', heiss), ('MO', art), ('DF', tf), ('T', zeit)], F3); b.aus(c, 'return', P.MP_EMISSIVE_COLOR); b.fertig()
 b = MA.Bau('M_Rauch', blend_mode=B.BLEND_TRANSLUCENT, translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL, **AN); c3, a = eigen(b); _, fr = MA.lichtwinkel(b); wp = b.n('WorldPosition')
 c = b.code('float k=saturate(1-FR);return A*k*k*(.45+.9*g.fb(WP.xy*.03+WP.z*.021));', [('A', a), ('FR', fr), ('WP', wp)], F1); b.aus(c3, '', P.MP_BASE_COLOR); b.aus(c, 'return', P.MP_OPACITY); b.aus(b.zahl('Rau', 1), '', P.MP_ROUGHNESS); b.fertig()
 # Gischt: dichte weiße Tropfen. Schaum: flache, ausgefranste Flecken auf dem Wasser
