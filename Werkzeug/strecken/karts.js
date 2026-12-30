@@ -17,7 +17,7 @@ const sitz = (b, c) => { b.add(G.rbox(.72, .62, .14, .06), c, 0, .86, -.5, -.12)
 // Motor, Auspuff, Spiegel und Rücklichter
 const motor = b => {
   beide(s => { b.add(G.cyl(.05, .05, .5, 10), STEEL, s * .5, .42, .78, 0, 0, PI / 2); b.add(G.cyl(.05, .05, .5, 10), STEEL, s * .5, .42, -.72, 0, 0, PI / 2); b.add(G.ball(.075, 10, 8), 0xff4a3a, s * .42, .52, -1.08); b.add(G.caps(.02, .2, 6), DARK, s * .5, .92, .5, 0, 0, s * -.5); b.add(G.ball(.09, 12, 8), STEEL, s * .57, 1.03, .5, 0, 0, 0, 1, .75, .4); });
-  b.add(G.rbox(.62, .3, .36, .06), ANTHRA, 0, .5, -.98); for (let i = 0; i < 4; i++) b.add(G.rbox(.66, .025, .38, .01, 1), GRAU, 0, .42 + i * .055, -.98); beide(s => { b.add(G.cyl(.075, .06, .4, 12), STEEL, s * .3, .5, -1.12, PI / 2 + .25); b.add(G.cyl(.05, .05, .02, 12), DARK, s * .3, .56, -1.32, PI / 2 + .25); });
+  b.teil = 'Motor'; b.add(G.rbox(.62, .3, .36, .06), ANTHRA, 0, .5, -.98); for (let i = 0; i < 4; i++) b.add(G.rbox(.66, .025, .38, .01, 1), GRAU, 0, .42 + i * .055, -.98); b.teil = 'Auspuff'; beide(s => { b.add(G.cyl(.075, .06, .4, 12), STEEL, s * .3, .5, -1.12, PI / 2 + .25); b.add(G.cyl(.05, .05, .02, 12), DARK, s * .3, .56, -1.32, PI / 2 + .25); }); b.teil = null;
 };
 // Fahrwerk: Querlenker, Federbeine und ein Stoßfänger
 export const chassis = (b, c) => { const c2 = hell(c, .75);
@@ -30,7 +30,7 @@ const verkleidung = (b, c, c2) => {
     b.as(PAT.gloss, () => { b.add(G.tor(.44 * r, .03, 8, 28, PI * .72), c, s * x, y, z, 0, PI / 2, PI * .14, 1, 1, 4.2); b.add(G.tor(.468 * r, .012, 6, 28, PI * .72), c2, s * x, y, z, 0, PI / 2, PI * .14); });
     b.add(G.cyl(.018, .018, .24, 6), GRAU, s * (x - .13), y + .4 * r, z, 0, 0, PI / 2); });
   beide(s => { b.as(PAT.gloss, () => b.add(G.caps(.085, .56, 12), c, s * .64, .27, .03, PI / 2, 0, 0, 1.1, 1, .8)); b.add(G.rbox(.03, .025, .66, .008, 1), GOLD, s * .735, .29, .03);
-    b.add(G.cyl(.065, .075, .34, 14), STEEL, s * .47, .27, -1.14, PI / 2 + .08); b.add(G.cyl(.048, .048, .02, 14), DARK, s * .47, .256, -1.315, PI / 2 + .08); });
+    b.teil = 'Auspuff'; b.add(G.cyl(.065, .075, .34, 14), STEEL, s * .47, .27, -1.14, PI / 2 + .08); b.add(G.cyl(.048, .048, .02, 14), DARK, s * .47, .256, -1.315, PI / 2 + .08); b.teil = null; });
   b.add(G.rbox(.92, .045, .2, .018, 1), DARK, 0, .215, 1.34); b.as(PAT.glow, () => b.add(G.rbox(.5, .045, .025, .01, 1), 0xff5a4a, 0, .4, -1.19));
 };
 
@@ -208,3 +208,38 @@ const EIGEN = [mofa, motorrad, quad, buggy].map(f => Object.assign(f, { ganz: tr
 const ALLE = [seifenkiste, badewanne, bollerwagen, rasenmaeher, strandkorb, einkaufswagen, getraenkekiste, gurke, pommes, schubkarre, kinderwagen, stiefel, torte, muelltonne, briefkasten, giesskanne, sofa, schlitten, uboot, zeppelin, dampflok, fluegel, werkzeugkasten, autoscooter, ...EIGEN, schwimmauto, schneepflug, ...NEU];
 // Ein Fahrzeug mit eigenem Fahrwerk (ganz) bekommt weder den gemeinsamen Motor noch die gemeinsamen Kotflügel
 export const BODIES = ALLE.map(f => f.ganz ? f : (b, c) => { f(b, c); motor(b); }), fahrwerk = (b, c, kart) => { if (!ALLE[kart].ganz) chassis(b, c); };
+
+/* ---------- Baukasten: Teile, die an jedes Fahrzeug passen. Reihenfolge wie in Fuhrpark.cpp, Nr. 0 ist das Serienteil ---------- */
+// Motoren sitzen um den Punkt (0, .5, -.98), Auspuffe zeigen von z = -1 nach hinten, Flügel stehen hinter dem Gepäck
+const serienmotor = b => { b.add(G.rbox(.62, .3, .36, .06), ANTHRA, 0, .5, -.98); for (let i = 0; i < 4; i++) b.add(G.rbox(.66, .025, .38, .01, 1), GRAU, 0, .42 + i * .055, -.98); };
+export const MOTOREN = [serienmotor,
+  // Achtzylinder: zwei schräge Zylinderreihen mit roten Deckeln und Ansaugtrichtern
+  (b, c) => { b.add(G.rbox(.4, .24, .46, .05), ANTHRA, 0, .44, -1.0); beide(s => { b.as(PAT.metal, () => b.add(G.rbox(.2, .2, .5, .04), STEEL, s * .22, .57, -1.0, 0, 0, s * -.6)); b.as(PAT.gloss, () => b.add(G.rbox(.16, .07, .5, .03), 0xe22b26, s * .29, .67, -1.0, 0, 0, s * -.6)); for (let i = 0; i < 4; i++) { b.as(PAT.metal, () => { b.add(G.cone(.055, .1, 14), STEEL, s * .07, .7, -.82 - i * .12, PI); b.add(G.caps(.026, .16, 8), GRAU, s * .4, .46, -.82 - i * .12, 0, 0, s * .7); }); } }); },
+  // Elektromotor: blaue Batterien, leuchtende Ringe, dicke orange Kabel
+  (b, c) => { b.as(PAT.metal, () => b.add(G.cyl(.18, .18, .56, 28), STEEL, 0, .52, -1.04, 0, 0, PI / 2)); b.as(PAT.glow, () => { for (const x of [-.16, 0, .16]) b.add(G.tor(.185, .016, 8, 30), 0x35d6ff, x, .52, -1.04, 0, PI / 2); }); beide(s => { b.as(PAT.gloss, () => b.add(G.rbox(.16, .3, .34, .04), 0x1f5fd0, s * .39, .5, -.98)); b.as(PAT.glow, () => { for (let i = 0; i < 3; i++) b.add(G.rbox(.1, .035, .02, .008, 1), 0x7dff8a, s * .39, .42 + i * .07, -1.16); }); b.add(G.tor(.13, .028, 8, 18, PI), 0xff7a1a, s * .24, .64, -.95); }); },
+  // Boxermotor: ein dicker Zylinder nach jeder Seite
+  (b, c) => { b.add(G.rbox(.34, .34, .4, .08), ANTHRA, 0, .5, -1.0); beide(s => { b.as(PAT.metal, () => { for (let i = 0; i < 6; i++) b.add(G.cyl(.15, .15, .022, 22), i % 2 ? STEEL : GRAU, s * (.2 + i * .042), .5, -1.0, 0, 0, PI / 2); b.add(G.cyl(.12, .1, .07, 20), GOLD, s * .46, .5, -1.0, 0, 0, PI / 2); }); }); b.as(PAT.gloss, () => b.add(G.cyl(.13, .13, .05, 24), 0x2f9e4f, 0, .52, -1.21, PI / 2)); },
+  // Turbolader: Schneckengehäuse mit Laufrad
+  (b, c) => { b.add(G.rbox(.5, .28, .34, .06), ANTHRA, 0, .48, -.96); beide(s => { b.as(PAT.metal, () => { b.add(G.tor(.13, .06, 12, 28), STEEL, s * .23, .56, -1.16); b.add(G.cyl(.12, .12, .05, 24), DARK, s * .23, .56, -1.15, PI / 2); for (let i = 0; i < 7; i++) { const a = i * PI * 2 / 7; b.add(G.rbox(.022, .1, .02, .006, 1), GOLD, s * .23 + sin(a) * .06, .56 + cos(a) * .06, -1.185, 0, .4, -a); } b.add(G.ball(.032, 10, 8), GOLD, s * .23, .56, -1.2); }); }); b.as(PAT.gloss, () => b.add(G.caps(.05, .34, 12), 0x7b4fd6, 0, .7, -1.02, 0, 0, PI / 2)); },
+  // Dampfkessel: Messing mit Nieten, Druckanzeige und Schlot
+  (b, c) => { b.as(PAT.metal, () => { b.add(G.cyl(.2, .2, .6, 28), 0xc9893a, 0, .53, -1.0, 0, 0, PI / 2); for (const x of [-.24, 0, .24]) b.add(G.tor(.205, .018, 8, 28), GOLD, x, .53, -1.0, 0, PI / 2); beide(s => b.add(G.ball(.2, 20, 14), 0xc9893a, s * .3, .53, -1.0, 0, 0, 0, .4, 1, 1)); b.add(G.cyl(.05, .06, .3, 14), 0xc9893a, .38, .78, -1.06); b.add(G.cone(.1, .1, 14), GOLD, .38, .95, -1.06, PI); }); b.add(G.cyl(.08, .08, .03, 22), WHITE, -.12, .57, -1.21, PI / 2); b.add(G.rbox(.012, .06, .01, .003, 1), 0xe22b26, -.12, .59, -1.23, 0, 0, .6); b.as(PAT.glow, () => b.add(G.rbox(.16, .07, .02, .01, 1), 0xff8a2a, .12, .46, -1.2)); }];
+const serienauspuff = b => beide(s => { b.add(G.cyl(.075, .06, .4, 12), STEEL, s * .3, .5, -1.12, PI / 2 + .25); b.add(G.cyl(.05, .05, .02, 12), DARK, s * .3, .56, -1.32, PI / 2 + .25); b.add(G.cyl(.065, .075, .34, 14), STEEL, s * .47, .27, -1.14, PI / 2 + .08); b.add(G.cyl(.048, .048, .02, 14), DARK, s * .47, .256, -1.315, PI / 2 + .08); });
+export const AUSPUFFE = [serienauspuff,
+  // Sportauspuff: zwei dicke Endrohre dicht nebeneinander in der Mitte
+  (b, c) => beide(s => { b.as(PAT.metal, () => { b.add(G.cyl(.1, .085, .42, 22), STEEL, s * .12, .28, -1.2, PI / 2 + .06); b.add(G.tor(.098, .014, 8, 24), GOLD, s * .12, .267, -1.41); }); b.add(G.cyl(.082, .082, .02, 20), DARK, s * .12, .268, -1.405, PI / 2 + .06); }),
+  // Orgelpfeifen: fünf Rohre, zur Mitte hin höher
+  (b, c) => { for (let i = -2; i <= 2; i++) { const l = .62 - Math.abs(i) * .1; b.as(PAT.metal, () => { b.add(G.cyl(.045, .045, l, 14), GOLD, i * .115, .42 + l / 2, -1.3, -.25); b.add(G.cone(.06, .08, 12), GOLD, i * .115, .42 + l * .98, -1.3 - l * .125, PI - .25); }); b.add(G.rbox(.05, .03, .02, .006, 1), DARK, i * .115, .52, -1.365, -.25); } b.add(G.rbox(.62, .08, .1, .03), WOOD2, 0, .42, -1.27); },
+  // Raketenrohr: eine große Düse mit Glut
+  (b, c) => { b.as(PAT.metal, () => { b.add(G.lathe([[.1, 0], [.16, .1], [.17, .3], [.12, .4], [.2, .56]], 26), GRAU, 0, .32, -.92, -PI / 2); b.add(G.tor(.2, .018, 8, 28), STEEL, 0, .32, -1.48); }); b.as(PAT.glow, () => b.add(G.ball(.15, 16, 12), 0xff8a2a, 0, .32, -1.42, 0, 0, 0, 1, 1, .4)); beide(s => b.as(PAT.gloss, () => b.add(G.rbox(.03, .16, .26, .012, 1), 0xe22b26, s * .2, .32, -1.16, 0, s * .15))); },
+  // Seitenrohre: je drei Krümmer, die unter dem Schweller nach hinten laufen
+  (b, c) => beide(s => b.as(PAT.metal, () => { for (let i = 0; i < 3; i++) { b.add(G.cyl(.032, .032, .2, 10), STEEL, s * .66, .36, .24 - i * .16, 0, 0, s * .9); } b.add(G.cyl(.06, .05, 1.0, 16), STEEL, s * .78, .27, -.12, PI / 2); b.add(G.rbox(.02, .07, .5, .008, 1), GRAU, s * .84, .28, -.06); b.add(G.tor(.052, .014, 8, 18), GOLD, s * .78, .27, -.63); }))];
+const strebe = (b, x, y0, z0, y1, z1, c = ANTHRA) => stab(b, [x, y0, z0], [x, y1, z1], .024, c);
+export const AERO = [() => {},
+  // Großer Heckflügel
+  (b, c) => { beide(s => { strebe(b, s * .3, .5, -1.1, 1.36, -1.42); b.as(PAT.gloss, () => b.add(G.rbox(.035, .36, .42, .014, 1), c, s * .68, 1.4, -1.44)); }); b.as(PAT.gloss, () => { b.add(G.rbox(1.34, .045, .34, .018, 1), c, 0, 1.4, -1.42, -.24); b.add(G.rbox(1.34, .03, .07, .012, 1), WHITE, 0, 1.455, -1.575, -.24); }); },
+  // Flachheck: tiefe, glatte Abrisskante
+  (b, c) => { b.as(PAT.gloss, () => { b.add(G.rbox(1.0, .05, .4, .02, 1), c, 0, .68, -1.3, .12); b.add(G.rbox(1.0, .035, .05, .014, 1), WHITE, 0, .715, -1.49); }); for (let i = -2; i <= 2; i++) b.add(G.rbox(.02, .12, .3, .008, 1), DARK, i * .2, .2, -1.26); b.add(G.rbox(.92, .03, .34, .012, 1), DARK, 0, .26, -1.26, .14); },
+  // Heckflossen: zwei geschwungene Leitwerke mit Rücklichtern
+  (b, c) => beide(s => { b.as(PAT.gloss, () => { b.add(G.rbox(.05, .3, .62, .022), c, s * .5, .86, -1.12, .34, s * -.08, s * -.16); b.add(G.rbox(.055, .05, .66, .02), WHITE, s * .525, 1.02, -1.15, .34, s * -.08, s * -.16); }); b.as(PAT.glow, () => b.add(G.cone(.055, .16, 14), 0xff4a3a, s * .52, .92, -1.46, -PI / 2)); }),
+  // Doppelflügel: zwei Blätter übereinander, wie ein kleiner Doppeldecker
+  (b, c) => { beide(s => { strebe(b, s * .36, .5, -1.1, 1.0, -1.36, GOLD); strebe(b, s * .36, 1.0, -1.36, 1.38, -1.4, GOLD); }); b.as(PAT.gloss, () => { for (const [y, w] of [[1.02, 1.1], [1.38, 1.24]]) { b.add(G.rbox(w, .04, .28, .016, 1), c, 0, y, -1.38, -.14); beide(s => b.add(G.rbox(.2, .044, .285, .016, 1), WHITE, s * (w / 2 - .14), y, -1.38, -.14)); } }); }];

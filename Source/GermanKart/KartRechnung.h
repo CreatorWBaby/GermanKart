@@ -60,6 +60,7 @@ namespace GK
 		double Stufe[3] = { 1.4, 2.7, 5.0 }, Schub[3] = { .7, 1.2, 1.9 };
 	};
 
+	enum EVonWo : int32 { V_PAD = 4, V_START, V_TRICK, V_WURST, V_KAFFEE };
 	enum EEreignis : uint32 { E_HUEPF = 1, E_SCHUB = 2, E_WAND = 4, E_RUNDE = 8, E_LANDUNG = 16, E_START = 32, E_ZAEHL = 64, E_STUFE = 128, E_DREHER = 256, E_PLATSCH = 512, E_ZURUECK = 1024, E_REMPLER = 2048, E_KRAN = 4096, E_FLUG = 8192, E_PLATT = 16384 };
 	constexpr double UMLEITUNG_T = 3, UHR_T = 9, ZETTEL_AN = 2.4, ZETTEL_T = 3.8, ZETTEL_RUHE = 16; // Dauer der Items in Sekunden; der Zettel fliegt erst und klebt dann ZETTEL_AN Sekunden
 
@@ -68,11 +69,12 @@ namespace GK
 		int32 Uhr = 0;
 		double x = 0, y = 0, z = 0, Gier = 0, v = 0, kx = 0, kz = 0, vy = 0, s = 0, d = 0, Weg = 0;
 		double Lenk = 0, Dreh = 0, Quer = 0, Gleit = 0, Ladung = 0, Schub = 0, Dreher = 0, Schutz = 0, Weg0 = 0, Heben = 0, Gehalten = 0, Gebremst = 0, Sicher = 0;
+		int32 SchubArt = 0; // woher der letzte Schub kam: 1 bis 3 Driftstufe, sonst EVonWo. Nur für den Klang
 		int32 Drift = 0, Runde = 0, Hoechste = 0; bool Luft = false, Trick = false, ImGras = false, ImWasser = false; uint8 Vorher = 0;
 		double RundenStart = 0, Letzte = 0, Beste = 0;
 		uint32 Ereignisse = 0;
 		// Nur im Rennen mit Gegnern: Items, Platz und Zielzeit
-		double Schirm = 0, Rakete = 0, Blitz = 0, Los = 0, Fertig = 0, Faktor = 1, Masse = 1, Endtempo = 1, Anzug = 1, Wendig = 1, Gras = .5, Lade = 1, Nass = 0, Eis = 0, Hilft = 0; bool Hilfe = false; // aus Kart und Reifen, dazu die Lenkhilfe
+		double Schirm = 0, Rakete = 0, Blitz = 0, Los = 0, Fertig = 0, Faktor = 1, Masse = 1, Endtempo = 1, Anzug = 1, Wendig = 1, Gras = .5, Lade = 1, Nass = 0, Eis = 0, Sprung = 0, Hilft = 0; bool Hilfe = false; // aus Kart und Reifen, dazu die Lenkhilfe
 		 int32 Item = 0, ItemN = 0, Platz = 1; bool Wunsch = false, Finale = false;
 		// Kran, Abkürzung und Hammer
 		double Kran = 0, KranS = 0, KranD = 0, Flug = 0, FlugS = 0, fx = 0, fy = 0, fz = 0, Platt = 0; int32 FlugNr = 0; bool Fest() const { return Weg0 > 0 || Heben > 0 || Kran > 0 || Flug > 0 || Raus > 0; }

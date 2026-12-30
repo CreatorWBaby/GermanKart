@@ -23,5 +23,7 @@ private:
 	TMap<TWeakObjectPtr<AActor>, FTransform> Vorher;
 	struct FGeraet { TWeakObjectPtr<AActor> Akteur; FString Art; int32 Nr = 0; double Lim = 0; FTransform Grund; TWeakObjectPtr<UMaterialInstanceDynamic> Farbe; }; TArray<FGeraet> Teile; TArray<TWeakObjectPtr<AActor>> Greifer;
 	struct FWeg { TWeakObjectPtr<AActor> Akteur; double Hz = 10; TArray<FTransform> Punkte; };
+	// Viele gleiche Teile mit eigenem Weg: Brunnentropfen, Wasserfall, Sitze im Kettenkarussell. Neu: hier fängt ein Teil von vorn an
+	struct FSchwarm { TWeakObjectPtr<UInstancedStaticMeshComponent> Netz; double Hz = 12; int32 Zahl = 0; TArray<FTransform3f> Punkte; TBitArray<> Neu; }; TArray<FSchwarm> Schwaerme;
 	TArray<FWeg> Wege; TArray<FVector> Duesen; TWeakObjectPtr<UInstancedStaticMeshComponent> Tropfen; TArray<FTransform> Lage; TArray<TWeakObjectPtr<AActor>> Autos; bool bAutosDa = false;
 };

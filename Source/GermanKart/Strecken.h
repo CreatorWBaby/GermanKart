@@ -16,11 +16,11 @@ namespace GK
 	// Bleibt beim Wechsel der Strecke erhalten
 	struct FAblauf
 	{
-		bool bTitel = true, bOnline = false, bGezaehlt = false; EArt Art = A_EINZELN; ERegel Regel = R_RENNEN; int32 Cup = 0, Lauf = 0, Nummer = 1, Team = 0; TArray<int32> Punkte, Laender; // Nummer: das wievielte Rennen der Serie
+		bool bTitel = true, bOnline = false, bGezaehlt = false; EArt Art = A_EINZELN; ERegel Regel = R_RENNEN; int32 Cup = 0, Lauf = 0, Nummer = 1, Team = 0; TArray<int32> Punkte, Laender; uint32 Besitz = ~0u; // Besitz: Länder, die mitfahren dürfen, online die des Gastgebers. Nummer: das wievielte Rennen der Serie
 		FStarter Ich; TArray<FStarter> Wer; TArray<FString> Namen; TArray<bool> Leute; bool bHilfe = false; int32 Laut[3] = { 10, 10, 10 }; FString Spieler; // eigene Wahl und das ganze Feld, in einer Serie bleibt es gleich. Namen und Leute nur online
 		void Lesen(); void Merken() const; void Mischen(); // Mischen: neue Gegner suchen
 		void Einzeln(int32 C, int32 Ort, ERegel R = R_RENNEN) { bTitel = false; Art = A_EINZELN; Regel = R; Cup = C; Lauf = Ort; Nummer = 1; bGezaehlt = false; if (!bOnline) Wer.Reset(); }
-		void Starten(EArt A, int32 C) { bTitel = false; Art = A; Regel = R_RENNEN; Cup = A == A_WELT ? 0 : C; Laender = { Cup }; Lauf = 0; Nummer = 1; Punkte.Init(0, KARTS); bGezaehlt = false; if (!bOnline) Wer.Reset(); }
+		void Starten(EArt A, int32 C);
 		bool Serie() const { return Art != A_EINZELN; } int32 Rennen() const; // wie viele Rennen die Serie hat
 		FString Karte() const { return Regel == R_ARENA ? TEXT("Kirmes") : Cups()[Cup].Orte[Lauf].Name; } FString Titel() const; FString Name() const;
 		void Zaehlen(const TArray<int32>& Folge);

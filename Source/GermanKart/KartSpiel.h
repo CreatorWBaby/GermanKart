@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
+#include "Fuhrpark.h"
 #include "GameFramework/PlayerController.h"
 #include "KartSpiel.generated.h"
 
@@ -25,9 +26,10 @@ public:
 	virtual void BeginPlay() override;
 	virtual void PlayerTick(float Dt) override;
 	enum class ESeite : uint8 { Titel, Werkstatt, Einzeln, Cup, Pause, Einstellungen, Freunde, Raum, Wahl, Erfolge };
-	enum class EPunkt : uint8 { Werkstatt, Fahrer, Kart, Reifen, Lack, Kaufen, Lenkhilfe, Einzeln, Cup, Einstellungen, Beenden, WahlCup, WahlOrt, Gegner, Los, Zurueck, Weiterfahren, Neustart, Titel, Grafik, Fenster, Aufloesung, Schaerfe, Fps, VSync, Sprache, Gesamt, Musik, Effekte, Rennart, Serie, Team, Freunde, Erfolge, Name, Code, Adresse, Oeffnen, Beitreten, Bereit, Verlassen };
+	enum class EPunkt : uint8 { Werkstatt, Fahrer, Kart, Front, Heck, Motor, Fahrwerk, Aero, Auspuff, Reifen, Lack, Kaufen, Gesperrt, Lenkhilfe, Einzeln, Cup, Einstellungen, Beenden, WahlCup, WahlOrt, Gegner, Los, Zurueck, Weiterfahren, Neustart, Titel, Grafik, Fenster, Aufloesung, Schaerfe, Fps, VSync, Sprache, Gesamt, Musik, Effekte, Rennart, Serie, Team, Freunde, Erfolge, Name, Code, Adresse, Oeffnen, Beitreten, Bereit, Verlassen };
 	struct FZeile { EPunkt Punkt; FString Name, Wert; };
 	bool bMenue = false; int32 Zeile = 0, WahlCup = 0, WahlOrt = 0, WahlRegel = 0, WahlArt = 1, WahlErfolg = 0, Rolle = 0; FString Code, Adresse; ESeite Seite = ESeite::Titel; float Laden = 0; // Laden: gleich wird die Strecke gewechselt
+	struct FAngebot { int32 Teil = -1, Nr = 0, Cup = -1, Preis = 0; explicit operator bool() const { return Teil >= 0 || Cup >= 0; } FString Name() const; }; FAngebot Angebot() const; // was auf dieser Seite gerade zu kaufen ist
 	bool bStand = false; // Cup: Gesamtstand statt Rennergebnis zeigen
 	TArray<FZeile> Zeilen() const; UOnline* Online() const; void Ton(const TCHAR* Name, float Laut = .4f) const; float Popup = 0; int32 PopupNr = -1; // gerade geholtes Achievement
 	bool Text() const { const auto L = Zeilen(); return bMenue && L.IsValidIndex(Zeile) && (L[Zeile].Punkt == EPunkt::Name || L[Zeile].Punkt == EPunkt::Code || L[Zeile].Punkt == EPunkt::Adresse); }
@@ -37,7 +39,7 @@ public:
 private:
 	bool Maus(); void Zeiger(); FVector2D MausOrt = FVector2D(-1, -1), MausTest = FVector2D(-1, -1); int32 Zieht = -1; bool bZeiger = false, bTestKlick = false;
 	void Tippen(); void Netz(); void ZumTitel(); void Raumwahl(int32 R); void Tests(float Dt);
-	void Oeffnen(bool bAuf); void Zeige(ESeite S); void Aendern(int32 Richtung); void Waehlen(); void Zurueck(); void Uebernehmen(); FString Ziel; ESeite Vorige = ESeite::Titel; int32 LackAlt = 0;
+	void Oeffnen(bool bAuf); void Zeige(ESeite S); void Aendern(int32 Richtung); void Waehlen(); void Zurueck(); void Uebernehmen(); FString Ziel; ESeite Vorige = ESeite::Titel; GK::FStarter Passt; int32 Zuletzt = 0; // Passt: so sah das Fahrzeug mit eigenen Teilen aus. Zuletzt: Teil, das gerade gewechselt wurde
 	int32 Probe = 0; // nur für Testläufe
 };
 

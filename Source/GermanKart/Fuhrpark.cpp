@@ -52,6 +52,43 @@ namespace GK
 			{ TEXT("Regenreifen"), TEXT("Schnell und sicher im Wasser, trocken etwas langsamer"), { -1, 0, 0, 0 }, 0, 1, 2, 1 }, { TEXT("Spikes"), TEXT("Beißen sich ins Eis, auf der Straße träger in der Lenkung"), { 0, 0, -1, 0 }, .02, 1, 0, 3 }, { TEXT("Ballonreifen"), TEXT("Rollen weich durchs Gras und schwimmen gut, lenken träger"), { 0, 0, -1, -1 }, .08, 1, 1 } };
 		return L;
 	}
+	// Teile, die an jedes Fahrzeug passen. Reihenfolge wie MOTOREN, AERO und AUSPUFFE in karts.js. Nr. 0 ist das Serienteil ohne Vor- und Nachteil
+	const TArray<FBauart>& AlleMotoren()
+	{
+		static const TArray<FBauart> L = { { TEXT("Serienmotor"), TEXT("Läuft immer, kann nichts besonders"), RUND }, { TEXT("Achtzylinder"), TEXT("Mehr Endtempo, kommt träger los"), { 1.6, -1, 0, 0 } }, { TEXT("Elektromotor"), TEXT("Zieht sofort los, ist oben herum langsamer"), { -1, 1, 0, 0 } },
+			{ TEXT("Boxermotor"), TEXT("Liegt tief und lenkt gut ein, etwas weniger Tempo"), { -.7, 0, 1.3, 0 } }, { TEXT("Turbolader"), TEXT("Drift lädt schneller, kommt träger los"), { .2, -.6, 0, 0 }, 0, 1.18 }, { TEXT("Dampfkessel"), TEXT("Schwer und stark im Wasser, lenkt träger"), { .8, -.3, -1, 1 }, 0, 1, 1 } };
+		return L;
+	}
+	const TArray<FBauart>& AlleFahrwerke()
+	{
+		static const TArray<FBauart> L = { { TEXT("Serienfahrwerk"), TEXT("Mittlere Höhe für alles"), RUND }, { TEXT("Tieferlegung"), TEXT("Liegt ruhig in der Kurve, setzt im Gras auf"), { 0, 0, 1, 0 }, -.07, 1, 0, 0, -.2 }, { TEXT("Hochbeiner"), TEXT("Stark im Gras und nach Sprüngen, schwankt in Kurven"), { 0, 0, -1, 0 }, .08, 1, 0, 0, .3 },
+			{ TEXT("Rennfahrwerk"), TEXT("Hart und schnell, mag weder Gras noch Eis"), { 1, 0, 0, 0 }, -.07, 1, 0, -1 }, { TEXT("Panzerfedern"), TEXT("Schwer zu schubsen, federn Sprünge gut ab, kommen träger los"), { .3, -.6, 0, 2 }, .02, 1, 0, 0, .2 }, { TEXT("Federleicht"), TEXT("Kommt gut los, fliegt beim Rempeln weiter weg"), { -.4, .8, 0, -2 } } };
+		return L;
+	}
+	const TArray<FBauart>& AlleAero()
+	{
+		static const TArray<FBauart> L = { { TEXT("Ohne Flügel"), TEXT("Kein Vorteil, kein Nachteil"), RUND }, { TEXT("Großer Flügel"), TEXT("Viel Halt in Kurven, weniger Endtempo"), { -1.5, 0, 2.4, 0 } }, { TEXT("Flachheck"), TEXT("Mehr Endtempo, weniger Halt in Kurven"), { 1.5, 0, -2.2, 0 } },
+			{ TEXT("Heckflossen"), TEXT("Tragen Sprünge weiter, lenken etwas träger"), { 0, 0, -1, 0 }, 0, 1, 0, 0, .5 }, { TEXT("Doppelflügel"), TEXT("Drückt beim Driften, bremst etwas auf der Geraden"), { -1, 0, 0, 0 }, 0, 1.1 } };
+		return L;
+	}
+	const TArray<FBauart>& AlleAuspuffe()
+	{
+		static const TArray<FBauart> L = { { TEXT("Serienauspuff"), TEXT("Leise und unauffällig"), RUND }, { TEXT("Sportauspuff"), TEXT("Etwas mehr Tempo, etwas weniger Anzug"), { 1, -.5, 0, 0 } }, { TEXT("Orgelpfeifen"), TEXT("Schwer und würdevoll"), { -.5, 0, 0, 1 } }, { TEXT("Raketenrohr"), TEXT("Drift lädt etwas schneller, lenkt träger"), { 0, 0, -1, 0 }, 0, 1.08 }, { TEXT("Seitenrohre"), TEXT("Etwas mehr Anzug, etwas weniger Tempo"), { -1, .5, 0, 0 } } };
+		return L;
+	}
+	int32 Klasse(int32 k) { return k < 24 || k == 28 || k == 29 ? 0 : k == 24 || k == 25 || k == 32 ? 1 : k == 26 || k == 27 || k == 35 ? 2 : 3; }
+	const TCHAR* Klassenname(int32 k) { static const TCHAR* N[] = { TEXT("Karts"), TEXT("Zweiräder"), TEXT("Gelände"), TEXT("Flitzer") }; return N[k]; }
+	static const TArray<FBauart>* Liste(ETeil T) { return T <= T_HECK ? &AlleKarts() : T == T_MOTOR ? &AlleMotoren() : T == T_FAHRWERK ? &AlleFahrwerke() : T == T_AERO ? &AlleAero() : T == T_AUSPUFF ? &AlleAuspuffe() : T == T_REIFEN ? &AlleReifen() : nullptr; }
+	int32 TeilZahl(ETeil T) { const auto* L = Liste(T); return L ? L->Num() : AlleLacke().Num(); }
+	const TCHAR* TeilName(ETeil T, int32 i) { const auto* L = Liste(T); return L ? (*L)[i].Name : AlleLacke()[i]; }
+	const TCHAR* TeilInfo(ETeil T, int32 i) { const auto* L = Liste(T); return L ? (*L)[i].Info : TEXT("Reine Optik, alle fahren gleich gut."); }
+	int32 TeilPreis(ETeil T, int32 i)
+	{
+		if (T <= T_HECK) { static const int32 S[12] = { 400, 700, 500, 500, 500, 600, 600, 500, 800, 700, 900, 700 }; return i >= 24 ? S[i - 24] : i < 4 || i == 6 || i == 7 ? 0 : 250; } // von jeder der sechs Kartarten ist eines frei
+		if (T == T_LACK) return LackPreis(i); if (T == T_REIFEN) return i < 3 ? 0 : 200; if (T == T_AUSPUFF) return i ? 120 : 0; if (T == T_FAHRWERK) return i ? i < 3 ? 150 : 300 : 0; return i ? i < 3 ? 200 : 350 : 0;
+	}
+	FString TeilId(ETeil T, int32 i) { static const TCHAR* N[T_ZAHL] = { TEXT("Kart"), TEXT("Kart"), TEXT("Kart"), TEXT("Motor"), TEXT("Fahrwerk"), TEXT("Aero"), TEXT("Auspuff"), TEXT("Reifen"), TEXT("Lack") }; return FString(N[T]) + TEXT(":") + TeilName(T, i); }
+	double Fahrhoehe(int32 i) { static const double H[] = { 0, -.06, .12, -.04, .05, .03 }; return H[i]; }
 	const TArray<const TCHAR*>& AlleLacke() { static const TArray<const TCHAR*> L = { TEXT("Berufsfarbe"), TEXT("Galaxie"), TEXT("Chrom"), TEXT("Gold"), TEXT("Regenbogen"), TEXT("Lava"), TEXT("Eiskristall"), TEXT("Zielflagge"), TEXT("Neongitter"), TEXT("Polarlicht"), TEXT("Perlmutt"), TEXT("SPX") }; return L; }
 	int32 LackPreis(int32 Lack) { static const int32 P[] = { 0, 0, 0, 0, 0, 0, 200, 400, 700, 1100, 1600, 2500 }; return P[FMath::Clamp(Lack, 0, 11)]; }
 
@@ -62,14 +99,28 @@ namespace GK
 		return Kart >= 24 && Kart < 24 + UE_ARRAY_COUNT(Z) ? Z[Kart - 24] : N;
 	}
 
+	void FStarter::Setze(ETeil T, int32 i) { int32* const L[T_ZAHL] = { &Kart, &Front, &Heck, &Motor, &Fahrwerk, &Aero, &Auspuff, &Reifen, &Lack }; *L[T] = (T == T_FRONT || T == T_HECK) && i == Kart ? -1 : i; Richten(); }
+	void FStarter::Richten() { for (int32* p : { &Front, &Heck }) if (*p == Kart || *p >= AlleKarts().Num() || (*p >= 0 && Klasse(*p) != Klasse(Kart))) *p = -1; }
+	// Karosserie zählt halb, Front und Heck je ein Viertel. So bleibt jede Mischung so ausgeglichen wie die Fahrzeuge selbst
+	template <typename F> static double Summe(const FStarter& S, F f) { const auto& K = AlleKarts(); return f(K[S.Kart]) * .5 + f(K[S.Vorn()]) * .25 + f(K[S.Hinten()]) * .25 + f(AlleReifen()[S.Reifen]) + f(AlleMotoren()[S.Motor]) + f(AlleFahrwerke()[S.Fahrwerk]) + f(AlleAero()[S.Aero]) + f(AlleAuspuffe()[S.Auspuff]); }
+	double FStarter::Wert(int32 i) const { return 7 * FMath::Tanh(Summe(*this, [i](const FBauart& b) { return b.Werte[i]; }) / 7); } // wer alles auf eine Karte setzt, bekommt immer weniger dazu
+	double FStarter::Belag(int32 i) const { return Summe(*this, [i](const FBauart& b) { return i == 0 ? b.Gras * 25 : i == 1 ? (double)b.Nass : (double)b.Eis; }); }
+	double FStarter::Lade() const { return FMath::Min(1.45, 1 + Summe(*this, [](const FBauart& b) { return b.Lade - 1; })); }
+	double FStarter::Sprung() const { return Summe(*this, [](const FBauart& b) { return b.Sprung; }); }
+	FStand FStarter::Raeder() const { const FStand &m = Stand(Kart), &v = Stand(Vorn()), &h = Stand(Hinten()); FStand q = m; q.vx = v.vx; q.vz = v.vz; q.vr = v.vr; q.hx = h.hx; q.hz = h.hz; q.hr = h.hr; return q; }
 	void FStarter::Anwenden(FKart& k) const
 	{
-		k.Endtempo = 1 + 1.5 * Wert(0) * .0042; k.Anzug = 1 + 1.5 * Wert(1) * .13; k.Wendig = 1 + 1.5 * Wert(2) * .05; k.Masse = 1 + 1.5 * Wert(3) * .12; k.Gras = FMath::Clamp(.5 + .04 * Belag(0), .36, .82); k.Lade = AlleKarts()[Kart].Lade * AlleReifen()[Reifen].Lade; k.Nass = Belag(1); k.Eis = Belag(2);
+		k.Endtempo = 1 + 1.5 * Wert(0) * .0042; k.Anzug = FMath::Exp(.195 * Wert(1)); k.Wendig = FMath::Max(.72, 1 + 1.5 * Wert(2) * .05); k.Masse = FMath::Max(.35, 1 + 1.5 * Wert(3) * .12); k.Gras = FMath::Clamp(.5 + .04 * Belag(0), .36, .82); k.Lade = Lade(); k.Nass = Belag(1); k.Eis = Belag(2); k.Sprung = Sprung();
 	}
 	void Auffuellen(TArray<FStarter>& Wer, int32 Zahl, FRandomStream& Z)
 	{
 		auto Frei = [&](int32 n, auto Belegt) { TArray<int32> L; for (int32 i = 0; i < n; i++) if (!Belegt(i)) L.Add(i); for (int32 i = L.Num() - 1; i > 0; i--) L.Swap(i, Z.RandRange(0, i)); return L; };
 		const TArray<int32> F = Frei(AlleFahrer().Num(), [&](int32 i) { return Wer.ContainsByPredicate([i](const FStarter& s) { return s.Fahrer == i; }); }), K = Frei(AlleKarts().Num(), [&](int32 i) { return Wer.ContainsByPredicate([i](const FStarter& s) { return s.Kart == i; }); });
-		for (int32 i = 0; Wer.Num() < Zahl && i < F.Num() && i < K.Num(); i++) Wer.Add({ F[i], K[i], Z.RandRange(0, AlleReifen().Num() - 1), 0 });
+		for (int32 i = 0; Wer.Num() < Zahl && i < F.Num() && i < K.Num(); i++) 
+		{
+			// Auch Gegner bauen um: manche tauschen Front oder Heck, die meisten haben eigene Teile
+			FStarter S{ F[i], K[i], Z.RandRange(0, AlleReifen().Num() - 1), 0 }; TArray<int32> G; for (int32 j = 0; j < AlleKarts().Num(); j++) if (Klasse(j) == Klasse(S.Kart)) G.Add(j);
+			if (Z.FRand() < .35) S.Front = G[Z.RandRange(0, G.Num() - 1)]; if (Z.FRand() < .35) S.Heck = G[Z.RandRange(0, G.Num() - 1)]; S.Motor = Z.RandRange(0, AlleMotoren().Num() - 1); S.Fahrwerk = Z.RandRange(0, AlleFahrwerke().Num() - 1); S.Aero = Z.RandRange(0, AlleAero().Num() - 1); S.Auspuff = Z.RandRange(0, AlleAuspuffe().Num() - 1); S.Richten(); Wer.Add(S);
+		}
 	}
 }

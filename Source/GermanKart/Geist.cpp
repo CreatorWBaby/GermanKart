@@ -19,11 +19,11 @@ namespace GK
 		const int32 n = P.Num() / 5; if (n < 2) return 0; int32 a = 0, b = n - 1; while (b - a > 1) { const int32 m = (a + b) / 2; (P[m * 5 + 4] <= k.Weg ? a : b) = m; } const double w0 = P[a * 5 + 4], w1 = P[b * 5 + 4]; return (k.Uhr - (a + (w1 > w0 ? FMath::Clamp((k.Weg - w0) / (w1 - w0), 0., 1.) : 0)) * TAKT) * DT;
 	}
 	static FString Datei(const FString& Ort) { return Ablage() / TEXT("Bestzeiten") / Ort + TEXT(".gkz"); }
-	static bool Tausche(FArchive& A, FBestzeiten& B) { int32 V = 1; A << V; if (V != 1) return false; A << B.Zeiten << B.Beste.Zeit << B.Beste.Wer.Fahrer << B.Beste.Wer.Kart << B.Beste.Wer.Reifen << B.Beste.Wer.Lack << B.Beste.P; return !A.IsError(); }
+	static bool Tausche(FArchive& A, FBestzeiten& B) { int32 V = 2; A << V; if (V != 1 && V != 2) return false; A << B.Zeiten << B.Beste.Zeit << B.Beste.Wer.Fahrer << B.Beste.Wer.Kart << B.Beste.Wer.Reifen << B.Beste.Wer.Lack; if (V > 1) { FStarter& W = B.Beste.Wer; A << W.Front << W.Heck << W.Motor << W.Fahrwerk << W.Aero << W.Auspuff; } A << B.Beste.P; return !A.IsError(); }
 	void FBestzeiten::Laden(const FString& Ort)
 	{
 		*this = FBestzeiten(); TArray<uint8> D; if (!FFileHelper::LoadFileToArray(D, *Datei(Ort), FILEREAD_Silent)) return; FMemoryReader A(D); FStarter& W = Beste.Wer;
-		if (!Tausche(A, *this) || Zeiten.Num() > 5 || Beste.P.Num() % 5 || !AlleFahrer().IsValidIndex(W.Fahrer) || !AlleKarts().IsValidIndex(W.Kart) || !AlleReifen().IsValidIndex(W.Reifen) || !AlleLacke().IsValidIndex(W.Lack)) *this = FBestzeiten();
+		if (!Tausche(A, *this) || Zeiten.Num() > 5 || Beste.P.Num() % 5 || !AlleFahrer().IsValidIndex(W.Fahrer) || !AlleKarts().IsValidIndex(W.Kart) || !AlleReifen().IsValidIndex(W.Reifen) || !AlleLacke().IsValidIndex(W.Lack) || !AlleMotoren().IsValidIndex(W.Motor) || !AlleFahrwerke().IsValidIndex(W.Fahrwerk) || !AlleAero().IsValidIndex(W.Aero) || !AlleAuspuffe().IsValidIndex(W.Auspuff)) *this = FBestzeiten(); else W.Richten();
 	}
 	int32 FBestzeiten::Eintragen(const FString& Ort, const FFahrt& F)
 	{

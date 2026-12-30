@@ -36,7 +36,15 @@ void UBewegung::OnWorldBeginPlay(UWorld& Welt)
 	}
 	for (const TSharedPtr<FJsonValue>& w : J->GetArrayField(TEXT("fontaenen"))) { const TArray<TSharedPtr<FJsonValue>>& a = w->AsArray(); Duesen.Add(FVector(a[0]->AsNumber(), a[1]->AsNumber(), 0)); }
 	if (AActor** A = Da.Find(TEXT("Fontaene"))) Tropfen = (*A)->FindComponentByClass<UInstancedStaticMeshComponent>();
-	UE_LOG(LogTemp, Display, TEXT("GK Bewegtes: %d Teile, %d Tropfen"), Wege.Num(), Tropfen.IsValid() ? Tropfen->GetInstanceCount() : 0);
+	const TArray<TSharedPtr<FJsonValue>>* Sch = nullptr; int32 Viele = 0; if (AActor** A = Da.Find(TEXT("Fontaene")); A && J->TryGetArrayField(TEXT("schwaerme"), Sch)) for (const TSharedPtr<FJsonValue>& w : *Sch)
+	{
+		const TSharedPtr<FJsonObject> o = w->AsObject(); FSchwarm S; S.Hz = o->GetNumberField(TEXT("hz")); S.Zahl = o->GetIntegerField(TEXT("zahl")); const FString N = o->GetStringField(TEXT("netz")); TArray<UInstancedStaticMeshComponent*> L; (*A)->GetComponents(L);
+		for (UInstancedStaticMeshComponent* c : L) if (c->GetStaticMesh() && c->GetStaticMesh()->GetName() == N) S.Netz = c; if (!S.Netz.IsValid() || S.Zahl < 1 || S.Netz->GetInstanceCount() != S.Zahl) { UE_LOG(LogTemp, Error, TEXT("GK Schwarm ohne Netz: %s"), *N); continue; }
+		const TArray<TSharedPtr<FJsonValue>>& t = o->GetArrayField(TEXT("t")); auto z = [&](int32 i) { return (float)t[i]->AsNumber(); }; for (int32 i = 0; i + 9 < t.Num(); i += 10) S.Punkte.Add(FTransform3f(FQuat4f(z(i + 3), z(i + 4), z(i + 5), z(i + 6)).GetNormalized(), FVector3f(z(i), z(i + 1), z(i + 2)), FVector3f(z(i + 7), z(i + 8), z(i + 9))));
+		const int32 n = S.Punkte.Num() / S.Zahl; if (n < 3) continue; S.Neu.Init(false, S.Punkte.Num()); auto Weit = [&](int32 k, int32 i) { return FVector3f::Dist(S.Punkte[(k % n) * S.Zahl + i].GetLocation(), S.Punkte[((k + 1) % n) * S.Zahl + i].GetLocation()); };
+		for (int32 k = 0; k < n; k++) for (int32 i = 0; i < S.Zahl; i++) S.Neu[k * S.Zahl + i] = Weit(k, i) > 100 + 3 * FMath::Min(Weit(k + n - 1, i), Weit(k + 1, i)); Viele += S.Zahl; if (Tropfen == S.Netz) Tropfen = nullptr; Schwaerme.Add(MoveTemp(S));
+	}
+	UE_LOG(LogTemp, Display, TEXT("GK Bewegtes: %d Teile, %d Tropfen, %d in Schwärmen"), Wege.Num(), Tropfen.IsValid() ? Tropfen->GetInstanceCount() : 0, Viele);
 }
 
 void UBewegung::Tick(float Dt)
@@ -47,6 +55,12 @@ void UBewegung::Tick(float Dt)
 		AActor* A = w.Akteur.Get(); if (!A) continue; const int32 n = w.Punkte.Num(); const double u = FMath::Fmod(t * w.Hz, (double)n); const int32 i = FMath::Min((int32)u, n - 1); const FTransform& a = w.Punkte[i]; const FTransform& b = w.Punkte[(i + 1) % n];
 		FTransform X = a; if (FVector::DistSquared(a.GetLocation(), b.GetLocation()) < 640000.) X.Blend(a, b, u - i); // Weite Sprünge sind ein Neubeginn und werden nicht überblendet
 		A->SetActorTransform(X);
+	}
+	for (const FSchwarm& S : Schwaerme)
+	{
+		UInstancedStaticMeshComponent* c = S.Netz.Get(); if (!c) continue; const int32 m = S.Punkte.Num() / S.Zahl; const double u = FMath::Fmod(t * S.Hz, (double)m); const int32 k = FMath::Min((int32)u, m - 1), v = (k + 1) % m; const float f = u - k; Lage.SetNum(S.Zahl);
+		for (int32 i = 0; i < S.Zahl; i++) { FTransform3f X = S.Punkte[k * S.Zahl + i]; if (!S.Neu[k * S.Zahl + i]) X.Blend(S.Punkte[k * S.Zahl + i], S.Punkte[v * S.Zahl + i], f); Lage[i] = FTransform(X); }
+		c->BatchUpdateInstancesTransforms(0, Lage, true, true, true);
 	}
 	UInstancedStaticMeshComponent* C = Tropfen.Get(); if (!C || Duesen.IsEmpty()) return; const int32 n = C->GetInstanceCount(); Lage.SetNum(n);
 	for (int32 i = 0; i < n; i++)

@@ -10,14 +10,14 @@
 #include "Sockets.h"
 
 using namespace GK;
-constexpr uint32 KENNWORT = 0x314F4B47; constexpr int32 VERSION = 3, PORT = 7787, PORTE = 4, STUECK = 1100; // VERSION erhöhen, sobald sich Pakete oder Fahrphysik ändern
+constexpr uint32 KENNWORT = 0x314F4B47; constexpr int32 VERSION = 4, PORT = 7787, PORTE = 4, STUECK = 1100; // VERSION erhöhen, sobald sich Pakete oder Fahrphysik ändern
 constexpr double STILLE = 25; // Sekunden ohne Lebenszeichen, dann gilt jemand als weg. So lang, weil beim Laden einer Strecke niemand sendet
 enum EPaket : uint8 { P_SUCHE, P_GEFUNDEN, P_HALLO, P_RAUM, P_EINGABE, P_STAND, P_NEIN, P_TSCHUESS };
 
 struct FSchreiber : FMemoryWriter { FSchreiber(TArray<uint8>& D, uint8 Art) : FMemoryWriter(D) { uint32 k = KENNWORT; *this << k << Art; } };
 static void Name(FArchive& A, FString& N) { TArray<uint8> b; if (A.IsSaving()) { const FTCHARToUTF8 u(*N.Left(14)); b.Append((const uint8*)u.Get(), FMath::Min(u.Length(), 56)); } uint8 n = b.Num(); A << n; if (n > 56) { A.SetError(); return; } b.SetNumZeroed(n); if (n) A.Serialize(b.GetData(), n); if (A.IsLoading()) { b.Add(0); N = FString(UTF8_TO_TCHAR((const char*)b.GetData())).Left(14); for (TCHAR& c : N) if (c < 32) c = ' '; } }
 static void Byte(FArchive& A, int32& w, int32 Max) { uint8 b = w; A << b; w = b; if (w > Max) { w = 0; A.SetError(); } }
-static void Starter(FArchive& A, FStarter& W) { Byte(A, W.Fahrer, AlleFahrer().Num() - 1); Byte(A, W.Kart, AlleKarts().Num() - 1); Byte(A, W.Reifen, AlleReifen().Num() - 1); Byte(A, W.Lack, AlleLacke().Num() - 1); }
+static void Starter(FArchive& A, FStarter& W) { Byte(A, W.Fahrer, AlleFahrer().Num() - 1); Byte(A, W.Kart, AlleKarts().Num() - 1); Byte(A, W.Reifen, AlleReifen().Num() - 1); Byte(A, W.Lack, AlleLacke().Num() - 1); int32 v = W.Front + 1, h = W.Heck + 1; Byte(A, v, AlleKarts().Num()); Byte(A, h, AlleKarts().Num()); W.Front = v - 1; W.Heck = h - 1; Byte(A, W.Motor, AlleMotoren().Num() - 1); Byte(A, W.Fahrwerk, AlleFahrwerke().Num() - 1); Byte(A, W.Aero, AlleAero().Num() - 1); Byte(A, W.Auspuff, AlleAuspuffe().Num() - 1); W.Richten(); }
 
 // Zustand eines Karts. Nur was nicht null ist, wird geschickt
 static void Kart(FArchive& A, FKart& k)
@@ -67,7 +67,7 @@ void UOnline::Raum()
 	FAblauf& A = Ablauf(); for (int32 i = 1; i < Spieler.Num(); i++)
 	{
 		TArray<uint8> D; FSchreiber W(D, P_RAUM); uint8 n = Spieler.Num(), ich = i, ph = (uint8)Phase, ar = Art, re = Regel, cu = Cup, la = Lauf, st = Staerke, wir = Spieler[i].Stelle >= 0 ? Spieler[i].Stelle : 255; W << n << ich << wir << ph << Nummer << ar << re << cu << la << st; for (FSpieler& s : Spieler) { Name(W, s.Name); Starter(W, s.Wer); uint8 b = s.Bereit; W << b; }
-		if (Phase == EPhase::Rennen) { uint8 g = A.bGezaehlt, nr = A.Nummer, ln = A.Laender.Num(), ac = A.Cup, al = A.Lauf; W << g << nr << ac << al << ln; for (int32 l : A.Laender) { uint8 b = l; W << b; } for (int32 k = 0; k < KARTS; k++) { Starter(W, A.Wer[k]); FString N = A.Namen[k]; Name(W, N); uint8 m = A.Leute[k]; W << m; int32 p = A.Punkte.IsValidIndex(k) ? A.Punkte[k] : 0; W << p; } }
+		if (Phase == EPhase::Rennen) { uint8 g = A.bGezaehlt, nr = A.Nummer, ln = A.Laender.Num(), ac = A.Cup, al = A.Lauf; W << g << nr << ac << al << ln; for (int32 l : A.Laender) { uint8 b = l; W << b; } uint32 be = A.Besitz; W << be; for (int32 k = 0; k < KARTS; k++) { Starter(W, A.Wer[k]); FString N = A.Namen[k]; Name(W, N); uint8 m = A.Leute[k]; W << m; int32 p = A.Punkte.IsValidIndex(k) ? A.Punkte[k] : 0; W << p; } }
 		Raus(D, Spieler[i].Adresse);
 	}
 }
@@ -114,8 +114,8 @@ void UOnline::Empfangen(const uint8* D, int32 n, const FIPv4Endpoint& Von)
 	TArray<FSpieler> L; L.SetNum(z); for (FSpieler& s : L) { Name(R, s.Name); Starter(R, s.Wer); uint8 b = 0; R << b; s.Bereit = b != 0; } if (R.IsError()) return; StandZeit = Jetzt; Spieler = MoveTemp(L); Art = (EArt)ar; Regel = (ERegel)re; Cup = cu; Lauf = la; Staerke = st;
 	if (ph) 
 	{
-		if (wir >= KARTS) return; Ich = wir; uint8 g = 0, no = 0, ln = 0, ac = 0, al = 0; R << g << no << ac << al << ln; if (R.IsError() || ln > 16 || ac >= Cups().Num() || al >= Cups()[ac].Orte.Num()) return; TArray<int32> La; for (int32 i = 0; i < ln; i++) { uint8 b = 0; R << b; La.Add(b); } TArray<FStarter> W; TArray<FString> N; TArray<bool> Le; TArray<int32> Pu; W.SetNum(KARTS); N.SetNum(KARTS); Le.SetNum(KARTS); Pu.SetNum(KARTS);
-		for (int32 i = 0; i < KARTS; i++) { const int32 q = Tausche(i); Starter(R, W[q]); Name(R, N[q]); uint8 m = 0; R << m << Pu[q]; Le[q] = m != 0; } if (R.IsError()) return; A.Art = Art; A.Regel = Regel; A.Cup = ac; A.Lauf = al; A.Nummer = no; A.Laender = La; A.Wer = W; A.Namen = N; A.Leute = Le; A.Punkte = Pu; A.bGezaehlt = g != 0; if (nr != Nummer) { Nummer = nr; A.bTitel = false; Wechsel = 1; Bereit = false; }
+		if (wir >= KARTS) return; Ich = wir; uint8 g = 0, no = 0, ln = 0, ac = 0, al = 0; R << g << no << ac << al << ln; if (R.IsError() || ln > 16 || ac >= Cups().Num() || al >= Cups()[ac].Orte.Num()) return; TArray<int32> La; for (int32 i = 0; i < ln; i++) { uint8 b = 0; R << b; La.Add(b); } uint32 be = 0; R << be; TArray<FStarter> W; TArray<FString> N; TArray<bool> Le; TArray<int32> Pu; W.SetNum(KARTS); N.SetNum(KARTS); Le.SetNum(KARTS); Pu.SetNum(KARTS);
+		for (int32 i = 0; i < KARTS; i++) { const int32 q = Tausche(i); Starter(R, W[q]); Name(R, N[q]); uint8 m = 0; R << m << Pu[q]; Le[q] = m != 0; } if (R.IsError()) return; A.Art = Art; A.Regel = Regel; A.Cup = ac; A.Lauf = al; A.Nummer = no; A.Laender = La; A.Besitz = be; A.Wer = W; A.Namen = N; A.Leute = Le; A.Punkte = Pu; A.bGezaehlt = g != 0; if (nr != Nummer) { Nummer = nr; A.bTitel = false; Wechsel = 1; Bereit = false; }
 	}
 	else if (Phase == EPhase::Rennen) { Nummer = nr; Wechsel = 2; }
 	Phase = (EPhase)ph;

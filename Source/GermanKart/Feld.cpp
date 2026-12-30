@@ -20,11 +20,21 @@ USceneComponent* AFeld::Punkt(USceneComponent* An, FVector O) { USceneComponent*
 static UStaticMesh* Laden(const FString& Pfad) { UStaticMesh* m = LoadObject<UStaticMesh>(nullptr, *Pfad); if (!m) UE_LOG(LogTemp, Error, TEXT("GK Netz fehlt: %s"), *Pfad); return m; }
 void AFeld::Einkleiden(const FStarter& S, TConstArrayView<TObjectPtr<UStaticMeshComponent>> L, bool Eigenes)
 {
-	const FString O = TEXT("/Game/Fuhrpark/Fuhrpark_"); const FString P[5] = { FString::Printf(TEXT("Kart%d"), S.Kart), FString::Printf(TEXT("Gepaeck%d"), S.Fahrer), FString::Printf(TEXT("Koerper%d"), S.Fahrer), FString::Printf(TEXT("Kopf%d"), S.Fahrer), FString::Printf(TEXT("Rad%d"), S.Reifen) };
+	// 0 Karosserie, 1 Gepäck, 2 Körper, 3 Kopf, 4 bis 7 Räder, 8 Front, 9 Heck, 10 Motor, 11 Aerodynamik, 12 Auspuff
+	const int32 Hi = S.Hinten(); const bool Ganz = Hi >= 24 && Hi != 28 && Hi != 29; auto N = [](const TCHAR* n, int32 i) { return FString::Printf(TEXT("%s%d"), n, i); }; // Ganz: hat Motor und Auspuff schon im Heck
+	const FString O = TEXT("/Game/Fuhrpark/Fuhrpark_"), Rad = N(TEXT("Rad"), S.Reifen), P[13] = { N(TEXT("Kart"), S.Kart), N(TEXT("Gepaeck"), S.Fahrer), N(TEXT("Koerper"), S.Fahrer), N(TEXT("Kopf"), S.Fahrer), Rad, Rad, Rad, Rad, N(TEXT("Front"), S.Vorn()), N(TEXT("Heck"), Hi), S.Motor || !Ganz ? N(TEXT("Motor"), S.Motor) : FString(), S.Aero ? N(TEXT("Aero"), S.Aero) : FString(), S.Auspuff || !Ganz ? N(TEXT("Auspuff"), S.Auspuff) : FString() };
 	const uint32 h = AlleFahrer()[S.Fahrer].Farbe; const FLinearColor F = FLinearColor::FromSRGBColor(FColor(h >> 16 & 255, h >> 8 & 255, h & 255));
-	for (int32 i = 0; i < L.Num(); i++) { L[i]->SetStaticMesh(Laden(O + P[FMath::Min(i, 4)])); L[i]->SetCustomPrimitiveDataVector4(0, FVector4(F.R, F.G, F.B, 1)); L[i]->SetCustomPrimitiveDataFloat(4, S.Lack); }
+	for (int32 i = 0; i < L.Num(); i++) { L[i]->SetStaticMesh(P[i].IsEmpty() ? nullptr : Laden(O + P[i])); L[i]->SetCustomPrimitiveDataVector4(0, FVector4(F.R, F.G, F.B, 1)); L[i]->SetCustomPrimitiveDataFloat(4, S.Lack); }
+	// Das Fahrwerk hebt oder senkt alles außer den Rädern. Anbauteile sitzen dort, wo das Heck Platz lässt: Höhe, Länge und Größe
+	const FStand Q = S.Raeder(); const double Hoch = Fahrhoehe(S.Fahrwerk); static const double AN[12][3] = { { .05, 0, .78 }, { .1, -.05, .85 }, { .2, -.05, .95 }, { .1, -.2, 1 }, { 0, 0, 1 }, { 0, 0, 1 }, { .1, -.2, .95 }, { .05, -.15, .8 }, { .15, 0, .72 }, { .1, -.25, 1 }, { .02, -.25, .9 }, { .3, -.2, .95 } };
+	for (int32 i : { 0, 1, 2, 3, 8, 9, 10, 11, 12 }) if (L.IsValidIndex(i))
+	{
+		FVector V(0, 0, Eigenes && (i == 1 || i > 7) ? 0 : Hoch * 100); if (i == 3) V.Z = Eigenes ? Hoch * 100 : Hoch * 100; if (i == 1) V.Z += Q.Gepaeck * 100;
+		if (i > 9) { const bool Eig = Hi >= 24; const double* a = AN[Eig ? Hi - 24 : 4]; const FVector2D m(.5 * (1 - a[2]) + a[0], -1.0 * (1 - a[2]) + a[1]); const FVector W = Innen(0, m.X, m.Y); V += Eigenes ? FVector(-W.Y, W.X, W.Z) : W; L[i]->SetRelativeScale3D(FVector(a[2])); if (Eigenes) V = FVector(0, m.Y * 100, m.X * 100); }
+		L[i]->SetRelativeLocation(V);
+	}
 	// Räder an ihren Platz: Achse hängt am Aufbau, Zweiräder brauchen nur zwei
-	const FStand& Q = Stand(S.Kart); L[1]->SetRelativeLocation(FVector(0, 0, Q.Gepaeck * 100)); for (int32 r = 0; r < 4 && L.Num() > 7; r++)
+	for (int32 r = 0; r < 4 && L.Num() > 7; r++)
 	{
 		const bool Vorn = r < 2; const double s = r % 2 ? 1 : -1, g = Vorn ? Q.vr : Q.hr; USceneComponent* A = L[4 + r]->GetAttachParent(); if (Eigenes) A = A->GetAttachParent(); A->SetRelativeLocation(Innen(s * (Vorn ? Q.vx : Q.hx), .35 * g, Vorn ? Q.vz : Q.hz)); L[4 + r]->SetRelativeScale3D(FVector(g * Q.Breit, g, g)); if (Q.Zweirad() && r % 2 == 0) L[4 + r]->SetStaticMesh(nullptr);
 	}
@@ -33,10 +43,10 @@ void AFeld::Besetzen(const TArray<FStarter>& Wer)
 {
 	for (int32 i = 1; i < Wer.Num(); i++)
 	{
-		Einkleiden(Wer[i], MakeArrayView(Teile).Slice((i - 1) * 8, 8)); if (!Lampen.IsValidIndex(i - 1)) continue;
+		Einkleiden(Wer[i], MakeArrayView(Teile).Slice((i - 1) * 13, 13)); if (!Lampen.IsValidIndex(i - 1)) continue;
 		// Lampen dort, wo das Fahrzeug seine hat. Zweiräder und das Trike tragen sie in der Mitte
-		const int32 n = Wer[i].Kart; const bool Mitte = Stand(n).vx < .1; const FVector O = n == 32 ? Innen(0, 1.62, 1.05) : Mitte ? Innen(0, 1.02, .92) : Innen(0, .64, 1.28), H = n == 32 ? Innen(0, .74, -1.12) : Mitte && n != 30 ? Innen(0, .78, -1.28) : Innen(0, .6, -1.2);
-		TArray<FTransform> L; for (int32 j = 0; j < 4; j++) { const float x = (j % 2 ? 1 : -1) * (Mitte && !(n == 30 && j > 1) ? 0 : j < 2 ? 32 : 42); L.Add(FTransform(FQuat::Identity, (j < 2 ? O : H) + FVector(0, x, 0), FVector(j < 2 ? .42 : .3))); }
+		const int32 v = Wer[i].Vorn(), n = Wer[i].Hinten(); const bool Mitte = Stand(v).vx < .1; const FVector Hoch(0, 0, Fahrhoehe(Wer[i].Fahrwerk) * 100), O = v == 32 ? Innen(0, 1.62, 1.05) : Mitte ? Innen(0, 1.02, .92) : Innen(0, .64, 1.28), H = n == 32 ? Innen(0, .74, -1.12) : Mitte && Stand(n).hx < .1 ? Innen(0, .78, -1.28) : Innen(0, .6, -1.2);
+		TArray<FTransform> L; for (int32 j = 0; j < 4; j++) { const float x = (j % 2 ? 1 : -1) * (j < 2 ? Mitte ? 0 : 32 : Mitte && Stand(n).hx < .1 ? 0 : 42); L.Add(FTransform(FQuat::Identity, (j < 2 ? O : H) + Hoch + FVector(0, x, 0), FVector(j < 2 ? .42 : .3))); }
 		Lampen[i - 1]->BatchUpdateInstancesTransforms(0, L, false, true, true);
 	}
 }
@@ -55,7 +65,7 @@ void AFeld::Aufbauen(const FStrecke& T, const TArray<FStarter>& Wer, int32 Zahl)
 	{
 		USceneComponent* H = Punkt(Wurzel, FVector::ZeroVector); USceneComponent* W = Punkt(H, FVector::ZeroVector); USceneComponent* M = Punkt(W, Innen(0, .02, -.12)); USceneComponent* K = Punkt(M, Innen(0, 1.3, 0)); Halter.Add(H); Wippe.Add(W); Mann.Add(M); Hals.Add(K);
 		Teile.Add(Netz(W, TEXT(""))); Teile.Add(Netz(W, TEXT(""))); Teile.Add(Netz(M, TEXT(""))); Teile.Add(Netz(K, TEXT("")));
-		for (int32 r = 0; r < 4; r++) { USceneComponent* R = Punkt(W, Innen(RX[r], .35 * RS[r], RZ[r])); UStaticMeshComponent* N = Netz(R, TEXT(""), RX[r] > 0 ? -90 : 90); N->SetRelativeScale3D(FVector(RS[r])); Teile.Add(N); Rolle.Add(R); }
+		for (int32 r = 0; r < 4; r++) { USceneComponent* R = Punkt(W, Innen(RX[r], .35 * RS[r], RZ[r])); UStaticMeshComponent* N = Netz(R, TEXT(""), RX[r] > 0 ? -90 : 90); N->SetRelativeScale3D(FVector(RS[r])); Teile.Add(N); Rolle.Add(R); } for (int32 j = 0; j < 5; j++) Teile.Add(Netz(W, TEXT(""))); // Front, Heck, Motor, Aerodynamik, Auspuff
 	}
 	// Bei Nacht fahren auch die Gegner mit Licht: ein Lichtkegel ohne Schatten, dazu leuchtende Lampen vorn und hinten
 	UMaterialInterface* Funke = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materialien/M_Funke"));
@@ -96,7 +106,7 @@ void AFeld::Zubehoer(int32 i, const FRennen& R, const FTransform& X, float Dt)
 	const FKart& k = R.K[i]; const float t = GetWorld()->GetTimeSeconds(); Lagen[i] = X; const bool Da = !(k.Raus > 0), S = Da && k.Schirm > 0 && (k.Schirm > 1.5 || FMath::Fmod(k.Schirm, .3) > .12), Ra = Da && k.Rakete > 0, Nah = Da && !(k.Rakete > 0) && !(k.Weg0 > 0); Schirme[i]->SetVisibility(S); Raketen[i]->SetVisibility(Ra);
 	if (S) { const FVector O = X.TransformPosition(FVector(-15, 0, 290)); double g = 1.5; const APlayerController* C = GetWorld()->GetFirstPlayerController(); if (i > 0 && C && C->PlayerCameraManager) g *= FMath::Clamp((FVector::Dist(C->PlayerCameraManager->GetCameraLocation(), O) - 250) / 350, .15, 1.); // fremde Schirme direkt vor der Kamera klappen ein
 		Schirme[i]->SetWorldTransform(FTransform(X.GetRotation() * FQuat(FRotator(0, -90, 0)), O, FVector(g))); }
-	if (Ra) Raketen[i]->SetWorldTransform(FTransform(X.GetRotation() * FQuat(FRotator(0, -90, 0)) * FQuat(FVector::ForwardVector, 0) * FQuat(FRotator(0, -90, 0)) * FQuat(FRotator(-61, 0, 0)), X.TransformPosition(FVector(-60, 0, 175)), FVector(1.5)));
+	if (Ra) Raketen[i]->SetWorldTransform(FTransform(X.GetRotation() * FQuat(FRotator(-61, 0, 0)), X.TransformPosition(FVector(-60, 0, 175)), FVector(1.5)));
 	// Dreh: 180 heißt, das Bild zeigt nach hinten zum Verfolger
 	auto Setze = [&](EDing Art, FVector O, FRotator Q, FVector G, int32 Team = 0) { Ding(i, Art, Team)->SetWorldTransform(FTransform(Q.Quaternion() * FRotator(0, -90, 0).Quaternion(), O, G) * X); };
 	if (Nah && k.Kuckuck > 0) { const float e = UHR_T - k.Kuckuck, u = FMath::Clamp(e / (float)UHR_T, 0.f, 1.f), s = FMath::Sin((e * 1.6f + e * e * .16f) * 2 * PI), g = .74f * (1 + (k.Kuckuck < 2.2 ? .18f * FMath::Max(0.f, s) : 0)); Setze(D_UHR, Innen(0, 3.1, 0), FRotator(0, 180, FMath::RadiansToDegrees(s * (.06f + u * .16f))), FVector(g)); } else Weg(i, D_UHR);
@@ -137,7 +147,7 @@ void AFeld::Fege(const FRennen& R, const FStrecke& T, float Dt)
 }
 void AFeld::ZeigeGeist(const FFahrt& F, double Uhr, float Dt, const FStrecke& T)
 {
-	FKart k; const bool Da = F.P.Num() && Uhr >= 0 && F.Bei(Uhr, k); if (Da && !bGeist) { bGeist = true; const auto L = MakeArrayView(Teile).Slice(0, 8); Einkleiden(F.Wer, L); UMaterialInterface* m = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materialien/M_Geist")); for (UStaticMeshComponent* c : L) { for (int32 i = 0; i < c->GetNumMaterials(); i++) c->SetMaterial(i, m); c->SetCastShadow(false); } }
+	FKart k; const bool Da = F.P.Num() && Uhr >= 0 && F.Bei(Uhr, k); if (Da && !bGeist) { bGeist = true; const auto L = MakeArrayView(Teile).Slice(0, 13); Einkleiden(F.Wer, L); UMaterialInterface* m = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materialien/M_Geist")); for (UStaticMeshComponent* c : L) { for (int32 i = 0; i < c->GetNumMaterials(); i++) c->SetMaterial(i, m); c->SetCastShadow(false); } }
 	// Direkt auf dem eigenen Kart würde der Geist nur stören
 	const APawn* Ich = UGameplayStatics::GetPlayerPawn(this, 0); const double Ab = Da && Ich ? FVector::Dist2D(Ich->GetActorLocation(), FVector(k.x, k.z, k.y) * 100) : 1e9; if (Ab < 260) bGeistNah = true; else if (Ab > 340) bGeistNah = false;
 	Halter[0]->SetVisibility(Da && !bGeistNah, true); if (!Da) return; Halter[0]->SetWorldLocationAndRotation(FVector(k.x, k.z, k.y) * 100, FRotator(0, 90 - FMath::RadiansToDegrees(k.Gier), 0)); GeistWeg += k.v / .4 * Dt; for (int32 r = 0; r < 4; r++) Rolle[r]->SetRelativeRotation(FQuat(FVector::RightVector, FMath::Fmod(GeistWeg, 2 * PI)));
@@ -156,7 +166,7 @@ void AFeld::Zeige(const FRennen& R, const TArray<FKart>& Davor, const FStrecke& 
 	{
 		const FKart &k = R.K[i], &p = Davor[i]; FBild& B = Bilder[i]; const double u = FMath::Square(k.x - p.x) + FMath::Square(k.z - p.z) > 60 ? 1 : a, x = FMath::Lerp(p.x, k.x, u) + V[i].X, y = FMath::Lerp(p.y, k.y, u) + V[i].Y, z = FMath::Lerp(p.z, k.z, u) + V[i].Z, g = p.Gier + FMath::UnwindRadians(k.Gier - p.Gier) * u + V[i].W, q = FMath::Lerp(p.Quer, k.Quer, u);
 		const FPunkt S = T.Punkt(k.s); const double Vor = FMath::Cos(g - FMath::Atan2(S.tx, S.tz)), h0 = T.Boden(k.s, k.d) + T.Welle(k.s, k.d, t), h1 = T.Boden(k.s + 1.4, k.d) + T.Welle(k.s + 1.4, k.d, t); B.Neigung = FMath::Lerp(B.Neigung, k.Luft ? FMath::Clamp((float)k.vy * 1.15f, -17.f, 17.f) : (float)FMath::RadiansToDegrees(FMath::Atan2(h1 - h0, 1.4) * Vor + FMath::Atan(S.q) * FMath::Sin(FMath::Atan2(S.tx, S.tz) - g)), Weich(Dt, 12)); B.Kippen = FMath::Lerp(B.Kippen, (float)FMath::RadiansToDegrees(-FMath::Atan(S.q) * Vor), Weich(Dt, 10));
-		B.Lenk = FMath::Lerp(B.Lenk, (float)k.Lenk, Weich(Dt, 14)); B.Drift = FMath::Lerp(B.Drift, (float)k.Drift, Weich(Dt, 9)); B.Schraeg = R.Wer.IsValidIndex(i) && Stand(R.Wer[i].Kart).Zweirad() ? B.Lenk * 17 + B.Drift * 11 : 0; B.Kreisel = k.Dreher > 0 ? B.Kreisel + Dt * 716 : FMath::Lerp(FMath::UnwindDegrees(B.Kreisel), 0.f, Weich(Dt, 9)); B.Ueber = k.Trick ? FMath::Min(1.f, B.Ueber + Dt * 2.2f) : 0; const int32 n = i - 1;
+		B.Lenk = FMath::Lerp(B.Lenk, (float)k.Lenk, Weich(Dt, 14)); B.Drift = FMath::Lerp(B.Drift, (float)k.Drift, Weich(Dt, 9)); B.Schraeg = R.Wer.IsValidIndex(i) && R.Wer[i].Raeder().Zweirad() ? B.Lenk * 17 + B.Drift * 11 : 0; B.Kreisel = k.Dreher > 0 ? B.Kreisel + Dt * 716 : FMath::Lerp(FMath::UnwindDegrees(B.Kreisel), 0.f, Weich(Dt, 9)); B.Ueber = k.Trick ? FMath::Min(1.f, B.Ueber + Dt * 2.2f) : 0; const int32 n = i - 1;
 		Halter[n]->SetWorldLocationAndRotation(FVector(x, z, y) * 100, FRotator(B.Neigung, 90 - FMath::RadiansToDegrees(g - q), B.Kippen)); Halter[n]->SetVisibility(!(k.Weg0 > 0 && k.Weg0 < .4) && !(k.Raus > 0 && k.Uhr * DT - k.Raus > 1.1), true); B.Tief = FMath::Lerp(B.Tief, k.ImWasser && !k.Luft && T.Schwimmt(k.s) ? 26 + 4 * FMath::Sin(t * 3.1 + i) : 0, Weich(Dt, 7)); Wippe[n]->SetRelativeLocationAndRotation(FVector(0, 0, (FMath::Abs(k.v) > 1 && !k.Luft ? FMath::Abs(FMath::Sin(t * 21 + i)) * 1.6f : 0) - B.Tief), FRotator(0, B.Kreisel + 360 * FMath::SmoothStep(0.f, 1.f, B.Ueber), B.Schraeg)); Wippe[n]->SetRelativeScale3D(FVector(1, 1, k.Platt > 0 ? FMath::Clamp(1 - FMath::Min(k.Platt, .25) * 3, .28, 1.) : 1));
 		Mann[n]->SetRelativeRotation(FRotator(0, B.Lenk * 10, -B.Lenk * 6 - B.Drift * 7)); Hals[n]->SetRelativeRotation(FRotator(0, FMath::Clamp(B.Lenk * 26 + B.Drift * 17, -40.f, 40.f), B.Lenk * 4 + B.Drift * 5)); B.Rad += FMath::Clamp((float)k.v / .4f, -22.f, 22.f) * Dt;
 		for (int32 r = 0; r < 4; r++) Rolle[n * 4 + r]->SetRelativeRotation((r < 2 ? FRotator(0, B.Lenk * 24 - B.Drift * 22, 0).Quaternion() : FQuat::Identity) * FQuat(FVector::RightVector, FMath::Fmod(B.Rad, 2 * PI))); Zubehoer(i, R, Halter[n]->GetComponentTransform(), Dt);

@@ -1,17 +1,13 @@
-**SpazzerX 0.4.1, World Edition (Early Access)**: Aus GermanKart wird SpazzerX. Das ganze Spiel ist neu mit der Unreal Engine 5 gebaut.
+**SpazzerX 0.8.0, World Edition (Early Access)**: Alle 18 Strecken sind neu gebaut, dein Fahrzeug baust du dir jetzt selbst zusammen.
 
-- Early Access: Das Spiel wächst noch. 4 von 16 Cups sind fertig, die übrigen zwölf Bundesländer kommen mit Updates
-- Regler für Gesamtlautstärke, Musik und Soundeffekte, Mausbedienung in allen Menüs
-- Deutsch und Englisch, wählbar in den Einstellungen
-- Zwölf Strecken in Hamburg, Berlin, Bayern und Nordrhein-Westfalen, neu mit dabei: Kölner Dom und Rhein, Zeche Zollverein und Drachenfels
-- Fahrende Autos, Busse, Laster und Trecker auf den Strecken: Fahr außen herum, sonst wirst du weggestoßen
-- Neue Grafik mit echtem Licht, Spiegelungen und Wasser, bis 4K. Das FPS-Limit ist einstellbar
-- Bunter Endspurt vor der Ziellinie und Konfetti nach jeder Runde
-- Länder-Cup, Deutschland-Tour und Grand-World-Cup mit Siegerehrung
-- Einzelrennen, K.-o.-Rennen, Team-Rennen, Arena-Kampf und Zeitrennen mit eigenem Geist
-- Werkstatt mit 24 Fahrern, 24 Karts, 6 Reifen und 6 Lacken
-- Online-Räume mit vier Buchstaben für bis zu 12 Karts. Im Heimnetz ohne Einrichtung, übers Internet muss der Gastgeber den UDP-Port 7787 weiterleiten
-- 43 Achievements. Was du in der alten Version schon geholt hast, bleibt erhalten
+- Early Access: Das Spiel wächst noch. 6 von 16 Cups sind fertig (Hamburg, Berlin, Bayern, Nordrhein-Westfalen, Baden-Württemberg, Hessen), die übrigen zehn Bundesländer kommen mit Updates
+- 18 völlig unterschiedliche Strecken mit eigener Länge, Rundenzahl und eigenen Böden
+- Fahrzeug-Baukasten: Karosserie, Front und Heck innerhalb einer Fahrzeugklasse tauschen, dazu Motor, Fahrwerk, Aerodynamik, Auspuff, Reifen und Lack. Jedes Teil hat Stärken und Schwächen
+- SPX Coins auf allen Strecken und als Preisgeld. Damit kaufst du Teile, Lacke und neue Länder-Cups. Hamburg und die Grundteile sind frei
+- Blitze an den Hinterrädern zeigen die Driftstufe, jede Boosterart hat einen eigenen Klang
+- Länder-Cup, Deutschland-Tour, Grand-World-Cup, Einzelrennen, K.-o.-Rennen, Team-Rennen, Arena-Kampf und Zeitrennen
+- Online-Räume mit vier Buchstaben für bis zu 12 Karts. Alle fahren die Strecken des Gastgebers mit. Im Heimnetz ohne Einrichtung, übers Internet muss der Gastgeber den UDP-Port 7787 weiterleiten
+- Grafik bis 4K mit einstellbarem FPS-Limit, Deutsch und Englisch
 
 **Starten unter Windows:** ZIP herunterladen, ganz entpacken und `SpazzerX.exe` doppelklicken. Zeigt Windows den blauen Hinweis „Der Computer wurde durch Windows geschützt“, auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken.
 

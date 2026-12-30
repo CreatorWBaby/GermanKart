@@ -115,10 +115,15 @@ def bauen(NAME):
     def punkt(sm, d=0):
         i = int(round(sm / x['step'])) % x['n']; return V((x['x'][i] - x['tz'][i] * d) * 100, (x['z'][i] + x['tx'][i] * d) * 100, x['y'][i] * 100), math.degrees(math.atan2(x['tz'][i], x['tx'][i]))
     # Bei Tag sind Tunnel, Säle und Stollen innen beleuchtet
-    if not nacht:
+    if not nacht or NAME == 'Zollverein': # Werkhalle und Stollen brauchen auch nachts etwas Licht
         for t in x['tunnels']:
             for i in range(max(1, round(t['len'] / 17))):
-                o, w = punkt(t['s'] + (i + .5) * t['len'] / max(1, round(t['len'] / 17))); a = neu(unreal.PointLight, V(o.x, o.y, o.z + (t['h'] - 2.4) * 100), name=f"Tunnel_{i}"); setz(a.point_light_component, mobility=unreal.ComponentMobility.MOVABLE, intensity_units=unreal.LightUnits.CANDELAS, intensity=150.0, attenuation_radius=2800.0, source_radius=50.0, light_color=unreal.Color(r=255, g=230, b=196, a=255), cast_shadows=False)
+                o, w = punkt(t['s'] + (i + .5) * t['len'] / max(1, round(t['len'] / 17))); a = neu(unreal.PointLight, V(o.x, o.y, o.z + (t['h'] - 2.4) * 100), name=f"Tunnel_{i}"); setz(a.point_light_component, mobility=unreal.ComponentMobility.MOVABLE, intensity_units=unreal.LightUnits.CANDELAS, intensity=60.0 if nacht else 150.0, attenuation_radius=2800.0, source_radius=50.0, light_color=unreal.Color(r=255, g=230, b=196, a=255), cast_shadows=False)
+        # Führt die Strecke unter sich selbst durch, hängt unter der oberen Fahrbahn Licht. Kurze Brücken brauchen keins
+        q = 15.0; m = int(x['len'] / q); P = [punkt(i * q)[0] for i in range(m)]; tief = [any((a.x - b.x) ** 2 + (a.y - b.y) ** 2 < 900 ** 2 and 450 < b.z - a.z < 3000 for b in P) for a in P]
+        for i in range(m):
+            if tief[i] and (tief[i - 1] or tief[(i + 1) % m]): a = neu(unreal.PointLight, V(P[i].x, P[i].y, P[i].z + 440), name=f'Rampe_{i}'); setz(a.point_light_component, mobility=unreal.ComponentMobility.MOVABLE, intensity_units=unreal.LightUnits.CANDELAS, intensity=90.0, attenuation_radius=2600.0, source_radius=60.0, light_color=unreal.Color(r=255, g=214, b=170, a=255), cast_shadows=False)
+        log('Licht unter Rampen', sum(tief))
     for i, p in enumerate(D['lichter']):
         f = p['farbe']; o = p['ort']; a = neu(unreal.PointLight, V(o[0], o[1], o[2] + 480), name=f'Licht_{i}'); c = a.point_light_component; mx = max(f) or 1
         setz(c, mobility=unreal.ComponentMobility.STATIONARY if False else unreal.ComponentMobility.MOVABLE, intensity_units=unreal.LightUnits.CANDELAS, intensity=42.0 * (p['radius'] / 20) ** 1.2, attenuation_radius=p['radius'] * 130.0, source_radius=60.0, light_color=unreal.LinearColor(f[0] / mx, f[1] / mx, f[2] / mx, 1).to_rgbe() if False else unreal.Color(r=int(255 * (f[0] / mx) ** (1 / 2.2)), g=int(255 * (f[1] / mx) ** (1 / 2.2)), b=int(255 * (f[2] / mx) ** (1 / 2.2)), a=255), volumetric_scattering_intensity=1.6, cast_shadows=True)

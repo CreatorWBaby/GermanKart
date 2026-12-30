@@ -149,7 +149,7 @@ namespace GK
 			k.vy -= (T.Taucht(k.s) ? 13 : 27) * DT; k.y += k.vy * DT;
 			if (Loch) { if (k.y < p.y - 14) Weg(k, 1.1); }
 			else if (k.y < g - 2.5 && T.bKran) Weg(k, 1.1); // gegen die Wand hinter der Lücke
-			else if (k.y <= g) { k.y = g; k.Luft = false; k.Ereignisse |= E_LANDUNG; k.vy = 0; if (k.Trick) { k.Schub = FMath::Max(k.Schub, .8); k.Trick = false; k.Ereignisse |= E_SCHUB; } }
+			else if (k.y <= g) { k.y = g; k.Luft = false; k.Ereignisse |= E_LANDUNG; k.vy = 0; if (k.Trick) { k.Schub = FMath::Max(k.Schub, FMath::Max(.5, .8 * (1 + k.Sprung))); k.Trick = false; k.SchubArt = V_TRICK; k.Ereignisse |= E_SCHUB; } }
 		}
 		else if (FMath::Abs(k.d) < p.hw && !(T.bKran && Mod(k.s - T.Kran.s0 + 30, T.Laenge) < T.Kran.s1 - T.Kran.s0 + 34)) k.Sicher = k.s;
 	}
@@ -237,7 +237,7 @@ namespace GK
 		{
 			// Gas zum richtigen Zeitpunkt gibt einen Startschub
 			if (b & GAS) k.Gehalten += DT; else k.Gehalten = 0; if (k.Uhr > -4 * HZ && k.Uhr < 0 && k.Uhr % HZ == 0) k.Ereignisse |= E_ZAEHL;
-			if (k.Uhr == 0) { k.Ereignisse |= E_START; if (k.Gehalten > .25 && k.Gehalten < 1.05) { k.Schub = 1.1; k.Ereignisse |= E_SCHUB; } else if (k.Gehalten > 2.1) k.Gebremst = .8; k.Gehalten = 0; }
+			if (k.Uhr == 0) { k.Ereignisse |= E_START; if (k.Gehalten > .25 && k.Gehalten < 1.05) { k.Schub = 1.1; k.SchubArt = V_START; k.Ereignisse |= E_SCHUB; } else if (k.Gehalten > 2.1) k.Gebremst = .8; k.Gehalten = 0; }
 			return;
 		}
 		if (k.Weg0 > 0)
@@ -271,7 +271,7 @@ namespace GK
 		if (k.Drift)
 		{
 			const bool Vorbei = k.v < (Neben && !(k.Schub > 0) ? 17 : 11) || Aus || k.Platt > 0; const int32 Alt = k.StufeJetzt(W);
-			if (!(b & DRIFT) || Vorbei) { if (!Vorbei && Alt) { k.Schub = FMath::Max(k.Schub, W.Schub[Alt - 1]); k.Ereignisse |= E_SCHUB; } k.Drift = 0; k.Ladung = 0; k.Gier -= k.Quer * .2; k.Quer *= .8; }
+			if (!(b & DRIFT) || Vorbei) { if (!Vorbei && Alt) { k.Schub = FMath::Max(k.Schub, W.Schub[Alt - 1]); k.SchubArt = Alt; k.Ereignisse |= E_SCHUB; } k.Drift = 0; k.Ladung = 0; k.Gier -= k.Quer * .2; k.Quer *= .8; }
 			else if (!k.Luft) { k.Ladung += DT * k.Lade * (1 + .45 * k.Lenk * k.Drift); if (k.StufeJetzt(W) > Alt) k.Ereignisse |= E_STUFE; }
 		}
 		else if ((b & DRIFT) && !k.Luft && FMath::Abs(st) > .25 && k.v > 14 && !Aus && !(k.Platt > 0) && k.Uhr > 6) k.Drift = st > 0 ? 1 : -1;
@@ -296,7 +296,7 @@ namespace GK
 		const double r = k.Gier + k.Gleit; k.kx *= .92; k.kz *= .92; k.x += (FMath::Sin(r) * k.v + k.kx) * DT; k.z += (FMath::Cos(r) * k.v + k.kz) * DT;
 		Nachfuehren(k, T, tw);
 		auto Nah = [&](double s, double Weit) { return FMath::Abs(Mod(s - k.s + T.Laenge / 2, T.Laenge) - T.Laenge / 2) < Weit; };
-		if (!k.Luft) for (const FStelle& p : T.Schub) if (Nah(p.s, p.len / 2) && FMath::Abs(k.d - p.d) < p.w) { if (k.Schub < .8) k.Ereignisse |= E_SCHUB; k.Schub = FMath::Max(k.Schub, 1.); }
+		if (!k.Luft) for (const FStelle& p : T.Schub) if (Nah(p.s, p.len / 2) && FMath::Abs(k.d - p.d) < p.w) { if (k.Schub < .8) { k.SchubArt = V_PAD; k.Ereignisse |= E_SCHUB; } k.Schub = FMath::Max(k.Schub, 1.); }
 		for (const FStelle& o : T.Hindernisse) if (Nah(o.s, 4) && k.y - o.y < 2) Stossen(k, o.x, o.z, o.r + KartR, 9);
 		// Verkehrsinsel: wie eine Leitplanke, man rutscht außen entlang
 		for (const FStelle& o : T.Inseln) if (Nah(o.s, o.r + 6))
