@@ -2,7 +2,8 @@
 
 Jede Strecke hat ihren eigenen Stil mit eigener Besetzung, eigenem Rhythmus und eigener Form: Funk, Ska und Dub, Rock 'n' Roll,
 Marsch, Elektro-House, Stadionrock, Walzer, Blaskapelle, Drum and Bass, Samba, Industrial-Metal, keltische Gigue, Barock,
-Elektro-Swing, Synthwave, Disco, römisches Filmepos, Klavier mit Wasserspielen.
+Elektro-Swing, Synthwave, Disco, römisches Filmepos, Klavier mit Wasserspielen,
+Dixieland, Wildwest, Orgel-Breakbeat.
 Kein Vorspiel, kein Ausblenden, nahtlose Schleife. Alle Melodien sind eigene Kompositionen.
 
 Aufruf: python3 kart.py <lied> <ordner> schreibt <lied>.wav (genau eine Schleife, fürs Spiel) und <lied>.mp3 (Hörprobe)
@@ -1227,7 +1228,175 @@ def he3():
     return schliesse(L)
 
 
-LIEDER = {'hamburg': hamburg, 'hamburg2': hamburg2, 'hamburg3': hamburg3, 'berlin': berlin, 'berlin2': berlin2, 'berlin3': berlin3, 'bayern': bayern, 'bayern2': bayern2, 'bayern3': bayern3, 'nrw': nrw, 'nrw2': nrw2, 'nrw3': nrw3, 'bw': bw, 'bw2': bw2, 'bw3': bw3, 'he': he, 'he2': he2, 'he3': he3}
+# ---------------------------------------------------------------- Sachsen: Dresden, Frauenkirche und Elbufer
+def sn():
+    """DIXIELAND, 208 BPM, B-Dur, geswingt. Kapelle auf dem Raddampfer: Trompete, Klarinette, Posaune, Banjo, Sousafon und Waschbrett"""
+    L = neu('sn', 208, 58, .9, swing=.13, raster=.5)
+    L.spur('trommel', 32, vol=-2, raum=.14, trommel=True, streu=.005)
+    L.spur('brett', 0, vol=-8, pan=.3, raum=.1, trommel=True, streu=.006)
+    L.spur('sousa', 58, 17, vol=1.5, raum=.08, ausdruck=True, breit=-.5, fx=lambda x: eq(eq(x, 'tief', 85, 3), 'glocke', 500, 3))
+    L.spur('banjo', 105, vol=-1.5, pan=-.45, raum=.1, breit=-.4, streu=.006)
+    L.spur('klavier', 3, vol=-7, pan=.45, raum=.1, breit=-.1)
+    L.spur('trompete', 56, 17, vol=1, pan=0, raum=.16, ausdruck=True, breit=-.4, streu=.01, fx=heller(2400, 2))
+    L.spur('klari', 71, 17, vol=-1, pan=.35, raum=.16, ausdruck=True, breit=-.4, streu=.01)
+    L.spur('posaune', 57, 17, vol=-1, pan=-.3, raum=.16, ausdruck=True, breit=-.4, streu=.012)
+    m = melodie
+    kopf = "5:3 3 5:2 1':2 | #1':3 6 3':4 | 2':2 1' 2' 1':2 6:2 | #4:3 6 2':4 | 4':2 3' 4' 2':2 7:2 | 5:3 7 4':4 | "
+    a, a2 = m(kopf + "3':2 1':2 5:2 3:2 | 2:2 4:2 7:2 2':2"), m(kopf + "3':2 1':2 2':2 7:2 | 1'^:4 -:4")
+    b = m("3':6 2':2 | 7:2 #5:2 3:4 | #1':6 3':2 | 5':2 3':2 #1':4 | 2':6 1':2 | 6:2 #4:2 2:4 | 7:2 2':2 4':2 2':2 | 5':4 -:4")
+    k = m("3' 5' 3' 1' 5 1' 3' 5' | 6' 5' 3' #1' 6:2 -:2 | #4' 6' #4' 2' 6 2' #4' 6' | 1'' 6' #4' 2' 1':2 -:2 | 2' 4' 7' 4' 2' 7 2' 4' | 5' 4' 2' 7 5:2 -:2 | 1' 3' 5' 3' 6' 5' 3' 1' | 2' 7 5 4 5:2 -:2")
+    p = m("~1':3 6 5:4 | ~#1':3 6 5:2 3:2 | ~2':2 6:2 #4:2 6:2 | ~1':3 6 #4:4 | 7:2 2':2 4':2 2':2 | ~7:3 5 2:4 | 3:2 5:2 6:2 1':2 | 7:2 5:2 -:4")
+    A, A2, B = akkorde('I6 VI7 II7 II7 V7 V7 I6 V7'), akkorde('I6 VI7 II7 II7 V7 V7 I6,V7 I6'), akkorde('III7 III7 VI7 VI7 II7 II7 V7 V7')
+
+    def kapelle(t, akk, voll, stop=False):
+        if stop:                                          # Band schlägt nur die Eins, der Solist füllt die Lücke
+            for a_, d, root, _, bs in akk:
+                L.spuren['sousa'].n(t + a_, .5, tief(L, bs, 29), 112); L.spuren['sousa'].regler.append((t + a_, 2, 116))
+                for x in (36, 38):
+                    L.spuren['trommel'].n(t + a_, .2, x, 96)
+            L.schlag('banjo', t, akk, 'x.......', 57, 74, 104, .2, 4, .004)
+            L.trommel('brett', t, len(akk), {'X': '..o...o.'}, 90)
+            return
+        L.trommel('trommel', t, 8, {'K': 'x...x...', 'S': '..o...o.' if not voll else '..x..-x-', 'R': 'x.xxx.xx' if voll else '........', 'P': '..x...x.'}, 96, {'K': 'x...x...', 'S': 'xxx.xx.x', 'C': '......x.'})
+        L.trommel('brett', t, 8, {'H': 'x-xox-xo', 'W': '......o.' '........'}, 90)
+        humta(L, t, akk, 'sousa', (('klavier', 62, 78, 92),), '..x...x.', 29, 108)
+        L.schlag('banjo', t, akk, 'x.x-x.x-' if not voll else 'x-xxx-xx', 57, 74, 98, .16, 4, .004)
+    for i, (n, mel, akk) in enumerate((('A', a, A), ('A', a2, A2), ('B', b, B), ('A', a2, A2), ('Klarinette', k, A), ('Posaune', p, A), ('A', a, A), ('A', a2, A2), ('B', b, B), ('A', a2, A2))):
+        t = teil(L, n, 8)
+        if n in ('Klarinette', 'Posaune'):
+            kapelle(t, akk, 0, stop=n == 'Klarinette')
+            L.singe('klari' if n == 'Klarinette' else 'posaune', t, mel, 0 if n == 'Klarinette' else -1, 114)
+            continue
+        kapelle(t, akk, i > 5)
+        L.singe('trompete', t, mel, 0, 108)
+        if i:                                             # alle umspielen gleichzeitig die Melodie
+            L.zupfen('klari', t, akk, [0, 1, 2, 3, 4, 3, 2, 1, 2, 4, 3, 1] if i % 2 else [4, 3, 2, 1, 0, 1, 2, 3], 65, 86, 96, .5, .4)
+            L.spuren['klari'].regler.append((t, 2, 104))
+            g = gegenstimme(akk, -12, 0)
+            for x in g[::2]:
+                x[3]['vor'] = True
+            L.singe('posaune', t, g, 0, 102)
+    return schliesse(L)
+
+
+# ---------------------------------------------------------------- Sachsen: Bastei
+def sn2():
+    """WILDWEST, 150 BPM, A-Dur. Galopp durch die Felsen: Westerngitarre, Pfeifen, Mundharmonika, Banjo, Fiedel und zwei Trompeten"""
+    L = neu('sn2', 150, 57, 1.7)
+    L.spur('trommel', 0, vol=-1, raum=.2, trommel=True, streu=.004)
+    L.spur('hufe', 0, vol=-6, pan=-.2, raum=.25, trommel=True, breit=.3)
+    L.spur('peitsche', 0, vol=-10, pan=.3, raum=.6, ton=synth.maschine)
+    L.spur('pauke', 47, vol=-5, raum=.35)
+    L.spur('bass', 34, vol=0, raum=.03, fx=lambda x: druck(x, -18, 4))
+    L.spur('gitarre', 25, vol=-1, pan=-.5, raum=.12, breit=-.5, streu=.004, fx=lambda x: eq(eq(x, 'hp', 130), 'hoch', 5000, 2))
+    L.spur('zwoelf', 25, 8, vol=-4, pan=.5, raum=.15, breit=-.5, streu=.005)
+    L.spur('twang', 27, vol=1.5, pan=-.05, raum=.5, breit=-.5, fx=kette(ampere(10, 5200, 3), echo(.16, .3, .35)))
+    L.spur('pfiff', 78, 17, vol=0, pan=.1, raum=.5, ausdruck=True, breit=-.4)
+    L.spur('mund', 22, 17, vol=0, pan=.15, raum=.35, ausdruck=True, breit=-.4)
+    L.spur('banjo', 105, vol=-2, pan=.35, raum=.12, breit=-.4)
+    L.spur('fiedel', 110, 17, vol=1, pan=-.1, raum=.2, ausdruck=True, breit=-.4)
+    L.spur('trompete', 56, 17, vol=0, pan=-.15, raum=.35, ausdruck=True, breit=-.3)
+    L.spur('trompete2', 56, 17, vol=-2, pan=.25, raum=.35, ausdruck=True, breit=-.3)
+    L.spur('streich', 48, 17, vol=-2, raum=.4, ausdruck=True, breit=.4)
+    L.spur('glocke', 14, vol=-10, raum=.6)
+    m = melodie
+    a = m("""5:2 1':2 2':2 3':2 | 5':3 3' 1':4 | 4':3 2' b7:4 | b7 1' 2' 4' 2':4 | 6:2 1':2 4':2 3':2 | 1':3 6 4:4 | 5:2 1':2 3':2 1':2 | 2':6 -:2 |
+             5:2 1':2 2':2 3':2 | 5':3 3' 1':4 | 4':3 2' b7:4 | b7 1' 2' 4' 2':4 | 6:2 1':2 4':2 6':2 | 5':3 3' 1':4 | 2':2 4' 2' 7:2 5:2 | 1':6 -:2""")
+    b = m("""6:2 6* 6* 1':2 3':2 | 4':6 3':2 | 5':4 3':2 1':2 | 2':8 | 6:2 6* 6* 1':2 3':2 | 6':6 4':2 | #4':4 2':2 6:2 | 2':4 5':4 |
+             6':4 4':2 1':2 | 5':4 2':2 7:2 | 5':2 3':2 7:4 | 3':6 1':2 | 4':4 3':2 1':2 | 2':3 3' 4':2 2':2 | 1':8 | -:8""")
+    c = SECH("""1' 2' 3' 5' 3' 2' 1' 5 6 1' 5 6 1':4 | 4' 3' 4' 6' 4' 3' 1' 6 4 6 1' 6 4':4 | 3' 5' 3' 1' 5 1' 3' 5' 6' 5' 3' 1' 5':4 | 2' 4' 2' 7 5 7 2' 4' 5' 4' 2' 7 2':4 |
+                1' 2' 3' 5' 3' 2' 1' 5 6 1' 5 6 1':4 | 4' 3' 4' 6' 4' 3' 1' 6 4 6 1' 6 4':4 | 7 2' 4' 2' 7 5 7 2' 4' 5' 4' 2' 7:4 | 1' 3' 5' 3' 1' 5 3 5 1':4 1':4""")
+    A = akkorde('I I bVII bVII IV IV I V I I bVII bVII IV I V I')
+    B, C = akkorde('VIm IV I V VIm IV II7 V IV V IIIm VIm IV V I I'), akkorde('I IV I V I IV V7 I')
+
+    def ritt(t, akk, voll):
+        n = len(akk)
+        L.trommel('hufe', t, n, {'W': '................', 'X': 'x.xxx.xxx.xxx.xx', 'A': '....x.......x...'}, 96)
+        L.trommel('trommel', t, n, {'K': 'x.......x.......' if not voll else 'x...x...x...x...', 'S': 'o.ooo.ooo.ooo.oo' if not voll else 'o.xxo.xxo.xxo.xx'}, 90, {'K': 'x...x...x...x...', 'S': 'x.xxx.xxxxxxxxxx'})
+        L.bass('bass', t, akk, '1.......5.......' if not voll else '1...1...5...5.a.', 106, laenge=.6)
+        L.schlag('gitarre', t, akk, 'x.oux.oux.oux.ou', 45, 66, 96, .16, 5, .007)
+        for a_, d, *_, bs in akk[::2]:
+            L.spuren['pauke'].n(t + a_, .8, tief(L, bs, 38), 104)
+    for i, (n, akk) in enumerate((('Aufbruch', A), ('Galopp', A), ('Aussicht', B), ('Lagerfest', C), ('Galopp', A))):
+        t = teil(L, n, len(akk))
+        if n == 'Lagerfest':                              # Fiedel und Banjo spielen zum Tanz auf
+            L.trommel('trommel', t, 8, {'K': 'x...x...x...x...', 'S': '..x...x...x...x.', 'E': '....x.......x...'}, 100, {'K': 'x...x...x...x...', 'S': 'x.xxx.xxxxxxxxxx'})
+            L.bass('bass', t, akk, '1...5...1...5...', 108, laenge=.3)
+            L.singe('fiedel', t, c, 0, 110, vib=False)
+            L.zupfen('banjo', t, akk, [0, 2, 3, 1, 2, 3, 0, 3], 57, 76, 100, .25, .2)
+            L.schlag('gitarre', t, akk, '..x...x...x...x.', 50, 69, 96, .14, 5, .006)
+            continue
+        ritt(t, akk, i > 0)
+        if n == 'Aussicht':
+            L.singe('trompete', t, b, 0, 108); L.singe('trompete2', t, L.zweite(b, B, -1), 0, 102)
+            L.flaeche('streich', t, B, 57, 76, 100); L.singe('twang', t, b, -1, 96, vib=False)
+            L.schlag('zwoelf', t, B, 'x.oxx.oxx.oxx.ox', 57, 76, 90, .2, 5, .008)
+            for q in (0, 32):
+                L.spuren['glocke'].n(t + q, 6, 69, 100)
+            continue
+        L.singe('pfiff' if i == 0 else 'twang', t, ab(a, 0, 32), 1 if i == 0 else 0, 108, vib=i == 0)
+        L.singe('twang', t + 32, ab(a, 32), 0, 110, vib=False)
+        if i:
+            L.singe('mund', t, L.zweite(a, A, 1), 0, 96); L.zupfen('banjo', t, akk, [0, 2, 3, 1, 2, 3, 0, 3], 57, 76, 92, .25, .2)
+            L.flaeche('streich', t, akk, 57, 76, 80)
+        if i == 4:
+            L.singe('trompete', t + 32, ab(a, 32), 0, 102)
+        for q in range(0, 64, 16):
+            L.spuren['peitsche'].n(t + q + 14, .3, 39, 104)
+    return schliesse(L)
+
+
+# ---------------------------------------------------------------- Sachsen: Völkerschlachtdenkmal in Leipzig
+def sn3():
+    """ORGEL-BREAKBEAT, 144 BPM, C-Dur. Große Kirchenorgel, Chor, gehackte Streicher und Posaunen über einem Breakbeat, in der Mitte ein Choral mit Glocken"""
+    L = neu('sn3', 144, 60, 2.6)
+    L.spur('trommel', 16, vol=4.5, raum=.12, trommel=True, streu=.002, fx=lambda x: eq(eq(druck(x, -18, 4, .004, .07), 'tief', 75, 2), 'hoch', 5000, 4))
+    L.spur('pauke', 47, vol=-5, raum=.45)
+    L.spur('glocke', 14, 8, vol=-4, pan=.2, raum=.6)
+    L.spur('bass', 38, vol=1, raum=.02, fx=lambda x: druck(x, -18, 5))
+    L.spur('streich_l', 48, vol=1, pan=-.6, raum=.2, breit=-.3)
+    L.spur('streich_r', 45, vol=1, pan=.6, raum=.2, breit=-.3)
+    L.spur('orgel', 19, vol=2, raum=.55, breit=.2)
+    L.spur('pedal', 19, vol=-3, raum=.4)
+    L.spur('chor', 52, vol=1.5, raum=.5, breit=.3)
+    L.spur('posaune', 57, vol=0, pan=.25, raum=.3, breit=-.3)
+    L.spur('streich', 48, 17, vol=-2, raum=.45, ausdruck=True, breit=.4)
+    a = SECH("""1' 5 3 5 1' 3' 5' 3' 1' 5 3 5 1':4 | 1' b6 b3 b6 1' b3' b6' b3' 1' b6 b3 b6 1':4 | 2' b7 4 b7 2' 4' b7' 4' 2' b7 4 b7 2':4 | 3' 1' 5 1' 3' 5' 1'' 5' 3' 1' 5 1' 3':4 |
+                4' 1' 6 1' 4' 6' 1'' 6' 4' 1' 6 1' 4':4 | 3' 1' 5 1' 3' 5' 1'' 5' 3' 1' 5 1' 3':4 | 2' b7 4 b7 2' 4' b7' 4' 2' b7 4 b7 2':4 | 2' 7 5 7 2' 4' 5' 4' 2' 7 5 7 2':4""")
+    b = melodie("""5:4 1':4 | 2':6 7:2 | 1':4 3':4 | 4':6 3':2 | 5':4 3':4 | 2':6 5:2 | 6:4 1':4 | 2':8 | 5:4 1':4 | 2':6 5':2 | 6':4 5':2 3':2 | 4':6 6':2 | 5':4 3':2 1':2 | 2':4 4':2 2':2 | 1':8 | -:4 5:2 7:2""")
+    choral = melodie("1':4 b3':4 | 2':4 4':4 | 5':8 | 3':8 | b6':4 b3':4 | 4':4 2':4 | 5':8 | 7':8")
+    A, B, C = akkorde('I bVI bVII I IV I bVII V'), akkorde('I V/VII VIm IV I V IV V I V/VII VIm IV I V I V'), akkorde('bVI bVII I I bVI bVII V V')
+
+    def sturm(t, akk, hymne):
+        n = len(akk)
+        L.trommel('trommel', t, n, {'K': 'x.x.......x..x..' if not hymne else 'x.x...x...x..x..', 'S': '....X..o.o..X..o', 'R' if not hymne else 'O': 'x...x...x...x...'}, 102, {'K': 'xxxxxxxxxxxxxxxx', 'S': '....X.....x.x.xx', 'T': 'x.......x.......'})
+        L.spuren['trommel'].n(t, 1, 49, 110); L.spuren['trommel'].n(t + n * 2, 1, 57, 104)
+        L.bass('bass', t, akk, '1..1..1...a.1.5.', 106, laenge=.3)
+        for g in ('streich_l', 'streich_r'):
+            powern(L, g, t, akk, 'x..x..x...x.x...' if not hymne else 'x.x.x.x.x.x.x.x.', .16, 102)
+    for i, (n, akk) in enumerate((('Orgel', A), ('Hymne', B), ('Orgel', A), ('Choral', C), ('Chor', A), ('Hymne', B))):
+        t = teil(L, n, len(akk))
+        if n == 'Choral':                                 # halbes Tempo unter der Kuppel
+            L.singe('orgel', t, choral, 0, 116, vib=False); L.flaeche('orgel', t, C, 48, 72, 96); L.flaeche('pedal', t, C, 36, 47, 110, stimmen=1)
+            L.flaeche('streich', t, C, 60, 79, 96)
+            for a_, d, *_, bs in C:
+                L.spuren['pauke'].n(t + a_, 1.5, tief(L, bs, 38), 112); L.spuren['glocke'].n(t + a_, 4, tief(L, bs, 60), 104)
+            L.trommel('trommel', t, 8, {'K': 'x...............', 'S': '........X.......'}, 104, {'K': 'xxxxxxxxxxxxxxxx', 'S': 'x...x...x.x.xxxx'})
+            continue
+        sturm(t, akk, n == 'Hymne')
+        if n == 'Orgel':
+            L.singe('orgel', t, a, 0, 110, vib=False); L.flaeche('pedal', t, akk, 36, 47, 108, stimmen=1)
+            if i:
+                L.singe('chor', t, a, 0, 92, vib=False)
+        elif n == 'Chor':
+            L.singe('chor', t, a, 0, 108, vib=False); L.singe('posaune', t, L.zweite(a, A, -1), 0, 104, vib=False); L.flaeche('orgel', t, akk, 55, 74, 80)
+        else:
+            L.singe('chor', t, b, 0, 110, vib=False, legato=1.0); L.singe('posaune', t, L.zweite(b, B, -1), 0, 104, vib=False, legato=1.0)
+            L.flaeche('orgel', t, akk, 55, 76, 100); L.flaeche('pedal', t, akk, 36, 47, 104, stimmen=1); L.singe('streich', t, b, 0, 96)
+    return schliesse(L)
+
+
+LIEDER = {'hamburg': hamburg, 'hamburg2': hamburg2, 'hamburg3': hamburg3, 'berlin': berlin, 'berlin2': berlin2, 'berlin3': berlin3, 'bayern': bayern, 'bayern2': bayern2, 'bayern3': bayern3, 'nrw': nrw, 'nrw2': nrw2, 'nrw3': nrw3, 'bw': bw, 'bw2': bw2, 'bw3': bw3, 'he': he, 'he2': he2, 'he3': he3, 'sn': sn, 'sn2': sn2, 'sn3': sn3}
 
 
 BAND = (30, 80, 160, 320, 640, 1250, 2500, 5000, 10000, 18000)
