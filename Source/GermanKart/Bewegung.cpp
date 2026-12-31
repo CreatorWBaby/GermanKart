@@ -32,16 +32,17 @@ void UBewegung::OnWorldBeginPlay(UWorld& Welt)
 			Teile.Add(g); continue;
 		}
 		FWeg q; q.Akteur = *A; q.Hz = o->GetNumberField(TEXT("hz")); const TArray<TSharedPtr<FJsonValue>>& t = o->GetArrayField(TEXT("t")); auto z = [&](int32 i) { return t[i]->AsNumber(); };
-		for (int32 i = 0; i + 9 < t.Num(); i += 10) q.Punkte.Add(FTransform(FQuat(z(i + 3), z(i + 4), z(i + 5), z(i + 6)).GetNormalized(), FVector(z(i), z(i + 1), z(i + 2)), FVector(z(i + 7), z(i + 8), z(i + 9))));
+		const UStaticMeshComponent* Netz = (*A)->FindComponentByClass<UStaticMeshComponent>(); const bool bBreit = Netz && Netz->GetStaticMesh() && (Netz->GetStaticMesh()->GetBounds().Origin.Size2D() > 1500 || Netz->GetStaticMesh()->GetBounds().BoxExtent.Size2D() > 700); // dieselbe Regel wie in weiten.py
+		for (int32 i = 0; i + 9 < t.Num(); i += 10) q.Punkte.Add(FTransform(FQuat(z(i + 3), z(i + 4), z(i + 5), z(i + 6)).GetNormalized(), FVector(z(i) * GK::WEIT, z(i + 1) * GK::WEIT, z(i + 2)), FVector(z(i + 7) * (bBreit ? GK::WEIT : 1), z(i + 8) * (bBreit ? GK::WEIT : 1), z(i + 9))));
 		if (q.Punkte.Num() > 1) Wege.Add(MoveTemp(q));
 	}
-	for (const TSharedPtr<FJsonValue>& w : J->GetArrayField(TEXT("fontaenen"))) { const TArray<TSharedPtr<FJsonValue>>& a = w->AsArray(); Duesen.Add(FVector(a[0]->AsNumber(), a[1]->AsNumber(), 0)); }
+	for (const TSharedPtr<FJsonValue>& w : J->GetArrayField(TEXT("fontaenen"))) { const TArray<TSharedPtr<FJsonValue>>& a = w->AsArray(); Duesen.Add(FVector(a[0]->AsNumber() * GK::WEIT, a[1]->AsNumber() * GK::WEIT, 0)); }
 	if (AActor** A = Da.Find(TEXT("Fontaene"))) Tropfen = (*A)->FindComponentByClass<UInstancedStaticMeshComponent>();
 	const TArray<TSharedPtr<FJsonValue>>* Sch = nullptr; int32 Viele = 0; if (AActor** A = Da.Find(TEXT("Fontaene")); A && J->TryGetArrayField(TEXT("schwaerme"), Sch)) for (const TSharedPtr<FJsonValue>& w : *Sch)
 	{
 		const TSharedPtr<FJsonObject> o = w->AsObject(); FSchwarm S; S.Hz = o->GetNumberField(TEXT("hz")); S.Zahl = o->GetIntegerField(TEXT("zahl")); const FString N = o->GetStringField(TEXT("netz")); TArray<UInstancedStaticMeshComponent*> L; (*A)->GetComponents(L);
 		for (UInstancedStaticMeshComponent* c : L) if (c->GetStaticMesh() && c->GetStaticMesh()->GetName() == N) S.Netz = c; if (!S.Netz.IsValid() || S.Zahl < 1 || S.Netz->GetInstanceCount() != S.Zahl) { UE_LOG(LogTemp, Error, TEXT("GK Schwarm ohne Netz: %s"), *N); continue; }
-		const TArray<TSharedPtr<FJsonValue>>& t = o->GetArrayField(TEXT("t")); auto z = [&](int32 i) { return (float)t[i]->AsNumber(); }; for (int32 i = 0; i + 9 < t.Num(); i += 10) S.Punkte.Add(FTransform3f(FQuat4f(z(i + 3), z(i + 4), z(i + 5), z(i + 6)).GetNormalized(), FVector3f(z(i), z(i + 1), z(i + 2)), FVector3f(z(i + 7), z(i + 8), z(i + 9))));
+		const TArray<TSharedPtr<FJsonValue>>& t = o->GetArrayField(TEXT("t")); auto z = [&](int32 i) { return (float)t[i]->AsNumber(); }; for (int32 i = 0; i + 9 < t.Num(); i += 10) S.Punkte.Add(FTransform3f(FQuat4f(z(i + 3), z(i + 4), z(i + 5), z(i + 6)).GetNormalized(), FVector3f(z(i) * GK::WEIT, z(i + 1) * GK::WEIT, z(i + 2)), FVector3f(z(i + 7), z(i + 8), z(i + 9))));
 		const int32 n = S.Punkte.Num() / S.Zahl; if (n < 3) continue; S.Neu.Init(false, S.Punkte.Num()); auto Weit = [&](int32 k, int32 i) { return FVector3f::Dist(S.Punkte[(k % n) * S.Zahl + i].GetLocation(), S.Punkte[((k + 1) % n) * S.Zahl + i].GetLocation()); };
 		for (int32 k = 0; k < n; k++) for (int32 i = 0; i < S.Zahl; i++) S.Neu[k * S.Zahl + i] = Weit(k, i) > 100 + 3 * FMath::Min(Weit(k + n - 1, i), Weit(k + 1, i)); Viele += S.Zahl; if (Tropfen == S.Netz) Tropfen = nullptr; Schwaerme.Add(MoveTemp(S));
 	}

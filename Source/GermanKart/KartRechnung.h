@@ -8,6 +8,8 @@ namespace GK
 {
 	constexpr int32 HZ = 60;
 	constexpr double DT = 1.0 / HZ;
+// Alle Strecken sind in der Fläche um diesen Faktor geweitet: breiter und länger. Die Karten selbst streckt Werkzeug/unreal/weiten.py, die Höhen bleiben
+constexpr double WEIT = 1.25;
 	constexpr double LEER = -1000;
 
 	struct FPunkt { double x = 0, y = 0, z = 0, hw = 0, tx = 0, tz = 1, k = 0, q = 0; }; // q: Querneigung, rechts höher ist positiv
@@ -37,7 +39,7 @@ namespace GK
 		TArray<FAuto> Verkehr; double AutoOrt(const FAuto& a, double t, double* Gross = nullptr) const; double AutoQuer(const FAuto& a, double s) const { return a.Seite * Punkt(s).hw * .5; } void VerkehrPlanen(const FString& Name);
 		double Innen = 0, Aussen = 0; TArray<FStelle> Herzen; // Arena: freier Kreis in der Mitte, Rand außen, Plätze der Lebkuchenherzen
 
-		bool Laden(const FString& Datei); void MuenzenLegen();
+		bool Laden(const FString& Datei); void Weiten(); void MuenzenLegen();
 		FPunkt Punkt(double s) const;
 		void Ort(double s, double d, double& x, double& y, double& z, double& Richtung) const;
 		void Suche(double x, double z, double sAlt, double& s, double& d, FPunkt& p) const;

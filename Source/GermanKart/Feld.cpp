@@ -189,8 +189,8 @@ void AFeld::Startampel(const FStrecke& T, int32 Uhr)
 	const FPunkt p = T.Punkt(0); TArray<FTransform> L; L.SetNum(12);
 	for (int32 i = 0; i < 6; i++)
 	{
-		const bool Rot = i < 3, An = Rot ? n < 4 && i < n : n == 4; const double x = (i % 3 - 1) * 1.9, y = Rot ? 5.78 : 4.72, z = -.5; const FVector O(p.x + p.tz * x + p.tx * z, p.z - p.tx * x + p.tz * z, p.y + y);
-		L[i] = FTransform(FRotator::ZeroRotator, O * 100, FVector(An ? .74 : .66)); L[i + 6] = An ? FTransform(FRotator::ZeroRotator, O * 100, FVector(1.18)) : WEG;
+		const bool Rot = i < 3, An = Rot ? n < 4 && i < n : n == 4; const double x = (i % 3 - 1) * 1.9 * WEIT, y = Rot ? 5.78 : 4.72, z = -.5 * WEIT; const FVector O(p.x + p.tz * x + p.tx * z, p.z - p.tx * x + p.tz * z, p.y + y);
+		L[i] = FTransform(FRotator::ZeroRotator, O * 100, FVector(An ? .84 : .76)); L[i + 6] = An ? FTransform(FRotator::ZeroRotator, O * 100, FVector(1.18)) : WEG;
 		Ampel->SetCustomData(i, Rot ? (An ? TArray<float>{ 9, .25f, .1f, 1 } : TArray<float>{ .16f, .012f, .01f, 1 }) : (An ? TArray<float>{ .3f, 8, 1.1f, 1 } : TArray<float>{ .01f, .13f, .03f, 1 }), false); Ampel->SetCustomData(i + 6, Rot ? TArray<float>{ 1, .05f, .03f, .3f } : TArray<float>{ .06f, 1, .2f, .3f }, i == 5);
 	}
 	Ampel->BatchUpdateInstancesTransforms(0, L, true, true, true);

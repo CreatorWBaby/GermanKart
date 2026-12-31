@@ -46,6 +46,17 @@ namespace GK
 		}
 	}
 	double FStrecke::AutoOrt(const FAuto& a, double t, double* Gross) const { const double u = Mod(t * a.v + a.Phase, a.len); if (Gross) *Gross = FMath::Clamp(FMath::Min(u, a.len - u) / 7, 0., 1.); return Mod(a.s0 + (a.Seite > 0 ? u : a.len - u), Laenge); }
+	void FStrecke::Weiten()
+	{
+		Schritt *= WEIT; Laenge *= WEIT; Rand *= WEIT; if (Fassung < 100) Fassung += 100; // neue Länge, neue Bestzeiten
+		for (TArray<double>* a : { &X, &Z, &Hw }) for (double& v : *a) v *= WEIT;
+		for (TArray<double>* a : { &K, &Quer }) for (double& v : *a) v /= WEIT;
+		for (TArray<FStelle>* a : { &Schanzen, &Schub, &Hindernisse, &Oel, &Kisten, &Rollen, &Haemmer, &Zuege, &Baender, &Raeder, &Felsen, &Geysire, &Inseln }) for (FStelle& q : *a) { for (double* v : { &q.s, &q.d, &q.x, &q.z, &q.len, &q.w, &q.r, &q.Weite }) *v *= WEIT; if (q.von > -99) q.von *= WEIT; if (q.bis < 99) q.bis *= WEIT; }
+		for (TArray<FAbschnitt>* a : { &Wasser, &Tunnel, &Eis, &Belag }) for (FAbschnitt& q : *a) { q.s *= WEIT; q.len *= WEIT; }
+		if (bKran) for (double* v : { &Kran.s0, &Kran.s1, &Kran.Mitte, &Kran.Griff }) *v *= WEIT;
+		for (FAbkuerzung& a : Kurz) for (double* v : { &a.s0, &a.s1, &a.d0, &a.d1, &a.x1, &a.z1, &a.Dauer }) *v *= WEIT;
+	}
+
 	bool FStrecke::Laden(const FString& Datei)
 	{
 		FString Text; if (!FFileHelper::LoadFileToString(Text, *Datei)) return false;
@@ -64,10 +75,11 @@ namespace GK
 		J->TryGetStringField(TEXT("ort"), Titel); J->TryGetStringField(TEXT("land"), Land); J->TryGetStringField(TEXT("tip"), Hinweis); J->TryGetBoolField(TEXT("nacht"), bNacht); J->TryGetBoolField(TEXT("schnee"), bSchnee); Pegel = Zahl(J, TEXT("pegel"), -1e6); Runden = FMath::Clamp((int32)Zahl(J, TEXT("runden"), 3), 1, 9); Fassung = (int32)Zahl(J, TEXT("fassung"), 1);
 		const TSharedPtr<FJsonObject>* L; bKran = J->TryGetObjectField(TEXT("gap"), L); if (bKran) Kran = { Zahl(*L, TEXT("s0"), 0), Zahl(*L, TEXT("s1"), 0), Zahl(*L, TEXT("split"), 0), Zahl(*L, TEXT("grab"), 0) };
 		Kurz.Reset(); const TArray<TSharedPtr<FJsonValue>>* Ab; if (J->TryGetArrayField(TEXT("abk"), Ab)) for (const TSharedPtr<FJsonValue>& v : *Ab) { const TSharedPtr<FJsonObject> o = v->AsObject(); FAbkuerzung a; a.s0 = Zahl(o, TEXT("s0"), 0); a.s1 = Zahl(o, TEXT("s1"), 0); a.d0 = Zahl(o, TEXT("d0"), 0); a.d1 = Zahl(o, TEXT("d1"), 0); a.x1 = Zahl(o, TEXT("x1"), 0); a.y1 = Zahl(o, TEXT("y1"), 0); a.z1 = Zahl(o, TEXT("z1"), 0); a.Dauer = Zahl(o, TEXT("dauer"), 1); a.Hoch = Zahl(o, TEXT("hoch"), 4); o->TryGetBoolField(TEXT("finale"), a.Finale); Kurz.Add(a); }
+		Weiten();
 		// Arena: drei Ringe aus Lebkuchenherzen, gegeneinander versetzt
 		Herzen.Reset(); if ((bArena = Datei.Contains(TEXT("Kirmes"))))
 		{
-			Innen = 22; Aussen = 85; static const double Ring[3] = { 19, 0, -19 }; static const int32 Zahlen[3] = { 10, 14, 18 };
+			Innen = 22 * WEIT; Aussen = 85 * WEIT; static const double Ring[3] = { 19 * WEIT, 0, -19 * WEIT }; static const int32 Zahlen[3] = { 10, 14, 18 };
 			for (int32 j = 0; j < 3; j++) for (int32 i = 0; i < Zahlen[j]; i++) { FStelle q; double r; q.s = (i + .25 + j * .5) / Zahlen[j] * Laenge; q.d = Ring[j]; this->Ort(q.s, q.d, q.x, q.y, q.z, r); Herzen.Add(q); }
 		}
 		MuenzenLegen(); if (!bArena) VerkehrPlanen(FPaths::GetBaseFilename(Datei));
@@ -144,7 +156,7 @@ namespace GK
 		}
 		const bool Nass = T.Schwimmt(k.s) != nullptr, Loch = T.Luecke(k.s); if (Nass && !k.ImWasser && !k.Luft) k.Ereignisse |= E_PLATSCH; if (!k.Luft) k.ImWasser = Nass;
 		const double g = T.Boden(k.s, k.d) + T.Welle(k.s, k.d, tw);
-		if (!k.Luft) { if (Loch) { k.Luft = true; k.vy = Kl(k.vy, 0, 16); } else if (g < k.y - .35) { k.Luft = true; k.vy = Kl(k.vy, 0, 16); } else { k.vy = (g - k.y) / DT; k.y = g; } }
+		if (!k.Luft) { if (Loch) { k.Luft = true; k.vy = Kl(k.vy, 0, 16) * WEIT * WEIT; } else if (g < k.y - .35) { k.Luft = true; k.vy = Kl(k.vy, 0, 16) * WEIT; } else { k.vy = (g - k.y) / DT; k.y = g; } }
 		if (k.Luft)
 		{
 			k.vy -= (T.Taucht(k.s) ? 13 : 27) * DT; k.y += k.vy * DT;
