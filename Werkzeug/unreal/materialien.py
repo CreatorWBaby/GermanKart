@@ -52,16 +52,17 @@ def nutzen(m):
 def lichtwinkel(b):
     f = b.n('Fresnel', exponent=1.0, base_reflect_fraction=0.0); L.connect_material_expressions(b.n('VertexNormalWS'), '', f, 'Normal'); return b.n('PixelDepth'), f
 
-# Lacke für Kart und Kleidung: 1 Galaxie, 2 Chrom, 3 Gold, 4 Regenbogen, 5 Lava. Für SPX Coins: 6 Eiskristall, 7 Zielflagge, 8 Neongitter, 9 Polarlicht, 10 Perlmutt, 11 SPX. Reine Optik, bewegt sich mit der Uhr
+# Lacke für Kart und Kleidung: 1 Galaxie, 2 Chrom, 3 Gold, 4 Regenbogen, 5 Lava. Für SPX Coins: 6 Eiskristall, 7 Zielflagge, 8 Neongitter, 9 Polarlicht, 10 Perlmutt, 11 SPX, 12 Polarlicht Rubin, 13 Polarlicht Sturm. Reine Optik, bewegt sich mit der Uhr
 LACK = '''
-struct LACKE { float3 glow; float3 farbe(float k,float3 p,float3 n,float t){
+struct LACKE { float3 glow,v; float3 farbe(float k,float3 p,float3 n,float t){
   GK g;glow=0;
-  if(k<1.5){float2 u=float2(p.x*.8+p.y*.5,p.z+p.y*.35);float2 w=float2(g.vn(u*1.6+float2(0,t*.55)),g.vn(u*1.6+float2(7.3,t*.45)))-.5;
-    float a=g.vn(u*2.2+w*1.8+float2(t*.15,t*.95)),b=g.vn(u*4.3-w*1.5+float2(-t*.3,t*1.35)),m=.5+.5*sin(t*1.1+u.y*1.7);
-    float3 c=lerp(float3(.012,.008,.09),lerp(float3(.42,.03,.6),float3(.75,.04,.38),m),smoothstep(.38,.78,a));c=lerp(c,lerp(float3(0,.42,.75),float3(.1,.16,.85),m),smoothstep(.5,.85,b));
-    float s=0;for(int j=0;j<3;j++){float e=j;float2 q=u*(11+e*6)+float2(e*3.7,t*(2.6-e*.7));float2 i=floor(q),f=frac(q)-.5;float h=g.h21(i+e*17);s+=step(.84,h)*(1-smoothstep(.03,.34-e*.05,length(f)))*(.35+.65*abs(sin(t*3.2+h*40)));}
-    float z=frac(u.y*.28+t*.62),d=smoothstep(.86,.995,z)*step(z,.995)*(1-smoothstep(0,.09,abs(u.x-.35*sin(floor(u.y*.28+t*.62)*2.4))));
-    s=min(1.4,s+d*1.3);glow=float3(.85,.93,1)*s*1.5+c*.35;return saturate(c+s);}
+  if(k<1.5){float3 vt=v-n*dot(v,n);float2 par=float2(vt.x+vt.y*.5,vt.z+vt.y*.35),u0=float2(p.x*.8+p.y*.5,p.z+p.y*.35),u=u0-par*.24+float2(t*.025,t*.045);
+    float2 w=float2(g.fb(u*1.3+float2(0,t*.05)),g.fb(u*1.3+float2(7.3,-t*.04)))-.5;float a=g.fb(u*1.8+w*2.6),b=g.fb(u*2.7-w*2.1+11),d=g.fb(u*3.6+w*3+23);
+    float3 c=lerp(float3(.002,.002,.012),float3(.012,.004,.05),b);c+=float3(.24,.012,.55)*smoothstep(.42,.74,a);c+=float3(.008,.17,.62)*smoothstep(.46,.78,b);c+=float3(1,.26,.5)*smoothstep(.56,.8,a)*smoothstep(.42,.68,b)*1.1;c*=1-.8*smoothstep(.5,.7,d);
+    float3 s=0;for(int j=0;j<4;j++){float e=j;float2 q=(u0-par*(.08+.17*e)+t*.012)*(7+e*6.5)+e*13.7;float2 i=floor(q);float h=g.h21(i+e*17);float2 r=frac(q)-.5-(float2(g.h21(i+3.1),g.h21(i+8.7))-.5)*.6;float z=.5+.5*sin(t*(1.6+h*4.5)+h*60);
+      float x=step(.56,h)*exp(-dot(r,r)*(420-e*70))*(.3+.9*z);if(j<2&&h>.86)x+=(exp(-abs(r.x)*70-abs(r.y)*9)+exp(-abs(r.y)*70-abs(r.x)*9))*z*z*z*1.3;s+=lerp(float3(.6,.8,1),float3(1,.78,.6),g.h21(i+31.3))*x*(1.25-e*.2);}
+    float nr=floor(u0.y*.28+t*.4),z=frac(u0.y*.28+t*.4);s+=float3(.8,.92,1)*smoothstep(.86,.995,z)*step(z,.995)*(1-smoothstep(0,.045,abs(u0.x-.35*sin(nr*2.4))))*1.4*step(.5,g.h21(float2(nr,3)));
+    float rand=pow(1-saturate(dot(v,n)),3);glow=c*.55+s*2.4+float3(.18,.05,.5)*rand;return saturate(c+s);}
   if(k<2.5){float h=n.y*.6+n.x*.25+.45*sin(p.y*13+n.x*4+n.z*2+p.z*2+t*2.4)+.15*g.vn(p.xz*3);float3 c=lerp(float3(.015,.02,.035),float3(.26,.36,.55),smoothstep(-.4,.2,h));c=lerp(c,float3(.95,.97,1),smoothstep(.45,.8,h));
     float q=smoothstep(.86,1,sin((p.z+p.y*.6)*3+t*3.6));glow=q*.8;return saturate(c+q*.5);}
   if(k<3.5){float h=n.y*.6+n.x*.3+.35*sin(p.y*12+n.x*4+n.z*2+p.z*2+t*2)+.15*g.vn(p.xz*3);float3 c=lerp(float3(.16,.06,0),float3(.82,.42,.015),smoothstep(-.4,.25,h));c=lerp(c,float3(1,.82,.25),smoothstep(.5,.95,h));
@@ -71,7 +72,7 @@ struct LACKE { float3 glow; float3 farbe(float k,float3 p,float3 n,float t){
     if(k<6.5){float2 q=float2(p.x*.9+p.y*.6,p.z+p.y*.5)*3.2;float a=1-smoothstep(.0,.09,g.riss(q)),b=1-smoothstep(0,.06,g.riss(q*2.3+4)),h=n.y*.5+.5;float3 c=lerp(float3(.05,.30,.62),float3(.62,.90,1),h*.7+.3*g.vn(q*.7));c=lerp(c,float3(.95,1,1),a*.75+b*.3);float s=step(.9,g.h21(floor(q*5)))*pow(abs(sin(t*2.2+g.h21(floor(q*5)+9)*30)),8);glow=float3(.5,.85,1)*(s*1.3+a*.18);return saturate(c+s*.6);}
     if(k<7.5){float2 q=float2(p.x+p.y*.0,p.z+p.y)*2.6;q.y+=t*.55;q.x+=sin(q.y*1.1+t*1.6)*.14;float c=frac((floor(q.x)+floor(q.y))*.5)*2;float w=.86+.14*sin(q.y*1.1+t*1.6);glow=0;return lerp(float3(.012,.012,.018),float3(.92,.92,.95),step(.5,c))*w;}
     if(k<8.5){float2 q=float2(p.x+p.y*.7,p.z+p.y*.7)*2.4;q.y+=t*.8;float2 f=abs(frac(q)-.5);float l=smoothstep(.40,.485,max(f.x,f.y)),x=smoothstep(.2,.5,max(f.x,f.y))*.16;float3 c=lerp(float3(0,.85,1),float3(1,.03,.65),.5+.5*sin(p.z*1.7+p.y*1.2-t*1.4));glow=c*(l*1.9+x);return float3(.012,.01,.035)+c*l*.7;}
-    if(k<9.5){float2 u=float2(p.x+p.y*.4,p.z+p.y*.6);float w=g.vn(u*1.1+float2(t*.25,0))*2.2,b=pow(abs(sin(u.y*2.1+w*2.4+t*.5)),3),d=pow(abs(sin(u.y*1.3-w*1.7-t*.35+2)),4);float3 c=float3(.006,.014,.05)+float3(.03,.95,.42)*b*.75+float3(.42,.08,.95)*d*.6;float s=step(.985,g.h21(floor(u*17)))*abs(sin(t*2+u.x*40));glow=c*.75+s*.8;return saturate(c+s);}
+    if(k<9.5||k>11.5){bool R=k>11.5&&k<12.5,S=k>12.5;if(S)t*=2.1;float3 A=R?float3(1,.02,.12):S?float3(.02,.7,1):float3(.03,.95,.42),B=R?float3(1,.34,.02):S?float3(1,.05,.62):float3(.42,.08,.95);float2 u=float2(p.x+p.y*.4,p.z+p.y*.6);float w=g.vn(u*1.1+float2(t*.25,0))*2.2,b=pow(abs(sin(u.y*2.1+w*2.4+t*.5)),3),d=pow(abs(sin(u.y*1.3-w*1.7-t*.35+2)),4);float3 c=float3(.006,.014,.05)+A*b*.75+B*d*(S?.9:.6);if(S)c+=float3(.1,1,.25)*pow(abs(sin(u.y*1.7+w*3.1+t*.7+4)),6)*.6;float s=step(.985,g.h21(floor(u*17)))*abs(sin(t*2+u.x*40));glow=c*.75+s*.8;return saturate(c+s);}
     if(k<10.5){float h=n.y*.55+n.x*.4+n.z*.3+p.z*.16+.22*g.vn(p.xz*2.2+t*.12)+t*.05;float3 c=.5+.5*cos(6.283*(h*1.25+float3(0,.33,.67)));c=lerp(float3(.9,.86,.88),c,.46);float q=smoothstep(.9,1,sin((p.z+p.y*.5)*2.4+t*2.1));glow=q*.35;return saturate(c*.95+q*.25);}
     {float2 u=float2(p.x+p.y*.55,p.z+p.y*.55);float z=frac(u.y*.9-t*.75+abs(u.x)*.55),a=smoothstep(.0,.04,z)*(1-smoothstep(.26,.30,z)),b=smoothstep(.36,.39,z)*(1-smoothstep(.44,.47,z));float q=smoothstep(.9,1,sin(u.y*2.2+t*3.1));float3 c=lerp(float3(.007,.011,.045),float3(1,.21,.004),a);c=lerp(c,float3(.95,.95,1),b);glow=float3(1,.25,.01)*a*.7+b*.5+q*.25*a;return c;}
   }
@@ -96,7 +97,7 @@ if(k>7.5){if(k<8.5){MET=.9;RAUH=.32+.12*g.vn(p.xz*3+p.y);}else if(k<9.5){RAUH=.1
 else if(k>.5)RAUH=.78+.16*(g.vn(p.xz*2+p.y*2)-.5);
 float oben=smoothstep(.75,.98,n.y)*NASS*(k==6||k==5||k>16.5?0:1);RAUH=lerp(RAUH,.12,oben*smoothstep(.35,.65,g.fb(p.xz*.35)));
 GLUEH=GLUT*c;if(k>12.5&&k<13.5)GLUEH=c*LEUCHT;
-''' + ('''if(LACKNR>.5&&(k==12||(UV1.y>.24&&(k==9||k==0)))){LACKE L;m.xyz=L.farbe(LACKNR,p,nn,ZEIT);GLUEH=L.glow*GLANZ;oben=0;MET=LACKNR<1.5?.1:LACKNR<3.5?.75:.15;RAUH=LACKNR<1.5?.25:LACKNR<3.5?.18:.3;}
+''' + ('''if(LACKNR>.5&&(k==12||(UV1.y>.24&&(k==9||k==0)))){LACKE L;L.v=normalize(float3(CV.x,CV.z,CV.y)+1e-5);m.xyz=L.farbe(LACKNR,p,nn,ZEIT);GLUEH=L.glow*GLANZ;oben=0;MET=LACKNR<1.5?.1:LACKNR<3.5?.75:.15;RAUH=LACKNR<1.5?.14:LACKNR<3.5?.18:.3;}
 ''' if kart else '') + '''NORM=float3(nn.x,nn.z,nn.y);return m.xyz*(1-.35*oben);
 ''', [('CV', cl), ('LP', lp), ('LN', nl), ('TIEFE', tief), ('FR', fr), ('VC', vc), ('UV1', k), ('IC', ic), ('INST', inst), ('FARBE', fa), ('GLUT', gl), ('RAU', rau), ('METALL', met), ('LEUCHT', leucht), ('NASS', nass)] + ([('BERUF', b.n('VectorParameter', parameter_name='Beruf', default_value=unreal.LinearColor(1, .45, .03, 1), use_custom_primitive_data=True, primitive_data_index=0)), ('LACKNR', b.n('ScalarParameter', parameter_name='Lack', default_value=0, use_custom_primitive_data=True, primitive_data_index=4)), ('GLANZ', b.zahl('Glanz', 1)), ('ZEIT', b.n('Time'))] if kart else []), F3, [('RAUH', F1), ('MET', F1), ('GLUEH', F3), ('NORM', F3)])
     nw = b.n('Transform', transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_INSTANCE, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD); L.connect_material_expressions(c, 'NORM', nw, ''); no = b.n('Normalize'); L.connect_material_expressions(nw, '', no, '')

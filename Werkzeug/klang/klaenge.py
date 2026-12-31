@@ -65,4 +65,14 @@ def alle(ziel):
     for i, t0 in enumerate((0, .07, .155, .26, .39)): f0 = 118 - i * 13; ton(a, t0, .075 + i * .012, lambda u: f0 * (1.25 - .5 * u), .85 - i * .09, 'saege', .003, .05); rauschen(a, t0, .08, lambda u: 700 - 60 * i, .6, .6 - i * .07, .002, .06, z)
     for i in range(6): ton(a, .58 + i * .098, .075, lambda u: 88 + 34 * sin(math.pi * u), .5, 'eckig', .012, .03); ton(a, .58 + i * .098, .07, lambda u: 610 + 90 * u, .12, 'saege', .01, .03); rauschen(a, .58 + i * .098, .05, lambda u: 2400, .5, .2, .004, .03, z)
     ton(a, 1.17, .36, lambda u: 70 + 150 * u ** .5, .8, 'saege', .008, .2); rauschen(a, 1.17, .3, lambda u: 900 + 900 * u, .5, .45, .005, .2, z); raus(ziel, 'absauf', a, .88)
-alle(sys.argv[1])
+# Gewitter: erst grollt und knistert die Wolke, dann ein peitschender Schlag mit langem Nachrollen
+def gewitter(ziel):
+    a = feld(1.5); z = random.Random(5); rauschen(a, 0, 1.45, lambda u: 90 + 60 * sin(u * 9), .5, .9, .25, .3, z)
+    for i in range(26): rauschen(a, .15 + z.random() ** .6 * 1.25, .018, lambda u: 5200, .35, .1 + .3 * z.random(), .001, .012, z)
+    ton(a, .1, 1.35, lambda u: 140 + 520 * u * u, .16, 'saege', .3, .1, .02); raus(ziel, 'grollen', a, .6)
+    a = feld(2.4); z = random.Random(8)
+    for i in range(7): rauschen(a, i * .021 + z.random() * .012, .05, lambda u: 7600 - 5200 * u, .3, 1.5 - i * .12, .0008, .035, z)
+    rauschen(a, .02, .5, lambda u: 2600 * (1 - u) ** 2 + 200, .35, 1.3, .002, .4, z); ton(a, .01, .5, lambda u: 120 * (1 - .65 * u), 1.1, 'saege', .003, .35)
+    for i in range(5): rauschen(a, .22 + i * .3 + z.random() * .1, .75, lambda u: 210 - 110 * u, .4, .8 * .72 ** i, .1, .5, z)
+    raus(ziel, 'donner', a, .95)
+gewitter(sys.argv[1]) if 'gewitter' in sys.argv else alle(sys.argv[1])

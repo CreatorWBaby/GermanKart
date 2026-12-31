@@ -22,6 +22,7 @@ public:
 	GK::FRennen Rennen; TArray<GK::FKart> Vorher; int32 Staerke = 1; float PlatzAnzeige = 0, ZielZeit = 0; int32 PlatzAlt = 0, MuenzenHier = 0; float MuenzAnzeige = 0; FString Ruf; float RufZeit = 0;
 	GK::FStrecke Strecke; GK::FKart Kart, Davor; GK::FFahrwerte Werte;
 	bool bBereit = false, bSelbst = false, bTasten = false, bLenkhilfe = false; double Rennzeit() const { return FMath::Max(0., Kart.Uhr * GK::DT); }
+	FVector Kartort(int32 i) const; // Lage eines Karts im Bild, für die Namensschilder
 	GK::FBestzeiten Bestzeiten; GK::FFahrt Aufnahme; int32 ZeitPlatz = 0; double ZeitVorher = 0; bool bNetz = false, bWartet = false, bEhrung = false; double NetzRuck = 0; void Ehrung(); // Zeitrennen, Online-Rennen, Siegerehrung
 	UOnline* Online() const; bool Zu() const { return bBereit && Rennen.Fertig(0); } // Zu: für mich ist das Rennen vorbei
 	float LosAnzeige = 0, RundenAnzeige = 0;

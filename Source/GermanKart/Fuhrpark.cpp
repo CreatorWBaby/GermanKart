@@ -89,8 +89,8 @@ namespace GK
 	}
 	FString TeilId(ETeil T, int32 i) { static const TCHAR* N[T_ZAHL] = { TEXT("Kart"), TEXT("Kart"), TEXT("Kart"), TEXT("Motor"), TEXT("Fahrwerk"), TEXT("Aero"), TEXT("Auspuff"), TEXT("Reifen"), TEXT("Lack") }; return FString(N[T]) + TEXT(":") + TeilName(T, i); }
 	double Fahrhoehe(int32 i) { static const double H[] = { 0, -.06, .12, -.04, .05, .03 }; return H[i]; }
-	const TArray<const TCHAR*>& AlleLacke() { static const TArray<const TCHAR*> L = { TEXT("Berufsfarbe"), TEXT("Galaxie"), TEXT("Chrom"), TEXT("Gold"), TEXT("Regenbogen"), TEXT("Lava"), TEXT("Eiskristall"), TEXT("Zielflagge"), TEXT("Neongitter"), TEXT("Polarlicht"), TEXT("Perlmutt"), TEXT("SPX") }; return L; }
-	int32 LackPreis(int32 Lack) { static const int32 P[] = { 0, 0, 0, 0, 0, 0, 200, 400, 700, 1100, 1600, 2500 }; return P[FMath::Clamp(Lack, 0, 11)]; }
+	const TArray<const TCHAR*>& AlleLacke() { static const TArray<const TCHAR*> L = { TEXT("Berufsfarbe"), TEXT("Galaxie"), TEXT("Chrom"), TEXT("Gold"), TEXT("Regenbogen"), TEXT("Lava"), TEXT("Eiskristall"), TEXT("Zielflagge"), TEXT("Neongitter"), TEXT("Polarlicht"), TEXT("Perlmutt"), TEXT("SPX"), TEXT("Polarlicht Rubin"), TEXT("Polarlicht Sturm") }; return L; }
+	int32 LackPreis(int32 Lack) { static const int32 P[] = { 0, 800, 0, 0, 0, 0, 200, 400, 700, 1500, 1600, 2500, 2000, 2400 }; return P[FMath::Clamp(Lack, 0, 13)]; }
 
 	const FStand& Stand(int32 Kart)
 	{
@@ -99,6 +99,8 @@ namespace GK
 		return Kart >= 24 && Kart < 24 + UE_ARRAY_COUNT(Z) ? Z[Kart - 24] : N;
 	}
 
+	// Jede Reifenart hat ihre eigene Größe: Slicks flach, Stollen und Ballonreifen hoch. Reine Optik, die Räder stehen immer auf der Straße
+	static double Reifengroesse(int32 i) { static const double G[] = { 1, .84, 1.12, .92, .96, 1.04, .98, 1.02, 1.16 }; return G[FMath::Clamp(i, 0, 8)]; }
 	void FStarter::Setze(ETeil T, int32 i) { int32* const L[T_ZAHL] = { &Kart, &Front, &Heck, &Motor, &Fahrwerk, &Aero, &Auspuff, &Reifen, &Lack }; *L[T] = (T == T_FRONT || T == T_HECK) && i == Kart ? -1 : i; Richten(); }
 	void FStarter::Richten() { for (int32* p : { &Front, &Heck }) if (*p == Kart || *p >= AlleKarts().Num() || (*p >= 0 && Klasse(*p) != Klasse(Kart))) *p = -1; }
 	// Karosserie zählt halb, Front und Heck je ein Viertel. So bleibt jede Mischung so ausgeglichen wie die Fahrzeuge selbst
@@ -107,7 +109,7 @@ namespace GK
 	double FStarter::Belag(int32 i) const { return Summe(*this, [i](const FBauart& b) { return i == 0 ? b.Gras * 25 : i == 1 ? (double)b.Nass : (double)b.Eis; }); }
 	double FStarter::Lade() const { return FMath::Min(1.45, 1 + Summe(*this, [](const FBauart& b) { return b.Lade - 1; })); }
 	double FStarter::Sprung() const { return Summe(*this, [](const FBauart& b) { return b.Sprung; }); }
-	FStand FStarter::Raeder() const { const FStand &m = Stand(Kart), &v = Stand(Vorn()), &h = Stand(Hinten()); FStand q = m; q.vx = v.vx; q.vz = v.vz; q.vr = v.vr; q.hx = h.hx; q.hz = h.hz; q.hr = h.hr; return q; }
+	FStand FStarter::Raeder() const { const FStand &m = Stand(Kart), &v = Stand(Vorn()), &h = Stand(Hinten()); FStand q = m; q.vx = v.vx; q.vz = v.vz; q.vr = v.vr; q.hx = h.hx; q.hz = h.hz; q.hr = h.hr; const double g = Reifengroesse(Reifen); q.vr *= g; q.hr *= g; return q; }
 	void FStarter::Anwenden(FKart& k) const
 	{
 		k.Endtempo = 1 + 1.5 * Wert(0) * .0042; k.Anzug = FMath::Exp(.195 * Wert(1)); k.Wendig = FMath::Max(.72, 1 + 1.5 * Wert(2) * .05); k.Masse = FMath::Max(.35, 1 + 1.5 * Wert(3) * .12); k.Gras = FMath::Clamp(.5 + .04 * Belag(0), .36, .82); k.Lade = Lade(); k.Nass = Belag(1); k.Eis = Belag(2); k.Sprung = Sprung();

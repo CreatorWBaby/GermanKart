@@ -73,6 +73,7 @@ void UBewegung::Tick(float Dt)
 	C->BatchUpdateInstancesTransforms(0, Lage, true, true, true);
 }
 
+void UBewegung::Schattenmass(USceneComponent* An, float g) { if (An) for (USceneComponent* c : An->GetAttachChildren()) if (UDecalComponent* D = Cast<UDecalComponent>(c)) D->SetRelativeScale3D(FVector(1, g, g)); }
 void UBewegung::Bodenschatten(USceneComponent* An, float Breit, float Lang, const FVector& Ort)
 {
 	UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materialien/M_Bodenschatten")); AActor* A = An ? An->GetOwner() : nullptr; if (!M || !A) return;

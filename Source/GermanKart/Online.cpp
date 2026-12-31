@@ -11,7 +11,7 @@
 #include "Sockets.h"
 
 using namespace GK;
-constexpr uint32 KENNWORT = 0x314F4B47; constexpr int32 VERSION = 6, PORT = 7787, PORTE = 4, STUECK = 1100; // VERSION erhöhen, sobald sich Pakete oder Fahrphysik ändern
+constexpr uint32 KENNWORT = 0x314F4B47; constexpr int32 VERSION = 7, PORT = 7787, PORTE = 4, STUECK = 1100; // VERSION erhöhen, sobald sich Pakete oder Fahrphysik ändern
 constexpr double STILLE = 25; // Sekunden ohne Lebenszeichen, dann gilt jemand als weg. So lang, weil beim Laden einer Strecke niemand sendet
 enum EPaket : uint8 { P_SUCHE, P_GEFUNDEN, P_HALLO, P_RAUM, P_EINGABE, P_STAND, P_NEIN, P_TSCHUESS };
 
@@ -46,7 +46,11 @@ void UOnline::Beitreten(const FString& RaumCode, const FString& Ziel)
 void UOnline::Verlassen()
 {
 	if (S) { TArray<uint8> D; FSchreiber W(D, P_TSCHUESS); W << Kennung; if (Rolle == ERolle::Gast) for (int32 i = 0; i < 3; i++) Raus(D, Host); if (Chef()) for (int32 i = 1; i < Spieler.Num(); i++) for (int32 j = 0; j < 3; j++) Raus(D, Spieler[i].Adresse); S->Close(); ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM)->DestroySocket(S); S = nullptr; Epos::Ende(); }
-	Rolle = ERolle::Aus; Spieler.Reset(); FAblauf& A = Ablauf(); if (A.bOnline) { A.bOnline = false; A.Wer.Reset(); A.Namen.Reset(); A.Leute.Reset(); }
+	Rolle = ERolle::Aus; Spieler.Reset(); FAblauf& A = Ablauf(); if (A.bOnline) { A.bOnline = false; A.Wer.Reset(); A.Namen.Reset(); A.Leute.Reset(); A.Teams.Reset(); A.Feldzahl = 0; }
+}
+void UOnline::Groessenwahl(int32 R)
+{
+	static const int32 G[] = { 1, 2, 3, 4, 6 }; int32 i = 4; for (int32 q = 0; q < 5; q++) if (G[q] == Groesse) i = q; if (R) for (int32 q = 0; q < 5; q++) { i = (i + R + 5) % 5; if (G[i] * 2 >= Spieler.Num()) break; } while (i < 4 && G[i] * 2 < Spieler.Num()) i++; Groesse = G[i];
 }
 // Große Pakete werden in Stücke geteilt, damit sie überall durchpassen
 void UOnline::Raus(const TArray<uint8>& D, const FIPv4Endpoint& An)
@@ -63,14 +67,14 @@ void UOnline::Suchen()
 }
 void UOnline::Hallo()
 {
-	TArray<uint8> D; FSchreiber W(D, P_HALLO); int32 v = VERSION; FString c = Code; FAblauf& A = Ablauf(); FString n = A.Spieler; FStarter w = A.Ich; uint8 b = (int32)Bereit | A.bHilfe << 1; W << v << Kennung; Name(W, c); Name(W, n); Starter(W, w); W << b << Geladen; Raus(D, Host);
+	TArray<uint8> D; FSchreiber W(D, P_HALLO); int32 v = VERSION; FString c = Code; FAblauf& A = Ablauf(); FString n = A.Spieler; FStarter w = A.Ich; uint8 b = (int32)Bereit | A.bHilfe << 1 | (A.Team & 1) << 2; W << v << Kennung; Name(W, c); Name(W, n); Starter(W, w); W << b << Geladen; Raus(D, Host);
 }
 void UOnline::Raum()
 {
 	FAblauf& A = Ablauf(); for (int32 i = 1; i < Spieler.Num(); i++)
 	{
-		TArray<uint8> D; FSchreiber W(D, P_RAUM); uint8 n = Spieler.Num(), ich = i, ph = (uint8)Phase, ar = Art, re = Regel, cu = Cup, la = Lauf, st = Staerke, wir = Spieler[i].Stelle >= 0 ? Spieler[i].Stelle : 255; W << n << ich << wir << ph << Nummer << ar << re << cu << la << st; for (FSpieler& s : Spieler) { Name(W, s.Name); Starter(W, s.Wer); uint8 b = s.Bereit; W << b; }
-		if (Phase == EPhase::Rennen) { uint8 g = A.bGezaehlt, nr = A.Nummer, ln = A.Laender.Num(), ac = A.Cup, al = A.Lauf; W << g << nr << ac << al << ln; for (int32 l : A.Laender) { uint8 b = l; W << b; } uint32 be = A.Besitz; W << be; for (int32 k = 0; k < KARTS; k++) { Starter(W, A.Wer[k]); FString N = A.Namen[k]; Name(W, N); uint8 m = A.Leute[k]; W << m; int32 p = A.Punkte.IsValidIndex(k) ? A.Punkte[k] : 0; W << p; } }
+		TArray<uint8> D; FSchreiber W(D, P_RAUM); uint8 n = Spieler.Num(), ich = i, ph = (uint8)Phase, ar = Art, re = Regel, cu = Cup, la = Lauf, st = Staerke, wir = Spieler[i].Stelle >= 0 ? Spieler[i].Stelle : 255; uint8 gr = Groesse; const TArray<uint8> Plan = Teamplan(); int32 pl = 0; W << n << ich << wir << ph << Nummer << ar << re << cu << la << st << gr; for (FSpieler& s : Spieler) { Name(W, s.Name); Starter(W, s.Wer); uint8 b = (int32)s.Bereit | Plan[FMath::Min(pl++, KARTS - 1)] << 1; W << b; }
+		if (Phase == EPhase::Rennen) { uint8 g = A.bGezaehlt, nr = A.Nummer, ln = A.Laender.Num(), ac = A.Cup, al = A.Lauf; W << g << nr << ac << al << ln; for (int32 l : A.Laender) { uint8 b = l; W << b; } uint32 be = A.Besitz; uint8 fz = A.Feldzahl; W << be << fz; for (int32 k = 0; k < KARTS; k++) { Starter(W, A.Wer[k]); FString N = A.Namen[k]; Name(W, N); uint8 m = (int32)A.Leute[k] | (A.Teams.IsValidIndex(k) ? A.Teams[k] & 1 : 0) << 1; W << m; int32 p = A.Punkte.IsValidIndex(k) ? A.Punkte[k] : 0; W << p; } }
 		Raus(D, Spieler[i].Adresse);
 	}
 }
@@ -89,7 +93,7 @@ void UOnline::Takt(double J)
 	if (Rolle == ERolle::Suche && Jetzt > SucheBis) { const FString F = Zieladresse.IsEmpty() ? (Epos::Moeglich() ? TEXT("Kein Raum mit diesem Code gefunden.") : TEXT("Kein Raum mit diesem Code im Netzwerk gefunden.")) : TEXT("Unter dieser Adresse antwortet kein Raum mit diesem Code."); Verlassen(); Fehler = F; return; }
 	if (Rolle == ERolle::Gast && Jetzt - StandZeit > STILLE) { Verlassen(); Fehler = TEXT("Die Verbindung zum Gastgeber ist weg."); Wechsel = 2; return; }
 	if (Chef()) for (int32 i = Spieler.Num() - 1; i > 0; i--) if (Jetzt - Spieler[i].Zuletzt > STILLE) { if (Ablauf().Leute.IsValidIndex(Spieler[i].Stelle)) Ablauf().Leute[Spieler[i].Stelle] = false; Spieler.RemoveAt(i); } // ab jetzt fährt der Rechner für ihn
-	if (Jetzt < NaechsterRuf) return; NaechsterRuf = Jetzt + (Rolle == ERolle::Suche ? .5 : .2); if (Rolle == ERolle::Suche) Suchen(); else if (Gast()) Hallo(); else if (Chef()) { FAblauf& A = Ablauf(); Spieler[0].Wer = A.Ich; Spieler[0].Geladen = Geladen; Raum(); }
+	if (Jetzt < NaechsterRuf) return; NaechsterRuf = Jetzt + (Rolle == ERolle::Suche ? .5 : .2); if (Rolle == ERolle::Suche) Suchen(); else if (Gast()) Hallo(); else if (Chef()) { FAblauf& A = Ablauf(); Spieler[0].Wer = A.Ich; Spieler[0].Team = A.Team; Spieler[0].Geladen = Geladen; Raum(); }
 }
 void UOnline::Empfangen(const uint8* D, int32 n, const FIPv4Endpoint& Von)
 {
@@ -101,8 +105,8 @@ void UOnline::Empfangen(const uint8* D, int32 n, const FIPv4Endpoint& Von)
 		if (Art0 == P_HALLO)
 		{
 			uint32 id = 0; FString c, N; FStarter w; uint8 b = 0; int32 g = 0; R << v << id; Name(R, c); Name(R, N); Starter(R, w); R << b << g; if (R.IsError() || c != Code || !id) return; if (v != VERSION) { Nein(TEXT("Ihr habt verschiedene Versionen. Bitte nehmt alle die neueste.")); return; }
-			FSpieler* s = Spieler.FindByPredicate([&](const FSpieler& q) { return q.Kennung == id && q.Adresse == Von; }); if (!s) { if (Phase != EPhase::Raum) { Nein(TEXT("Dort läuft gerade ein Rennen. Versuch es gleich noch einmal.")); return; } if (Spieler.Num() >= KARTS) { Nein(TEXT("Der Raum ist voll.")); return; } s = &Spieler.AddDefaulted_GetRef(); s->Kennung = id; s->Adresse = Von; for (int32& t : s->Takt) t = -1; }
-			s->Zuletzt = Jetzt; s->Geladen = g; s->Bereit = (b & 1) != 0; s->Hilfe = (b & 2) != 0; if (Phase == EPhase::Raum) { s->Wer = w; s->Name = N.IsEmpty() ? FString::Printf(TEXT("Spieler %d"), int32(s - Spieler.GetData()) + 1) : N; } return;
+			FSpieler* s = Spieler.FindByPredicate([&](const FSpieler& q) { return q.Kennung == id && q.Adresse == Von; }); if (!s) { if (Phase != EPhase::Raum) { Nein(TEXT("Dort läuft gerade ein Rennen. Versuch es gleich noch einmal.")); return; } if (Spieler.Num() >= Plaetze()) { Nein(TEXT("Der Raum ist voll.")); return; } s = &Spieler.AddDefaulted_GetRef(); s->Kennung = id; s->Adresse = Von; for (int32& t : s->Takt) t = -1; }
+			s->Zuletzt = Jetzt; s->Geladen = g; s->Bereit = (b & 1) != 0; s->Hilfe = (b & 2) != 0; if (Phase == EPhase::Raum) { s->Team = b >> 2 & 1; s->Wer = w; s->Name = N.IsEmpty() ? FString::Printf(TEXT("Spieler %d"), int32(s - Spieler.GetData()) + 1) : N; } return;
 		}
 		const int32 i = Spieler.IndexOfByPredicate([&](const FSpieler& q) { return q.Kennung && q.Adresse == Von; }); if (i < 1) return; FSpieler& s = Spieler[i];
 		if (Art0 == P_TSCHUESS) { uint32 id = 0; R << id; if (id != s.Kennung) return; if (A.Leute.IsValidIndex(s.Stelle)) A.Leute[s.Stelle] = false; Spieler.RemoveAt(i); }
@@ -115,12 +119,12 @@ void UOnline::Empfangen(const uint8* D, int32 n, const FIPv4Endpoint& Von)
 	if (Art0 == P_TSCHUESS) { Verlassen(); Fehler = TEXT("Der Gastgeber hat den Raum geschlossen."); Wechsel = 2; return; }
 	if (Art0 == P_STAND) { int32 nr = 0, t = 0; R << nr << t; if (R.IsError() || nr != Geladen || t <= StandTakt) return; StandTakt = t; StandZeit = Jetzt; StandDaten = TArray<uint8>(D, n); StandNeu = true; return; }
 	if (Art0 != P_RAUM) return;
-	uint8 z = 0, ich = 0, wir = 0, ph = 0, ar = 0, re = 0, cu = 0, la = 0, st = 0; int32 nr = 0; R << z << ich << wir << ph << nr << ar << re << cu << la << st; if (R.IsError() || z > KARTS || ich >= z || ph > 1 || ar > A_WELT || re > R_ZEIT || cu >= Cups().Num() || la >= Cups()[cu].Orte.Num() || st > 2) return;
-	TArray<FSpieler> L; L.SetNum(z); for (FSpieler& s : L) { Name(R, s.Name); Starter(R, s.Wer); uint8 b = 0; R << b; s.Bereit = b != 0; } if (R.IsError()) return; StandZeit = Jetzt; Spieler = MoveTemp(L); Art = (EArt)ar; Regel = (ERegel)re; Cup = cu; Lauf = la; Staerke = st;
+	uint8 z = 0, ich = 0, wir = 0, ph = 0, ar = 0, re = 0, cu = 0, la = 0, st = 0, gr = 0; int32 nr = 0; R << z << ich << wir << ph << nr << ar << re << cu << la << st << gr; if (R.IsError() || gr < 1 || gr > KARTS / 2 || z > KARTS || ich >= z || ph > 1 || ar > A_WELT || re > R_ZEIT || cu >= Cups().Num() || la >= Cups()[cu].Orte.Num() || st > 2) return;
+	TArray<FSpieler> L; L.SetNum(z); for (FSpieler& s : L) { Name(R, s.Name); Starter(R, s.Wer); uint8 b = 0; R << b; s.Bereit = (b & 1) != 0; s.Team = b >> 1 & 1; } if (R.IsError()) return; StandZeit = Jetzt; Spieler = MoveTemp(L); Art = (EArt)ar; Regel = (ERegel)re; Cup = cu; Lauf = la; Staerke = st; Groesse = gr;
 	if (ph) 
 	{
-		if (wir >= KARTS) return; Ich = wir; uint8 g = 0, no = 0, ln = 0, ac = 0, al = 0; R << g << no << ac << al << ln; if (R.IsError() || ln > 16 || ac >= Cups().Num() || al >= Cups()[ac].Orte.Num()) return; TArray<int32> La; for (int32 i = 0; i < ln; i++) { uint8 b = 0; R << b; La.Add(b); } uint32 be = 0; R << be; TArray<FStarter> W; TArray<FString> N; TArray<bool> Le; TArray<int32> Pu; W.SetNum(KARTS); N.SetNum(KARTS); Le.SetNum(KARTS); Pu.SetNum(KARTS);
-		for (int32 i = 0; i < KARTS; i++) { const int32 q = Tausche(i); Starter(R, W[q]); Name(R, N[q]); uint8 m = 0; R << m << Pu[q]; Le[q] = m != 0; } if (R.IsError()) return; A.Art = Art; A.Regel = Regel; A.Cup = ac; A.Lauf = al; A.Nummer = no; A.Laender = La; A.Besitz = be; A.Wer = W; A.Namen = N; A.Leute = Le; A.Punkte = Pu; A.bGezaehlt = g != 0; if (nr != Nummer) { Nummer = nr; A.bTitel = false; Wechsel = 1; Bereit = false; }
+		if (wir >= KARTS) return; Ich = wir; uint8 g = 0, no = 0, ln = 0, ac = 0, al = 0; R << g << no << ac << al << ln; if (R.IsError() || ln > 16 || ac >= Cups().Num() || al >= Cups()[ac].Orte.Num()) return; TArray<int32> La; for (int32 i = 0; i < ln; i++) { uint8 b = 0; R << b; La.Add(b); } uint32 be = 0; uint8 fz = 0; R << be << fz; if (fz && (fz < 2 || fz > KARTS || wir >= fz)) return; TArray<uint8> Te; Te.SetNumZeroed(KARTS); TArray<FStarter> W; TArray<FString> N; TArray<bool> Le; TArray<int32> Pu; W.SetNum(KARTS); N.SetNum(KARTS); Le.SetNum(KARTS); Pu.SetNum(KARTS);
+		for (int32 i = 0; i < KARTS; i++) { const int32 q = Tausche(i); Starter(R, W[q]); Name(R, N[q]); uint8 m = 0; R << m << Pu[q]; Le[q] = (m & 1) != 0; Te[q] = m >> 1 & 1; } if (R.IsError()) return; A.Art = Art; A.Regel = Regel; A.Cup = ac; A.Lauf = al; A.Nummer = no; A.Laender = La; A.Besitz = be; A.Wer = W; A.Namen = N; A.Leute = Le; A.Feldzahl = fz; if (fz) A.Teams = Te; else A.Teams.Reset(); A.Punkte = Pu; A.bGezaehlt = g != 0; if (nr != Nummer) { Nummer = nr; A.bTitel = false; Wechsel = 1; Bereit = false; }
 	}
 	else if (Phase == EPhase::Rennen) { Nummer = nr; Wechsel = 2; }
 	Phase = (EPhase)ph;
@@ -128,7 +132,13 @@ void UOnline::Empfangen(const uint8* D, int32 n, const FIPv4Endpoint& Von)
 // Alle Mitspieler vorn in die Liste, den Rest fahren Gegner vom Rechner
 void UOnline::Feld()
 {
-	FAblauf& A = Ablauf(); A.Wer.Reset(); A.Namen.Reset(); A.Leute.Reset(); for (int32 i = 0; i < Spieler.Num(); i++) { A.Wer.Add(i ? Spieler[i].Wer : A.Ich); A.Namen.Add(Spieler[i].Name); A.Leute.Add(true); Spieler[i].Stelle = i; } FRandomStream Z(FMath::Rand()); Auffuellen(A.Wer, KARTS, Z); A.Namen.SetNum(KARTS); A.Leute.SetNumZeroed(KARTS);
+	FAblauf& A = Ablauf(); A.Wer.Reset(); A.Namen.Reset(); A.Leute.Reset(); for (int32 i = 0; i < Spieler.Num(); i++) { A.Wer.Add(i ? Spieler[i].Wer : A.Ich); A.Namen.Add(Spieler[i].Name); A.Leute.Add(true); Spieler[i].Stelle = i; } FRandomStream Z(FMath::Rand()); Auffuellen(A.Wer, KARTS, Z); A.Namen.SetNum(KARTS); A.Leute.SetNumZeroed(KARTS); A.Teams.Reset(); A.Feldzahl = 0;
+	if (!Teamrennen()) return; Groessenwahl(0); A.Feldzahl = Groesse * 2; A.Teams = Teamplan();
+}
+// Jeder kommt in sein Wunschteam, solange dort Platz ist. Der Rechner füllt auf
+TArray<uint8> UOnline::Teamplan() const
+{
+	TArray<uint8> P; int32 n[2] = {}; for (int32 i = 0; i < KARTS; i++) { int32 t = i < Spieler.Num() ? Spieler[i].Team & 1 : n[1] < n[0]; if (i < Groesse * 2 && n[t] >= Groesse) t ^= 1; n[t]++; P.Add(t); } return P;
 }
 void UOnline::Starten() { if (!Chef()) return; FAblauf& A = Ablauf(); if (Art == A_EINZELN) A.Einzeln(Cup, Lauf, Regel); else { Regel = R_RENNEN; A.Starten(Art, Cup); } Feld(); Phase = EPhase::Rennen; Nummer++; Wechsel = 1; for (FSpieler& s : Spieler) { s.Neuester = -1; for (int32& t : s.Takt) t = -1; } NaechsterRuf = 0; }
 void UOnline::Weiter(int32 Land) { if (!Chef()) return; Ablauf().Weiter(Land); Nummer++; Wechsel = 1; for (FSpieler& s : Spieler) { s.Neuester = -1; for (int32& t : s.Takt) t = -1; } NaechsterRuf = 0; }

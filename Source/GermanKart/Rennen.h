@@ -22,7 +22,7 @@ namespace GK
 	{
 		TArray<FKart> K; TArray<FGeschoss> G; TArray<double> Kisten; TArray<int32> Folge; TArray<FMeldung> Meldungen; TArray<FStarter> Wer;
 		int32 Staerke = 1; // Gegner: 0 leicht, 1 mittel, 2 stark
-		ERegel Regel = R_RENNEN; int32 Runden = 3, TeamIch = 0; bool bEnde = false, bGast = false; /* Gast: rechnet online nur voraus, Items verteilt der Gastgeber */ TArray<double> HerzT; TArray<bool> Mensch; // Mensch: wird von einem Spieler gefahren, sonst vom Rechner
+		ERegel Regel = R_RENNEN; int32 Runden = 3, TeamIch = 0, Feldzahl = 0; TArray<uint8> Teams; /* online: Größe des Felds und Team je Kart */ bool bEnde = false, bGast = false; /* Gast: rechnet online nur voraus, Items verteilt der Gastgeber */ TArray<double> HerzT; TArray<bool> Mensch; // Mensch: wird von einem Spieler gefahren, sonst vom Rechner
 
 		void Start(const FStrecke& T, const FFahrwerte& W, int32 Keim, int32 Stufe, const TArray<FStarter>& Feld, ERegel Art = R_RENNEN, const TArray<bool>* Leute = nullptr);
 		const TCHAR* Name(int32 Nr) const { return AlleFahrer()[Wer[Nr].Fahrer].Name; }

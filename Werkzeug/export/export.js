@@ -309,3 +309,71 @@ export async function startlicht(name = 'Licht') {
   });
   const o = new THREE.Group(); o.add(new THREE.Mesh(b.geo(), FIG)); return dinge(name, { Start: o });
 }
+// Gewitterwolke und Blitz (0.10.4): die Wolke zieht über dem Kart auf, der Blitz fährt aus ihr herunter. y = 0 ist die Einschlagstelle
+export async function wetter(name = 'Wetter') {
+  const { Build, FIG, G, PAT } = gfx, netz = g => { const o = new THREE.Group(); o.add(new THREE.Mesh(g, FIG)); return o; }, bau = f => { const b = new Build(); f(b); return netz(b.geo()); };
+  const zufall = s => () => (s = s * 16807 % 2147483647) / 2147483647, V = (x, y, z) => new THREE.Vector3(x, y, z), e = new THREE.Euler(), q = new THREE.Quaternion();
+  const stab = (b, a, c, r0, r1, f) => { const d = c.clone().sub(a), m = a.clone().add(c).multiplyScalar(.5); e.setFromQuaternion(q.setFromUnitVectors(V(0, 1, 0), d.clone().normalize())); b.add(G.cyl(r1, r0, d.length() * 1.04, 7), f, m.x, m.y, m.z, e.x, e.y, e.z); b.add(G.ball(r1 * 1.02, 8, 6), f, c.x, c.y, c.z); };
+  // Zickzack von oben nach unten, unterwegs zweigen dünnere Äste ab
+  const zacken = (b, z, von, bis, n, weit, r, tiefe) => { let a = von.clone(); for (let i = 1; i <= n; i++) { const u = i / n, c = von.clone().lerp(bis, u); if (i < n) { c.x += (z() - .5) * weit + (i % 2 ? 1 : -1) * weit * .4; c.z += (z() - .5) * weit; c.y += (z() - .5) * weit * .3; } stab(b, a, c, r * (1 - .35 * (u - 1 / n)), r * (1 - .35 * u), 0xffffff); if (tiefe && i < n - 1 && z() < .75) { const w = z() * 6.28, l = 1 + z() * 1.6; zacken(b, z, c, c.clone().add(V(Math.cos(w) * l, -l * (.7 + z() * .5), Math.sin(w) * l)), 4, .35, r * .42, tiefe - 1); } a = c; } };
+  const wolke = (b, z, n) => { for (let i = 0; i < n; i++) { const w = i * 2.4, k = Math.sqrt(i / n), r = .62 - k * .26 + z() * .12; const X = Math.cos(w) * k * 1.25, Y = (z() - .3) * .42 * (1 - k * .5), Z = Math.sin(w) * k * .85; b.add(G.ball(r, 22, 16), 0xffffff, X, Y, Z); for (let j = 0; j < 9; j++) { const a = j * 2.4 + z(), h = z() * 1.7 - .7, q = Math.sqrt(Math.max(0, 1 - h * h)), s = r * (.2 + z() * .24); b.add(G.ball(s, 12, 9), 0xffffff, X + Math.cos(a) * q * r * .92, Y + h * r * .92, Z + Math.sin(a) * q * r * .92); } } }; // jede Kugel trägt kleine Quellen, sonst wirkt die Wolke glatt
+  const L = { Blitz: bau(b => zacken(b, zufall(41), V(.3, 9, -.4), V(0, 0, 0), 11, .95, .15, 2)), Wolke: bau(b => wolke(b, zufall(9), 26)) };
+  const aus = await dinge(name, L);
+  const form = new THREE.Shape([[.12, 1], [-.5, .02], [-.08, .02], [-.34, -1], [.52, .22], [.08, .22], [.5, 1]].map(p => new THREE.Vector2(...p))), g = new THREE.ExtrudeGeometry(form, { depth: .16, bevelEnabled: true, bevelSize: .045, bevelThickness: .05, bevelSegments: 3 }); g.setIndex([...Array(g.attributes.position.count).keys()]);
+  const bild = bau(b => { const z = zufall(9); b.as(PAT.gloss, () => { b.add(g, 0x8fe8ff, .02, -.52, .3, 0, 0, -.12, .74); b.add(g, 0x5a35e0, .02, -.52, .16, 0, 0, -.12, .86); for (let i = 0; i < 15; i++) { const w = i * 2.4, k = Math.sqrt(i / 15); b.add(G.ball(.36 - k * .1, 20, 14), i % 3 ? 0x4b4f7a : 0x6a6fa3, Math.cos(w) * k * .72, .5 + (z() - .3) * .3, Math.sin(w) * k * .3 - .12); } }); });
+  await bilder('Item', { 12: bild }, 256); return aus;
+}
+// Köpfe für den Glanzhelm: alles, was oben oder seitlich aus dem Helm ragen würde (Mützen, Hüte, Krempen), fällt weg. Gesicht, Haare und Bart bleiben
+export async function helmkoepfe(name = 'Helmkopf', RAND = 1.835, HALS = 1.3) {
+  const { GEPAECK } = await import('/js/gepaeck.js'), L = {}, p = new THREE.Vector3(), inv = new THREE.Matrix4(), weg = [];
+  for (let d = 0; d < GEPAECK.length; d++) {
+    const K = window.kartModel(d, 0, true), W = new THREE.Group(); K.root.updateMatrixWorld(true); inv.copy(K.head.matrixWorld).invert(); let alle = 0, fort = 0;
+    K.head.traverse(o => {
+      if (!o.isMesh || !sichtbar(o)) return; const g = o.geometry.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld)), P = g.attributes.position, I = g.index ? g.index.array : [...Array(P.count).keys()], ix = [];
+      const raus = new Uint8Array(P.count); for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i); const y = p.y + HALS - RAND; raus[i] = y > 0 && Math.hypot(p.x, y, p.z + .045) > .333 ? 1 : 0; }
+      for (let j = 0; j + 2 < I.length; j += 3) { alle++; if (raus[I[j]] || raus[I[j + 1]] || raus[I[j + 2]]) fort++; else ix.push(I[j], I[j + 1], I[j + 2]); } if (!ix.length) return; g.setIndex(ix); W.add(new THREE.Mesh(g, o.material));
+    }); L[d] = W; weg.push(Math.round(fort / alle * 100));
+  }
+  return [await dinge(name, L), weg];
+}
+// Neun Reifenarten, jede mit eigener Form, Farbe, Lauffläche und Felge. Außen immer .35, die Größe im Spiel stellt Fuhrpark.cpp ein (Reifengroesse)
+export async function reifen(name = 'Reifen') {
+  const { Build, FIG, G, PAT } = gfx, PI = Math.PI, L = {}, K = window.kartModel(0, 0, true, false, 0); let schrift; K.root.traverse(o => { if (o.isMesh && o.geometry.type === 'RingGeometry') schrift ??= o; });
+  const lathe = (p, n = 40, von = 0, weit = PI * 2) => new THREE.LatheGeometry(p.map(q => new THREE.Vector2(...q)), n, von, weit), STAHL = 0xaebccb, DUNKEL = 0x565d6b;
+  const rad = (nr, h, bauen, text) => {
+    const b = new Build(), w = new THREE.Group(), seiten = f => { for (const s of [-1, 1]) f(s); };
+    const z = {
+      b, h, seiten,
+      // Mantel: r Außenmaß, rund = wie weit die Schulter abfällt, i = Loch für die Felge
+      mantel: (farbe, r, rund, i = .2, n = 44, von, weit) => b.as(PAT.rubber, () => b.add(lathe([[i - .02, -h + .035], [i, -h + .008], [i + .035, -h], [r - rund * .75, -h], [r - rund * .22, -h + rund * .3], [r, -h + rund], [r, 0], [r, h - rund], [r - rund * .22, h - rund * .3], [r - rund * .75, h], [i + .035, h], [i, h - .008], [i - .02, h - .035]], n, von, weit), farbe, 0, 0, 0, 0, 0, PI / 2)),
+      block: (farbe, n, x, r, wx, hy, dz, gier = 0, ver = 0, k = .01) => b.as(PAT.rubber, () => { for (let i = 0; i < n; i++) { const a = (i + ver) * 2 * PI / n; b.add(G.rbox(wx, hy, dz, Math.min(k, hy * .45), 1), farbe, x, Math.cos(a) * r, Math.sin(a) * r, a, gier, 0); } }),
+      ring: (farbe, x, R, d, m = PAT.gloss) => b.as(m, () => b.add(G.tor(R, d, 8, 44), farbe, x, 0, 0, 0, PI / 2)),
+      strich: (farbe, n, R, lang, d, luecke = 0) => seiten(s => b.as(PAT.gloss, () => { for (let i = 0; i < n; i++) b.add(G.tor(R, d, 6, 14, lang), farbe, s * (h + .001), 0, 0, 0, PI / 2, i * 2 * PI / n + luecke); })),
+      // Schüssel der Felge mit Horn, t = Tiefe
+      schuessel: (horn, innen, i = .2, t = .06) => seiten(s => { b.as(PAT.metal, () => { b.add(lathe([[i - .004, h - .01], [i - .012, h - .02], [i - .03, h - t], [.001, h - t]], 36), innen, 0, 0, 0, 0, 0, -s * PI / 2); b.add(G.tor(i - .004, .012, 8, 40), horn, s * (h - .006), 0, 0, 0, PI / 2); }); }),
+      speiche: (farbe, n, r0, r1, x, br, di, neig = 0, m = PAT.gloss, ver = 0) => seiten(s => b.as(m, () => { for (let i = 0; i < n; i++) { const a = (i + ver) * 2 * PI / n, r = (r0 + r1) / 2; b.add(G.rbox(di, r1 - r0, br, Math.min(di, br) * .3, 1), farbe, s * x, Math.cos(a) * r, Math.sin(a) * r, a + neig, 0, 0); } })),
+      schraube: (farbe, n, R, x, d = .01, ver = .5) => seiten(s => b.as(PAT.metal, () => { for (let i = 0; i < n; i++) { const a = (i + ver) * 2 * PI / n; b.add(G.cyl(d, d, .014, 6), farbe, s * x, Math.cos(a) * R, Math.sin(a) * R, 0, 0, PI / 2); } })),
+      nabe: (farbe, R, x, kappe) => seiten(s => { b.as(PAT.metal, () => b.add(lathe([[R, -.02], [R, .006], [R * .82, .02], [R * .5, .026], [.001, .028]], 26), farbe, s * x, 0, 0, 0, 0, -s * PI / 2)); if (kappe != null) b.as(PAT.gloss, () => b.add(G.ball(R * .52, 18, 12), kappe, s * (x + .024), 0, 0, 0, 0, 0, .45, 1, 1)); }),
+    }; bauen(z); w.add(new THREE.Mesh(b.geo(), FIG));
+    if (text && schrift) seiten(s => { const t = new THREE.Mesh(schrift.geometry, schrift.material); t.position.x = s * (h + .0025); t.rotation.y = s * PI / 2; w.add(t); }); L['Rad' + nr] = w;
+  };
+  // Allwetter: Pfeillamellen, fünf Doppelspeichen in Silber, rote Zierlinie
+  rad(0, .15, z => { z.mantel(0x2b2c35, .334, .045); for (const s of [-1, 1]) { z.block(0x343541, 22, s * .078, .338, .1, .026, .05, s * .5, s > 0 ? .5 : 0); z.block(0x3d3e4b, 22, s * .136, .318, .02, .03, .045, 0, s > 0 ? .5 : 0); } z.block(0x343541, 30, 0, .339, .028, .024, .046); z.ring(0xe22b26, z.h, .315, .006); z.ring(0xe22b26, -z.h, .315, .006); z.schuessel(0xe4ebf2, DUNKEL); for (const v of [-.13, .13]) z.speiche(0xd5dee8, 5, .035, .185, .128, .026, .03, v, PAT.metal, v); z.nabe(STAHL, .05, .134, 0xe22b26); z.schraube(DUNKEL, 5, .072, .142, .008); }, true);
+  // Slicks: glatt und breit, nachtblau mit pinken Marken, tiefe Kupferfelge mit gekreuzten Speichen
+  rad(1, .19, z => { z.mantel(0x1c2550, .35, .04, .215, 52); for (const x of [-.1, .1]) z.ring(0x151b3c, x, .3475, .005, PAT.rubber); z.strich(0xff3d9a, 3, .312, 1.35, .009); z.strich(0xffffff, 3, .312, .32, .009, 1.56); z.schuessel(0xffa15e, 0x3a2a30, .215, .1); for (const v of [-.42, .42]) z.speiche(0xe07a3c, 9, .04, .2, .13 - v * .012, .014, .016, v, PAT.metal, v * .35); z.nabe(0xffa15e, .052, .135, 0xff3d9a); z.schraube(0xffe0c0, 18, .198, .183, .006); }, true);
+  // Stollen: grobe Klötze bis auf die Flanke, Klemmring mit Schrauben, vier breite Speichen
+  rad(2, .16, z => { z.mantel(0x3b2c24, .31, .05); for (const s of [-1, 1]) { z.block(0x5a4030, 11, s * .072, .324, .12, .056, .1, s * .28, s > 0 ? .5 : 0, .014); z.block(0x6d4d38, 11, s * .155, .283, .034, .085, .075, 0, s > 0 ? .5 : 0, .012); } z.block(0x6d4d38, 11, 0, .322, .05, .05, .05, .78, .25, .012); z.schuessel(0xff8a1f, 0x2e3324, .2, .075); z.seiten(s => z.b.as(PAT.metal, () => z.b.add(G.tor(.196, .02, 8, 40), 0xff8a1f, s * (z.h - .002), 0, 0, 0, PI / 2))); z.schraube(0xe8edf2, 12, .196, .176, .009); z.speiche(0x7d8c4a, 4, .03, .18, .112, .075, .04); z.speiche(0x55622f, 4, .06, .16, .134, .03, .012); z.nabe(0x7d8c4a, .055, .128, 0xff8a1f); });
+  // Leichtlauf: schmal, mintfarben, große offene Felge mit vielen feinen Speichen
+  rad(3, .1, z => { z.mantel(0x8fdcc8, .342, .05, .25); for (const x of [-.034, 0, .034]) z.ring(0x4fae9c, x, .3405, .005, PAT.rubber); z.block(0xa9ead9, 40, .056, .338, .024, .018, .03, .3); z.block(0xa9ead9, 40, -.056, .338, .024, .018, .03, -.3); z.ring(0xffffff, z.h - .004, .3, .005); z.ring(0xffffff, -z.h + .004, .3, .005); z.schuessel(0xf6fbff, 0x24505c, .25, .07); for (const v of [-.3, .3]) z.speiche(0xf6fbff, 14, .04, .235, .052 + v * .02, .008, .01, v, PAT.metal, v * .4); z.nabe(0x24b6c9, .046, .062, 0xf6fbff); });
+  // Walzen: breite Trommel wie bei der Straßenwalze, Rippen, Warnkante in Gelb und Schwarz, Stahldeckel
+  rad(4, .245, z => { z.mantel(0x3a3d46, .336, .03, .205); for (const x of [-.18, -.108, -.036, .036, .108, .18]) z.block(0x4a4e59, 26, x, .339, .052, .024, .062, 0, Math.abs(x) > .1 && Math.abs(x) < .15 || Math.abs(x) < .05 ? .5 : 0); z.strich(0xffc81e, 12, .29, .27, .014); z.schuessel(0xffc81e, 0x4a5160, .205, .03); z.seiten(s => z.b.as(PAT.metal, () => z.b.add(G.cyl(.15, .165, .03, 32), 0x8b94a3, s * .222, 0, 0, 0, 0, -s * PI / 2))); z.schraube(0xe8edf2, 8, .128, .24, .012); z.nabe(0xffc81e, .062, .24, 0x2a2a38); });
+  // Weißwand: breiter heller Ring, Drahtspeichen und gewölbte Radkappe
+  rad(5, .135, z => { z.mantel(0x26242b, .338, .06, .2); for (const x of [-.07, -.024, .024, .07]) z.block(0x33313a, 34, x, .339, .032, .02, .036, x > 0 ? .4 : -.4); z.seiten(s => z.b.as(PAT.gloss, () => z.b.add(lathe([[.292, -.004], [.288, .004], [.22, .006], [.207, -.002]], 44), 0xfbf4e2, s * z.h, 0, 0, 0, 0, -s * PI / 2))); z.ring(0xb3202c, z.h + .004, .252, .005); z.ring(0xb3202c, -z.h - .004, .252, .005); z.schuessel(0xf2f6fb, 0xb3202c, .2, .05); for (const v of [-.5, .5]) z.speiche(0xf2f6fb, 16, .07, .19, .105, .007, .008, v, PAT.metal, v * .3); z.nabe(0xf2f6fb, .092, .108, 0xb3202c); });
+  // Regenreifen: tiefblau, V-Rillen und Mittelkanal, Turbinenfelge
+  rad(6, .155, z => { z.mantel(0x173a78, .326, .05); for (const s of [-1, 1]) { z.block(0x2458ad, 18, s * .06, .335, .088, .032, .062, s * .8, 0, .012); z.block(0x3b7bd6, 18, s * .126, .318, .044, .034, .04, s * .4, .35, .01); } z.ring(0x7fe0ff, 0, .3255, .009, PAT.rubber); z.strich(0x7fe0ff, 6, .304, .62, .007); z.schuessel(0xe8f4ff, 0x10264f, .2, .07); z.speiche(0xbfe6ff, 13, .045, .188, .118, .034, .012, .55, PAT.metal); z.nabe(0xe8f4ff, .055, .125, 0x1fb6ff); }, true);
+  // Spikes: frostgraues Gummi, Stahlstifte, Felge als Schneeflocke
+  rad(7, .15, z => { z.mantel(0x6f7f93, .326, .04); for (const [x, v] of [[-.1, 0], [-.034, .5], [.034, 0], [.1, .5]]) { z.block(0x8a9bb0, 20, x, .332, .05, .028, .07, 0, v); z.b.as(PAT.metal, () => { for (let i = 0; i < 20; i += 1) { const a = (i + v) * PI / 10; z.b.add(G.cone(.0115, .034, 7), 0xeef4fa, x, Math.cos(a) * .36, Math.sin(a) * .36, a); } }); } z.ring(0xdff3ff, z.h, .306, .008); z.ring(0xdff3ff, -z.h, .306, .008); z.schuessel(0xdff3ff, 0x24406e, .205, .055); z.speiche(0xf4fbff, 6, .02, .195, .125, .022, .02); for (const [r, l] of [[.095, .05], [.145, .066]]) z.seiten(s => z.b.as(PAT.gloss, () => { for (let i = 0; i < 6; i++) for (const q of [-1, 1]) { const a = i * PI / 3, y = Math.cos(a) * r - Math.sin(a) * q * l * .36, w = Math.sin(a) * r + Math.cos(a) * q * l * .36; z.b.add(G.rbox(.018, l, .014, .005, 1), 0xf4fbff, s * .125, y, w, a + q * .9, 0, 0); } })); z.nabe(0xdff3ff, .034, .13, 0x4aa8ff); });
+  // Ballonreifen: prall und rund, Bahnen in Orange und Creme mit Nähten, breite Paddel, Ventil
+  rad(8, .2, z => { for (let i = 0; i < 12; i++) z.mantel(i % 2 ? 0xf5e6c4 : 0xf0671f, .338, .16, .16, 6, i * PI / 6, PI / 6 + .002); for (let i = 0; i < 12; i++) z.b.as(PAT.rubber, () => { const a = i * PI / 6; for (const x of [-.066, -.022, .022, .066]) z.b.add(G.rbox(.026, .012, .01, .004, 1), 0x7a2f12, x, Math.cos(a) * .3385, Math.sin(a) * .3385, a); }); z.block(0x7a2f12, 12, 0, .336, .13, .028, .036, 0, .5, .012); z.schuessel(0x3fa34d, 0x1e5a2c, .16, .04); z.speiche(0x55c767, 6, .02, .145, .172, .045, .03); z.nabe(0xf5e6c4, .05, .18, 0xf0671f); z.seiten(s => z.b.as(PAT.metal, () => z.b.add(G.cyl(.008, .01, .05, 8), 0xffc62e, s * .195, .125, .05, 0, 0, PI / 2))); });
+  return dinge(name, L);
+}

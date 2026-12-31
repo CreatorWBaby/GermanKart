@@ -16,12 +16,13 @@ class GERMANKART_API UOnline : public UGameInstanceSubsystem
 	GENERATED_BODY()
 public:
 	enum class ERolle : uint8 { Aus, Suche, Gast, Gastgeber }; enum class EPhase : uint8 { Raum, Rennen };
-	struct FSpieler { FString Name; GK::FStarter Wer; bool Hilfe = false, Bereit = false; int32 Geladen = 0; double Zuletzt = 0; uint32 Kennung = 0; FIPv4Endpoint Adresse; int32 Neuester = -1; GK::FEingabe E[256], Letzte; int32 Takt[256]; int32 Stelle = -1; double Budget = 0; };
+	struct FSpieler { FString Name; GK::FStarter Wer; bool Hilfe = false, Bereit = false; int32 Geladen = 0; double Zuletzt = 0; uint32 Kennung = 0; int32 Team = 0; FIPv4Endpoint Adresse; int32 Neuester = -1; GK::FEingabe E[256], Letzte; int32 Takt[256]; int32 Stelle = -1; double Budget = 0; };
 	virtual void Deinitialize() override { Verlassen(); Super::Deinitialize(); }
 
 	ERolle Rolle = ERolle::Aus; EPhase Phase = EPhase::Raum; FString Code, Fehler; TArray<FSpieler> Spieler; int32 Nummer = 0, Ich = 0, Staerke = 1; bool Bereit = false; // Nummer: das wievielte Rennen in diesem Raum. Spieler[0] ist der Gastgeber
-	GK::EArt Art = GK::A_EINZELN; GK::ERegel Regel = GK::R_RENNEN; int32 Cup = 0, Lauf = 0; int32 Wechsel = 0; // Einstellungen im Raum. Wechsel: 1 ein neues Rennen beginnt, 2 zurück in den Raum. Holt die Steuerung ab
+	GK::EArt Art = GK::A_EINZELN; GK::ERegel Regel = GK::R_RENNEN; int32 Cup = 0, Lauf = 0, Groesse = 6; int32 Wechsel = 0; // Einstellungen im Raum. Wechsel: 1 ein neues Rennen beginnt, 2 zurück in den Raum. Holt die Steuerung ab
 	bool Aktiv() const { return Rolle == ERolle::Gast || Rolle == ERolle::Gastgeber; } bool Chef() const { return Rolle == ERolle::Gastgeber; } bool Gast() const { return Rolle == ERolle::Gast; }
+	bool Teamrennen() const { return Art == GK::A_EINZELN && Regel == GK::R_TEAM; } int32 Plaetze() const { return Teamrennen() ? Groesse * 2 : GK::KARTS; } TArray<uint8> Teamplan() const; void Groessenwahl(int32 R); // Groesse: Spieler je Team, 1 gegen 1 bis 6 gegen 6. Wird nie kleiner, als Leute im Raum sind
 	FString Adresse() const; // eigene Adresse im Heimnetz
 	bool Oeffnen(); void Beitreten(const FString& RaumCode, const FString& Ziel); void Verlassen(); void Takt(double Jetzt);
 	void Starten(); void Weiter(int32 Land = -1); void ZumRaum(); void Gezaehlt(); // nur Gastgeber
