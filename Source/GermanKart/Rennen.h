@@ -43,7 +43,7 @@ namespace GK
 		int32 Vergeben[3][I_ZAHL] = {}, Treffer = 0; // Zähler für die Auswertung
 		const FStrecke* T = nullptr;
 	private:
-		struct FHirn { double Spur = 0, Warte = 0, Form = 0; int32 Fest = 0; bool Halt = false; double Denk = 0, Zurueck = 0, Klemmt = 0, Steht = 0, WegAlt = 0, Dreh = 0, Zx = 0, Zz = 0; int32 Opfer = -1; bool Ziel = false; };
+		struct FHirn { int32 Weg = -1; double Spur = 0, Warte = 0, Form = 0; int32 Fest = 0; bool Halt = false; double Denk = 0, Zurueck = 0, Klemmt = 0, Steht = 0, WegAlt = 0, Dreh = 0, Zx = 0, Zz = 0; int32 Opfer = -1; bool Ziel = false; };
 		FFahrwerte W; TArray<FHirn> H; FRandomStream Z; int32 Naechste = 1; double Welle = 0;
 		void Nutzen(int32 i, bool Hinten); void Geben(int32 i); void Treffen(int32 i, double Dauer = 1.1, int32 Von = -1, int32 Art = -1); void Verliere(int32 i); void Nimm(int32 i, int32 n); void Klau(int32 i, int32 j); void Knall(int32 i); void Jagd(); void Fegen(); FEingabe Jage(int32 i); double Driftlenkung(const FKart& k, double w) const; void Karts(); void Geschosse(); void Reihen(); int32 Vor(int32 i, double Weit) const; double Rel(double s, const FKart& k) const; void Melde(int32 Art, int32 Nr, int32 Wert = 0);
 	};

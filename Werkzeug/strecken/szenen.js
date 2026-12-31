@@ -95,6 +95,7 @@ const ORTE = {
   heidelberg: ['schach', 'raeder', 'maler', 'brunnen', 'ritter', 'picknick', 'bank', 'fotograf', 'uhu'], schwarzwald: ['holzfaeller', 'uhu', 'rehe', 'imker', 'zeltlager', 'teich', 'wegweiser', 'heuwagen', 'brunnen'], stuttgart: ['weinlese', 'panne', 'garten', 'litfass', 'raeder', 'weinlese', 'baustelle', 'spielplatz', 'picknick', 'imker', 'bank', 'scheuche'],
   frankfurt: ['litfass', 'raeder', 'baustelle', 'markt', 'eisstand', 'bank', 'panne', 'schach'], saalburg: ['ritter', 'holzfaeller', 'zeltlager', 'uhu', 'rehe', 'wegweiser', 'heuwagen'], wilhelmshoehe: ['maler', 'skulptur', 'teich', 'picknick', 'bank', 'garten', 'fotograf', 'rehe', 'brunnen'],
   dresden: ['maler', 'schach', 'brunnen', 'fotograf', 'bank', 'litfass', 'eisstand', 'markt', 'skulptur'], bastei: ['steinmann', 'wegweiser', 'uhu', 'maler', 'rehe', 'zeltlager', 'holzfaeller', 'picknick'], denkmal: ['bank', 'fotograf', 'raeder', 'litfass', 'skulptur', 'eisstand', 'picknick'],
+  sylt: ['fotograf', 'eisstand', 'bank', 'raeder', 'maler', 'picknick', 'wegweiser', 'musikanten', 'zeltlager'],
   pilsum: ['eisstand', 'fotograf', 'maler', 'bank', 'raeder', 'picknick', 'musikanten', 'wegweiser', 'panne', 'heuwagen'],
   harz: ['holzfaeller', 'wegweiser', 'maler', 'rehe', 'musikanten', 'bank', 'uhu', 'fotograf', 'picknick', 'eisstand'],
   heide: ['imker', 'maler', 'heuwagen', 'wegweiser', 'picknick', 'musikanten', 'rehe', 'bank', 'fotograf', 'brunnen', 'uhu'],

@@ -133,14 +133,14 @@ namespace GK
 			{
 				// Das Schild fliegt der Strecke nach und bleibt dann stehen
 				if (o.Leben <= SCHILD_T) continue; double y, r; if (T->bArena) { T->Suche(o.x + o.vx * DT, o.z + o.vz * DT, o.s, s, d, p); T->Ort(s, Kl(d, -p.hw, p.hw), o.x, y, o.z, r); o.s = s; continue; }
-				T->Suche(o.x, o.z, o.s, s, d, p); o.s = Mod(s + o.Tempo * DT, T->Laenge); T->Ort(o.s, Kl(d, 1.5 - p.hw, p.hw - 1.5), o.x, y, o.z, r); if (o.Leben - DT <= SCHILD_T && T->Luecke(o.s)) o.Leben = 0; continue;
+				T->Suche(o.x, o.z, o.s, s, d, p); o.s = Mod(s + o.Tempo * DT, T->Laenge); T->Ort(o.s, T->Gasse(o.s, Kl(d, 1.5 - p.hw, p.hw - 1.5), 1.2), o.x, y, o.z, r); if (o.Leben - DT <= SCHILD_T && T->Luecke(o.s)) o.Leben = 0; continue;
 			}
 			if (o.Art == 2 && T->bArena) { if (o.Ziel >= 0) { const FKart& t = K[o.Ziel]; if (!t.Fest()) { const double dx = t.x - o.x, dz = t.z - o.z, l = FMath::Max(.01, Weit(dx, dz)); o.vx += (dx / l * ZWERG_V - o.vx) * .07; o.vz += (dz / l * ZWERG_V - o.vz) * .07; } } }
 			else if (o.Art == 2)
 			{
 				// Der Zwerg läuft der Strecke nach und nimmt erst auf den letzten Metern sein Ziel aufs Korn
 				const FKart* t = o.Ziel >= 0 ? &K[o.Ziel] : nullptr; const double q = t ? Mod(t->s - o.s + T->Laenge / 2, T->Laenge) - T->Laenge / 2 : 1e3; if (t && q < -9) { o.Leben = 0; continue; }
-				double x, y, z, r; T->Ort(o.s + 11, Kl(t ? t->d : 0, -6, 6), x, y, z, r); if (t && q < 24 && !(t->Weg0 > 0)) { x = t->x; z = t->z; } const double l = FMath::Max(.01, Weit(x - o.x, z - o.z)); o.vx += ((x - o.x) / l * ZWERG_V - o.vx) * .16; o.vz += ((z - o.z) / l * ZWERG_V - o.vz) * .16;
+				double x, y, z, r; { double Hb; const double Zd = Kl(t ? t->d : 0, -6, 6); const FStelle* gr = T->Grat(o.s, Hb); /* in der Abzweigung auf der eigenen Seite bleiben */ double os, od; FPunkt op; if (gr) T->Suche(o.x, o.z, o.s, os, od, op); T->Ort(o.s + 11, gr ? T->Gasse(o.s + 11, od > gr->d ? FMath::Max(Zd, gr->d + .01) : FMath::Min(Zd, gr->d - .01), 1.8) : T->Gasse(o.s + 11, Zd, 1.8), x, y, z, r); } if (t && q < 24 && !(t->Weg0 > 0)) { x = t->x; z = t->z; } const double l = FMath::Max(.01, Weit(x - o.x, z - o.z)); o.vx += ((x - o.x) / l * ZWERG_V - o.vx) * .16; o.vz += ((z - o.z) / l * ZWERG_V - o.vz) * .16;
 			}
 			o.x += o.vx * DT; o.z += o.vz * DT; T->Suche(o.x, o.z, o.s, s, d, p); o.s = s; if (T->Luecke(s)) o.Leben = 0; const double Rand = p.hw + T->Rand - .5;
 			if (FMath::Abs(d) > Rand) { const double e = Vz(d), nx = -p.tz * e, nz = p.tx * e, vn = o.vx * nx + o.vz * nz; if (vn > 0) { o.vx -= 2 * vn * nx; o.vz -= 2 * vn * nz; if (o.Art == 0 && ++o.Prall > 5) o.Leben = 0; } o.x -= nx * (FMath::Abs(d) - Rand); o.z -= nz * (FMath::Abs(d) - Rand); }
@@ -252,16 +252,27 @@ namespace GK
 		for (const FStelle& f : T->Felsen) { const double q = Rel(f.s, k); if (q < 0 || q > 45 || !f.Da(k.Finale)) continue; const double c = FelsTakt(f, t + q / v); if (c > FELS_AUF - .5 && c < FELS_WEG + .1) Meide(f.s, f.d, 4.8, 45); }
 		for (const FStelle& b : T->Baender) { const double q = Rel(b.s, k); if (b.v > 0 && b.w < 5 && b.Da(k.Finale) && q < 26 && q > -b.len + 4) Spur = b.d; }
 		for (const FStelle& z : T->Zuege) { const double q = Rel(z.s, k); if (q < 3 || q > 44) continue; auto Zu = [&](double u) { const double f = ZugSpitze(z, t + u); return f > -p.hw - 5 && f - ZUG_LEN < p.hw + 5; }; const double a = (q - 3) / v, b = (q + 5) / v; if (q < 30 && (Zu(a) || Zu(b) || Zu((a + b) / 2))) Halt = true; }
-		for (const FStelle& h : T->Haemmer)
+		double Hoechst = 1e9; for (const FStelle& h : T->Haemmer)
 		{
-			const double q = Rel(h.s, k); if (q < -h.w || q > 42) continue; auto Zu = [&](double u) { const double c = Mod(t + u + h.Phase, HAMMER_T); return c > HAMMER_ZU - .25 && c < HAMMER_AUF + .5; };
-			const double a = FMath::Max(0., q - h.w - 2) / v, b = (q + h.w + 2) / v; if (!Zu(a) && !Zu(b) && !Zu((a + b) / 2)) continue; if (h.Seite != 0) Spur = -h.Seite * p.hw * .55; else if (q > h.w && q < 24) Halt = true;
+			const double q = Rel(h.s, k); if (q < -h.w || q > 42) continue; double Hb; const FStelle* gr = T->Grat(h.s, Hb); const double Knapp = gr ? .05 : .25; /* im engen Weg zählt jede Zehntelsekunde */ auto Zu = [&](double u) { const double c = Mod(t + u + h.Phase, HAMMER_T); return c > HAMMER_ZU - Knapp && c < HAMMER_AUF + .5; };
+			const double a = FMath::Max(0., q - h.w - 2) / v, b = (q + h.w + 2) / v; if (!Zu(a) && !Zu(b) && !Zu((a + b) / 2)) continue; if (gr) { const double Hier = Rel(gr->s, k) > 12 ? A.Weg : k.d > gr->d ? 1 : -1; if (Hier * h.Seite > 0 && q > h.w + 2) { const double c = Mod(t + a + h.Phase, HAMMER_T), Bis = a + Mod(HAMMER_AUF + .55 - c, HAMMER_T); Hoechst = FMath::Min(Hoechst, FMath::Max(6., (q - h.w - 2) / Bis)); } continue; } /* in der Abzweigung kann man nicht ausweichen, nur so viel Tempo wegnehmen, dass man beim Aufgehen ankommt */ if (h.Seite != 0) Spur = -h.Seite * p.hw * .55; else if (q > h.w && q < 24) Halt = true;
 		}
 		if (Regel == R_SCHULE && i && k.Weg - K[0].Weg > 55) Halt = true; // die Fahrlehrerin wartet
 		A.Halt = Halt;
 		for (const FGeschoss& o : G) if (o.Art == 1 || (o.Art == 3 && o.Leben < SCHILD_T)) { double s, d; FPunkt q; T->Suche(o.x, o.z, o.s, s, d, q); Meide(s, d, 3.2, 26); }
 		// Mit der Kuckucksuhr an Bord wird der Nächste gerammt, alle anderen halten Abstand
 		if (k.Kuckuck > 0) { double g = 22; for (int32 j = 0; j < K.Num(); j++) if (Gegen(i, j) && !(K[j].Fertig > 0) && !K[j].Fest()) { const double q = FMath::Abs(Rel(K[j].s, k) - 4); if (q < g) { g = q; Spur = Kl(K[j].d, -Max, Max); } } } else for (int32 j = 0; j < K.Num(); j++) if (j != i && K[j].Kuckuck > 0) Meide(K[j].s, K[j].d, 3.4, 12);
+		for (const FStelle& g : T->Grate)
+		{
+			const double q = Rel(g.s, k); if (q > 95 || q < -g.len) continue; double Hb; if (!T->Grat(k.s + Blick, Hb)) Hb = q > 0 ? g.w : 0; if (q > 45)
+			{
+				// Die Hälfte schaut nach dem kurzen Weg und nimmt ihn nur, wenn der erste Hammer bei der Ankunft offen steht
+				static int32 Test = -2; if (Test == -2) { Test = 0; FParse::Value(FCommandLine::Get(), TEXT("GKWeg="), Test); } bool Frei = (i * 7 + FMath::Max(0, k.Runde) * 5 + 2) % 2 == 0;
+				for (const FStelle& h : T->Haemmer) if (const double w = Rel(h.s, k); Frei && w > q && w < q + g.len) { const double c = Mod(t + w / FMath::Max(v, 20.) + h.Phase, HAMMER_T); Frei = c > HAMMER_AUF + .6 || c < HAMMER_ZU - .5; }
+				A.Weg = !i && Test ? Test : Frei ? 1 : -1;
+			}
+			const double e = q > 12 ? A.Weg : k.d > g.d ? 1 : -1, Rand = g.d + e * (Hb + 2.6); Spur = e > 0 ? FMath::Clamp(Spur, Rand, FMath::Max(Rand, p.hw - 1.2)) : FMath::Clamp(Spur, FMath::Min(Rand, 1.2 - p.hw), Rand);
+		}
 		const double tx = p.x - p.tz * Spur, tz = p.z + p.tx * Spur, Fehler = -Winkel(FMath::Atan2(tx - k.x, tz - k.z) - k.Gier); // rechts positiv
 		double Bogen = 0; for (int32 n = 1; n <= 5; n++) Bogen += T->Punkt(k.s + 4 + n * 6).k / 5;
 		E.Lenkung = k.Drift ? Driftlenkung(k, Fehler * 3.2) : Fehler * 2.9;
@@ -270,7 +281,7 @@ namespace GK
 			if (k.Drift) { if (Bogen * k.Drift > .009) E.Tasten |= DRIFT; } else if (k.Luft && (k.Vorher & DRIFT) && !k.Trick) E.Tasten |= DRIFT;
 			else if (!k.Luft && FMath::Abs(Bogen) > .0165 && k.v > 19 && Vz(Fehler) == Vz(Bogen)) { E.Tasten |= DRIFT; if (FMath::Abs(E.Lenkung) < .4) E.Lenkung = Vz(Bogen) * .4; }
 		}
-		if (FMath::Abs(Fehler) > .75 && k.v > 16) E.Tasten = (E.Tasten & ~GAS) | BREMSE; if (Halt && k.v > 7) E.Tasten = (E.Tasten & ~(GAS | DRIFT)) | BREMSE; if (k.Wirr > 0 && k.Wirr < UMLEITUNG_T - .7) E.Lenkung = -E.Lenkung; E.Lenkung = Kl(E.Lenkung, -1, 1); // kurz verwirrt, dann begriffen
+		if (FMath::Abs(Fehler) > .75 && k.v > 16) E.Tasten = (E.Tasten & ~GAS) | BREMSE; if ((Halt && k.v > 7) || k.v > Hoechst + 1) E.Tasten = (E.Tasten & ~(GAS | DRIFT)) | BREMSE; if (k.Wirr > 0 && k.Wirr < UMLEITUNG_T - .7) E.Lenkung = -E.Lenkung; E.Lenkung = Kl(E.Lenkung, -1, 1); // kurz verwirrt, dann begriffen
 		if (k.Item && !(k.Fertig > 0))
 		{
 			if ((A.Warte -= DT) < -8) A.Warte = 1 + (i * 7 + (k.Uhr >> 5)) % 4;
@@ -290,13 +301,18 @@ namespace GK
 		FString Aus; static const TCHAR* Name[3] = { TEXT("leicht"), TEXT("mittel"), TEXT("stark") };
 		for (int32 St = 0; St < 3; St++)
 		{
-			double Platz = 0, Zeit = 0, Abstand = 0, Treffer = 0, Wechsel = 0; int32 Siege = 0, Offen = 0, Podest = 0, Los[3][I_ZAHL] = {}, Sieger[KARTS] = {}; double Bau[18][3] = {}, Rei[9][3] = {}, Tei[4][6][3] = {}, Herzen[3] = {}; int32 Nord = 0; double Zaehl[7] = {}; TMap<int32, int32> Wo; static const uint32 ART[7] = { E_KRAN, E_FLUG, E_PLATT, E_DREHER, E_ZURUECK, E_WAND, E_STUFE };
+			double Platz = 0, Zeit = 0, Abstand = 0, Treffer = 0, Wechsel = 0; int32 Siege = 0, Offen = 0, Podest = 0, Los[3][I_ZAHL] = {}, Sieger[KARTS] = {}; double Bau[18][3] = {}, Rei[9][3] = {}, Tei[4][6][3] = {}, Herzen[3] = {}; int32 Nord = 0; double Zaehl[7] = {}; double WegZeit[2] = {}, WegZahl[2] = {}, WegHieb[2] = {}; TMap<int32, int32> Wo; static const uint32 ART[7] = { E_KRAN, E_FLUG, E_PLATT, E_DREHER, E_ZURUECK, E_WAND, E_STUFE };
 			for (int32 n = 0; n < Zahl; n++)
 			{
-				FRennen R; TArray<FStarter> Feld; FRandomStream Zf(77 + n + St * 1000 + (int32)T.Laenge * 7919 + (int32)Regel * 313); Auffuellen(Feld, KARTS, Zf); R.Start(T, W, 1000 + n, St, Feld, Regel); int32 Erster = -1, m = 0; const int32 Ende = 320 * HZ; for (; m < Ende; m++) { R.Meldungen.Reset(); R.Schritt(FEingabe(), m * DT, true); if (R.Folge[0] != Erster) { Erster = R.Folge[0]; Wechsel += R.K[0].Uhr > 0; } bool Alle = true; for (const FKart& k : R.K) { Alle &= k.Fertig > 0; if (k.Uhr <= 0) continue; for (int32 a = 0; a < 7; a++) Zaehl[a] += (k.Ereignisse & ART[a]) != 0; if (k.Ereignisse & E_ZURUECK) Wo.FindOrAdd(int32(k.Sicher / 25) * 25)++; } if (Alle || R.bEnde) break; } Herzen[0] += R.K[0].Herz; Herzen[1] += R.K[R.Folge[0]].Herz; Herzen[2] += R.K[R.Folge.Last()].Herz; if (Regel == R_TEAM) Nord += R.TeamSieger() == 0;
+				FRennen R; TArray<FStarter> Feld; FRandomStream Zf(77 + n + St * 1000 + (int32)T.Laenge * 7919 + (int32)Regel * 313); Auffuellen(Feld, KARTS, Zf); R.Start(T, W, 1000 + n, St, Feld, Regel); double Rein[KARTS] = {}, Seite[KARTS] = {}, Hieb[KARTS] = {}; int32 Erster = -1, m = 0; const int32 Ende = 480 * HZ; for (; m < Ende; m++) { R.Meldungen.Reset(); R.Schritt(FEingabe(), m * DT, true); if (R.Folge[0] != Erster) { Erster = R.Folge[0]; Wechsel += R.K[0].Uhr > 0; } if (T.Grate.Num()) for (int32 i = 0; i < KARTS; i++)
+				{ // Abzweigung: Zeit und Treffer auf jedem der beiden Wege
+					const FKart& k = R.K[i]; const FStelle& g = T.Grate[0]; const double u = Mod(g.s - k.s + T.Laenge / 2, T.Laenge) - T.Laenge / 2; if (u > 40 && u < 60 && k.Fertig <= 0) { Rein[i] = m; Seite[i] = Hieb[i] = 0; } if (Rein[i] > 0) { Hieb[i] += (k.Ereignisse & E_PLATT) != 0; if (u < -20 && u > -g.len + 20) Seite[i] = k.d > g.d ? 1 : -1; if (u < -g.len - 20) { if (Seite[i] != 0) { const int32 a = Seite[i] > 0; WegZeit[a] += (m - Rein[i]) * DT; WegZahl[a]++; WegHieb[a] += Hieb[i]; } Rein[i] = 0; } }
+				}
+				bool Alle = true; for (const FKart& k : R.K) { Alle &= k.Fertig > 0; if (k.Uhr <= 0) continue; for (int32 a = 0; a < 7; a++) Zaehl[a] += (k.Ereignisse & ART[a]) != 0; if (k.Ereignisse & E_ZURUECK) Wo.FindOrAdd(int32(k.Sicher / 25) * 25)++; } if (Alle || R.bEnde) break; } Herzen[0] += R.K[0].Herz; Herzen[1] += R.K[R.Folge[0]].Herz; Herzen[2] += R.K[R.Folge.Last()].Herz; if (Regel == R_TEAM) Nord += R.TeamSieger() == 0;
 				if (m >= Ende) for (int32 i = 0; i < KARTS; i++) if (const FKart& k = R.K[i]; !(k.Fertig > 0)) Aus += FString::Printf(TEXT("GK HAENGT Kart %d bei s=%.0f d=%.1f v=%.1f Runde %d Weg0 %.1f Fahrzeug %d\n"), i, k.s, k.d, k.v, k.Runde, k.Weg0, Feld[i].Kart); Offen += m >= Ende; Platz += R.K[0].Platz; Siege += R.K[0].Platz == 1; Podest += R.K[0].Platz <= 3; Zeit += R.Zeit(0); Abstand += R.Zeit(R.Folge.Last()) - R.Zeit(R.Folge[0]); Treffer += R.Treffer / double(KARTS); Sieger[R.Folge[0]]++; for (int32 i = 1; i < KARTS; i++) { static const int32 ART6[36] = { 0, 1, 2, 3, 0, 2, 4, 5, 2, 3, 2, 3, 4, 1, 5, 3, 0, 5, 4, 5, 1, 1, 4, 0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 }; for (double* q : { Bau[ART6[Feld[i].Kart]], Rei[Feld[i].Reifen] }) { q[0]++; q[1] += R.K[i].Platz; q[2] += R.K[i].Platz == 1; } for (int32 a = 0; a < 4; a++) { double* q = Tei[a][Feld[i].Teil(ETeil(T_MOTOR + a))]; q[0]++; q[1] += R.K[i].Platz; q[2] += R.K[i].Platz == 1; } } for (int32 a = 0; a < 3; a++) for (int32 b = 0; b < I_ZAHL; b++) Los[a][b] += R.Vergeben[a][b];
 			}
 			Aus += FString::Printf(TEXT("GK Gegner %s, %d Rennen: Mensch im Schnitt Platz %.1f, Siege %d, Podest %d, Zeit %.1f s, Erster bis Letzter %.1f s, Treffer je Kart %.1f, Führungswechsel %.1f, nicht beendet %d\n"), Name[St], Zahl, Platz / Zahl, Siege, Podest, Zeit / Zahl, Abstand / Zahl, Treffer / Zahl, Wechsel / Zahl, Offen);
+			if (WegZahl[0] + WegZahl[1] > 0) Aus += FString::Printf(TEXT("GK Wege: links %.0f mal, im Schnitt %.2f s, platt %.2f, rechts %.0f mal, %.2f s, platt %.2f\n"), WegZahl[0], WegZeit[0] / FMath::Max(1., WegZahl[0]), WegHieb[0] / FMath::Max(1., WegZahl[0]), WegZahl[1], WegZeit[1] / FMath::Max(1., WegZahl[1]), WegHieb[1] / FMath::Max(1., WegZahl[1]));
 			if (T.bArena) Aus += FString::Printf(TEXT("GK Herzen: Mensch %.1f, Erster %.1f, Letzter %.1f\n"), Herzen[0] / Zahl, Herzen[1] / Zahl, Herzen[2] / Zahl); if (Regel == R_TEAM) Aus += FString::Printf(TEXT("GK Team Nord gewinnt %d von %d\n"), Nord, Zahl);
 			Aus += TEXT("GK je Kart:"); static const TCHAR* WAS[7] = { TEXT("Kran"), TEXT("Abkürzung"), TEXT("platt"), TEXT("Dreher"), TEXT("zurückgesetzt"), TEXT("Wand"), TEXT("Funkenstufe") }; for (int32 a = 0; a < 7; a++) Aus += FString::Printf(TEXT(" %s %.2f"), WAS[a], Zaehl[a] / Zahl / KARTS); Wo.ValueSort([](int32 a, int32 b) { return a > b; }); int32 q = 0; for (const auto& w : Wo) if (q++ < 4) Aus += FString::Printf(TEXT(" [s=%d: %d]"), w.Key, w.Value); Aus += TEXT("\n");
 			if (St == 1) for (int32 a = 0; a < 3; a++) { Aus += a == 0 ? TEXT("GK Items vorn:") : a == 1 ? TEXT("GK Items Mitte:") : TEXT("GK Items hinten:"); for (const FLos& l : LOSE) Aus += FString::Printf(TEXT(" %s %.1f"), ItemName(l.Item), Los[a][l.Item] / double(Zahl)); Aus += TEXT("\n"); }

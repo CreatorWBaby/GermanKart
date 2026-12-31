@@ -27,12 +27,14 @@ vec3 lackFarbe(float k,vec3 p,vec3 n){
   vec2 u=vec2(p.x+p.y*.5,p.z+p.y*.8);float a=vn(u*4.+vec2(0.,t*.45)),b=vn(u*9.-vec2(t*.3,0.));float r=1.-abs(a*.65+b*.35-.5)*2.;float g=smoothstep(.84,.99,r);
   lGlow=vec3(1.3,.4,.02)*g*(.85+.15*sin(t*4.));return mix(vec3(.05,.012,.008),vec3(1.,.3,.01),g)+vec3(1.,.75,.1)*smoothstep(.93,1.,r);
 }`;
-export const PAT = { brick: 1, tiles: 2, wood: 3, stone: 4, leaf: 5, grass: 6, plaster: 7, metal: 8, gloss: 9, rubber: 10, skin: 11, cloth: 12, glow: 13, hair: 14, concrete: 15, blech: 16, rock: 17, nass: 18, reet: 20 };
+export const PAT = { brick: 1, tiles: 2, wood: 3, stone: 4, leaf: 5, grass: 6, plaster: 7, metal: 8, gloss: 9, rubber: 10, skin: 11, cloth: 12, glow: 13, hair: 14, concrete: 15, blech: 16, rock: 17, nass: 18, reet: 20, watt: 21, duene: 22 };
 const PATTERN = `
 float h21(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 vec3 pattern(vec3 c,float k,vec3 p,vec3 n){
-  if(k>19.5)return c;
+  if(k>21.5){float r=sin((p.x*.8+p.z*.6)*30.+vn(p.xz*.9)*9.);return c*(.86+.1*r+.24*(vn(p.xz*9.)-.5)+.2*(vn(p.xz*.4)-.5));}
+  if(k>20.5){float r=sin((p.x*.35+p.z*.94)*13.+vn(p.xz*.6)*8.),q=smoothstep(.52,.6,vn(p.xz*.16)*.6+vn(p.xz*.5)*.4);return mix(c*(.82+.2*r+.25*(vn(p.xz*3.)-.5)),vec3(.36,.43,.48),q*.8);}
+  if(k>19.5){float y=p.y/.8;return c*(.55+.55*fract(y)+.4*(vn(vec2((p.x+p.z)*20.,p.y*2.))-.5));}
   if(k>16.5)return c*(.55+.5*vn(vec2(p.x+p.z,p.y*.3)*.06)+.35*vn(vec2(p.x-p.z,p.y*.5)*.2));
   if(k>14.5)return c*(.8+.22*vn(vec2(p.x+p.z,p.y*.2)*1.6)+.2*vn(vec2(p.x-p.z,p.y)*.4));
   if(k>13.5){float a=atan(p.x,p.z+.05),y=p.y;return c*(.7+.42*vn(vec2(a*34.+.7*sin(y*13.),y*7.))+.28*vn(vec2(a*92.+sin(y*17.),y*13.)));}
@@ -54,7 +56,7 @@ const EMIT = 'if(vKind>12.5&&vKind<13.5)outgoingLight=diffuseColor.rgb*2.1;\n';
 const BUMP = `
       if(uDetail>.5&&abs(vHx)+abs(vHy)>.00001){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),R1=cross(sy,normal),R2=cross(normal,sx);float dt=dot(sx,R1);vec3 gr=sign(dt)*(vHx*R1+vHy*R2)*BUMPK;gr*=min(1.,.38*abs(dt)/max(length(gr),1e-9));normal=normalize(abs(dt)*normal-gr);}`;
 const SURFACE = `
-      if(vKind>19.5){metalnessFactor=vKind<20.5?.1:vKind<22.5?.55:.15;roughnessFactor=vKind<20.5?.25:vKind<22.5?.16:.3;}else if(vKind>7.5){if(vKind<8.5){metalnessFactor=.85;roughnessFactor=.4;}else if(vKind<9.5){roughnessFactor=.2;metalnessFactor=.05;}else if(vKind<10.5)roughnessFactor=.62;else if(vKind<11.5)roughnessFactor=.46;else if(vKind<13.5)roughnessFactor=.92;else roughnessFactor=.55;}`;
+      if(vKind>99.5){metalnessFactor=vKind<20.5?.1:vKind<22.5?.55:.15;roughnessFactor=vKind<20.5?.25:vKind<22.5?.16:.3;}else if(vKind>7.5){if(vKind<8.5){metalnessFactor=.85;roughnessFactor=.4;}else if(vKind<9.5){roughnessFactor=.2;metalnessFactor=.05;}else if(vKind<10.5)roughnessFactor=.62;else if(vKind<11.5)roughnessFactor=.46;else if(vKind<13.5)roughnessFactor=.92;else roughnessFactor=.55;}`;
 export function detailed(m, { rim = 0, sway = 0 } = {}) {
   m.onBeforeCompile = s => {
     s.uniforms.uDetail = DETAIL; s.uniforms.uClock = CLOCK;
@@ -64,7 +66,7 @@ export function detailed(m, { rim = 0, sway = 0 } = {}) {
       ${sway === 1 ? 'float ph=instanceMatrix[3].x*.31+instanceMatrix[3].z*.23;transformed.x+=sin(uClock*2.1+ph)*.16*position.y;transformed.z+=cos(uClock*1.7+ph)*.1*position.y;' : sway === 2 ? 'float ph=instanceMatrix[3].x*7.3+instanceMatrix[3].z*5.1;float hop=abs(sin(uClock*4.4+ph))*step(.35,fract(ph*.37));transformed.y+=hop*.34;if(position.y>1.05&&abs(position.x)>.3)transformed.x+=sin(uClock*9.+ph)*.16;' : sway === 4 ? 'float ph=instanceMatrix[3].x*.7+instanceMatrix[3].z*1.3,fx=position.x,fa=uClock*(5.4+sin(uClock*.4+ph))-fx*1.9+ph;transformed.z+=sin(fa)*.13*fx;transformed.y-=fx*fx*.035*(1.+.5*sin(uClock*.7+ph));transformed.x*=.97;\n#ifdef USE_COLOR\nvColor.rgb*=1.+cos(fa)*.28*clamp(fx,0.,1.);\n#endif\n' : sway === 3 ? 'float ph=instanceMatrix[3].x*.21+instanceMatrix[3].z*.17,ty=max(0.,position.y-1.6);transformed.x+=(sin(uClock*1.1+ph)*.02+sin(uClock*2.7+ph*2.+position.x)*.008)*ty;transformed.z+=(cos(uClock*.9+ph)*.016+sin(uClock*3.1+position.z+ph)*.007)*ty;' : ''}
       #endif`);
     s.fragmentShader = s.fragmentShader.replace('void main() {', `varying float vKind;varying vec3 vP,vNo;uniform float uDetail;float vHx=0.,vHy=0.;${PATTERN}${LACK}\nfloat lum(vec3 c){return dot(c,vec3(1.));}\nvoid main() {`).replace('#include <color_fragment>', `#include <color_fragment>
-      if(vKind>19.5)diffuseColor.rgb=lackFarbe(floor(vKind+.5),vP,vNo);
+      if(vKind>99.5)diffuseColor.rgb=lackFarbe(floor(vKind+.5),vP,vNo);
       else if(uDetail>.5&&vKind>.5){vec3 c0=diffuseColor.rgb;diffuseColor.rgb=pattern(c0,floor(vKind+.5),vP,vNo);${FINE ? 'if(vKind<7.5||vKind>11.5){float hb=lum(c0)+.05,h0=lum(diffuseColor.rgb);vHx=clamp((lum(pattern(c0,floor(vKind+.5),vP+dFdx(vP),vNo))-h0)/hb,-1.,1.);vHy=clamp((lum(pattern(c0,floor(vKind+.5),vP+dFdy(vP),vNo))-h0)/hb,-1.,1.);}' : ''}}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>${SURFACE}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${FINE ? BUMP.replace('BUMPK', '.02') : ''}`)
       .replace('#include <opaque_fragment>', EMIT + 'outgoingLight+=lGlow*.6;\n#include <opaque_fragment>').replace('#include <opaque_fragment>', rim ? REAL ? `float fr=1.-max(0.,dot(normal,normalize(vViewPosition)));outgoingLight+=.1*smoothstep(.6,1.,fr)*vec3(.85,.93,1.);

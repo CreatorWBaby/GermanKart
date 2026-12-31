@@ -99,7 +99,7 @@ void UBewegung::Geraete(const GK::FStrecke& T, double t, bool bFinale, const TAr
 			const double d = GK::FassQuer(T.Rollen[g.Nr], t); double x, y, z, r; T.Ort(T.Rollen[g.Nr].s, d, x, y, z, r); const double w = d / 1.5 / 2;
 			A->SetActorLocationAndRotation(FVector(x, z, y + 1.5) * 100, FRotator(0, -FMath::RadiansToDegrees(r), 0).Quaternion() * FQuat(0, -FMath::Sin(w), 0, FMath::Cos(w)));
 		}
-		else if (a == TEXT("stempel") && T.Haemmer.IsValidIndex(g.Nr)) A->SetActorLocation(g.Grund.GetLocation() + FVector(0, 0, 950 * (1 - GK::HammerUnten(T.Haemmer[g.Nr], t)) + 5));
+		else if (a == TEXT("stempel") && T.Haemmer.IsValidIndex(g.Nr)) A->SetActorLocation(g.Grund.GetLocation() + FVector(0, 0, (T.Haemmer[g.Nr].h > 0 ? T.Haemmer[g.Nr].h * 100 : 950) * (1 - GK::HammerUnten(T.Haemmer[g.Nr], t)) + 5));
 		else if (a == TEXT("feld") && T.Haemmer.IsValidIndex(g.Nr)) A->SetActorHiddenInGame(!GK::HammerWarnt(T.Haemmer[g.Nr], t));
 		else if (a == TEXT("ampel") && T.Haemmer.IsValidIndex(g.Nr) && F) F->SetVectorParameterValue(TEXT("Farbe"), !GK::HammerWarnt(T.Haemmer[g.Nr], t) ? FLinearColor(.02f, .65f, .1f) : FMath::Sin(t * 22) > 0 || GK::HammerUnten(T.Haemmer[g.Nr], t) > .5 ? FLinearColor(1.6f, .03f, .01f) : FLinearColor(.2f, .008f, .005f));
 		else if (a == TEXT("band") && T.Baender.IsValidIndex(g.Nr)) { const GK::FStelle& b = T.Baender[g.Nr]; const bool bDa = b.Da(bFinale); A->SetActorHiddenInGame(!bDa); if (bDa) A->SetActorLocation(g.Grund.TransformPosition(FVector(0, (t * b.v - FMath::FloorToDouble(t * b.v / 4) * 4) * 100, 0))); }

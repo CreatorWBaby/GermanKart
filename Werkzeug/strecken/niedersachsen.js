@@ -516,3 +516,4 @@ const pilsum = {
   },
 };
 export const LANDS = { pilsum, heide, harz };
+export { strandkorb, kutter, reet, kutsche, brocken };

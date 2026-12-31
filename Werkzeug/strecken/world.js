@@ -15,8 +15,9 @@ import { LANDS as NRW } from './nrw.js';
 import { LANDS as BW } from './bw.js';
 import { LANDS as SACHSEN } from './sachsen.js';
 import { LANDS as NIEDERSACHSEN } from './niedersachsen.js';
+import { LANDS as SCHLESWIG, strandball, tieflader } from './schleswig.js';
 import { LANDS as HESSEN, vorab } from './hessen.js';
-const LANDS = { ...EICHEN, ...HAMBURG, ...BERLIN, ...BAYERN, ...NRW, ...BW, ...HESSEN, ...SACHSEN, ...NIEDERSACHSEN, ...KIRMES };
+const LANDS = { ...EICHEN, ...HAMBURG, ...BERLIN, ...BAYERN, ...NRW, ...BW, ...HESSEN, ...SACHSEN, ...NIEDERSACHSEN, ...SCHLESWIG, ...KIRMES };
 import { Belag, LOSE } from './belag.js';
 import { NAME } from './name.js';
 
@@ -44,7 +45,7 @@ const startampel = b => { const Z = 0x1c1d26, R = 0x343845, GELB = 0xffc21a; b.a
   for (let i = 0; i < 9; i++) b.add(G.box(.9, .035, .03), 0x4a4f5c, i % 3 * 1.9 - 1.9, 4.9 + (i / 3 | 0) * .25, .33); for (const e of [-1, 1]) { b.add(G.cyl(.11, .13, .1, 12), 0x2a2a38, e * 2.95, 6.56, 0); b.as(PAT.glow, () => b.add(G.dome(.1, 12), 0xffa02a, e * 2.95, 6.6, 0)); } };
 export class World {
   constructor(T, quality = 2) {
-    vorab(T); for (const l of [NRW.nrw3, ...Object.values(BW), ...Object.values(SACHSEN), ...Object.values(NIEDERSACHSEN)]) l.w = { T }; this.T = T; this.th = THEMES[T.def.id]; this.kinds = new Map(KINDS); if (this.th.night) for (const c of [LIT, 0xfff3b0]) this.kinds.set(c, PAT.glow); this.q = quality; this.root = new THREE.Group(); this.tick = []; this.rnd = rng(T.index * 99 + 5); this.solid = []; this.pools = [];
+    vorab(T); for (const l of [NRW.nrw3, ...Object.values(BW), ...Object.values(SACHSEN), ...Object.values(NIEDERSACHSEN), ...Object.values(SCHLESWIG)]) l.w = { T }; this.T = T; this.th = THEMES[T.def.id]; this.kinds = new Map(KINDS); if (this.th.night) for (const c of [LIT, 0xfff3b0]) this.kinds.set(c, PAT.glow); this.q = quality; this.root = new THREE.Group(); this.tick = []; this.rnd = rng(T.index * 99 + 5); this.solid = []; this.pools = [];
     const R = this.root; this.b = new Build(this.kinds); this.moving = [];
     this.sky(); this.landmarks(); this.terrain(); this.road(); this.tunnels(); this.crossings(); this.props(); this.gate(); this.leben = belebe(this); this.szenen = szenen(this); this.nature(); this.life(); this.leben.finish();
     R.add(this.b.mesh()); for (const m of [...R.children]) if (m.isMesh && !m.isInstancedMesh) this.cells(m, m === this.sea ? 330 : 110);
@@ -116,10 +117,12 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
     const T = this.T, xs = T.x, zs = T.z, M = 230, x0 = Math.min(...xs) - M, x1 = Math.max(...xs) + M, z0 = Math.min(...zs) - M, z1 = Math.max(...zs) + M, n = [150, 200, 250, 280][this.q], g = new THREE.PlaneGeometry(1, 1, n, n), P = g.attributes.position, col = [], A = new THREE.Color(this.th.ground), B = new THREE.Color(this.th.ground2), C = new THREE.Color();
     for (let i = 0; i < P.count; i++) {
       const x = x0 + (P.getX(i) + .5) * (x1 - x0), z = z0 + (.5 - P.getY(i)) * (z1 - z0), h = this.height(x, z); P.setXYZ(i, x, h, z);
-      if (REAL) C.copy(A).lerp(B, clamp(.5 + .7 * Math.sin(x * .09 + Math.sin(z * .05) * 2) * Math.cos(z * .08), 0, 1)).multiplyScalar(.8); else C.copy((Math.floor(x / 16) + Math.floor(z / 16)) % 2 ? A : B); if (this.th.water !== undefined && h < -.8 || LANDS[T.def.id]?.sand?.(x, z)) C.set(this.th.ufergrund ?? 0xd8c690); if (this.th.hills > 25 && h > (this.th.kahlab ?? 26)) C.lerp(new THREE.Color(0x9aa58f), smooth(this.th.kahlab ?? 26, (this.th.kahlab ?? 26) + 8, h)); col.push(C.r, C.g, C.b);
+      if (REAL) C.copy(A).lerp(B, clamp(.5 + .7 * Math.sin(x * .09 + Math.sin(z * .05) * 2) * Math.cos(z * .08), 0, 1)).multiplyScalar(.8); else C.copy((Math.floor(x / 16) + Math.floor(z / 16)) % 2 ? A : B); if (this.th.water !== undefined && h < -.8 || LANDS[T.def.id]?.sand?.(x, z)) C.set(this.th.ufergrund ?? 0xd8c690); if (this.th.hills > 25 && h > (this.th.kahlab ?? 26)) C.lerp(new THREE.Color(0x9aa58f), smooth(this.th.kahlab ?? 26, (this.th.kahlab ?? 26) + 8, h)); const eigen = LANDS[T.def.id]?.farbe?.(x, z, h); if (eigen !== undefined) C.set(eigen); col.push(C.r, C.g, C.b);
     }
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('kind', new THREE.Float32BufferAttribute(new Float32Array(P.count).fill(this.th.snow || this.th.hart ? PAT.plaster : PAT.grass), 1)); g.computeVertexNormals(); this.cutTerrain(g);
-    const m = new THREE.Mesh(g, MAT); m.receiveShadow = true; m.frustumCulled = false; this.root.add(m);
+    // Watt, Sand und Gras haben eigene Oberflächen: je Art ein eigenes Netz mit denselben Punkten
+    const art = LANDS[T.def.id]?.art; if (art) { const I = g.index.array, K = Array.from({ length: P.count }, (_, i) => art.call(LANDS[T.def.id], P.getX(i), P.getZ(i), P.getY(i))), L = new Map(); for (let i = 0; i < I.length; i += 3) { const k = Math.min(K[I[i]], K[I[i + 1]], K[I[i + 2]]); if (!L.has(k)) L.set(k, []); L.get(k).push(I[i], I[i + 1], I[i + 2]); } for (const [k, J] of L) { const e = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'color']) e.setAttribute(n, g.attributes[n]); e.setAttribute('kind', new THREE.Float32BufferAttribute(new Float32Array(P.count).fill(k), 1)); e.setIndex(J); const q = new THREE.Mesh(e, MAT); q.receiveShadow = true; q.frustumCulled = false; this.root.add(q); } }
+    else { const m = new THREE.Mesh(g, MAT); m.receiveShadow = true; m.frustumCulled = false; this.root.add(m); }
     if (this.th.water !== undefined) this.waters(x0, x1, z0, z1);
   }
   // Streifen entlang der Strecke: pts(p, s) gibt Querschnittspunkte [d, y], uv und Farbe
@@ -220,7 +223,7 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
   bridges() {
     const T = this.T, sh = T.shoulder;
     for (const z of T.bruecken) {
-      if (z.look === 'container') { this.containerdach(z); continue; }
+      if (z.look === 'container') { this.containerdach(z); continue; } if (z.look === 'tieflader') { tieflader(this, z); continue; }
       const stahl = z.look === 'stahl', holz = z.look !== 'stein', F = this.th.stahl ?? [0x59626e, 0x8c97a8], deck = stahl ? F[0] : holz ? 0x8a5630 : 0xd9cdb8, hell = stahl ? F[1] : holz ? 0xc78a4e : 0xe6dbc6, schritt = z.joch ?? 8, o = { from: z.s, to: z.s + z.len, step: 1.5 }, b = this.b;
       this.strip(p => [[p.hw + sh + .75, -1.3], [-(p.hw + sh + .75), -1.3]], { ...o, color: () => deck, kind: stahl ? PAT.metal : holz ? PAT.wood : PAT.concrete }).castShadow = true;
       for (const e of [-1, 1]) this.strip(p => { const d = e * (p.hw + sh + .75); return e > 0 ? [[d, .1], [d, -1.3]] : [[d, -1.3], [d, .1]]; }, { ...o, color: s => Math.floor(s / 3) % 2 ? deck : hell, kind: stahl ? PAT.metal : holz ? PAT.wood : PAT.concrete });
@@ -228,7 +231,7 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
       const weg = (x, z, y) => { for (let i = 0; i < T.N; i += 2) if (T.oben?.[i] && T.y[i] < y - 3 && Math.hypot(T.x[i] - x, T.z[i] - z) < T.hw[i] + sh + 1.6) return false; return true; };
       let n = 0;
       for (let s = z.s + 3; s < z.s + z.len - 2; s += schritt, n++) {
-        const p = sample(T, s), w = p.hw + sh + .2, a = Math.atan2(p.tx, p.tz), fuss = [-1, 1].map(e => { const q = place(T, s, e * w); return { q, g: this.height(q.x, q.z), e, ok: this.near(q.x, q.z).e > 1.4 && weg(q.x, q.z, p.y) }; });
+        const p = sample(T, s), w = p.hw + sh + .2, a = Math.atan2(p.tx, p.tz), fuss = [-1, 1].map(e => { const q = place(T, s, e * w); return { q, g: this.height(q.x, q.z), e, ok: this.near(q.x, q.z).e > 1.4 && weg(q.x, q.z, p.y) && !LANDS[T.def.id]?.keinjoch?.(q.x, q.z) }; });
         b.at(p.x, p.y, p.z, a, k => { k.add(G.box(2 * w + 1.2, .55, .7), hell, 0, -1.55, 0); });
         for (const f of fuss) {
           if (!f.ok || p.y - f.g < 2.6) continue; const h = p.y - 1.6 - f.g;
@@ -275,9 +278,10 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
     // Pakete mit Items
     this.boxes = new Boxes(T, R);
     // Rollende Fässer
-    this.rollers = T.rollers.map(r => { if (r.pendel) return this.pendel(r); if (r.look === 'heu') return this.heuballen(r); if (r.look === 'erz') return this.erzbrocken(r); if (r.look === 'bossel') return this.bosselkugel(r); const b = new Build(); b.add(G.lathe([[0, -1.3], [1.15, -1.3], [1.45, -.5], [1.5, 0], [1.45, .5], [1.15, 1.3], [0, 1.3]]), 0xc78a4e, 0, 0, 0, PI / 2); for (const z of [-1, -.45, .45, 1]) b.add(G.tor(Math.abs(z) > .9 ? 1.3 : 1.47, .07, 8, 28), 0x4f5766, 0, 0, z); b.add(G.cyl(.4, .4, 2.7, 6), GOLD, 0, 0, 0, PI / 2); const g = new THREE.Group(), m = b.figure(.06); g.add(m); R.add(g); return { r, g, m }; });
+    this.rollers = T.rollers.map(r => { if (r.pendel) return this.pendel(r); if (r.look === 'heu') return this.heuballen(r); if (r.look === 'erz') return this.erzbrocken(r); if (r.look === 'bossel') return this.bosselkugel(r); if (r.look === 'strandball') return strandball(this, r); const b = new Build(); b.add(G.lathe([[0, -1.3], [1.15, -1.3], [1.45, -.5], [1.5, 0], [1.45, .5], [1.15, 1.3], [0, 1.3]]), 0xc78a4e, 0, 0, 0, PI / 2); for (const z of [-1, -.45, .45, 1]) b.add(G.tor(Math.abs(z) > .9 ? 1.3 : 1.47, .07, 8, 28), 0x4f5766, 0, 0, z); b.add(G.cyl(.4, .4, 2.7, 6), GOLD, 0, 0, 0, PI / 2); const g = new THREE.Group(), m = b.figure(.06); g.add(m); R.add(g); return { r, g, m }; });
     // Schmiedehämmer
     this.presses = T.presses.map(pr => {
+      if (pr.h) return this.kurzhammer(pr);
       const p = sample(T, pr.s), w = p.hw + T.shoulder, a = pr.side < 0 ? -w : pr.side > 0 ? -.4 : -w, z = pr.side > 0 ? w : pr.side < 0 ? .4 : w, g = new THREE.Group(), pl = place(T, pr.s, 0); g.position.set(pl.x, pl.y, pl.z); g.rotation.y = pl.yaw; R.add(g);
       const f = new Build(); for (const e of [-1, 1]) { for (const q of [-1, 1]) f.add(G.rbox(1.2, 15, 1.2, .2), 0xf2c230, e * (w + 1.6), 7.2, q * 2.6); f.add(G.rbox(1.4, 2.6, 7, .3), 0x3b4055, e * (w + 1.6), 1.2, 0); } f.add(G.rbox(2 * w + 5, 2.4, 6.6, .4), 0x3b4055, 0, 14.6, 0); for (let i = 0; i < 9; i++) f.add(G.box(1.1, 2.45, 6.65), i % 2 ? 0xf2c230 : DARK, -w + i * w / 4, 14.6, 0, 0, 0, 0, 1, .4, 1); g.add(f.mesh());
       const s = new Build(), cx = -(a + z) / 2, cw = z - a; s.add(G.rbox(cw, 2.6, pr.half * 2, .25), 0x8c98ab, cx, 1.35, 0); for (let i = 0; i < Math.round(cw / 1.5); i++) s.add(G.box(.75, .75, pr.half * 2 + .06), i % 2 ? 0xffd43a : DARK, cx - cw / 2 + .75 + i * 1.5, .55, 0); s.add(G.cyl(1.1, 1.1, 14, 18), STEEL, cx, 9.4, 0); s.add(G.cyl(1.6, 1.6, 1, 20), 0xe22b26, cx, 3, 0); const st = s.figure(.07); g.add(st);
@@ -400,7 +404,7 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
     const T = this.T, o = this.o ??= new THREE.Object3D();
     this.boxes.update(real, race, this.eye); this.float(t, waveH); this.finale = !!race?.finale; for (const g of this.tore || []) g.visible = !this.finale; this.railsUpdate(t);
     for (const { r, g, m, p: pendel } of this.rollers) { const d = rollerD(r, t); if (pendel) { m.rotation.z = -Math.asin(d / PENDEL.lang); continue; } const p = place(T, r.s, d); g.position.set(p.x, p.y + 1.5, p.z); g.rotation.y = p.yaw; m.rotation.z = d / 1.5; }
-    for (const { pr, st, lamp, mark } of this.presses) { const h = pressDown(pr, t), w = pressWarn(pr, t); st.position.y = 9.5 * (1 - h) + .05; lamp.material.color.set(w ? (Math.sin(t * 22) > 0 || h > .5 ? 0xff2d20 : 0x7a1712) : 0x35d15a); mark.material.opacity = w ? .55 : .14; }
+    for (const { pr, st, lamp, mark } of this.presses) { const h = pressDown(pr, t), w = pressWarn(pr, t); st.position.y = (pr.h ?? 9.5) * (1 - h) + .05; lamp.material.color.set(w ? (Math.sin(t * 22) > 0 || h > .5 ? 0xff2d20 : 0x7a1712) : 0x35d15a); mark.material.opacity = w ? .55 : .14; }
   }
   dispose() { this.leben.dispose(); this.root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.isMesh && o.geometry !== undefined) { if (!Object.values(G).includes(o.geometry)) o.geometry.dispose(); const m = o.material; if (m?.map) m.map.dispose(); } }); }
 }

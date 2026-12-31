@@ -152,7 +152,7 @@ function schlot(w, x, z, h) {
 }
 const zeche = {
   sea: true,
-  th: { night: true, licht: .5, flut: 1.6, sky: ['#141c44', '#e0733a'], fog: 0x5e4250, sun: 0xffc08a, sunI: .85, hemiI: 2.3, envI: 1, sunDir: [-.6, .5, .45], ground: 0x6f7a4c, ground2: 0x5f6a42, verge: 0x8a7f7a, road: '#585b66', wall: [0xf2c230, 0x2a2a38], hills: 9, stahl: [0x8a2418, 0xc9382a], grass: true, fir: .25, lamps: true, cars: true, mills: [] },
+  th: { night: true, zu: true, licht: .5, flut: 1.6, sky: ['#141c44', '#e0733a'], fog: 0x5e4250, sun: 0xffc08a, sunI: .85, hemiI: 2.3, envI: 1, sunDir: [-.6, .5, .45], ground: 0x6f7a4c, ground2: 0x5f6a42, verge: 0x8a7f7a, road: '#585b66', wall: [0xf2c230, 0x2a2a38], hills: 9, stahl: [0x8a2418, 0xc9382a], grass: true, fir: .25, lamps: true, cars: true, mills: [] },
   height(h, x, z, n) { return n.e < 1.5 ? n.y - .55 : n.y < -.5 ? Math.min(-.3, n.y - .55 + Math.max(0, n.e - 9) * .9) : Math.max(-.45, n.y - .55 - Math.max(0, n.e - 1.5) * .45); },
   build(w) {
     const T = w.T, r = w.rnd, at = w.at_ = meter(w);

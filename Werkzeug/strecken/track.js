@@ -52,18 +52,20 @@ export const TRACKS = [
     abk: [{ at: 4.75, d: 5.8, to: 6.3, d2: 5 }, { at: 15.2, d: 6, to: 17.6, d2: 5, finale: 1 }],
   },
   {
-    id: 'nrw', name: 'Nordrhein-Westfalen', ort: 'Zeche Zollverein', info: 'Kohlenband, Werkhalle und Stollen', tip: 'Über das Kohlenband geht es hoch in die Werkhalle, dann tief hinab in den Stollen. Die Hämmer schlagen im Takt: Achte auf die Lichter!', shoulder: 3.5, runden: 4, fassung: 2,
-    weg: [g(130, 0, 10), k(90, 28, 0, 9.5), g(95, 11, 8.5), k(90, 26, 12.5, 9), g(120, 12.5, 10), k(90, 26, 12, 9), g(38, 6, 9), g(72, -11.5, 9), g(56, -12, 9), k(90, 24, -12, 9), g(80, -12, 9.5), k(-90, 24, -11.5, 9), g(30, -10.5, 9), k(-90, 26, -8, 9), f(85.6, 0, 9), k(-90, 30, 0, 9.5), f(89, 0, 9.5), k(-90, 28, 0, 10)],
-    tunnels: [{ at: 4.05, to: 4.95, style: 'werkhalle', h: 9.5 }, { at: 7.55, to: 14.35, style: 'stollen', h: 7.6 }],
+    id: 'nrw', name: 'Nordrhein-Westfalen', ort: 'Zeche Zollverein', info: 'Kohlenband, Werkhalle und Stollen', tip: 'Über das Kohlenband geht es hoch in die Werkhalle, dann tief hinab in den Stollen. Die Hämmer schlagen im Takt: Achte auf die Lichter!', shoulder: 3.5, runden: 4, fassung: 3,
+    weg: [g(152, 0, 10), k(90, 28, 0, 9.5), g(95, 11, 8.5), k(90, 26, 12.5, 9), g(120, 12.5, 10), k(90, 26, 12, 9), g(38, 6, 9), g(72, -11.5, 13), g(56, -12, 16), k(90, 44, -12, 16), g(80, -12, 9.5), k(-90, 36, -11.5, 9), g(30, -10.5, 9), k(-90, 26, -8, 9), f(139.6, 0, 9), k(-90, 30, 0, 9.5), f(121, 0, 9.5), k(-90, 28, 0, 10)],
+    tunnels: [{ at: 4.05, to: 4.95, style: 'werkhalle', h: 9.5 }, { at: 7.55, to: 14.35, style: 'stollen', h: 7.8 }],
+    // Die Abzweigung: links die lange Bandstraße mit Schub und Kisten, rechts das kurze Hammerwerk
+    grate: [{ at: 8.42, to: 10.5, d: 3.5, w: 2.4, links: 'BANDSTRASSE', rechts: 'HAMMERWERK' }],
     bruecken: [{ at: 1.98, to: 7.0, look: 'stahl' }],
     belag: [{ at: 2, to: 3, art: 'stahl' }, { at: 3, to: 7.05, art: 'stahl' }, { at: 7.1, to: 14.6, art: 'kohle' }, { at: 14.62, to: 17.99, art: 'beton' }],
     ramps: [{ at: 6.72, len: 9, h: 2.2 }, { at: 16.4, len: 9, h: 2.2 }],
-    pads: [{ at: .5, d: 4 }, { at: 2.1, d: 0 }, { at: 6.45, d: 0 }, { at: 10.2, d: -3 }, { at: 14.1, d: 0 }, { at: 16.15, d: 3 }],
-    boxes: [.75, 2.6, 4.5, 6.2, 8.6, 10.7, 12.5, 14.7, 16.8],
-    presses: [{ at: 4.2, side: -1, phase: 0 }, { at: 4.42, side: 1, phase: 2.3 }, { at: 4.64, side: 0, phase: 1.2 }, { at: 15.35, side: -1, phase: 3 }],
-    belts: [{ at: .3, len: 26, d: -6, v: 9 }, { at: .3, len: 26, d: 6, v: -6 }, { at: 2.3, len: 60, d: 4, v: 9 }, { at: 10.1, len: 40, d: 5, v: 9 }],
-    stacks: [{ at: 5.5, d: 4 }, { at: 9.5, d: -4 }, { at: 15.5, d: 4 }],
-    oil: [{ at: 3.5, d: -3 }, { at: 13.5, d: 3 }, { at: 17.3, d: -3 }],
+    pads: [{ at: .5, d: 4 }, { at: 2.1, d: 0 }, { at: 6.45, d: 0 }, { at: 9.12, d: -7.5 }, { at: 9.62, d: -7.5 }, { at: 10.36, d: -6 }, { at: 14.1, d: 0 }, { at: 16.15, d: 3 }],
+    boxes: [.75, 2.6, 4.5, 6.2, { at: 9.86, d: [-15, -11.5, -8, -4.5, 9.5, 13] }, 10.86, 12.5, 14.7, 16.8],
+    presses: [{ at: 4.2, side: -1, phase: 0 }, { at: 4.42, side: 1, phase: 2.3 }, { at: 4.64, side: 0, phase: 1.2 }, { at: 9.14, side: 1, phase: 1.7, hub: 4.2 }, { at: 9.56, side: 1, phase: 0.4, hub: 4.2 }, { at: 15.35, side: -1, phase: 3 }],
+    belts: [{ at: .3, len: 26, d: -6, v: 9 }, { at: .3, len: 26, d: 6, v: -6 }, { at: 2.3, len: 60, d: 4, v: 9 }, { at: 8.55, len: 24, d: -9, v: 9 }],
+    stacks: [{ at: 5.5, d: 4 }, { at: 9.38, d: -11 }, { at: 15.5, d: 4 }],
+    oil: [{ at: 3.5, d: -3 }, { at: 10.2, d: 9.5 }, { at: 13.5, d: 3 }, { at: 17.3, d: -3 }],
   },
   {
     id: 'sachsen', name: 'Sachsen', ort: 'Dresden und Bastei', soon: true, info: 'Dresden und Bastei', tip: 'Die Schmalspurbahn hat Vorfahrt. Blinkt das Licht, kommt gleich der Zug!', shoulder: 4,
@@ -166,9 +168,20 @@ export const TRACKS = [
     abk: [{ at: 4.3, d: -5.6, to: 7.4, d2: -3, finale: 1 }],
   },
   {
-    id: 'sylt', name: 'Schleswig-Holstein', ort: 'Sylt und Wattenmeer', soon: true, info: 'Über das Rote Kliff und durchs Watt', tip: '', shoulder: 3.6, runden: 3,
-    weg: [g(150, 0, 10.5), k(-50, 70, 4, 9.5), k(100, 50, 12, 9), g(70, 17, 9), k(-50, 60, 21, 9), g(110, 22, 10), g(75, 2.5, 11), k(110, 65, .4, 11), g(110, .4, 11), k(-50, 70, .4, 11), k(90, 55, 1, 10), f(45.1, 7, 9), k(70, 60, 8, 9), f(177, 8, 8.5), k(-70, 60, 1, 10), g(50, -.5, 11), k(130, 58, -.6, 11.5), k(-90, 55, -.5, 11.5), g(60, -.4, 11), k(60, 60, 0, 10.5), g(60, 0, 10), k(110, 50, 0, 10.5)],
-    boxes: [],
+    id: 'sylt', name: 'Schleswig-Holstein', ort: 'Sylt und Wattenmeer', info: 'Über das Rote Kliff und durchs Watt', tip: 'Im Watt steigt die Flut von Runde zu Runde: In tiefem Wasser wirst du langsamer, die Sandbänke bleiben trocken. Vom Roten Kliff springst du an den Strand, danach geht es über das Dach des Autozugs. Achtung, Wattwürmer!', shoulder: 3.6, runden: 3,
+    weg: [g(150, 0, 10.5), k(-50, 70, 4, 9.5), k(100, 50, 12, 9), g(70, 17, 9), k(-50, 60, 21, 9), g(110, 22, 10), g(75, 2.5, 11), k(110, 65, .4, 11), g(110, .4, 11), k(-50, 70, .4, 11), k(90, 55, 1, 10), f(45.1, 7, 9), k(70, 60, 8, 9), f(177, 8, 8.5), k(-70, 60, 7.8, 10), g(50, 4.6, 11), k(130, 58, -.5, 11.5), k(-90, 55, -.3, 11.5), g(60, -.6, 11), k(60, 60, -.4, 10.5), g(60, 0, 10), k(110, 50, 0, 10.5)],
+    bruecken: [{ at: 13.004, to: 13.98, look: 'tieflader' }, { at: 13.98, to: 15.4, look: 'stahl', joch: 9 }],
+    belag: [{ at: 0, to: 1.6, art: 'feldstein' }, { at: 1.6, to: 3, art: 'holz' }, { at: 3, to: 5.72, art: 'muschel' }, { at: 5.72, to: 6.95, art: 'kliff' }, { at: 6.95, to: 10.95, art: 'strand' }, { at: 10.95, to: 13, art: 'beton' }, { at: 13, to: 13.98, art: 'autozug' }, { at: 13.98, to: 15.4, art: 'stahl' }, { at: 15.4, to: 19.7, art: 'watt' }, { at: 19.7, to: 21.999, art: 'feldstein' }],
+    raender: [{ at: 0, to: 1.58, art: 'rosenwall' }, { at: 1.62, to: 2.98, art: 'tau' }, { at: 3, to: 5.6, art: 'holz' }, { at: 5.6, to: 6.95, art: 'steine' }, { at: 7, to: 10.9, art: 'palisade' }, { at: 13, to: 15.38, art: 'stahl' }, { at: 15.42, to: 19.6, art: 'palisade' }, { at: 19.7, to: 21.98, art: 'rosenwall' }],
+    wellen: [{ at: 7.2, to: 9.9, h: .5, l: 24 }],
+    ramps: [{ at: 3.55, len: 9, h: 2 }, { at: 5.84, len: 11, h: 3 }, { at: 8.35, len: 9, h: 2.2 }, { at: 9.95, len: 9, h: 2 }, { at: 17.6, len: 9, h: 2.4 }, { at: 20.2, len: 9, h: 2 }],
+    rollers: [{ at: 1.35, period: 5, phase: 0, look: 'strandball' }, { at: 4.6, period: 4.8, phase: 1.5, look: 'strandball' }, { at: 7.75, period: 4.6, phase: 2.4, look: 'strandball' }, { at: 9.35, period: 4.8, phase: .9, look: 'strandball' }, { at: 21.3, period: 5, phase: 2.2, look: 'strandball' }, { at: 8.75, period: 4.8, phase: 3, look: 'strandball', finale: 1 }, { at: 10.4, period: 4.8, phase: 1.1, look: 'strandball', finale: 1 }],
+    geysire: [{ at: 16.3, d: -4, phase: 0 }, { at: 16.52, d: 4, phase: 1.4 }, { at: 16.78, d: -2, phase: 2.8 }, { at: 17.35, d: 4, phase: .7 }, { at: 18.25, d: -4, phase: 2.1 }, { at: 18.8, d: 3, phase: 3.2 }, { at: 16.42, d: 0, phase: 2.2, finale: 1 }, { at: 17.2, d: -4, phase: 3.2, finale: 1 }, { at: 18.55, d: 0, phase: 1, finale: 1 }],
+    pads: [{ at: .4, d: -3 }, { at: 1.8, d: 3 }, { at: 3.2, d: 0 }, { at: 5.2, d: 3 }, { at: 5.74, d: 0 }, { at: 7.05, d: 0 }, { at: 8.6, d: -4 }, { at: 11.3, d: 0 }, { at: 13.1, d: -3 }, { at: 13.52, d: 3 }, { at: 13.93, d: 0 }, { at: 15.6, d: 0 }, { at: 17.45, d: 0 }, { at: 19.4, d: 3 }, { at: 20.7, d: -3 }, { at: 21.8, d: 0 }],
+    boxes: [.72, 2.45, 3.85, 5.42, 7.4, 9.1, 10.7, 12.5, 13.72, 15.85, 17.05, 18.6, 20.45],
+    stacks: [{ at: 1.1, d: 4 }, { at: 4.2, d: -4 }, { at: 13.22, d: 4 }, { at: 13.4, d: -4 }, { at: 13.62, d: 5 }, { at: 13.82, d: -5 }, { at: 19.85, d: -4 }],
+    oil: [{ at: .88, d: -4 }, { at: 9.6, d: 4 }, { at: 14.5, d: -3 }, { at: 21.5, d: 4 }],
+    abk: [{ at: 8.1, d: -6, to: 9.3, d2: -4 }],
   },
   {
     id: 'luebeck', name: 'Schleswig-Holstein', ort: 'Holstentor Lübeck', soon: true, info: 'Durchs Holstentor in die Marzipanfabrik', tip: '', shoulder: 3.5, runden: 3,
@@ -423,7 +436,7 @@ export const WIND = { period: 7, force: 8.5 };
 export const CUPS = [
   ['Hamburg', 'hamburg', 'hamburg2', 'hamburg3'], ['Berlin', 'berlin', 'berlin2', 'berlin3'],
   ['Bayern', 'bayern', 'bayern2', 'bayern3'], ['Nordrhein-Westfalen', 'nrw2', 'nrw', 'nrw3'],
-  ['Sachsen', 'dresden', 'bastei', 'denkmal'], ['Hessen', 'frankfurt', 'saalburg', 'wilhelmshoehe'], ['Baden-Württemberg', 'heidelberg', 'schwarzwald', 'stuttgart'], ['Schleswig-Holstein', 'sh'], ['Niedersachsen', 'pilsum', 'heide', 'harz'], ['Bremen'], ['Mecklenburg-Vorpommern'], ['Brandenburg'], ['Rheinland-Pfalz'], ['Saarland'], ['Thüringen'], ['Sachsen-Anhalt'],
+  ['Sachsen', 'dresden', 'bastei', 'denkmal'], ['Hessen', 'frankfurt', 'saalburg', 'wilhelmshoehe'], ['Baden-Württemberg', 'heidelberg', 'schwarzwald', 'stuttgart'], ['Schleswig-Holstein', 'sylt', 'Holstentor Lübeck', 'Kieler Förde'], ['Niedersachsen', 'pilsum', 'heide', 'harz'], ['Bremen'], ['Mecklenburg-Vorpommern'], ['Brandenburg'], ['Rheinland-Pfalz'], ['Saarland'], ['Thüringen'], ['Sachsen-Anhalt'],
 ].map(([name, ...orte]) => ({ name, land: 'Deutschland', places: orte.map(o => { const t = TRACKS.findIndex(q => q.id === o); return { name: t < 0 ? o : TRACKS[t].ort, track: t >= 0 && !TRACKS[t].soon ? t : -1 }; }) })).map(c => ({ ...c, tracks: c.places.map(p => p.track).filter(t => t >= 0) }));
 // Als ganzer Cup fahrbar, sobald alle drei Orte fertig sind. Einzelne fertige Orte gehen immer
 export const cupReady = i => !!CUPS[i] && CUPS[i].tracks.length === 3;
@@ -478,12 +491,13 @@ export function buildTrack(index) {
   T.stacks = (def.stacks || []).map(p => ({ s: at(p.at), d: p.d * 1.3, r: 1.5 }));
   T.oil = (def.oil || []).map(p => ({ s: at(p.at), d: p.d * 1.3, r: 1.9 }));
   T.rollers = (def.rollers || []).map(p => ({ s: at(p.at), period: p.period, phase: p.phase, r: 1.5, amp: 10, look: p.look, finale: p.finale ? 1 : 0, pendel: p.look === 'pendel' ? 1 : 0 }));
-  T.presses = (def.presses || []).map(p => ({ s: at(p.at), side: p.side, phase: p.phase, half: 3.2 }));
+  T.presses = (def.presses || []).map(p => ({ s: at(p.at), side: p.side, phase: p.phase, half: 3.2, ...(p.hub ? { h: p.hub } : {}) }));   // hub: kurzer Hammer im Stollen, so hoch hebt er
   T.trains = (def.trains || []).map(p => ({ s: at(p.at), phase: p.phase, look: p.look, ...(p.v ? { v: p.v, period: p.period } : {}) }));   // v und period: eigenes Tempo, zum Beispiel für die Schnuckenherde
   T.belts = (def.belts || []).map(p => ({ s: at(p.at), len: p.len, d: p.d, w: p.w ?? 3.4, v: p.v, finale: p.wann > 0 ? 1 : 0, vorher: p.wann < 0 ? 1 : 0, ...(p.look ? { look: p.look } : {}) }));   // wann: 1 nur in der letzten Runde, -1 nur davor
   T.felsen = (def.felsen || []).map(p => ({ s: at(p.at), d: p.d * 1.3, r: 2.6, phase: p.phase, finale: p.finale ? 1 : 0 }));
   T.geysire = (def.geysire || []).map(p => ({ s: at(p.at), d: p.d * 1.3, r: 2.4, phase: p.phase, finale: p.finale ? 1 : 0 }));
   T.inseln = (def.inseln || []).map(p => ({ s: at(p.at), d: p.d, r: p.r }));   // Verkehrsinseln: links oder rechts vorbei
+  T.grate = (def.grate || []).map(p => ({ ...p, s: at(p.at), len: mod(at(p.to) - at(p.at), total) }));   // Trennwände: d ist die Mitte, w die halbe Dicke. Links und rechts davon führt je ein eigener Weg
   T.gears = (def.gears || []).map(p => ({ s: at(p.at), d: p.d, r: p.r, w: p.w }));
   T.tides = (def.tides || []).map(p => ({ s: at(p.at), len: p.len, phase: p.phase }));
   T.winds = (def.winds || []).map(p => ({ s: at(p.at), len: p.len, side: p.side, phase: p.phase }));
@@ -505,11 +519,15 @@ T.herzen = [];
   // Abkürzungen: eine goldene Schanze am Rand, die nur mit Schub trägt. finale: öffnet erst in der letzten Runde, dann für alle
   T.abk = (def.abk || []).map(a => { const s0 = at(a.at), s1 = at(a.to), d0 = a.d * 1.3, d1 = a.d2 * 1.3, p = place(T, s0, d0), q = place(T, s1, d1), weit = Math.hypot(q.x - p.x, q.z - p.z); return { s0, s1, d0, d1, finale: !!a.finale, x: p.x, y: p.y, z: p.z, x1: q.x, y1: q.y, z1: q.z, dauer: weit / 34, hoch: 4 + weit * .08 }; });
   T.boxes = [];
-  for (const u of def.boxes) { const s = at(u), w = sample(T, s).hw; for (let i = 0; i < 7; i++) T.boxes.push({ s, d: (i - 3) * (w * .27) }); }
+  for (const u of def.boxes) { if (u.d) { for (const d of u.d) T.boxes.push({ s: at(u.at), d }); continue; } const s = at(u), w = sample(T, s).hw; for (let i = 0; i < 7; i++) T.boxes.push({ s, d: (i - 3) * (w * .27) }); }
   for (const o of [...T.pads, ...T.stacks, ...T.oil, ...T.inseln, ...T.gears, ...T.felsen, ...T.geysire, ...T.boxes, ...T.herzen]) { const p = place(T, o.s, o.d); o.x = p.x; o.z = p.z; o.y = ground(T, o.s, o.d); }
   return T;
 }
 
+// Trennwand an der Stelle s: Mitte d und halbe Dicke w, vorn und hinten abgerundet. null, wo keine steht
+export function gratAn(T, s) {
+  for (const g of T.grate || []) { const u = mod(s - g.s, T.len); if (u > g.len) continue; const n = clamp(Math.min(u, g.len - u) / 9, 0, 1); return { g, u, d: g.d, w: g.w * Math.sqrt(1 - (1 - n) ** 2) }; } return null;
+}
 // Punkt, Richtung und Breite an Stelle s
 export function sample(T, s) {
   const u = mod(s, T.len) / T.step, i = Math.floor(u) % T.N, j = (i + 1) % T.N, f = u - Math.floor(u);

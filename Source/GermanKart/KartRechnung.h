@@ -33,7 +33,7 @@ constexpr double WEIT = 1.25;
 	{
 		int32 N = 0; double Schritt = 1, Laenge = 1, Rand = 4;
 		TArray<double> X, Y, Z, Hw, Tx, Tz, K, Quer;
-		TArray<FStelle> Schanzen, Schub, Hindernisse, Oel, Kisten, Rollen, Haemmer, Zuege, Baender, Raeder, Felsen, Geysire, Inseln, Muenzen; /* Muenzen: SPX Coins, jeder sammelt seine eigenen */ // Felsen: Ziele der Katapulte. Geysire: Fontänen in der Fahrbahn. Raeder: liegende Zahnräder, die das Kart mitdrehen
+		TArray<FStelle> Schanzen, Schub, Hindernisse, Oel, Kisten, Rollen, Haemmer, Zuege, Baender, Raeder, Felsen, Geysire, Inseln, Grate, Muenzen; /* Muenzen: SPX Coins, jeder sammelt seine eigenen */ // Felsen: Ziele der Katapulte. Geysire: Fontänen in der Fahrbahn. Raeder: liegende Zahnräder, die das Kart mitdrehen
 		TArray<FAbschnitt> Wasser, Tunnel, Eis, Belag; TArray<FAbkuerzung> Kurz; bool bKran = false; FKranluecke Kran;
 		FString Titel, Land, Hinweis; bool bNacht = false, bSchnee = false, bArena = false; int32 Runden = 3, Fassung = 1; /* kurze Strecken fahren mehr, lange weniger Runden */ double Pegel = -1e6; // Pegel: Höhe des Wassers
 		TArray<FAuto> Verkehr; double AutoOrt(const FAuto& a, double t, double* Gross = nullptr) const; double AutoQuer(const FAuto& a, double s) const { return a.Seite * Punkt(s).hw * .5; } void VerkehrPlanen(const FString& Name);
@@ -44,6 +44,8 @@ constexpr double WEIT = 1.25;
 		void Ort(double s, double d, double& x, double& y, double& z, double& Richtung) const;
 		void Suche(double x, double z, double sAlt, double& s, double& d, FPunkt& p) const;
 		double Boden(double s, double d) const; double Hang(const FPunkt& p, double d) const { return p.q * FMath::Clamp(d, -p.hw - Rand - 1, p.hw + Rand + 1); } // Inseln: runde Verkehrsinseln, an denen man links oder rechts vorbeifährt
+		// Grate: Trennwände, die die Strecke in zwei Wege teilen. Grat nennt die Wand an der Stelle s und ihre halbe Dicke, Gasse schiebt eine Querlage auf ihre Seite der Wand
+		const FStelle* Grat(double s, double& Halb) const; double Gasse(double s, double d, double Platz, double Seite = 0) const;
 		double Welle(double s, double d, double t) const;
 		bool Luecke(double s) const; // Loch in der Strecke, über das der Kran hebt
 		const FAbschnitt* Schwimmt(double s) const; const FAbschnitt* Taucht(double s) const;
