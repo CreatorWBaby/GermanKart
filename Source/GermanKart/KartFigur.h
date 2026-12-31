@@ -50,6 +50,9 @@ private:
 
 	void Druecken(APlayerController& P); GK::FEingabe Lesen(); void Ereignis(uint32 E); void Aussehen(float Dt, double a); void Verfolgen(float Dt); void Effekte(float Dt); void Klang(float Dt); void Ton(FName N, float Laut = .6f, float Hoehe = 1);
 	void Teilchen(FWolke& W, const FVector& Ort, const FVector& Tempo, FLinearColor F, float Groesse, float Dauer, float Schwere = 0, float Wachs = 0); void Zeichne(FWolke& W, UInstancedStaticMeshComponent* C, float Dt, bool bWeich);
-	void Schaustellen(float Dt); float SchauZeit = 0, SchauNeu = 1;
+	void Schaustellen(float Dt); float SchauZeit = 0, SchauNeu = 1, SchauDreh = -28;
+	// Gesten.cpp: Winken und eigener Move in der Werkstatt
+	static constexpr float GESTEN_RUNDE = 10.f; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Gesten; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Schultern; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Ellbogen; int32 GestenFahrer = -1; float GestenZeit = 0, SchauNah = 0;
+	void GestenBauen(); void GestenKleiden(); void GestenZeigen(); void GestenAus();
 	void Probe(float Dt); float ProbeZeit = 0; int32 ProbeBild = 0; double ProbeDrift = 0, ProbeRand = 0; int32 ProbeBilder = 0;
 };

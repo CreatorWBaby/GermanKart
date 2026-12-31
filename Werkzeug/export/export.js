@@ -187,10 +187,37 @@ export async function fuhrpark(name = 'Fuhrpark') {
     const c = new Float32Array(ca.count * 3), z = new Float32Array(ca.count); let n = 0; for (let j = 0; j < ca.count; j++) { const t = (cb.getY(j) - ca.getY(j)) / (B.g - A.g), u = Math.abs(t) < .004 ? 0 : t; z[j] = u; n += u > 0; c[j * 3] = Math.max(0, ca.getX(j) - u * A.r); c[j * 3 + 1] = Math.max(0, ca.getY(j) - u * A.g); c[j * 3 + 2] = Math.max(0, ca.getZ(j) - u * A.b); }
     a.setAttribute('color', new THREE.BufferAttribute(c, 3)); a.setAttribute('zusatz', new THREE.BufferAttribute(z, 1)); if (typeof i === 'string') nimm(i, [netz(a)]); else for (const w of ['Kart', 'Front', 'Heck']) { const g = auszug(a, marken[0], w); if (g) nimm(`${w}${i}`, [netz(g)]); } bunt.push(Math.round(n / ca.count * 100));
   });
+// Für die Gesten in der Werkstatt: der Körper ohne Arme (Rumpf) und die Arme in Teilen. Gelenke wie in Source/GermanKart/Gesten.cpp
+  const { JOBS } = await import('/js/berufe.js'), { G, PAT } = gfx;
+  const arme = (d, K) => {
+    let haut; K.man.traverse(o => { if (!haut && o.isMesh && !unter(o, K.head) && sichtbar(o)) haut = o; }); K.man.updateMatrixWorld(true);
+    const M = inv.copy(K.man.matrixWorld).invert().clone().multiply(haut.matrixWorld), g = haut.geometry.clone().applyMatrix4(M), P = g.attributes.position, I = g.index.array, w = JOBS[d].chest ?? 1, V = (x, y, z) => new THREE.Vector3(x, y, z), seg = new THREE.Line3(), q = new THREE.Vector3(), p = new THREE.Vector3(), wer = new Array(P.count).fill('Rumpf'), glied = [];
+    const nah = (a, b) => { seg.set(a, b); const t = seg.closestPointToPointParameter(p, false); return [seg.closestPointToPoint(p, true, q).distanceTo(p), t]; };
+    for (const [s, n] of [[1, 'L'], [-1, 'R']]) { const S = V(s * .235 * w, 1.165, -.1), E = V(s * (.355 + .02 * w), .965, .075), W = V(s * .285, 1.05, .405), H = V(s * .243, 1.07, .53); glied.push({ s, n, S, E, W, H, P: S.clone().lerp(E, .2) }); }
+    for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i); for (const a of glied) { if (p.x * a.s < .1) continue; const [dh] = nah(a.W, a.H), [du, tu] = nah(a.E, a.W), [dO, tO] = nah(a.S, a.E);
+      if (dh < .115 && p.z > .36 && tu > .93) wer[i] = 'Griff' + a.n; else if (du < .115 && (tu > .02 || du < dO)) wer[i] = tu > 1 ? 'Griff' + a.n : 'Unterarm' + a.n; else if (dO < .125 && tO > .2) wer[i] = 'Oberarm' + a.n; } }
+    const teil = name => { const nr = new Map(), ix = []; for (let j = 0; j < I.length; j += 3) { const k = [wer[I[j]], wer[I[j + 1]], wer[I[j + 2]]], m = k[1] === k[2] ? k[1] : k[0]; if (m !== name) continue; for (let c = 0; c < 3; c++) { const v = I[j + c]; if (!nr.has(v)) nr.set(v, nr.size); ix.push(nr.get(v)); } } const n = new THREE.BufferGeometry(); for (const [key, a] of Object.entries(g.attributes)) { const da = new a.array.constructor(nr.size * a.itemSize); for (const [v, z] of nr) for (let c = 0; c < a.itemSize; c++) da[z * a.itemSize + c] = a.array[v * a.itemSize + c]; n.setAttribute(key, new THREE.BufferAttribute(da, a.itemSize, a.normalized)); } n.setIndex(ix); return n; };
+    // Farbe und Muster an einer Stelle: häufigstes Muster und mittlere Farbe der Ecken ringsum
+    const probe = (name, o, r) => { const c = g.attributes.color, k = g.attributes.kind.array, zahl = new Map(), F = []; for (let i = 0; i < P.count; i++) { if (wer[i] !== name) continue; p.fromBufferAttribute(P, i); F.push([p.distanceTo(o), i]); } F.sort((a, b) => a[0] - b[0]); const L = F.slice(0, Math.max(30, F.filter(f => f[0] < r).length)); for (const [, i] of L) zahl.set(k[i], (zahl.get(k[i]) || 0) + 1); const art = [...zahl].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0, C = [0, 0, 0]; let n = 0; for (const [, i] of L) if (k[i] === art) { C[0] += c.getX(i); C[1] += c.getY(i); C[2] += c.getZ(i); n++; } return { art, farbe: new THREE.Color(C[0] / n, C[1] / n, C[2] / n) }; };
+    const kugel = (o, r, f) => { const b = new gfx.Build(); b.kind = f.art; b.add(G.ball(r, 18, 14), 0xffffff, o.x, o.y, o.z); const h = b.geo(), c = h.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, f.farbe.r, f.farbe.g, f.farbe.b); return netz(h); };
+    const rumpf = [netz(teil('Rumpf'))];
+    for (const a of glied) {
+      const schulter = probe('Oberarm' + a.n, a.P, .06), ell = probe('Unterarm' + a.n, a.E, .05), hand = probe('Griff' + a.n, a.H, .07);
+      rumpf.push(kugel(a.P, .083, schulter)); nimm(`Oberarm${a.n}${d}`, [netz(teil('Oberarm' + a.n)), kugel(a.P, .086, schulter), kugel(a.E, .07, ell)], null);
+      nimm(`Unterarm${a.n}${d}`, [netz(teil('Unterarm' + a.n)), kugel(a.E, .069, ell)], null); nimm(`Griff${a.n}${d}`, [netz(teil('Griff' + a.n))], null);
+      // Offene Hand zum Winken: in Verlängerung des Unterarms, Handfläche beim Heben nach vorn
+      const b = new gfx.Build(); b.kind = hand.art; b.add(G.ball(1, 18, 14), 0xffffff, 0, .062, 0, 0, 0, 0, .058, .066, .03);
+      for (let i = 0; i < 4; i++) { const x = (i - 1.5) * .029, rz = -(i - 1.5) * .11, l = [.06, .074, .07, .052][i]; b.add(G.caps(.0145, l, 10), 0xffffff, x - Math.sin(rz) * (l / 2), .112 + Math.cos(rz) * (l / 2), 0, 0, 0, rz); }
+      b.add(G.caps(.018, .05, 10), 0xffffff, -a.s * .062, .075, .008, 0, 0, a.s * .9); b.add(G.ball(.04, 14, 10), 0xffffff, 0, .008, 0);
+      const h = b.geo(), c = h.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, hand.farbe.r, hand.farbe.g, hand.farbe.b);
+      const o = netz(h); o.position.copy(a.W); o.quaternion.setFromUnitVectors(V(0, 1, 0), a.W.clone().sub(a.E).normalize()); o.updateMatrixWorld(true); nimm(`Hand${a.n}${d}`, [o], null);
+    }
+    nimm(`Rumpf${d}`, rumpf, null);
+  };
   const KN = teile.length;
   for (let d = 0; d < GEPAECK.length; d++) {
     const K = window.kartModel(d, 0, true); K.root.updateMatrixWorld(true); const probe = new Build(); GEPAECK[d](probe); const s = size(probe), b = new Build(); b.at(0, .62, -.98, 0, q => GEPAECK[d](q), Math.min(1.05 / s.y, 1 / s.x, .8));
-    nimm(`Gepaeck${d}`, [netz(b.geo()), K.car.children[2]]); nimm(`Koerper${d}`, [K.man], K.man, o => !unter(o, K.head)); nimm(`Kopf${d}`, [K.head], K.head);
+    nimm(`Gepaeck${d}`, [netz(b.geo()), K.car.children[2]]); nimm(`Koerper${d}`, [K.man], K.man, o => !unter(o, K.head)); nimm(`Kopf${d}`, [K.head], K.head); arme(d, K);
   }
   for (let r = 0; r < 9; r++) { const K = window.kartModel(0, 0, true, false, r); K.root.updateMatrixWorld(true); nimm(`Rad${r}`, [K.W[1].st], K.W[1].st); }
   await Promise.all(mat.warten); const gr = []; for (const [k, L] of Object.entries({ Karts: teile.slice(0, KN), Leute: teile.slice(KN) })) { const g = glb(L); gr.push(g.byteLength ?? g.size); await post(`${name}_${k}.glb`, g); }
