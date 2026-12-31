@@ -290,3 +290,19 @@ export async function neuitems(name = 'Neu') {
   await bilder('Item', { 1: kopie(L.Drink, -.25, 1.45), 2: kopie(L.Helm, -.6, 1.6, .05), 5: kopie(bunt, -.5, 1.6, .05), 7: kopie(L.Rakete, -.95, .46), 8: kopie(L.Verfolger, -.3, 1.55), 12: kopie(L.Fels, -.4, .85) }, 256);
   return aus;
 }
+// Startlicht, das der Marienkäfer an seinen vier Schnüren hält (die Schnüre enden bei y = -2.5)
+export async function startlicht(name = 'Licht') {
+  const { Build, FIG, G, PAT } = gfx, PI = Math.PI, b = new Build(), Z = 0x1c1d26, R = 0x343845, GELB = 0xffc21a, STAHL = 0xaab4c2;
+  b.as(PAT.metal, () => {
+    for (const s of [-1, 1]) { b.add(G.cyl(.05, .05, 1.8, 10), STAHL, s * .62, -2.52, -.05, PI / 2); for (const z of [.8, -.9]) b.add(G.ball(.09, 12, 8), GELB, s * .62, -2.52, z); b.add(G.cyl(.06, .06, .22, 10), STAHL, s * .62, -2.6, 0); b.add(G.cyl(.14, .14, .05, 14), STAHL, s * .62, -2.69, 0); }
+    b.add(G.rbox(2.12, .1, .62, .035), R, 0, -2.72, 0); b.add(G.rbox(2.12, .1, .62, .035), R, 0, -3.62, 0); for (const s of [-1, 1]) b.add(G.rbox(.1, .96, .62, .035), R, s * 1.03, -3.17, 0);
+  });
+  b.as(PAT.blech, () => b.add(G.rbox(1.98, .84, .44, .1), Z, 0, -3.15, 0));
+  b.as(PAT.gloss, () => {
+    for (const x of [-.6, 0, .6]) { b.add(G.tor(.245, .04, 10, 30), STAHL, x, -3.13, .235); b.add(G.cyl(.23, .23, .03, 28), 0x08090c, x, -3.13, .22, PI / 2); b.add(new THREE.CylinderGeometry(.29, .27, .26, 24, 1, true, -PI * .6, PI * 1.2), Z, x, -3.13, .35, -PI / 2, PI); }
+    for (let i = 0; i < 12; i++) b.add(G.rbox(.17, .07, .04, .012), i % 2 ? GELB : 0x15161e, -.94 + i * .171, -3.62, .31, 0, 0, .5);
+    for (const s of [-1, 1]) for (const y of [-2.82, -3.5]) { b.add(G.cyl(.035, .035, .05, 8), 0xe8eef5, s * .9, y, .23, PI / 2); b.add(G.box(.04, .01, .01), R, s * .9, y, .26, 0, 0, s * .7); }
+    for (let i = 0; i < 4; i++) b.add(G.box(1.2, .03, .02), R, 0, -2.98 - i * .11, -.225);
+  });
+  const o = new THREE.Group(); o.add(new THREE.Mesh(b.geo(), FIG)); return dinge(name, { Start: o });
+}

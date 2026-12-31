@@ -8,6 +8,7 @@
 #include "HAL/PlatformTime.h"
 #include "Sound/SoundBase.h"
 #include "Sprache.h"
+#include "RenderUtils.h"
 #include "Strecken.h"
 #include "CanvasItem.h"
 #include "Dom/JsonObject.h"
@@ -555,7 +556,22 @@ void AKartAnzeige::Zeichne()
 	if (k.Item || k.Los > 0) Itemfeld(k.Item ? k.Item : 1 + (int32)(k.Los * 14) % 12, k.Item != 0, k.ItemN);
 	if (K->RufZeit > 0) Text(K->Ruf, B / 2, H * .3f, 90 * M, FLinearColor(1, .85f, .3f, FMath::Min(1.f, K->RufZeit * 3)), .5f); Gefahr(*K);
 	if (k.Uhr < 0) { const int32 n = -k.Uhr / GK::HZ + (k.Uhr % GK::HZ ? 1 : 0); if (n <= 3) Text(FString::FromInt(n), B / 2, H * .24f, 190 * M * (1 + .25f * (float)FMath::Frac(-k.Uhr / 60.0)), FLinearColor(1, .8f, .25f), .5f); else { Text(A.Titel(), B / 2, H * .2f, 72 * M, FLinearColor::White, .5f); Text(A.Serie() ? FString::Printf(TEXT("%s, Rennen %d von %d"), *A.Name(), A.Nummer, A.Rennen()) : A.Regel == GK::R_ARENA ? A.Name() : A.Name() + TEXT(", ") + GK::Cups()[A.Cup].Land, B / 2, H * .2f + 88 * M, 40 * M, FLinearColor(1, .45f, .75f), .5f); } }
-	if (K->LosAnzeige > 0) Text(TEXT("Los!"), B / 2, H * .24f, 170 * M, FLinearColor(.45f, 1, .4f, FMath::Min(1.f, K->LosAnzeige * 3)), .5f); if (K->RundenAnzeige > 0) Text(TEXT("Rundenzeit ") + Zeit(k.Letzte), B / 2, H * .22f, 62 * M, FLinearColor(1, .85f, .35f, FMath::Min(1.f, K->RundenAnzeige * 2)), .5f);
+	if (K->LosAnzeige > 0)
+	{ // großes LOS!: Lichtstrahlen, fliegende Funken und Buchstaben, die nacheinander federnd aufspringen
+		const float t = 1.7f - K->LosAnzeige, Deck = FMath::Min(1.f, K->LosAnzeige * 3); const FVector2D Mitte(B / 2, H * .3f);
+		auto Dreieck = [&](const FVector2D& A1, const FVector2D& A2, const FVector2D& A3, const FLinearColor& F) { FCanvasTriangleItem D(A1, A2, A3, GWhiteTexture); D.SetColor(F); D.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(D); };
+		const float Auf = FMath::Min(1.f, t * 5);
+		for (int32 i = 0; i < 18; i++) { const float w = i * 2 * PI / 18 + t * .5f, l = (i % 2 ? 380 : 560) * M * Auf; const FVector2D R(FMath::Cos(w), FMath::Sin(w) * .62f), Q(-R.Y, R.X); Dreieck(Mitte, Mitte + R * l + Q * 30 * M, Mitte + R * l - Q * 30 * M, FLinearColor(1, i % 3 ? .82f : .5f, .15f, .4f * Deck)); }
+		for (int32 i = 0; i < 46; i++) { const float w = i * 2.39996f, v = (340 + (i * 97) % 420) * M; const FVector2D R(FMath::Cos(w), FMath::Sin(w) * .6f), Q(-R.Y, R.X), O = Mitte + R * (90 * M + v * t) + FVector2D(0, 260 * M * t * t); const float g = (5 + i % 4 * 2) * M; const FLinearColor F = i % 3 ? FLinearColor(1, .9f, .3f, Deck) : FLinearColor(.4f, .85f, 1, Deck); Dreieck(O + R * g * 3, O + Q * g, O - R * g * 4, F); Dreieck(O + R * g * 3, O - Q * g, O - R * g * 4, F); }
+		const FString Wort = GK::Tr(TEXT("Los!")).ToUpper(); const float Gr = 230 * M; float Ganz = 0; for (int32 i = 0; i < Wort.Len(); i++) Ganz += Breite(Wort.Mid(i, 1), Gr);
+		float X = B / 2 - Ganz / 2; static const FLinearColor Farbe[4] = { FLinearColor(.15f, .75f, .1f), FLinearColor(1, .62f, 0), FLinearColor(.05f, .45f, 1), FLinearColor(1, .1f, .12f) };
+		for (int32 i = 0; i < Wort.Len(); i++)
+		{
+			const FString Z = Wort.Mid(i, 1); const float Br = Breite(Z, Gr), u = FMath::Clamp((t - i * .07f) * 4.5f, 0.f, 1.f), g = Gr * (u + FMath::Sin(u * PI) * .35f), x = X + Br / 2, y = Mitte.Y - g / 2 + FMath::Sin(t * 9 + i) * 6 * M; X += Br; if (u <= 0) continue;
+			auto Rand = [&](float r, const FLinearColor& F) { for (int32 a = 0; a < 16; a++) Text(Z, x + FMath::Cos(a * PI / 8) * r, y + FMath::Sin(a * PI / 8) * r, g, F, .5f); };
+			Rand(17 * M, FLinearColor(.02f, .02f, .09f, Deck)); Rand(10 * M, FLinearColor(1, 1, 1, Deck)); Text(Z, x, y + 3 * M, g, FLinearColor(Farbe[i % 4].R * .45f, Farbe[i % 4].G * .45f, Farbe[i % 4].B * .45f, Deck), .5f); Text(Z, x, y - 4 * M, g, FLinearColor(Farbe[i % 4].R, Farbe[i % 4].G, Farbe[i % 4].B, Deck), .5f);
+		}
+	} if (K->RundenAnzeige > 0) Text(TEXT("Rundenzeit ") + Zeit(k.Letzte), B / 2, H * .22f, 62 * M, FLinearColor(1, .85f, .35f, FMath::Min(1.f, K->RundenAnzeige * 2)), .5f);
 	if (k.Uhr < 0 && !Lernt && !K->Strecke.Hinweis.IsEmpty()) Text(K->Strecke.Hinweis, B / 2, H - 88 * M, 23 * M * FMath::Min(1.f, B * .66f / FMath::Max(1.f, Breite(K->Strecke.Hinweis, 23 * M))), FLinearColor(1, .88f, .5f), .5f); if (!Lernt && K->Rennzeit() < 9 && k.Uhr < 9 * GK::HZ) Text(K->bPad ? TEXT("RT: Gas   LT: Bremse   RB halten: driften   X: Item   Menütaste: Pause") : TEXT("WASD oder Pfeile: fahren   Leertaste halten: driften   E: Item   R: zurück   Esc: Menü"), B / 2, H - 46 * M, 24 * M, FLinearColor(.85f, .87f, 1), .5f);
 	BildZeit = FMath::Lerp(BildZeit <= 0 ? GetWorld()->GetDeltaSeconds() : BildZeit, GetWorld()->GetDeltaSeconds(), .05f); Text(FString::Printf(TEXT("%.0f FPS"), 1 / FMath::Max(.0005f, BildZeit)), 32 * M, 28 * M, 24 * M, FLinearColor(.75f, 1, .75f));
 }

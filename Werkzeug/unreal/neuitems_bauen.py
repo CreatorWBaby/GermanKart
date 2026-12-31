@@ -16,12 +16,12 @@ def zuweisen(ordner, MI):
     n = 0
     for a in E.list_assets(ordner, False):
         o = unreal.load_asset(a)
-        if not isinstance(o, unreal.StaticMesh): continue
+        if not isinstance(o, unreal.StaticMesh) or not o.get_name().startswith('Neu_'): continue
         for i, s in enumerate(o.static_materials):
             m = MI.get(str(s.material_slot_name)); o.set_material(i, m) if m else log('ohne Material', a, s.material_slot_name)
         n += 1
     return n
-D = json.load(open(os.path.join(N.QUELLE, 'Neu.json'), encoding='utf8')); MI = MA.fassungen(D, '/Game/Items/Materialien', M, {})
+D = json.load(open(os.path.join(N.QUELLE, 'Neu.json'), encoding='utf8')); MI = MA.fassungen(D, '/Game/Items/NeuMaterialien', M, {})
 N.glb('Neu.glb', '/Game/Items', False); log('Neu', zuweisen('/Game/Items', MI))
 # Glanzhelm: Regenbogen, der über den Helm wandert und leuchtet
 b = MA.Bau('M_Regenbogen', shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)

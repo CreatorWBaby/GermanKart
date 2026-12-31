@@ -163,6 +163,25 @@ bool AFeld::Ehrung(const TArray<int32>& Folge, const FTransform& B, FTransform& 
 	return Dabei;
 }
 
+// Countdown wie von Hand gehalten: Der Marienkäfer schwebt herein, Lampe für Lampe geht an, bei Grün fliegt er davon
+void AFeld::Startkaefer(int32 Uhr, const FTransform& X)
+{
+	const float s = Uhr / (float)HZ; const bool Da = s < 2.2f;
+	if (!StartTier) { if (!Da) return; StartTier = Netz(Wurzel, TEXT("/Game/Sonder/Sonder_Kaefer")); StartKasten = Netz(Wurzel, TEXT("/Game/Start/Licht_Start")); StartLampen = Menge(TEXT("/Engine/BasicShapes/Sphere"), 6); StartLampen->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materialien/M_Funke"))); StartLampen->SetCastShadow(false); }
+	StartTier->SetVisibility(Da); StartKasten->SetVisibility(Da); StartLampen->SetVisibility(Da); if (!Da) return;
+	const float t = GetWorld()->GetTimeSeconds(), Her = FMath::Square(FMath::Clamp((-s - 3.3f) / 1.2f, 0.f, 1.f)), Weg = FMath::Square(FMath::Max(0.f, s - .9f)), G = .85f;
+	const FVector P(-2.15 - Weg * 1.2 - Her * 3, 4.05 + FMath::Sin(t * 5) * .07 + Weg * 3 + Her * 4, 1.6 + Weg * 2);
+	const FTransform O(FRotator(FMath::Sin(t * 3) * 3, 90, FMath::Sin(t * 4) * 4).Quaternion(), Innen(P.X, P.Y, P.Z), FVector(G));
+	StartTier->SetWorldTransform(O * X); StartKasten->SetWorldTransform(O * X);
+	const int32 n = Uhr >= 0 ? 4 : FMath::Clamp(4 - (-Uhr + HZ - 1) / HZ, 0, 3); TArray<FTransform> L; L.SetNum(6);
+	for (int32 i = 0; i < 3; i++)
+	{
+		const bool An = n == 4 || i < n; const FVector O2 = X.TransformPosition(Innen(P.X + (1 - i) * .6 * G, P.Y - 3.13 * G, P.Z - .27 * G));
+		L[i] = FTransform(FQuat::Identity, O2, FVector((An ? .40 : .36) * G)); L[i + 3] = An ? FTransform(FQuat::Identity, O2, FVector(.66 * G)) : FTransform(FQuat::Identity, O2, FVector(.001));
+		StartLampen->SetCustomData(i, n == 4 ? TArray<float>{ .3f, 8, 1.1f, 1 } : An ? TArray<float>{ 9, .25f, .1f, 1 } : TArray<float>{ .16f, .012f, .01f, 1 }, false); StartLampen->SetCustomData(i + 3, n == 4 ? TArray<float>{ .06f, 1, .2f, .3f } : TArray<float>{ 1, .05f, .03f, .3f }, i == 2);
+	}
+	StartLampen->BatchUpdateInstancesTransforms(0, L, true, true, true);
+}
 // Startampel unter dem Banner: je Sekunde geht eine rote Lampe mehr an, beim Start werden alle grün. Das Gehäuse gehört zur Strecke
 void AFeld::Startampel(const FStrecke& T, int32 Uhr)
 {

@@ -26,13 +26,13 @@ public:
 	void ZeigeGeist(const GK::FFahrt& F, double Uhr, float Dt, const GK::FStrecke& T);
 	// Siegerehrung: die ersten drei stehen auf dem Podest. Gibt die Lage für das eigene Kart zurück, falls es dabei ist
 	bool Ehrung(const TArray<int32>& Folge, const FTransform& Buehne, FTransform& Ich);
-	void Muenzen(const GK::FStrecke& T, const TArray<double>& Weg, double Uhr); // Weg: wann die Münze eingesammelt wurde
+	void Muenzen(const GK::FStrecke& T, const TArray<double>& Weg, double Uhr); void Startkaefer(int32 Uhr, const FTransform& X); // der Marienkäfer hält vor dem eigenen Kart das Startlicht // Weg: wann die Münze eingesammelt wurde
 	void Verstecke(int32 Nr, bool b); FVector Kehrer() const { return KehrOrt; }
 private:
 	struct FBild { float Neigung = 0, Kippen = 0, Schraeg = 0, Lenk = 0, Drift = 0, Kreisel = 0, Ueber = 0, Rad = 0, Tief = 0, Heck = 0; };
 	UPROPERTY() TObjectPtr<USceneComponent> Wurzel; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Halter; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Wippe; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Mann; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Hals; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Rolle;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Schirme; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Raketen;
-	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Glas; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Fragen; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Leuchten; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Ampel; int32 AmpelStand = -1; void Startampel(const GK::FStrecke& T, int32 Uhr); UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Muenze; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> MuenzSchein; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Lampen; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Flug;
+	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Glas; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Fragen; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Leuchten; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Ampel; UPROPERTY() TObjectPtr<UStaticMeshComponent> StartTier; UPROPERTY() TObjectPtr<UStaticMeshComponent> StartKasten; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> StartLampen; int32 AmpelStand = -1; void Startampel(const GK::FStrecke& T, int32 Uhr); UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Muenze; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> MuenzSchein; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Lampen; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Flug;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Teile;
 	enum EDing { D_SCHILD, D_UHR, D_ZETTEL, D_KAEFER, D_SEIL, D_FLAGGE, D_ZAHL };
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Dinge; UStaticMeshComponent* Ding(int32 i, EDing Art, int32 Team = 0); void Weg(int32 i, EDing Art); TArray<float> KaeferZeit; TArray<FTransform> Lagen;

@@ -5,6 +5,6 @@ public class GermanKart : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "Json", "Sockets", "Networking", "RHI", "ApplicationCore", "EngineSettings", "Slate", "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Json", "Sockets", "Networking", "RHI", "ApplicationCore", "EngineSettings", "Slate", "SlateCore", "RenderCore" });
 	}
 }
