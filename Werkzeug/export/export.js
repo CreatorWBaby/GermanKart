@@ -278,8 +278,11 @@ export async function neuitems(name = 'Neu') {
   };
   const fels = b => b.as(PAT.rock, () => {
     const teile = [[0, 0, 0, 1, .82, .92], [.55, -.2, .2, .55, .5, .55], [-.6, -.1, -.15, .6, .55, .5], [.1, .45, -.3, .55, .45, .55], [-.2, -.3, .55, .55, .45, .5]];
-    const ecke = new THREE.DodecahedronGeometry(.9, 0); ecke.setIndex([...Array(ecke.attributes.position.count).keys()]); // kantig
-    teile.forEach(([x, y, z, sx, sy, sz], i) => b.add(ecke, [0xa79d8f, 0x8a8175, 0xb8ae9f, 0x958b7e, 0x7d756a][i], x, y, z, i * .7, i * 1.3, i * .4, sx, sy, sz));
+    // Kugel, von zufälligen Ebenen beschnitten: große Bruchflächen mit scharfen Kanten
+    let saat = 7; const zuf = () => (saat = saat * 16807 % 2147483647) / 2147483647, ebenen = Array.from({ length: 16 }, () => { const u = zuf() * 2 - 1, a = zuf() * PI * 2, w = Math.sqrt(1 - u * u); return [new THREE.Vector3(w * Math.cos(a), u, w * Math.sin(a)), .62 + zuf() * .2]; });
+    const kugel = new THREE.IcosahedronGeometry(1, 5), kp = kugel.attributes.position, kv = new THREE.Vector3(); for (let i = 0; i < kp.count; i++) { kv.fromBufferAttribute(kp, i).normalize(); let r = 1; for (const [n, d] of ebenen) { const q = kv.dot(n); if (q > 0) r = Math.min(r, d / q); } kv.multiplyScalar(r); kp.setXYZ(i, kv.x, kv.y, kv.z); }
+    const ecke = kugel.index ? kugel.toNonIndexed() : kugel; ecke.computeVertexNormals(); ecke.setIndex([...Array(ecke.attributes.position.count).keys()]);
+    teile.forEach(([x, y, z, sx, sy, sz], i) => b.add(ecke, [0x9aa0a8, 0x7f858d, 0xb0b5bc, 0x8b9199, 0x72787f][i], x, y, z, i * .7, i * 1.3, i * .4, sx, sy, sz));
   });
   const L = { Helm: bau(b => helm(b, 0xff8a1f, 0xffd43a)), Verfolger: bau(jagd), Glanzhelm: bau(b => helm(b, 0xf4f7fb, 0xdfe6f0)), Rakete: bau(rakete), Fels: bau(fels), Drink: bau(drink) };
   const aus = await dinge(name, L), bunt = bau(b => b.as(PAT.gloss, () => {

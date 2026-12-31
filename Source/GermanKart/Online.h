@@ -31,7 +31,7 @@ public:
 	bool AlleDa() const; int32 Fehlen() const; GK::FEingabe Eingabe(int32 Kart, int32 Schritt); void Stand(const GK::FRennen& R, int32 Schritt);
 	void Sende(int32 Schritt, const GK::FEingabe& E); bool Neu(GK::FRennen& R, int32& Schritt, TArray<GK::FMeldung>& Meldungen); int32 Vorsprung = 3; double Letztes() const { return Jetzt - StandZeit; }
 private:
-	FSocket* S = nullptr; double Jetzt = 0, NaechsterRuf = 0, Gestartet = 0, StandZeit = 0, SucheBis = 0; FIPv4Endpoint Host; FString Zieladresse; uint32 Kennung = 0; int32 Geladen = 0, Port = 0; uint16 PaketNr = 0;
+	FSocket* S = nullptr; double Jetzt = 0, NaechsterRuf = 0, Gestartet = 0, StandZeit = 0, SucheBis = 0; FIPv4Endpoint Host, EposHost; FString Zieladresse; uint32 Kennung = 0; int32 Geladen = 0, Port = 0; uint16 PaketNr = 0;
 	struct FTeile { uint16 Nr = 0; TArray<TArray<uint8>> T; int32 Da = 0; } Puzzle; TArray<uint8> StandDaten; bool StandNeu = false; int32 StandTakt = -1, MeldungBis = -1; GK::FEingabe Gesendet[16];
 	struct FAlt { int32 Takt; GK::FMeldung M; }; TArray<FAlt> Verlauf; // Meldungen der letzten Schritte, werden mehrfach mitgeschickt
 	struct FSpaeter { double Wann; TArray<uint8> D; FIPv4Endpoint An; }; TArray<FSpaeter> Spaeter; int32 Verzug = -1; // nur für Tests: schlechte Leitung nachstellen

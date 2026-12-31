@@ -1,5 +1,6 @@
 #include "Online.h"
 #include "Common/UdpSocketBuilder.h"
+#include "Epos.h"
 #include "Geist.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/CommandLine.h"
@@ -35,27 +36,29 @@ bool UOnline::Oeffnen()
 {
 	Verlassen(); Fehler.Reset(); Port = 0; for (int32 i = 0; i < PORTE && !Port; i++) if (Offen(PORT + i)) Port = PORT + i; if (!Port) { Fehler = TEXT("Der Raum ließ sich nicht öffnen."); return false; }
 	static const TCHAR* ABC = TEXT("ABCDEFGHJKLMNPQRSTUVWXYZ"); Code.Reset(); const uint32 G = GetTypeHash(FGuid::NewGuid()); for (int32 i = 0; i < 4; i++) Code += ABC[(G >> i * 8 & 255) % 24]; // ohne I und O, die verwechselt man
-	Rolle = ERolle::Gastgeber; Phase = EPhase::Raum; Nummer = Geladen = Ich = Wechsel = 0; Spieler.SetNum(1); FAblauf& A = Ablauf(); A.bOnline = true; Spieler[0].Name = A.Spieler.IsEmpty() ? TEXT("Gastgeber") : *A.Spieler; Spieler[0].Wer = A.Ich; Spieler[0].Bereit = true; return true;
+	Rolle = ERolle::Gastgeber; Phase = EPhase::Raum; Nummer = Geladen = Ich = Wechsel = 0; Spieler.SetNum(1); FAblauf& A = Ablauf(); A.bOnline = true; Spieler[0].Name = A.Spieler.IsEmpty() ? TEXT("Gastgeber") : *A.Spieler; Spieler[0].Wer = A.Ich; Spieler[0].Bereit = true; Epos::Hosten(Code, Spieler[0].Name); return true;
 }
 void UOnline::Beitreten(const FString& RaumCode, const FString& Ziel)
 {
 	Verlassen(); Fehler.Reset(); Code = RaumCode.ToUpper(); if (Code.Len() != 4) { Fehler = TEXT("Der Code hat vier Buchstaben."); return; } FIPv4Address a; if (!Ziel.IsEmpty() && !FIPv4Address::Parse(Ziel, a)) { Fehler = TEXT("Die Adresse sieht so aus: 192.168.0.12"); return; } if (!Offen(0)) { Fehler = TEXT("Keine Verbindung zum Netzwerk."); return; }
-	Zieladresse = Ziel; Kennung = GetTypeHash(FGuid::NewGuid()) | 1; Rolle = ERolle::Suche; Phase = EPhase::Raum; Bereit = false; Nummer = Geladen = Wechsel = 0; SucheBis = FPlatformTime::Seconds() + 6; NaechsterRuf = 0; Spieler.Reset();
+	EposHost = FIPv4Endpoint::Any; Zieladresse = Ziel; Kennung = GetTypeHash(FGuid::NewGuid()) | 1; Rolle = ERolle::Suche; Phase = EPhase::Raum; Bereit = false; Nummer = Geladen = Wechsel = 0; SucheBis = FPlatformTime::Seconds() + (FParse::Param(FCommandLine::Get(), TEXT("GKNeuesGeraet")) ? 70 : Ziel.IsEmpty() && Epos::Moeglich() ? 20 : 6); NaechsterRuf = 0; Spieler.Reset(); if (Ziel.IsEmpty()) Epos::Suchen(Code, Ablauf().Spieler);
 }
 void UOnline::Verlassen()
 {
-	if (S) { TArray<uint8> D; FSchreiber W(D, P_TSCHUESS); W << Kennung; if (Rolle == ERolle::Gast) for (int32 i = 0; i < 3; i++) Raus(D, Host); if (Chef()) for (int32 i = 1; i < Spieler.Num(); i++) for (int32 j = 0; j < 3; j++) Raus(D, Spieler[i].Adresse); S->Close(); ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM)->DestroySocket(S); S = nullptr; }
+	if (S) { TArray<uint8> D; FSchreiber W(D, P_TSCHUESS); W << Kennung; if (Rolle == ERolle::Gast) for (int32 i = 0; i < 3; i++) Raus(D, Host); if (Chef()) for (int32 i = 1; i < Spieler.Num(); i++) for (int32 j = 0; j < 3; j++) Raus(D, Spieler[i].Adresse); S->Close(); ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM)->DestroySocket(S); S = nullptr; Epos::Ende(); }
 	Rolle = ERolle::Aus; Spieler.Reset(); FAblauf& A = Ablauf(); if (A.bOnline) { A.bOnline = false; A.Wer.Reset(); A.Namen.Reset(); A.Leute.Reset(); }
 }
 // Große Pakete werden in Stücke geteilt, damit sie überall durchpassen
 void UOnline::Raus(const TArray<uint8>& D, const FIPv4Endpoint& An)
 {
-	if (!S) return; const int32 n = FMath::DivideAndRoundUp(D.Num(), STUECK); PaketNr++; TArray<uint8> P; int32 weg; for (int32 i = 0; i < n; i++) { P.Reset(); P.Append({ (uint8)(PaketNr & 255), (uint8)(PaketNr >> 8), (uint8)i, (uint8)n }); P.Append(D.GetData() + i * STUECK, FMath::Min(STUECK, D.Num() - i * STUECK)); if (Verzug > 0) { if (FMath::FRand() > .02f) Spaeter.Add({ FPlatformTime::Seconds() + Verzug * FMath::FRandRange(.8, 1.4) / 1000, P, An }); } else S->SendTo(P.GetData(), P.Num(), weg, *An.ToInternetAddr()); }
+	if (!S) return; const int32 n = FMath::DivideAndRoundUp(D.Num(), STUECK); PaketNr++; TArray<uint8> P; int32 weg; for (int32 i = 0; i < n; i++) { P.Reset(); P.Append({ (uint8)(PaketNr & 255), (uint8)(PaketNr >> 8), (uint8)i, (uint8)n }); P.Append(D.GetData() + i * STUECK, FMath::Min(STUECK, D.Num() - i * STUECK)); if (Verzug > 0) { if (FMath::FRand() > .02f) Spaeter.Add({ FPlatformTime::Seconds() + Verzug * FMath::FRandRange(.8, 1.4) / 1000, P, An }); } else if (Epos::Ist(An)) Epos::Sende(P.GetData(), P.Num(), An); else S->SendTo(P.GetData(), P.Num(), weg, *An.ToInternetAddr()); }
 }
 void UOnline::Suchen()
 {
 	TArray<uint8> D; FSchreiber W(D, P_SUCHE); int32 v = VERSION; FString c = Code; W << v; Name(W, c); TArray<FIPv4Address> Z; FIPv4Address a; if (FIPv4Address::Parse(Zieladresse, a)) Z.Add(a);
 	else { Z.Add(FIPv4Address(255, 255, 255, 255)); Z.Add(FIPv4Address(127, 0, 0, 1)); TArray<TSharedPtr<FInternetAddr>> L; ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM)->GetLocalAdapterAddresses(L); for (const auto& l : L) { uint32 ip; l->GetIp(ip); if (ip) { a = FIPv4Address(ip); Z.AddUnique(FIPv4Address(a.A, a.B, a.C, 255)); } } }
+	if (Epos::Ist(EposHost)) Raus(D, EposHost);
+	static const bool bNurEpic = FParse::Param(FCommandLine::Get(), TEXT("GKNurEpic")); if (bNurEpic) Z.Reset(); // nur zum Prüfen der Epic-Verbindung
 	for (const FIPv4Address& z : Z) for (int32 i = 0; i < PORTE; i++) Raus(D, FIPv4Endpoint(z, PORT + i));
 }
 void UOnline::Hallo()
@@ -74,14 +77,16 @@ void UOnline::Raum()
 void UOnline::Takt(double J)
 {
 	Jetzt = J; if (!S) return; if (Verzug < 0) { Verzug = 0; FParse::Value(FCommandLine::Get(), TEXT("GKVerzug="), Verzug); } // -GKVerzug=60: 60 ms je Richtung und 2 von 100 Paketen verloren
-	for (int32 i = 0, weg; i < Spaeter.Num(); i++) if (Spaeter[i].Wann <= Jetzt) { S->SendTo(Spaeter[i].D.GetData(), Spaeter[i].D.Num(), weg, *Spaeter[i].An.ToInternetAddr()); Spaeter.RemoveAt(i--); }
-	 uint8 P[2048]; int32 n; const TSharedRef<FInternetAddr> Von = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM)->CreateInternetAddr(); for (int32 i = 0; i < 400 && S && S->RecvFrom(P, sizeof(P), n, *Von); i++)
+	for (int32 i = 0, weg; i < Spaeter.Num(); i++) if (Spaeter[i].Wann <= Jetzt) { if (Epos::Ist(Spaeter[i].An)) Epos::Sende(Spaeter[i].D.GetData(), Spaeter[i].D.Num(), Spaeter[i].An); else S->SendTo(Spaeter[i].D.GetData(), Spaeter[i].D.Num(), weg, *Spaeter[i].An.ToInternetAddr()); Spaeter.RemoveAt(i--); }
+	 uint8 P[2048]; int32 n; const TSharedRef<FInternetAddr> Von = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM)->CreateInternetAddr(); for (int32 i = 0; i < 400 && S; i++)
 	{
-		if (n < 9) continue; const FIPv4Endpoint V(Von); if (P[3] == 1) { Empfangen(P + 4, n - 4, V); continue; }
+		FIPv4Endpoint V; if (S->RecvFrom(P, sizeof(P), n, *Von) && n > 0) V = FIPv4Endpoint(Von); else if (!Epos::Empfange(P, sizeof(P), n, V)) break;
+		if (n < 9) continue; if (P[3] == 1) { Empfangen(P + 4, n - 4, V); continue; }
 		// Nur der Stand des Gastgebers ist länger als ein Stück
 		if (Rolle != ERolle::Gast || V != Host || P[2] >= P[3] || P[3] > 16) continue; const uint16 Nr = P[0] | P[1] << 8; if (Puzzle.Nr != Nr || Puzzle.T.Num() != P[3]) { Puzzle.Nr = Nr; Puzzle.T.Reset(); Puzzle.T.SetNum(P[3]); Puzzle.Da = 0; } if (Puzzle.T[P[2]].Num()) continue; Puzzle.T[P[2]].Append(P + 4, n - 4); if (++Puzzle.Da < P[3]) continue; TArray<uint8> G; for (const auto& t : Puzzle.T) G.Append(t); Puzzle.T.Reset(); Empfangen(G.GetData(), G.Num(), V);
 	}
-	if (Rolle == ERolle::Suche && Jetzt > SucheBis) { const FString F = Zieladresse.IsEmpty() ? TEXT("Kein Raum mit diesem Code im Netzwerk gefunden.") : TEXT("Unter dieser Adresse antwortet kein Raum mit diesem Code."); Verlassen(); Fehler = F; return; }
+	if (Rolle == ERolle::Suche) Epos::Takt(); FIPv4Endpoint Fern; if (Epos::Gefunden(Fern)) EposHost = Fern;
+	if (Rolle == ERolle::Suche && Jetzt > SucheBis) { const FString F = Zieladresse.IsEmpty() ? (Epos::Moeglich() ? TEXT("Kein Raum mit diesem Code gefunden.") : TEXT("Kein Raum mit diesem Code im Netzwerk gefunden.")) : TEXT("Unter dieser Adresse antwortet kein Raum mit diesem Code."); Verlassen(); Fehler = F; return; }
 	if (Rolle == ERolle::Gast && Jetzt - StandZeit > STILLE) { Verlassen(); Fehler = TEXT("Die Verbindung zum Gastgeber ist weg."); Wechsel = 2; return; }
 	if (Chef()) for (int32 i = Spieler.Num() - 1; i > 0; i--) if (Jetzt - Spieler[i].Zuletzt > STILLE) { if (Ablauf().Leute.IsValidIndex(Spieler[i].Stelle)) Ablauf().Leute[Spieler[i].Stelle] = false; Spieler.RemoveAt(i); } // ab jetzt fährt der Rechner für ihn
 	if (Jetzt < NaechsterRuf) return; NaechsterRuf = Jetzt + (Rolle == ERolle::Suche ? .5 : .2); if (Rolle == ERolle::Suche) Suchen(); else if (Gast()) Hallo(); else if (Chef()) { FAblauf& A = Ablauf(); Spieler[0].Wer = A.Ich; Spieler[0].Geladen = Geladen; Raum(); }

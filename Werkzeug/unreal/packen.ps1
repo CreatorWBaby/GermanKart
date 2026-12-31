@@ -9,13 +9,16 @@ $k = [IO.File]::ReadAllText($ort).Trim(); if ([Convert]::FromBase64String($k).Le
 $ini = "$Wurzel\Config\DefaultCrypto.ini"; $t = Get-Date
 # Der Schlüssel der Spielstände wird daraus abgeleitet und liegt nur im verschlüsselten Paket. Er muss immer gleich bleiben, sonst lassen sich vorhandene Konten nicht mehr öffnen
 $siegel = "$Wurzel\Content\Daten\siegel.bin"; $h = New-Object Security.Cryptography.HMACSHA512 (, [Convert]::FromBase64String($k)); $sb = $h.ComputeHash([Text.Encoding]::UTF8.GetBytes('SpazzerX Spielstand 1')); if ($sb.Length -ne 64) { throw 'Kein Schlüssel für die Spielstände.' }
+# Zugang zu den Epic-Diensten (Online ohne Portfreigabe), ebenfalls nur im verschlüsselten Paket. Fehlt die Datei, geht Online nur im Heimnetz
+$epic = "$Wurzel\Content\Daten\epic.bin"; $epicDatei = Join-Path (Split-Path $ort) 'epic.txt'
 try
 {
 	[IO.File]::WriteAllBytes($siegel, $sb)
+	if (Test-Path $epicDatei) { Copy-Item $epicDatei $epic -Force } else { 'Ohne Epic-Zugang gepackt' }
 	[IO.File]::WriteAllText($ini, "[/Script/CryptoKeys.CryptoKeysSettings]`r`nEncryptionKey=$k`r`nbEncryptPakIniFiles=True`r`nbEncryptPakIndex=True`r`nbEncryptUAssetFiles=True`r`nbEncryptAllAssetFiles=True`r`nbEnablePakSigning=False`r`n")
 	& "$UE\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$Wurzel\GermanKart.uproject" -noP4 -platform=Win64 "-clientconfig=$Art" -build -cook -stage -pak -iostore -compressed -prereqs "-applocaldirectory=$UE\Engine\Binaries\ThirdParty\AppLocalDependencies" -nodebuginfo -archive "-archivedirectory=$Wurzel\Fertig" -utf8output -unattended *> "$Wurzel\Saved\Logs\packen.log"
 }
-finally { Remove-Item $ini, $siegel -ErrorAction SilentlyContinue }
+finally { Remove-Item $ini, $siegel, $epic -ErrorAction SilentlyContinue }
 "$([int]((Get-Date) - $t).TotalSeconds) s, Ende $LASTEXITCODE"
 Select-String -Path "$Wurzel\Saved\Logs\packen.log" -Pattern 'Error:|error C|BUILD (SUCCESSFUL|FAILED)|AutomationTool exiting' | Select-Object -Unique -First 25 | ForEach-Object { $_.Line.Substring(0, [math]::Min(320, $_.Line.Length)) }
 $name = ([regex]::Match([IO.File]::ReadAllText("$Wurzel\Config\DefaultGame.ini"), 'ProjectDisplayedTitle=NSLOCTEXT\("[^"]*", "[^"]*", "([^"]*)"\)')).Groups[1].Value # der angezeigte Name steht nur dort
