@@ -14,8 +14,9 @@ import { LANDS as BAYERN, schmuck } from './bayern.js';
 import { LANDS as NRW } from './nrw.js';
 import { LANDS as BW } from './bw.js';
 import { LANDS as SACHSEN } from './sachsen.js';
+import { LANDS as NIEDERSACHSEN } from './niedersachsen.js';
 import { LANDS as HESSEN, vorab } from './hessen.js';
-const LANDS = { ...EICHEN, ...HAMBURG, ...BERLIN, ...BAYERN, ...NRW, ...BW, ...HESSEN, ...SACHSEN, ...KIRMES };
+const LANDS = { ...EICHEN, ...HAMBURG, ...BERLIN, ...BAYERN, ...NRW, ...BW, ...HESSEN, ...SACHSEN, ...NIEDERSACHSEN, ...KIRMES };
 import { Belag, LOSE } from './belag.js';
 import { NAME } from './name.js';
 
@@ -43,7 +44,7 @@ const startampel = b => { const Z = 0x1c1d26, R = 0x343845, GELB = 0xffc21a; b.a
   for (let i = 0; i < 9; i++) b.add(G.box(.9, .035, .03), 0x4a4f5c, i % 3 * 1.9 - 1.9, 4.9 + (i / 3 | 0) * .25, .33); for (const e of [-1, 1]) { b.add(G.cyl(.11, .13, .1, 12), 0x2a2a38, e * 2.95, 6.56, 0); b.as(PAT.glow, () => b.add(G.dome(.1, 12), 0xffa02a, e * 2.95, 6.6, 0)); } };
 export class World {
   constructor(T, quality = 2) {
-    vorab(T); for (const l of [NRW.nrw3, ...Object.values(BW), ...Object.values(SACHSEN)]) l.w = { T }; this.T = T; this.th = THEMES[T.def.id]; this.kinds = new Map(KINDS); if (this.th.night) for (const c of [LIT, 0xfff3b0]) this.kinds.set(c, PAT.glow); this.q = quality; this.root = new THREE.Group(); this.tick = []; this.rnd = rng(T.index * 99 + 5); this.solid = []; this.pools = [];
+    vorab(T); for (const l of [NRW.nrw3, ...Object.values(BW), ...Object.values(SACHSEN), ...Object.values(NIEDERSACHSEN)]) l.w = { T }; this.T = T; this.th = THEMES[T.def.id]; this.kinds = new Map(KINDS); if (this.th.night) for (const c of [LIT, 0xfff3b0]) this.kinds.set(c, PAT.glow); this.q = quality; this.root = new THREE.Group(); this.tick = []; this.rnd = rng(T.index * 99 + 5); this.solid = []; this.pools = [];
     const R = this.root; this.b = new Build(this.kinds); this.moving = [];
     this.sky(); this.landmarks(); this.terrain(); this.road(); this.tunnels(); this.crossings(); this.props(); this.gate(); this.leben = belebe(this); this.szenen = szenen(this); this.nature(); this.life(); this.leben.finish();
     R.add(this.b.mesh()); for (const m of [...R.children]) if (m.isMesh && !m.isInstancedMesh) this.cells(m, m === this.sea ? 330 : 110);
@@ -115,7 +116,7 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
     const T = this.T, xs = T.x, zs = T.z, M = 230, x0 = Math.min(...xs) - M, x1 = Math.max(...xs) + M, z0 = Math.min(...zs) - M, z1 = Math.max(...zs) + M, n = [150, 200, 250, 280][this.q], g = new THREE.PlaneGeometry(1, 1, n, n), P = g.attributes.position, col = [], A = new THREE.Color(this.th.ground), B = new THREE.Color(this.th.ground2), C = new THREE.Color();
     for (let i = 0; i < P.count; i++) {
       const x = x0 + (P.getX(i) + .5) * (x1 - x0), z = z0 + (.5 - P.getY(i)) * (z1 - z0), h = this.height(x, z); P.setXYZ(i, x, h, z);
-      if (REAL) C.copy(A).lerp(B, clamp(.5 + .7 * Math.sin(x * .09 + Math.sin(z * .05) * 2) * Math.cos(z * .08), 0, 1)).multiplyScalar(.8); else C.copy((Math.floor(x / 16) + Math.floor(z / 16)) % 2 ? A : B); if (this.th.water !== undefined && h < -.8 || LANDS[T.def.id]?.sand?.(x, z)) C.set(0xd8c690); if (this.th.hills > 25 && h > (this.th.kahlab ?? 26)) C.lerp(new THREE.Color(0x9aa58f), smooth(this.th.kahlab ?? 26, (this.th.kahlab ?? 26) + 8, h)); col.push(C.r, C.g, C.b);
+      if (REAL) C.copy(A).lerp(B, clamp(.5 + .7 * Math.sin(x * .09 + Math.sin(z * .05) * 2) * Math.cos(z * .08), 0, 1)).multiplyScalar(.8); else C.copy((Math.floor(x / 16) + Math.floor(z / 16)) % 2 ? A : B); if (this.th.water !== undefined && h < -.8 || LANDS[T.def.id]?.sand?.(x, z)) C.set(this.th.ufergrund ?? 0xd8c690); if (this.th.hills > 25 && h > (this.th.kahlab ?? 26)) C.lerp(new THREE.Color(0x9aa58f), smooth(this.th.kahlab ?? 26, (this.th.kahlab ?? 26) + 8, h)); col.push(C.r, C.g, C.b);
     }
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('kind', new THREE.Float32BufferAttribute(new Float32Array(P.count).fill(this.th.snow || this.th.hart ? PAT.plaster : PAT.grass), 1)); g.computeVertexNormals(); this.cutTerrain(g);
     const m = new THREE.Mesh(g, MAT); m.receiveShadow = true; m.frustumCulled = false; this.root.add(m);
@@ -209,8 +210,8 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
     const pad = canvasTex(128, 192, (c, w, h) => { c.fillStyle = '#1467d8'; c.fillRect(0, 0, w, h); c.fillStyle = '#7df4ff'; for (let i = 0; i < 3; i++) { const y = i * 64; c.beginPath(); c.moveTo(10, y + 50); c.lineTo(64, y + 8); c.lineTo(118, y + 50); c.lineTo(118, y + 66); c.lineTo(64, y + 26); c.lineTo(10, y + 66); c.fill(); } }, true), pm = new THREE.MeshBasicMaterial({ map: pad });
     for (const o of T.pads) this.strip((p, s) => [[o.d - o.w, 0], [o.d + o.w, 0]], { from: o.s - o.len / 2, to: o.s + o.len / 2, step: 1, mat: pm, lift: .06, uv: (d, s) => [d < o.d ? 0 : 1, (s - o.s) / 6] });
     this.tick.push(t => { pad.offset.y = -t * 1.6 % 1; });
-    for (const o of T.oil) { const b = this.b, p = place(T, o.s, o.d); b.at(p.x, o.y, p.z, 1, q => { q.add(G.cyl(o.r, o.r, .05, 26), 0x2b2140, 0, .05, 0); q.add(G.cyl(o.r * .5, o.r * .5, .05, 20), 0x2b2140, o.r * .8, .045, .6); q.add(G.cyl(o.r * .55, o.r * .5, .05, 20), 0x6b4fb0, -.3, .06, .2); q.add(G.cyl(o.r * .3, o.r * .3, .05, 20), 0x39b6c9, -.45, .07, .3); }); }
-    for (const o of T.stacks) this.b.at(o.x, o.y, o.z, 0, b => { for (let i = 0; i < 4; i++) b.add(G.tor(1.05, .4, 10, 22), i % 2 ? W : 0xe22b26, 0, .38 + i * .66, 0, PI / 2); b.add(G.cyl(1, 1, 2.4, 16), DARK, 0, 1.2, 0); });
+    const OEL = this.th.oel ?? [0x2b2140, 0x6b4fb0, 0x39b6c9]; for (const o of T.oil) { const b = this.b, p = place(T, o.s, o.d); b.at(p.x, o.y, p.z, 1, q => { if (this.th.oel) q.kind = PAT.gloss; q.add(G.cyl(o.r, o.r, .05, 26), OEL[0], 0, .05, 0); q.add(G.cyl(o.r * .5, o.r * .5, .05, 20), OEL[0], o.r * .8, .045, .6); q.add(G.cyl(o.r * .55, o.r * .5, .05, 20), OEL[1], -.3, .06, .2); q.add(G.cyl(o.r * .3, o.r * .3, .05, 20), OEL[2], -.45, .07, .3); q.kind = 0; }); }
+    for (const o of T.stacks) this.b.at(o.x, o.y, o.z, 0, b => { const eigen = LANDS[T.def.id]?.stapel; if (eigen) { eigen(b); return; } for (let i = 0; i < 4; i++) b.add(G.tor(1.05, .4, 10, 22), i % 2 ? W : 0xe22b26, 0, .38 + i * .66, 0, PI / 2); b.add(G.cyl(1, 1, 2.4, 16), DARK, 0, 1.2, 0); });
     // Richtungstafeln an engen Kurven
     let last = -99; const chev = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#e22b26'; for (let i = 0; i < 3; i++) { const x = i * 85 + 8; c.beginPath(); c.moveTo(x, 8); c.lineTo(x + 34, 8); c.lineTo(x + 72, 64); c.lineTo(x + 34, 120); c.lineTo(x, 120); c.lineTo(x + 38, 64); c.fill(); } }), cm = toon({ map: chev }), cg = new THREE.PlaneGeometry(4.4, 2.2);
     for (let i = 0; i < T.N; i++) { const s = i * T.step; if (Math.abs(T.k[i]) < .03 || s - last < 13 || !this.open(s)) continue; last = s; const e = -Math.sign(T.k[i]), p = place(T, s, e * (T.hw[i] + sh + 1.4)); const m = new THREE.Mesh(cg, cm); m.position.set(p.x, p.y + 2.5, p.z); m.rotation.y = p.yaw + (e > 0 ? PI + .7 : PI - .7); if (e > 0) m.scale.x = -1; m.material = e > 0 ? (this.cm2 ??= Object.assign(cm.clone(), { side: THREE.BackSide })) : cm; this.root.add(m); this.b.at(p.x, p.y, p.z, m.rotation.y, b => { for (const q of [-1.5, 1.5]) b.add(G.cyl(.09, .09, 5, 8), STEEL, q, .6, -.12); b.add(G.rbox(4.6, 2.4, .1, .04, 2), DARK, 0, 2.5, -.08); }); }
@@ -255,12 +256,26 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
     b.add(G.rbox(.42, L - 1.6, .22, .08), 0xc78a4e, 0, -(L - 1.6) / 2, 0); b.add(G.cyl(.5, .5, 1.1, 16), GOLD, 0, 0, 0, PI / 2); b.add(G.cyl(1.75, 1.75, .5, 32), GOLD, 0, -L, 0, PI / 2); b.add(G.tor(1.75, .2, 10, 36), 0xc78a4e, 0, -L, 0); for (const e of [-1, 1]) { b.add(G.cyl(1.2, 1.2, .1, 28), 0xd93a32, 0, -L, e * .28, PI / 2); b.add(G.ball(.5, 12, 8), GOLD, 0, -L, e * .3, 0, 0, 0, 1, 1, .4); }
     const m = b.figure(.05); m.position.y = PENDEL.hoch; g.add(m); this.root.add(g); return { r, g, m, p: 1 };
   }
+  // Rollender Heuballen: aufgerollte Lagen, Netz und abstehende Halme
+  heuballen(r) {
+    const b = new Build(), g = new THREE.Group(); b.kind = PAT.hair; b.add(G.cyl(1.46, 1.46, 2.5, 30), 0xdcb458, 0, 0, 0, PI / 2); for (const e of [-1, 1]) for (let i = 0; i < 5; i++) b.add(G.tor(.2 + i * .28, .1, 6, 26), i % 2 ? 0xe8c66e : 0xb88f3c, 0, 0, e * 1.24); for (let i = 0; i < 60; i++) { const a = i * 2.4, z = -1.15 + (i * 7 % 60) / 60 * 2.3; b.add(G.cone(.05, .42, 4), i % 3 ? 0xe8c66e : 0xc99f45, Math.sin(a) * 1.5, Math.cos(a) * 1.5, z, 0, 0, -a + 1.1); }
+    b.kind = PAT.cloth; for (const z of [-.95, -.32, .32, .95]) b.add(G.tor(1.475, .035, 5, 34), 0xf4f2ea, 0, 0, z); b.kind = 0; const m = b.mesh(); g.add(m); this.root.add(g); return { r, g, m };
+  }
+  // Große Boßelkugel: rotes Gummi mit gelben Ringen und Noppen
+  bosselkugel(r) {
+    const b = new Build(), g = new THREE.Group(); b.kind = PAT.rubber; b.add(G.ball(1.5, 36, 26), 0xc92f26, 0, 0, 0); b.kind = PAT.gloss; for (const e of [-1, 1]) { b.add(G.tor(1.2, .1, 8, 40), 0xf5c21a, 0, 0, e * .9); b.add(G.cyl(.62, .62, .1, 28), 0xf4f0e6, 0, 0, e * 1.46, PI / 2); b.add(G.tor(.62, .07, 7, 28), 0x24242c, 0, 0, e * 1.46); b.kind = PAT.metal; b.add(G.ball(.24, 14, 10), 0xffc62e, 0, 0, e * 1.5, 0, 0, 0, 1, 1, .4); b.kind = PAT.gloss; } b.add(G.tor(1.5, .07, 8, 48), 0x24242c, 0, 0, 0); b.kind = PAT.rubber; for (let i = 0; i < 60; i++) { const u = -.86 + 1.72 * (i + .5) / 60, a = i * 2.4, R = Math.sqrt(1 - u * u) * 1.5; if (Math.abs(Math.abs(u * 1.5) - .9) < .16 || Math.abs(u) < .08) continue; b.add(G.ball(.1, 7, 5), 0xa82018, Math.sin(a) * R, Math.cos(a) * R, u * 1.5); } b.kind = 0; const m = b.mesh(); g.add(m); this.root.add(g); return { r, g, m };
+  }
+  // Rollender Erzbrocken mit Kupfer, Blei und Gold in den Adern
+  erzbrocken(r) {
+    const b = new Build(), g = new THREE.Group(), f = new THREE.IcosahedronGeometry(1.5, 4), P = f.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = 1 + Math.sin(x * 2.3 + 1) * Math.cos(y * 2.1) * .07 + Math.sin(z * 4.7 + x * 3.1) * .035; P.setXYZ(i, x * k, y * k, z * k * .95); } f.computeVertexNormals(); b.kind = PAT.rock; b.add(f, 0x84706a, 0, 0, 0);
+    for (let i = 0; i < 46; i++) { const u = 1 - 2 * (i + .5) / 46, a = i * 2.4, R = Math.sqrt(1 - u * u) * 1.5; b.kind = i % 3 ? PAT.metal : PAT.gloss; b.add(new THREE.OctahedronGeometry(.13 + (i % 4) * .05, 0), [0xffc62e, 0xd8dde6, 0xc8763a, 0x4fd0a8][i % 4], Math.sin(a) * R, Math.cos(a) * R, u * 1.42, i, i * 2, 0, 1.5, .8, 1); } b.kind = 0; const m = b.mesh(); g.add(m); this.root.add(g); return { r, g, m };
+  }
   props() {
     const T = this.T, R = this.root;
     // Pakete mit Items
     this.boxes = new Boxes(T, R);
     // Rollende Fässer
-    this.rollers = T.rollers.map(r => { if (r.pendel) return this.pendel(r); const b = new Build(); b.add(G.lathe([[0, -1.3], [1.15, -1.3], [1.45, -.5], [1.5, 0], [1.45, .5], [1.15, 1.3], [0, 1.3]]), 0xc78a4e, 0, 0, 0, PI / 2); for (const z of [-1, -.45, .45, 1]) b.add(G.tor(Math.abs(z) > .9 ? 1.3 : 1.47, .07, 8, 28), 0x4f5766, 0, 0, z); b.add(G.cyl(.4, .4, 2.7, 6), GOLD, 0, 0, 0, PI / 2); const g = new THREE.Group(), m = b.figure(.06); g.add(m); R.add(g); return { r, g, m }; });
+    this.rollers = T.rollers.map(r => { if (r.pendel) return this.pendel(r); if (r.look === 'heu') return this.heuballen(r); if (r.look === 'erz') return this.erzbrocken(r); if (r.look === 'bossel') return this.bosselkugel(r); const b = new Build(); b.add(G.lathe([[0, -1.3], [1.15, -1.3], [1.45, -.5], [1.5, 0], [1.45, .5], [1.15, 1.3], [0, 1.3]]), 0xc78a4e, 0, 0, 0, PI / 2); for (const z of [-1, -.45, .45, 1]) b.add(G.tor(Math.abs(z) > .9 ? 1.3 : 1.47, .07, 8, 28), 0x4f5766, 0, 0, z); b.add(G.cyl(.4, .4, 2.7, 6), GOLD, 0, 0, 0, PI / 2); const g = new THREE.Group(), m = b.figure(.06); g.add(m); R.add(g); return { r, g, m }; });
     // Schmiedehämmer
     this.presses = T.presses.map(pr => {
       const p = sample(T, pr.s), w = p.hw + T.shoulder, a = pr.side < 0 ? -w : pr.side > 0 ? -.4 : -w, z = pr.side > 0 ? w : pr.side < 0 ? .4 : w, g = new THREE.Group(), pl = place(T, pr.s, 0); g.position.set(pl.x, pl.y, pl.z); g.rotation.y = pl.yaw; R.add(g);

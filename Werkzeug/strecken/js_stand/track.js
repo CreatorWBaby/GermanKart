@@ -344,6 +344,60 @@ export const TRACKS = [
     oil: [{ at: 3.2, d: 3 }, { at: 11.6, d: -4 }],
     abk: [{ at: 4.85, d: -6, to: 6.05, d2: 0, finale: 1 }],
   },
+  {
+    id: 'heide', name: 'Niedersachsen', ort: 'Lüneburger Heide', info: 'Durch den Riesen-Bienenkorb und über den Moorsteg', tip: 'Im Bienenkorb klebt Honig auf der Straße, weich den Pfützen aus! Blinkt das Licht, rennt die Schnuckenherde los. Auf dem Moorsteg schießen Schlammblasen hoch!', shoulder: 3.6, runden: 3,
+    weg: [f(171.6, 0, 10), k(40, 70, 2, 9.5), k(-120, 50, 6, 9), f(217.9, 9, 9), k(150, 50, 14, 9), g(110, 19, 9), k(90, 35, 22, 9), g(35, 19, 10), k(-70, 60, 8, 9.5), g(85, 3, 10), k(110, 50, .4, 9.5), g(150, -.6, 9), k(-80, 45, -.6, 9), k(80, 60, -.6, 9.5), g(60, 0, 10), k(160, 45, 0, 10)],
+    tunnels: [{ at: 3.2, to: 3.82, style: 'waben', h: 11 }],
+    bruecken: [{ at: 11.05, to: 13.92, look: 'holz', joch: 9 }],
+    belag: [{ at: 0, to: 1, art: 'pflaster' }, { at: 1, to: 3.2, art: 'sand' }, { at: 3.2, to: 3.82, art: 'waben' }, { at: 3.82, to: 7, art: 'erde' }, { at: 7, to: 11.05, art: 'sand' }, { at: 11.05, to: 13.92, art: 'holz' }, { at: 13.92, to: 15.999, art: 'pflaster' }],
+    raender: [{ at: 0, to: 1, art: 'mauer' }, { at: 1, to: 3.17, art: 'steine' }, { at: 3.85, to: 5, art: 'holz' }, { at: 5, to: 7, art: 'steine' }, { at: 7, to: 11, art: 'holz' }, { at: 11.05, to: 13.92, art: 'tau' }, { at: 14, to: 15.999, art: 'mauer' }],
+    wellen: [{ at: 1.2, to: 2.9, h: .5, l: 23 }, { at: 10.1, to: 10.9, h: .4, l: 21 }],
+    ramps: [{ at: 5.2, len: 9, h: 2 }, { at: 7.45, len: 10, h: 2.6 }, { at: 9.2, len: 9, h: 2.2 }],
+    trains: [{ at: 3.05, phase: 0, look: 'schafe', v: 11, period: 13 }, { at: 14.5, phase: 6, look: 'schafe', v: 11, period: 13 }],
+    rollers: [{ at: 2.4, period: 5.2, phase: 0, look: 'heu' }, { at: 4.55, period: 5, phase: 1.6, look: 'heu' }, { at: 8.4, period: 4.8, phase: .8, look: 'heu' }, { at: 10.45, period: 5.2, phase: 2.6, look: 'heu' }, { at: 1.55, period: 5, phase: 3, look: 'heu', finale: 1 }, { at: 6.5, period: 4.8, phase: 2, look: 'heu', finale: 1 }],
+    geysire: [{ at: 11.3, d: -3, phase: 0 }, { at: 11.6, d: 3, phase: 1.4 }, { at: 11.88, d: -2, phase: 2.8 }, { at: 12.55, d: 2, phase: .7 }, { at: 13.35, d: -3, phase: 2.1 }, { at: 11.45, d: 0, phase: 2.2, finale: 1 }, { at: 12.2, d: -3, phase: 3.2, finale: 1 }, { at: 13.7, d: 3, phase: 1, finale: 1 }],
+    pads: [{ at: .45, d: 3 }, { at: 1.8, d: -3 }, { at: 2.95, d: 0 }, { at: 3.88, d: 3 }, { at: 5.08, d: -3 }, { at: 6.2, d: 0 }, { at: 7.2, d: 0 }, { at: 9.08, d: 0 }, { at: 12.85, d: 0 }, { at: 14.15, d: 4 }, { at: 15.6, d: -4 }],
+    boxes: [.75, 1.95, 3.5, 4.2, 5.75, 6.8, 8.7, 10.2, 11.75, 12.4, 13.55, 15.25],
+    stacks: [{ at: 1.3, d: 4 }, { at: 4.85, d: -4 }, { at: 9.7, d: -4 }, { at: 15.05, d: 4 }],
+    oil: [{ at: 3.31, d: 3 }, { at: 3.42, d: -3.5 }, { at: 3.6, d: 2.5 }, { at: 3.71, d: -2 }],
+    abk: [{ at: 9.74, d: 5.6, to: 11.12, d2: 4 }],
+  },
+  {
+    id: 'harz', name: 'Niedersachsen', ort: 'Rammelsberg im Harz', info: 'Hinauf durch die Erzwäsche, tief hinein in den Stollen', tip: 'Oben in der Erzwäsche schlagen Pochstempel im Takt. Im Berg geht es steil an den großen Wasserrädern vorbei, und unten steht der Stollen unter Wasser!', shoulder: 3.5, runden: 2,
+    weg: [g(110, 0, 10), k(90, 40, 4, 9.5), g(60, 10, 9), k(-60, 60, 16, 9), k(120, 45, 22, 9), k(-60, 60, 27, 9), g(60, 30, 9), k(-90, 45, 24, 8.5), g(150, 10, 10), k(180, 36, 4, 9), g(110, -2.5, 10), k(-90, 40, -2.5, 10), g(70, 0, 9.5), k(90, 45, 0, 10), f(145.2, 2, 10), k(90, 45, 6, 9.5), g(90, 12, 9), k(-50, 60, 14, 9), k(100, 55, 12, 9), k(-50, 60, 8, 9), f(263, 0, 11), k(90, 40, 0, 10)],
+    waters: [{ at: 10.82, to: 12.02 }],
+    bruecken: [{ at: 13.05, to: 14.95, look: 'holz', joch: 9 }],
+    tunnels: [{ at: 4.95, to: 5.95, style: 'waesche', h: 11, haus: 1 }, { at: 6.9, to: 8.93, style: 'grube', h: 8.4, hill: 14 }, { at: 8.93, to: 10.02, style: 'radstube', h: 17, hill: 22 }, { at: 10.02, to: 12.2, style: 'vitriol', h: 9, hill: 14 }],
+    belag: [{ at: 0, to: 1, art: 'pflaster' }, { at: 1, to: 4.95, art: 'laub' }, { at: 4.95, to: 5.95, art: 'stahl' }, { at: 5.95, to: 6.9, art: 'schotter' }, { at: 6.9, to: 8.93, art: 'holz' }, { at: 8.93, to: 10.05, art: 'erz' }, { at: 10.05, to: 13, art: 'kies' }, { at: 13, to: 15, art: 'holz' }, { at: 15, to: 19.9, art: 'laub' }, { at: 19.9, to: 21.999, art: 'pflaster' }],
+    raender: [{ at: 0, to: 1, art: 'mauer' }, { at: 1, to: 4.9, art: 'holz' }, { at: 6, to: 6.86, art: 'steine' }, { at: 12.24, to: 12.95, art: 'steine' }, { at: 13, to: 15, art: 'tau' }, { at: 15, to: 19.9, art: 'palisade' }, { at: 20, to: 21.999, art: 'mauer' }],
+    wellen: [{ at: 2, to: 3.9, h: .5, l: 22 }, { at: 17.1, to: 19.6, h: .55, l: 24 }],
+    ramps: [{ at: 6.35, len: 9, h: 2.2 }, { at: 8.4, len: 10, h: 2.2 }, { at: 16.7, len: 10, h: 2.8 }, { at: 19.75, len: 9, h: 2 }],
+    presses: [{ at: 5.2, side: -1, phase: 0 }, { at: 5.4, side: 1, phase: 1.5 }, { at: 5.6, side: 0, phase: 3 }, { at: 5.78, side: -1, phase: 2.2 }],
+    trains: [{ at: 7.55, phase: 2, look: 'hunte', v: 13, period: 8 }],
+    rollers: [{ at: 7.2, period: 4.6, phase: 0, look: 'erz' }, { at: 8.12, period: 4.4, phase: 1.4, look: 'erz' }, { at: 8.72, period: 4.6, phase: 2.8, look: 'erz' }, { at: 3.4, period: 5, phase: 1, look: 'fass', finale: 1 }, { at: 17.6, period: 4.8, phase: 2, look: 'fass', finale: 1 }],
+    pads: [{ at: .4, d: 0 }, { at: 2.2, d: -3 }, { at: 4.6, d: 3 }, { at: 6.15, d: 0 }, { at: 8.2, d: 0 }, { at: 9.75, d: -4 }, { at: 12.2, d: 0 }, { at: 14.4, d: 3 }, { at: 16.45, d: 0 }, { at: 18.8, d: -3 }, { at: 20.35, d: 4 }, { at: 20.8, d: -4 }],
+    boxes: [.75, 2.7, 4.2, 6.6, 8.55, 9.4, 11, 12.7, 14.7, 16.1, 18.3, 20.55, 21.5],
+    stacks: [{ at: 1.5, d: -4 }, { at: 13.5, d: 4 }, { at: 15.5, d: -4 }, { at: 19.2, d: 4 }],
+    oil: [{ at: 7.8, d: 3 }, { at: 9.2, d: -3 }, { at: 21.2, d: 3 }],
+    abk: [],
+  },
+  {
+    id: 'pilsum', name: 'Niedersachsen', ort: 'Leuchtturm Pilsum', info: 'Über den Deich und rund um den Leuchtturm', tip: 'Auf dem Deich schiebt dich der Rückenwind. Rund um den Leuchtturm geht es die gelb-rote Rampe hinauf, am Strand warten Bodenwellen und durch das alte Siel kommst du zurück in den Hafen. Achtung, Boßelkugeln!', shoulder: 3.5, runden: 3,
+    weg: [g(120, 0, 10.5), k(90, 40, 1, 9.5), g(70, 3, 10), k(-90, 45, 5, 9.5), g(230, 6, 9.5), k(270, 42, 16, 8.5), g(110, 11, 9), f(267.2, 1, 11), k(-90, 50, 0, 10), f(128.1, 0, 11), k(-40, 60, 0, 10), k(80, 60, 0, 10), k(-40, 60, 0, 10), g(60, 0, 10), k(-90, 45, 0, 10), g(140, 0, 10), k(-90, 45, 0, 10.5)],
+    bruecken: [{ at: 5.06, to: 7.3, look: 'holz', joch: 8 }],
+    tunnels: [{ at: 13.06, to: 13.94, style: 'siel', h: 8.4, hill: .5 }],
+    belag: [{ at: 0, to: 3, art: 'klinker' }, { at: 3, to: 5.06, art: 'deich' }, { at: 5.06, to: 7.3, art: 'leuchtturm' }, { at: 7.3, to: 7.42, art: 'deich' }, { at: 7.42, to: 13.06, art: 'strand' }, { at: 13.06, to: 16.999, art: 'klinker' }],
+    raender: [{ at: 0, to: 1, art: 'mauer' }, { at: 1, to: 2.96, art: 'hecke' }, { at: 3, to: 5, art: 'holz' }, { at: 5.08, to: 7.29, art: 'tau' }, { at: 7.45, to: 13, art: 'palisade' }, { at: 14, to: 16.999, art: 'mauer' }],
+    wellen: [{ at: 7.6, to: 8.95, h: .4, l: 24 }, { at: 10, to: 12.9, h: .55, l: 23 }],
+    ramps: [{ at: 2.35, len: 9, h: 2.2 }, { at: 7.36, len: 11, h: 2.8 }, { at: 9.35, len: 9, h: 2.2 }, { at: 15.4, len: 9, h: 2 }],
+    rollers: [{ at: 1.5, period: 5, phase: 0, look: 'bossel' }, { at: 4.78, period: 4.6, phase: 1.5, look: 'bossel' }, { at: 9.72, period: 4.8, phase: 2.4, look: 'bossel' }, { at: 11.5, period: 4.8, phase: .9, look: 'bossel' }, { at: 14.5, period: 5, phase: 2.2, look: 'bossel' }, { at: 3.5, period: 4.8, phase: 3, look: 'bossel', finale: 1 }, { at: 8.5, period: 4.8, phase: 1.1, look: 'bossel', finale: 1 }],
+    belts: [{ at: 4.12, len: 132, d: 0, w: 9, v: 7, wann: -1, look: 'wind' }, { at: 4.12, len: 132, d: 0, w: 9, v: -4, wann: 1, look: 'wind' }, { at: 7.62, len: 84, d: 0, w: 10, v: 6, look: 'wind' }],
+    pads: [{ at: .4, d: -3 }, { at: 2.12, d: 0 }, { at: 3.9, d: 3 }, { at: 5.35, d: -3 }, { at: 6.5, d: 0 }, { at: 7.22, d: 0 }, { at: 9.15, d: 0 }, { at: 10.9, d: 3 }, { at: 12.6, d: -3 }, { at: 14.1, d: 3 }, { at: 15.15, d: 0 }, { at: 16.5, d: -4 }],
+    boxes: [.7, 1.85, 3.3, 5.6, 6.75, 8.2, 9.55, 11.15, 12.85, 15.75],
+    stacks: [{ at: 1.2, d: 4 }, { at: 3.7, d: -4 }, { at: 8.8, d: 4 }, { at: 12.2, d: 4 }, { at: 16.2, d: 4 }],
+    oil: [{ at: .85, d: -4 }, { at: 6.25, d: 3 }, { at: 14.75, d: -3 }],
+    abk: [{ at: 7.88, d: -5.6, to: 9.1, d2: -4 }],
+  },
 ];
 export const ARENEN = TRACKS.map((_, i) => i).filter(i => TRACKS[i].arena);
 // Fahrplan der Bahnübergänge, Gezeiten und Böen. Alles hängt nur an der Rennzeit, deshalb ist es überall gleich.
@@ -354,7 +408,7 @@ export const WIND = { period: 7, force: 8.5 };
 export const CUPS = [
   ['Hamburg', 'hamburg', 'hamburg2', 'hamburg3'], ['Berlin', 'berlin', 'berlin2', 'berlin3'],
   ['Bayern', 'bayern', 'bayern2', 'bayern3'], ['Nordrhein-Westfalen', 'nrw2', 'nrw', 'nrw3'],
-  ['Sachsen', 'dresden', 'bastei', 'denkmal'], ['Hessen', 'frankfurt', 'saalburg', 'wilhelmshoehe'], ['Baden-Württemberg', 'heidelberg', 'schwarzwald', 'stuttgart'], ['Schleswig-Holstein', 'sh'], ['Niedersachsen'], ['Bremen'], ['Mecklenburg-Vorpommern'], ['Brandenburg'], ['Rheinland-Pfalz'], ['Saarland'], ['Thüringen'], ['Sachsen-Anhalt'],
+  ['Sachsen', 'dresden', 'bastei', 'denkmal'], ['Hessen', 'frankfurt', 'saalburg', 'wilhelmshoehe'], ['Baden-Württemberg', 'heidelberg', 'schwarzwald', 'stuttgart'], ['Schleswig-Holstein', 'sh'], ['Niedersachsen', 'pilsum', 'heide', 'harz'], ['Bremen'], ['Mecklenburg-Vorpommern'], ['Brandenburg'], ['Rheinland-Pfalz'], ['Saarland'], ['Thüringen'], ['Sachsen-Anhalt'],
 ].map(([name, ...orte]) => ({ name, land: 'Deutschland', places: orte.map(o => { const t = TRACKS.findIndex(q => q.id === o); return { name: t < 0 ? o : TRACKS[t].ort, track: t >= 0 && !TRACKS[t].soon ? t : -1 }; }) })).map(c => ({ ...c, tracks: c.places.map(p => p.track).filter(t => t >= 0) }));
 // Als ganzer Cup fahrbar, sobald alle drei Orte fertig sind. Einzelne fertige Orte gehen immer
 export const cupReady = i => !!CUPS[i] && CUPS[i].tracks.length === 3;
@@ -410,8 +464,8 @@ export function buildTrack(index) {
   T.oil = (def.oil || []).map(p => ({ s: at(p.at), d: p.d * 1.3, r: 1.9 }));
   T.rollers = (def.rollers || []).map(p => ({ s: at(p.at), period: p.period, phase: p.phase, r: 1.5, amp: 10, look: p.look, finale: p.finale ? 1 : 0, pendel: p.look === 'pendel' ? 1 : 0 }));
   T.presses = (def.presses || []).map(p => ({ s: at(p.at), side: p.side, phase: p.phase, half: 3.2 }));
-  T.trains = (def.trains || []).map(p => ({ s: at(p.at), phase: p.phase, look: p.look }));
-  T.belts = (def.belts || []).map(p => ({ s: at(p.at), len: p.len, d: p.d, w: p.w ?? 3.4, v: p.v, finale: p.wann > 0 ? 1 : 0, vorher: p.wann < 0 ? 1 : 0 }));   // wann: 1 nur in der letzten Runde, -1 nur davor
+  T.trains = (def.trains || []).map(p => ({ s: at(p.at), phase: p.phase, look: p.look, ...(p.v ? { v: p.v, period: p.period } : {}) }));   // v und period: eigenes Tempo, zum Beispiel für die Schnuckenherde
+  T.belts = (def.belts || []).map(p => ({ s: at(p.at), len: p.len, d: p.d, w: p.w ?? 3.4, v: p.v, finale: p.wann > 0 ? 1 : 0, vorher: p.wann < 0 ? 1 : 0, ...(p.look ? { look: p.look } : {}) }));   // wann: 1 nur in der letzten Runde, -1 nur davor
   T.felsen = (def.felsen || []).map(p => ({ s: at(p.at), d: p.d * 1.3, r: 2.6, phase: p.phase, finale: p.finale ? 1 : 0 }));
   T.geysire = (def.geysire || []).map(p => ({ s: at(p.at), d: p.d * 1.3, r: 2.4, phase: p.phase, finale: p.finale ? 1 : 0 }));
   T.inseln = (def.inseln || []).map(p => ({ s: at(p.at), d: p.d, r: p.r }));   // Verkehrsinseln: links oder rechts vorbei
@@ -482,7 +536,7 @@ export const pressHits = (pr, d) => pr.side === 0 || d * pr.side > -.4;
 export const PENDEL = { hoch: 13, lang: 11.5 };
 export const rollerD = (r, t) => { const c = mod(t + r.phase, r.period) / r.period; return r.pendel ? r.amp * Math.sin(c * 2 * Math.PI) : r.amp * (c < .5 ? 4 * c - 1 : 3 - 4 * c); };
 // Spitze des Zuges quer zur Strecke in Metern. Der Zug fährt immer von links nach rechts
-export const trainD = (tr, t) => TRAIN.from + (mod(t + tr.phase, TRAIN.period) - TRAIN.warn) * TRAIN.speed;
+export const trainD = (tr, t) => TRAIN.from + (mod(t + tr.phase, tr.period ?? TRAIN.period) - TRAIN.warn) * (tr.v ?? TRAIN.speed);
 export const trainWarn = (tr, t) => trainD(tr, t) - TRAIN.len < 13;
 // Wasserstand 0 bis 1 und Stärke der Böe 0 bis 1
 export function tideAt(td, t) { const c = mod(t + td.phase, TIDE.period); return c < TIDE.rise ? 0 : c < TIDE.high ? (c - TIDE.rise) / (TIDE.high - TIDE.rise) : c < TIDE.fall ? 1 : c < TIDE.dry ? 1 - (c - TIDE.fall) / (TIDE.dry - TIDE.fall) : 0; }

@@ -182,6 +182,7 @@ const FLAG = {
 function flagGeo(art) {
   const b = new Build(), F = FLAG[art] ?? FLAG.de, nx = 14, H = 2.4, Lx = 3.8, cell = (x0, x1, y0, y1, c) => { b.kind = PAT.cloth; b.quad([x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0], c); };
   for (let i = 0; i < nx; i++) { const x0 = i / nx * Lx, x1 = (i + 1) / nx * Lx; if (typeof F === 'string') { const ny = 8; for (let j = 0; j < ny; j++) cell(x0, x1, H - (j + 1) / ny * H, H - j / ny * H, F === 'karo' ? (i + j) % 2 ? 0x24242c : OFF : ((i + j) >> 1) % 2 ? 0x2f8fe0 : OFF); } else for (const [c, a, e] of F) cell(x0, x1, H - e * H, H - a * H, c); }
+  if (art === 'niedersachsen') for (const s of [.02, -.02]) { b.quad([1.35, .5, s], [2.45, .5, s], [2.45, 1.95, s], [1.35, 1.95, s], RED); for (const [x, y, w, h] of [[1.62, 1.05, .52, .26], [1.62, .62, .1, .45], [1.98, .62, .1, .45], [2.04, 1.25, .16, .4], [2.1, 1.52, .24, .14], [1.5, 1, .13, .34]]) b.quad([x, y, s * 1.5], [x + w, y, s * 1.5], [x + w, y + h, s * 1.5], [x, y + h, s * 1.5], OFF); }
   if (art === 'hamburg') for (const s of [.02, -.02]) for (const [x, y, w, h] of [[1.5, .7, .9, .8], [1.5, 1.5, .22, .3], [1.84, 1.5, .22, .45], [2.18, 1.5, .22, .3]]) b.quad([x, y, s], [x + w, y, s], [x + w, y + h, s], [x, y + h, s], OFF);
   const g = b.geo(), n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0, 1); return g;
 }
@@ -207,7 +208,7 @@ const SZENEN = {
   nrw(L) { L.bahn({ margin: 90, over: .6, art: 'gueter', color: 0x8a5630, trains: 3, cars: 11, v: 12 }); L.vogel = [[74, 60, 72, 50]]; },
   nrw2(L) { L.vogel = [[20, 30, 130, 60], [56, 70, -141, 50]]; }, nrw3(L) { L.vogel = [[-200, 35, -150, 50], [100, 75, -132, 40]]; },
   sachsen(L) { L.bahn({ margin: 26, over: 7.6, color: GOLD, trains: 4, cars: 4, v: 16, stop: 5, deck: 0xd9c28e }); L.verkehr(L.strasse(50), .8); },
-  dresden(L) { L.vogel = [[60, 35, -100, 70], [-120, 40, -110, 50]]; }, bastei(L) { L.vogel = [[380, 75, 240, 60], [120, 80, 340, 60]]; }, denkmal(L) { L.vogel = [[250, 110, -120, 60]]; },
+  dresden(L) { L.vogel = [[60, 35, -100, 70], [-120, 40, -110, 50]]; }, bastei(L) { L.vogel = [[380, 75, 240, 60], [120, 80, 340, 60]]; }, denkmal(L) { L.vogel = [[250, 110, -120, 60]]; }, pilsum(L) { L.vogel = [[440, 40, 180, 60], [420, 26, -120, 60], [280, 24, -270, 60], [40, 24, -106, 40]]; }, harz(L) { L.vogel = [[60, 70, 120, 70], [-40, 60, 300, 60]]; }, heide(L) { L.vogel = [[60, 55, 80, 70], [180, 60, 200, 60]]; },
   hessen(L) { L.bahn({ margin: 26, over: 7.6, color: 0x2f9a8a, trains: 5, cars: 5, v: 19, stop: 5 }); L.verkehr(L.strasse(50), 1.3); L.planes = 3; },
   heidelberg(L) { L.vogel = [[80, 40, 100, 80], [-120, 60, -140, 40]]; }, schwarzwald(L) { L.vogel = [[60, 35, -110, 70]]; }, stuttgart(L) { L.vogel = [[60, 50, -60, 80]]; },
   frankfurt(L) { L.vogel = [[40, 30, 136, 80], [-60, 70, -100, 60]]; }, saalburg(L) { L.vogel = [[-74, 45, -122, 50], [160, 60, -240, 70]]; }, wilhelmshoehe(L) { L.vogel = [[40, 40, -40, 60], [-260, 70, 90, 60]]; },
@@ -215,7 +216,7 @@ const SZENEN = {
   kirmes(L) { L.bahn({ margin: 128, over: 7.6, color: RED, trains: 4, cars: 4, v: 16, stop: 5 }); L.vogel = [[60, 34, 40, 60], [-60, 40, -30, 70]]; },
   sh(L) { L.bahn({ margin: 34, over: .7, art: 'gueter', color: 0x1f5a8a, trains: 2, cars: 9, v: 14 }); L.verkehr(L.strasse(62), .5); },
 };
-const FLAGGE = { dresden: 'sachsen', bastei: 'sachsen', denkmal: 'sachsen', hamburg2: 'hamburg', hamburg3: 'hamburg', berlin2: 'berlin', berlin3: 'berlin', bayern2: 'bayern', bayern3: 'bayern', nrw2: 'nrw', nrw3: 'nrw', heidelberg: 'bw', schwarzwald: 'bw', stuttgart: 'bw', frankfurt: 'hessen', saalburg: 'hessen', wilhelmshoehe: 'hessen' };
+const FLAGGE = { dresden: 'sachsen', bastei: 'sachsen', denkmal: 'sachsen', hamburg2: 'hamburg', hamburg3: 'hamburg', berlin2: 'berlin', berlin3: 'berlin', bayern2: 'bayern', bayern3: 'bayern', nrw2: 'nrw', nrw3: 'nrw', heidelberg: 'bw', schwarzwald: 'bw', stuttgart: 'bw', frankfurt: 'hessen', saalburg: 'hessen', wilhelmshoehe: 'hessen', heide: 'niedersachsen', harz: 'niedersachsen', pilsum: 'niedersachsen' };
 export function belebe(w) {
   const L = new Leben(w), id = w.T.def.id, T = w.T, q = w.q; if (!q) return L; for (const [x, z] of w.th.mills || []) w.block(x, z, 5); (SZENEN[id] ?? (l => l.verkehr(l.strasse(30))))(L);
   for (const [i, [x, y, z, a, c]] of (w.b.krane ?? []).entries()) L.kran(x, y, z, a, 34, y + 30, PAINT[(i * 3 + 1) % 7], i * 1.7);

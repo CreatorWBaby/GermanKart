@@ -118,7 +118,7 @@ def bauen(NAME):
     if not nacht or NAME in ('Zollverein', 'Denkmal'): # Werkhalle und Stollen brauchen auch nachts etwas Licht
         for t in x['tunnels']:
             for i in range(max(1, round(t['len'] / 17))):
-                o, w = punkt(t['s'] + (i + .5) * t['len'] / max(1, round(t['len'] / 17))); a = neu(unreal.PointLight, V(o.x, o.y, o.z + (t['h'] - 2.4) * 100), name=f"Tunnel_{i}"); setz(a.point_light_component, mobility=unreal.ComponentMobility.MOVABLE, intensity_units=unreal.LightUnits.CANDELAS, intensity=60.0 if nacht else 150.0, attenuation_radius=2800.0, source_radius=50.0, light_color=unreal.Color(r=255, g=230, b=196, a=255), cast_shadows=False)
+                o, w = punkt(t['s'] + (i + .5) * t['len'] / max(1, round(t['len'] / 17))); a = neu(unreal.PointLight, V(o.x, o.y, o.z + (t['h'] - 2.4) * 100), name=f"Tunnel_{i}"); setz(a.point_light_component, mobility=unreal.ComponentMobility.MOVABLE, intensity_units=unreal.LightUnits.CANDELAS, intensity=60.0 if nacht else 720.0 if t.get('style') == 'radstube' else 150.0, attenuation_radius=5200.0 if t.get('style') == 'radstube' else 2800.0, source_radius=50.0, light_color=unreal.Color(*{'vitriol': (235, 222, 120, 255), 'waben': (120, 205, 255, 255), 'grube': (140, 205, 255, 255)}.get(t.get('style'), (196, 230, 255, 255))), cast_shadows=False)
         # Führt die Strecke unter sich selbst durch, hängt unter der oberen Fahrbahn Licht. Kurze Brücken brauchen keins
         q = 15.0; m = int(x['len'] / q); P = [punkt(i * q)[0] for i in range(m)]; tief = [any((a.x - b.x) ** 2 + (a.y - b.y) ** 2 < 900 ** 2 and 450 < b.z - a.z < 3000 for b in P) for a in P]
         for i in range(m):

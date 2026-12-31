@@ -1,13 +1,14 @@
-**SpazzerX 0.9.4, World Edition (Early Access)**: Der Sachsen-Cup ist da, und das ganze Spiel sieht deutlich detailreicher aus.
+**SpazzerX 0.10.0, World Edition (Early Access)**: Der Niedersachsen-Cup ist da: Leuchtturm Pilsum, Lüneburger Heide und das Bergwerk Rammelsberg im Harz.
 
-- Early Access: Das Spiel wächst noch. 7 von 16 Cups sind fertig (Hamburg, Berlin, Bayern, Nordrhein-Westfalen, Baden-Württemberg, Hessen, Sachsen), die übrigen neun Bundesländer kommen mit Updates
-- Neu: Sachsen-Cup mit Dresden, Bastei und Völkerschlachtdenkmal
+- Early Access: Das Spiel wächst noch. 8 von 16 Cups sind fertig (Hamburg, Berlin, Bayern, Nordrhein-Westfalen, Baden-Württemberg, Hessen, Sachsen, Niedersachsen), die übrigen acht Bundesländer kommen mit Updates
+- Neu: Niedersachsen-Cup. Am Leuchtturm Pilsum fährst du über den Deich und die gelb-rote Rampe um den Turm, in der Heide durch einen riesigen Bienenkorb, im Harz durch die Erzwäsche tief in den Berg
+- Sachsen-Cup mit Dresden, Bastei und Völkerschlachtdenkmal
 - Neu: Mauern, Dächer, Berge, Wasser, Schnee und Rampen mit echter Oberfläche, Züge, Türme, Schiffe und Autos mit vielen Einzelteilen, durchgehend scharfes Bild, neue Startampel
 - Neu: Lokale Konten. Beim ersten Start legst du Name und Fahrer fest, ohne Passwort und ohne E-Mail. Bis zu sechs Konten auf einem PC haben je eigene Coins, Teile, Cups, Bestzeiten und Achievements. Die Spielstände sind verschlüsselt, veränderte Dateien erkennt das Spiel und lädt die letzte Sicherung
 - Neu: Fahrschule. Fahrlehrerin Petra Blau zeigt dir im Hamburger Hafen Startschub, Driften, Münzen und Items. Am Ende gibt es den SPX-Führerschein und einmalig 50 SPX Coins
 - Neu: Controller-Vibration für Drift, Boost, Treffer, Wände und Burnout, abschaltbar in den Einstellungen
 - Neu: Burnout beim Rennstart. Gas bei der „1“ gibt einen Startschub, zu frühes Gas lässt den Motor absaufen, ohne Gas startest du ganz normal
-- 21 völlig unterschiedliche Strecken mit eigener Länge, Rundenzahl und eigenen Böden
+- 24 völlig unterschiedliche Strecken mit eigener Länge, Rundenzahl und eigenen Böden
 - Fahrzeug-Baukasten: Karosserie, Front und Heck innerhalb einer Fahrzeugklasse tauschen, dazu Motor, Fahrwerk, Aerodynamik, Auspuff, Reifen und Lack. Jedes Teil hat Stärken und Schwächen
 - SPX Coins auf allen Strecken und als Preisgeld. Damit kaufst du Teile, Lacke und neue Länder-Cups. Hamburg und die Grundteile sind frei
 - Funkenflug beim Driften: glühende Funken prallen von der Straße ab und zeigen mit ihrer Farbe die Driftstufe, jede Boosterart hat einen eigenen Klang
