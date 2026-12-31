@@ -11,7 +11,7 @@
 #include "Sockets.h"
 
 using namespace GK;
-constexpr uint32 KENNWORT = 0x314F4B47; constexpr int32 VERSION = 5, PORT = 7787, PORTE = 4, STUECK = 1100; // VERSION erhöhen, sobald sich Pakete oder Fahrphysik ändern
+constexpr uint32 KENNWORT = 0x314F4B47; constexpr int32 VERSION = 6, PORT = 7787, PORTE = 4, STUECK = 1100; // VERSION erhöhen, sobald sich Pakete oder Fahrphysik ändern
 constexpr double STILLE = 25; // Sekunden ohne Lebenszeichen, dann gilt jemand als weg. So lang, weil beim Laden einer Strecke niemand sendet
 enum EPaket : uint8 { P_SUCHE, P_GEFUNDEN, P_HALLO, P_RAUM, P_EINGABE, P_STAND, P_NEIN, P_TSCHUESS };
 
