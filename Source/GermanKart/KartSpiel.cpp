@@ -307,16 +307,34 @@ static FString Zeit(double t) { const int32 m = (int32)(t / 60); return FString:
 void AKartAnzeige::Karte(const AKartFigur& K)
 {
 	const GK::FStrecke& T = K.Strecke; double x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (int32 i = 0; i < T.N; i++) { x0 = FMath::Min(x0, T.X[i]); x1 = FMath::Max(x1, T.X[i]); z0 = FMath::Min(z0, T.Z[i]); z1 = FMath::Max(z1, T.Z[i]); }
-	if (T.bArena) { x0 = z0 = -T.Aussen; x1 = z1 = T.Aussen; } const double G = 250 * M, s = G / FMath::Max(x1 - x0, z1 - z0); const FVector2D O(Canvas->ClipX - G - 48 * M, Canvas->ClipY - (z1 - z0) * s - 150 * M); auto P = [&](double x, double z) { return O + FVector2D((x - x0) * s, (z - z0) * s); };
+	if (T.bArena) { x0 = z0 = -T.Aussen; x1 = z1 = T.Aussen; } const double G = 350 * M, s = G / FMath::Max(x1 - x0, z1 - z0); const FVector2D O(Canvas->ClipX - (x1 - x0) * s - 60 * M, Canvas->ClipY - (z1 - z0) * s - 165 * M); auto P = [&](double x, double z) { return O + FVector2D((x - x0) * s, (z - z0) * s); };
+	auto Punkt = [&](const FVector2D& Ort, float R, FLinearColor F) { FCanvasNGonItem N(Ort, FVector2D(R), 24, F); N.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(N); };
 	if (T.bArena)
 	{
 		for (int32 n = 0; n < 2; n++) { FCanvasNGonItem R(P(0, 0), FVector2D((T.Aussen * s + (n ? 0 : 6 * M))), 48, n ? FLinearColor(.75f, .72f, .68f, .85f) : FLinearColor(.01f, .01f, .04f, .9f)); R.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(R); }
 		for (int32 i = 0; i < T.Herzen.Num(); i++) if (!(K.Rennen.HerzT[i] > 0)) { const FVector2D h = P(T.Herzen[i].x, T.Herzen[i].z); Kasten(h.X - 2.5f * M, h.Y - 2.5f * M, 5 * M, 5 * M, FLinearColor(.8f, .05f, .3f)); }
 		for (const GK::FGeschoss& g : K.Rennen.G) if (g.Art == 4) { const FVector2D h = P(g.x, g.z); const float b = g.Wert > 1 ? 20 * M : 6 * M; Kasten(h.X - b / 2, h.Y - b / 2, b, b, g.Wert > 1 ? FLinearColor(1, .6f, 0) : FLinearColor(.8f, .05f, .3f)); }
 	}
-	else for (int32 n = 0; n < 2; n++) for (int32 i = 0; i < T.N; i += 6) { const int32 j = (i + 6) % T.N; FCanvasLineItem L(P(T.X[i], T.Z[i]), P(T.X[j], T.Z[j])); L.LineThickness = (n ? 6 : 11) * M; L.SetColor(n ? FLinearColor::White : FLinearColor(.01f, .01f, .04f, .9f)); Canvas->DrawItem(L); }
-	for (int32 i = K.Rennen.K.Num() - 1; i > 0; i--) { if (K.Rennen.K[i].Raus > 0) continue; const FVector2D g = P(K.Rennen.K[i].x, K.Rennen.K[i].z); Kasten(g.X - 6 * M, g.Y - 6 * M, 12 * M, 12 * M, FLinearColor(.02f, .01f, .06f)); Kasten(g.X - 4 * M, g.Y - 4 * M, 8 * M, 8 * M, K.Rennen.Regel == GK::R_TEAM ? TEAMFARBE[K.Rennen.K[i].Team] : K.Rennen.K[i].Platz == 1 ? FLinearColor(1, .85f, .1f) : FLinearColor(.35f, .75f, 1)); }
-	const FVector2D k = P(K.Kart.x, K.Kart.z); Kasten(k.X - 10 * M, k.Y - 10 * M, 20 * M, 20 * M, FLinearColor(.02f, .01f, .06f)); Kasten(k.X - 7 * M, k.Y - 7 * M, 14 * M, 14 * M, FLinearColor(1, .45f, .02f));
+	else
+	{
+		// Helle Strecke direkt über dem Bild: Schatten, dunkler Rand, weiße Fahrbahn und die karierte Startlinie
+		for (int32 n = 0; n < 3; n++) for (int32 i = 0; i < T.N; i += 3)
+		{
+			const int32 j = (i + 3) % T.N; const FVector2D Ab(n == 0 ? 5 * M : 0, n == 0 ? 7 * M : 0), A0 = P(T.X[i], T.Z[i]) + Ab, B0 = P(T.X[j], T.Z[j]) + Ab; const float Dick = (n == 2 ? 8 : 15) * M; const FLinearColor F = n == 2 ? FLinearColor(.93f, .95f, 1) : n == 1 ? FLinearColor(.015f, .012f, .06f) : FLinearColor(0, 0, 0, .35f);
+			FCanvasLineItem L(A0, B0); L.LineThickness = Dick; L.SetColor(F); L.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(L); if (n) Punkt(B0, Dick / 2, F);
+		}
+		const FVector2D S0 = P(T.X[0], T.Z[0]), Laengs = (P(T.X[4 % T.N], T.Z[4 % T.N]) - S0).GetSafeNormal(), Quer(-Laengs.Y, Laengs.X);
+		for (int32 i = -2; i < 2; i++) for (int32 j = 0; j < 2; j++) { const FVector2D c = S0 + Quer * ((i + .5f) * 6 * M) + Laengs * ((j - .5f) * 6 * M); Kasten(c.X - 3 * M, c.Y - 3 * M, 6 * M, 6 * M, (i + j) & 1 ? FLinearColor(.01f, .01f, .01f) : FLinearColor::White); }
+	}
+	// Jeder Fahrer als runder Kopf mit farbigem Rand, der eigene oben und größer
+	const GK::FAblauf& A = GK::Ablauf();
+	auto Kopfbild = [&](int32 i, const FVector2D& Ort, float R, FLinearColor Rand)
+	{
+		Punkt(Ort + FVector2D(2, 3) * M, R + 5 * M, FLinearColor(0, 0, 0, .4f)); Punkt(Ort, R + 4 * M, Rand); const int32 F = !i ? A.Ich.Fahrer : A.Wer.IsValidIndex(i) ? A.Wer[i].Fahrer : -1;
+		if (const TObjectPtr<UTexture2D>* t = Vorschau.Find(FString::Printf(TEXT("Fahrer_%d"), F))) for (int32 n = 0; n < 24; n++) { const float a = n / 24.f * 2 * PI, c = (n + 1) / 24.f * 2 * PI; const FVector2D A1(FMath::Cos(a), FMath::Sin(a)), C1(FMath::Cos(c), FMath::Sin(c)), Mitte(.5f, .48f); FCanvasTriangleItem D(Ort, Ort + A1 * R, Ort + C1 * R, Mitte, Mitte + A1 * .32f, Mitte + C1 * .32f, (*t)->GetResource()); D.BlendMode = SE_BLEND_Opaque; Canvas->DrawItem(D); } // der Kopf rund ausgeschnitten
+	};
+	for (int32 i = K.Rennen.K.Num() - 1; i > 0; i--) { if (K.Rennen.K[i].Raus > 0) continue; Kopfbild(i, P(K.Rennen.K[i].x, K.Rennen.K[i].z), 15 * M, K.Rennen.Regel == GK::R_TEAM ? TEAMFARBE[K.Rennen.K[i].Team] : K.Rennen.K[i].Platz == 1 ? FLinearColor(1, .85f, .1f) : FLinearColor(.35f, .75f, 1)); }
+	Kopfbild(0, P(K.Kart.x, K.Kart.z), 24 * M, FLinearColor(1, .45f, .02f));
 }
 void AKartAnzeige::Bild(const FString& Ort, float X, float Y, float B, float H, bool An)
 {
@@ -499,6 +517,24 @@ void AKartAnzeige::Gefahr(const AKartFigur& K)
 	const float B = Canvas->ClipX, Y = Canvas->ClipY - 190 * M, w = Breite(T, 34 * M) + (W.IsEmpty() ? 0 : Breite(W, 46 * M) + 30 * M) + 120 * M, X = B / 2 - w / 2; Kasten(X, Y, w, 76 * M, Eilig ? FLinearColor(.7f, .02f, .01f, .85f) : FLinearColor(.01f, .008f, .05f, .75f)); ItemBild(I, X + 8 * M, Y + 4 * M, 68 * M); Text(T, X + 90 * M, Y + 22 * M, 34 * M); if (!W.IsEmpty()) Text(W, X + w - 22 * M, Y + 15 * M, 46 * M, FLinearColor(1, .85f, .3f), 1);
 }
 // Gerade geholte Achievements liegen über allem anderen
+// Das Feld fürs Geschenk oben links: eine glänzende Kugelfassung, in der das Item schwebt. Beim Losen läuft ein Regenbogen um den Rand
+void AKartAnzeige::Itemfeld(int32 I, bool Da, int32 Zahl)
+{
+	const float t = GetWorld()->GetTimeSeconds(), R = 96 * M; const FVector2D C(152 * M, 168 * M);
+	auto Rund = [&](const FVector2D& Ort, float Rx, float Ry, FLinearColor F) { FCanvasNGonItem N(Ort, FVector2D(Rx, Ry), 48, F); N.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(N); };
+	Rund(C + FVector2D(6, 10) * M, R + 10 * M, R + 10 * M, FLinearColor(0, 0, 0, .35f));
+	Rund(C, R + 10 * M, R + 10 * M, FLinearColor(.02f, .012f, .07f)); Rund(C, R + 6 * M, R + 6 * M, FLinearColor(.82f, .86f, .95f)); Rund(C + FVector2D(0, 3) * M, R, R, FLinearColor(1, .45f, .02f));
+	if (!Da) for (int32 n = 0; n < 16; n++) { const float w = n / 16.f * 2 * PI + t * 9; Rund(C + FVector2D(FMath::Cos(w), FMath::Sin(w)) * (R - 4 * M), 11 * M, 11 * M, FLinearColor::MakeFromHSV8((uint8)(n * 16), 220, 255)); }
+	Rund(C, R - 11 * M, R - 11 * M, FLinearColor(.03f, .02f, .11f, .93f)); Rund(C + FVector2D(0, 16) * M, R - 30 * M, R - 34 * M, FLinearColor(.12f, .1f, .4f, .55f));
+	if (const TObjectPtr<UTexture2D>* b = Items.Find(I))
+	{
+		const float G = 160 * M * (Da ? 1 + .025f * FMath::Sin(t * 4.5f) : .9f); const FVector2D Ort = C - FVector2D(G, G) / 2 + FVector2D(0, Da ? FMath::Sin(t * 2.6f) * 4 : FMath::Sin(t * 45) * 8) * M;
+		FCanvasTileItem T(Ort, (*b)->GetResource(), FVector2D(G, G), FLinearColor(1, 1, 1, Da ? 1 : .75f)); T.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(T);
+	}
+	Rund(C + FVector2D(-10, -52) * M, 60 * M, 24 * M, FLinearColor(1, 1, 1, .13f)); Rund(C + FVector2D(-44, -58) * M, 15 * M, 9 * M, FLinearColor(1, 1, 1, .6f));
+	if (Zahl > 1) { const FVector2D Z = C + FVector2D(70, 68) * M; Rund(Z, 36 * M, 36 * M, FLinearColor(.02f, .012f, .07f)); Rund(Z, 31 * M, 31 * M, FLinearColor(1, .45f, .02f)); Text(FString::Printf(TEXT("%dx"), Zahl), Z.X, Z.Y - 22 * M, 38 * M, FLinearColor::White, .5f); }
+	if (Da) Text(GK::ItemName(I), C.X, C.Y + R + 24 * M, 30 * M, FLinearColor::White, .5f);
+}
 void AKartAnzeige::DrawHUD()
 {
 	Super::DrawHUD(); Zeichne(); const AKartSteuerung* S = Cast<AKartSteuerung>(GetOwningPlayerController()); if (!Canvas) return; const float B = Canvas->ClipX;
@@ -516,7 +552,7 @@ void AKartAnzeige::Zeichne()
 	else if (Lernt) Text(TEXT("Fahrschule"), B - 48 * M, 40 * M, 58 * M, FLinearColor::White, 1); else { Text(K->Rennen.Regel == GK::R_KO ? FString::Printf(TEXT("Runde %d"), k.Runde + 1) : FString::Printf(TEXT("Runde %d/%d"), FMath::Clamp(k.Runde + 1, 1, K->Rennen.Runden), K->Rennen.Runden), B - 48 * M, 40 * M, 58 * M, FLinearColor::White, 1); Text(Zeit(k.Raus > 0 ? k.Raus : k.Fertig > 0 ? k.Fertig : K->Rennzeit()), B - 48 * M, 112 * M, 38 * M, FLinearColor::White, 1); } if (k.Beste > 0 && !Lernt) Text(TEXT("Beste ") + Zeit(k.Beste), B - 48 * M, 162 * M, 28 * M, FLinearColor(1, .8f, .3f), 1); Coins(K->MuenzenHier, B - 48 * M, (Arena ? 126 : 204) * M, 44 * M * (1 + .35f * FMath::Clamp(K->MuenzAnzeige / .35f, 0.f, 1.f)));
 	Text(FString::Printf(TEXT("%.0f"), FMath::Abs(k.v) * 3.6), B - 158 * M, H - 122 * M, 76 * M, k.Schub > 0 ? FLinearColor(1, .5f, .08f) : FLinearColor::White, 1); Text(TEXT("km/h"), B - 48 * M, H - 88 * M, 36 * M, FLinearColor::White, 1); Karte(*K);
 	if (Lernt) Unterricht(*K); else if (K->Rennen.K.Num() > 1) { const FLinearColor PF = k.Platz == 1 ? FLinearColor(1, .8f, .1f) : k.Platz == 2 ? FLinearColor(.8f, .88f, 1) : k.Platz == 3 ? FLinearColor(1, .5f, .2f) : FLinearColor::White; Text(FString::Printf(TEXT("%d."), k.Platz), 48 * M, H - 190 * M, 150 * M * (1 + .25f * FMath::Clamp(K->PlatzAnzeige / .6f, 0.f, 1.f)), PF); }
-	if (k.Item || k.Los > 0) { const int32 I = k.Item ? k.Item : 1 + (int32)(k.Los * 14) % 12; const float G = 168 * M, X = 48 * M, Y = 72 * M; Kasten(X - 5 * M, Y - 5 * M, G + 10 * M, G + 10 * M, FLinearColor(1, .45f, .02f, .9f)); Kasten(X, Y, G, G, FLinearColor(.02f, .015f, .07f, .82f)); if (const TObjectPtr<UTexture2D>* t = Items.Find(I)) { FCanvasTileItem T(FVector2D(X + 6 * M, Y + 6 * M), (*t)->GetResource(), FVector2D(G - 12 * M, G - 12 * M), k.Item ? FLinearColor::White : FLinearColor(1, 1, 1, .7f)); T.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(T); } if (k.ItemN > 1) Text(FString::Printf(TEXT("%dx"), k.ItemN), X + G - 8 * M, Y + G - 54 * M, 44 * M, FLinearColor::White, 1); if (k.Item) Text(GK::ItemName(k.Item), X, Y + G + 18 * M, 28 * M); }
+	if (k.Item || k.Los > 0) Itemfeld(k.Item ? k.Item : 1 + (int32)(k.Los * 14) % 12, k.Item != 0, k.ItemN);
 	if (K->RufZeit > 0) Text(K->Ruf, B / 2, H * .3f, 90 * M, FLinearColor(1, .85f, .3f, FMath::Min(1.f, K->RufZeit * 3)), .5f); Gefahr(*K);
 	if (k.Uhr < 0) { const int32 n = -k.Uhr / GK::HZ + (k.Uhr % GK::HZ ? 1 : 0); if (n <= 3) Text(FString::FromInt(n), B / 2, H * .24f, 190 * M * (1 + .25f * (float)FMath::Frac(-k.Uhr / 60.0)), FLinearColor(1, .8f, .25f), .5f); else { Text(A.Titel(), B / 2, H * .2f, 72 * M, FLinearColor::White, .5f); Text(A.Serie() ? FString::Printf(TEXT("%s, Rennen %d von %d"), *A.Name(), A.Nummer, A.Rennen()) : A.Regel == GK::R_ARENA ? A.Name() : A.Name() + TEXT(", ") + GK::Cups()[A.Cup].Land, B / 2, H * .2f + 88 * M, 40 * M, FLinearColor(1, .45f, .75f), .5f); } }
 	if (K->LosAnzeige > 0) Text(TEXT("Los!"), B / 2, H * .24f, 170 * M, FLinearColor(.45f, 1, .4f, FMath::Min(1.f, K->LosAnzeige * 3)), .5f); if (K->RundenAnzeige > 0) Text(TEXT("Rundenzeit ") + Zeit(k.Letzte), B / 2, H * .22f, 62 * M, FLinearColor(1, .85f, .35f, FMath::Min(1.f, K->RundenAnzeige * 2)), .5f);
