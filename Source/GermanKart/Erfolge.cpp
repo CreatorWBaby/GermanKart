@@ -1,5 +1,6 @@
 #include "Erfolge.h"
 #include "Geist.h"
+#include "Konto.h"
 #include "Dom/JsonObject.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
@@ -39,21 +40,21 @@ namespace GK
 	static TSharedPtr<FJsonObject> Hole(const FString& Datei) { FString T; TSharedPtr<FJsonObject> J; if (FFileHelper::LoadFileToString(T, *Datei, FFileHelper::EHashOptions::None, FILEREAD_Silent)) FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(T), J); return J; }
 	// Erst daneben schreiben, dann umbenennen. So liest der Launcher nie eine halbe Datei
 	static void Schreibe(const TSharedRef<FJsonObject>& J, const FString& Datei) { FString T; FJsonSerializer::Serialize(J, TJsonWriterFactory<>::Create(&T)); if (FFileHelper::SaveStringToFile(T, *(Datei + TEXT(".tmp")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) IFileManager::Get().Move(*Datei, *(Datei + TEXT(".tmp")), true, true); }
-	static FString Eigene() { return Ablage() / TEXT("Achievements.json"); }
 	static FString Launcher() { return Testlauf() ? Ablage() / TEXT("germankart.json") : FPlatformMisc::GetEnvironmentVariable(TEXT("APPDATA")) / TEXT("W-BABY/Achievements/germankart.json"); }
 	bool FErfolge::TeilKaufen(ETeil T, int32 i) { if (TeilFrei(T, i)) return true; const int32 P = TeilPreis(T, i); if (Muenzen < P) return false; Muenzen -= P; if (T == T_LACK) Lacke.Add(AlleLacke()[i]); else Teile.Add(TeilId(T, i)); Sichern(); return true; }
 	bool FErfolge::CupKaufen(int32 i) { if (CupFrei(i)) return true; if (Muenzen < CUPPREIS) return false; Muenzen -= CUPPREIS; Laender.Add(Cups()[i].Land); Sichern(); return true; }
 	void FErfolge::Anpassen(FStarter& W, const FStarter& Statt) const { for (int32 t = 0; t < T_ZAHL; t++) { const ETeil T = (ETeil)t; if (!TeilFrei(T, W.Teil(T))) W.Setze(T, TeilFrei(T, Statt.Teil(T)) ? Statt.Teil(T) : T == T_FRONT || T == T_HECK ? W.Kart : 0); } }
 	void FErfolge::Laden()
 	{
-		if (const TSharedPtr<FJsonObject> J = Hole(Eigene())) { double z; const TArray<TSharedPtr<FJsonValue>>* a; if (J->TryGetNumberField(TEXT("muenzen"), z)) Muenzen = FMath::Clamp(z, 0., 1e9); if (J->TryGetArrayField(TEXT("lacke"), a)) for (const auto& v : *a) Lacke.AddUnique(v->AsString()); if (J->TryGetArrayField(TEXT("teile"), a)) for (const auto& v : *a) Teile.AddUnique(v->AsString()); if (J->TryGetArrayField(TEXT("laender"), a)) for (const auto& v : *a) Laender.AddUnique(v->AsString()); }
-		if (const TSharedPtr<FJsonObject> J = Hole(Eigene())) for (const FErfolg& e : AlleErfolge())
+		const TSharedPtr<FJsonObject> J = Konten().Stand; if (J) { double z; const TArray<TSharedPtr<FJsonValue>>* a; if (J->TryGetNumberField(TEXT("muenzen"), z)) Muenzen = FMath::Clamp(z, 0., 1e9); if (J->TryGetArrayField(TEXT("lacke"), a)) for (const auto& v : *a) Lacke.AddUnique(v->AsString()); if (J->TryGetArrayField(TEXT("teile"), a)) for (const auto& v : *a) Teile.AddUnique(v->AsString()); if (J->TryGetArrayField(TEXT("laender"), a)) for (const auto& v : *a) Laender.AddUnique(v->AsString()); }
+		if (J) for (const FErfolg& e : AlleErfolge())
 		{
 			const TSharedPtr<FJsonObject>* o; double z; FString s; const TArray<TSharedPtr<FJsonValue>>* a; if (J->TryGetObjectField(TEXT("zahl"), o) && (*o)->TryGetNumberField(e.Id, z) && z > 0) Zahl.Add(e.Id, z);
 			if (J->TryGetObjectField(TEXT("frei"), o) && (*o)->TryGetStringField(e.Id, s)) Frei.Add(e.Id, s); if (J->TryGetObjectField(TEXT("menge"), o) && (*o)->TryGetArrayField(e.Id, a)) for (const auto& v : *a) Menge.FindOrAdd(e.Id).AddUnique(v->AsString());
 		}
-		// Was im bisherigen Spiel schon geholt wurde, bleibt erhalten
-		if (const TSharedPtr<FJsonObject> J = Hole(Launcher())) { const TArray<TSharedPtr<FJsonValue>>* L; if (J->TryGetArrayField(TEXT("achievements"), L)) for (const auto& v : *L)
+		// Was der Launcher schon kennt, geht nur in das erste Konto
+		if (Konten().Da() && !Konten().bUebernahme) return;
+		if (const TSharedPtr<FJsonObject> J2 = Hole(Launcher())) { const TArray<TSharedPtr<FJsonValue>>* L; if (J2->TryGetArrayField(TEXT("achievements"), L)) for (const auto& v : *L)
 		{
 			const TSharedPtr<FJsonObject>* o; FString Id, Wann; if (!v->TryGetObject(o) || !(*o)->TryGetStringField(TEXT("id"), Id)) continue; const FErfolg* e = AlleErfolge().FindByPredicate([&](const FErfolg& q) { return Id == q.Id; }); if (!e) continue; if ((*o)->TryGetStringField(TEXT("freigeschaltet"), Wann) && !Wann.IsEmpty() && !Frei.Contains(Id)) Frei.Add(Id, Wann);
 			const TSharedPtr<FJsonObject>* f; double z; if (Id != TEXT("strecken") && Id != TEXT("berufe") && Id != TEXT("karts") && (*o)->TryGetObjectField(TEXT("fortschritt"), f) && (*f)->TryGetNumberField(TEXT("ist"), z) && z > Zahl.FindRef(Id)) Zahl.Add(Id, z);
@@ -69,8 +70,11 @@ namespace GK
 	}
 	void FErfolge::Sichern()
 	{
-		const TSharedRef<FJsonObject> J = MakeShared<FJsonObject>(), Z = MakeShared<FJsonObject>(), M = MakeShared<FJsonObject>(), F = MakeShared<FJsonObject>(); for (const auto& [k, v] : Zahl) Z->SetNumberField(k, v); for (const auto& [k, v] : Frei) F->SetStringField(k, v); for (const auto& [k, v] : Menge) { TArray<TSharedPtr<FJsonValue>> a; for (const FString& s : v) a.Add(MakeShared<FJsonValueString>(s)); M->SetArrayField(k, a); }
-		J->SetObjectField(TEXT("zahl"), Z); J->SetObjectField(TEXT("menge"), M); J->SetObjectField(TEXT("frei"), F); J->SetNumberField(TEXT("muenzen"), Muenzen); for (const auto& [N, Li] : { TPair<const TCHAR*, const TArray<FString>*>(TEXT("lacke"), &Lacke), TPair<const TCHAR*, const TArray<FString>*>(TEXT("teile"), &Teile), TPair<const TCHAR*, const TArray<FString>*>(TEXT("laender"), &Laender) }) { TArray<TSharedPtr<FJsonValue>> l; for (const FString& s : *Li) l.Add(MakeShared<FJsonValueString>(s)); J->SetArrayField(N, l); } Ungesichert = 0; Schreibe(J, Eigene());
+		if (!Konten().Da()) return; const TSharedRef<FJsonObject> J = MakeShared<FJsonObject>(), Z = MakeShared<FJsonObject>(), M = MakeShared<FJsonObject>(), F = MakeShared<FJsonObject>(); for (const auto& [k, v] : Zahl) Z->SetNumberField(k, v); for (const auto& [k, v] : Frei) F->SetStringField(k, v); for (const auto& [k, v] : Menge) { TArray<TSharedPtr<FJsonValue>> a; for (const FString& s : v) a.Add(MakeShared<FJsonValueString>(s)); M->SetArrayField(k, a); }
+		J->SetObjectField(TEXT("zahl"), Z); J->SetObjectField(TEXT("menge"), M); J->SetObjectField(TEXT("frei"), F); J->SetNumberField(TEXT("muenzen"), Muenzen); for (const auto& [N, Li] : { TPair<const TCHAR*, const TArray<FString>*>(TEXT("lacke"), &Lacke), TPair<const TCHAR*, const TArray<FString>*>(TEXT("teile"), &Teile), TPair<const TCHAR*, const TArray<FString>*>(TEXT("laender"), &Laender) }) { TArray<TSharedPtr<FJsonValue>> l; for (const FString& s : *Li) l.Add(MakeShared<FJsonValueString>(s)); J->SetArrayField(N, l); } Ungesichert = 0; Konten().Stand = J; Konten().Sichern(); Melden();
+	}
+	void FErfolge::Melden() const
+	{
 		const TSharedRef<FJsonObject> L = MakeShared<FJsonObject>(); L->SetNumberField(TEXT("format"), 1); L->SetStringField(TEXT("app"), TEXT("germankart")); TArray<TSharedPtr<FJsonValue>> a;
 		for (const FErfolg& e : AlleErfolge())
 		{
@@ -79,7 +83,7 @@ namespace GK
 		}
 		L->SetArrayField(TEXT("achievements"), a); Schreibe(L, Launcher());
 	}
-	FErfolge& Erfolge() { static FErfolge E = [] { FErfolge e; e.Laden(); return e; }(); return E; }
+	FErfolge& Erfolge() { static FErfolge E; static bool b = false; if (!b) { b = true; E.Laden(); } return E; }
 
 	void FFahrtenbuch::Meldungen(const TArray<FMeldung>& L)
 	{

@@ -20,6 +20,7 @@ Import/T_*.png
 !Import/T_Item_*.png
 !Import/T_Schrift.png
 !Import/T_Vorschau_*.png
+!Import/T_Fahrer_*.png
 Import/S_Musik_*.wav
 Import/Hafen.json
 Import/Landungsbruecken.json
@@ -41,3 +42,6 @@ Crypto.json
 # baut Werkzeug/verkehr/autos.py neu
 Import/Verkehr.glb
 !Import/T_Logo.png
+!Import/T_SchriftGlatt.png
+# Schlüssel der Spielstände, entsteht nur beim Packen
+Content/Daten/siegel.bin

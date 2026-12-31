@@ -19,13 +19,13 @@ namespace GK
 
 	void FRennen::Start(const FStrecke& Bahn, const FFahrwerte& Werte, int32 Keim, int32 Stufe, const TArray<FStarter>& Feld, ERegel Art, const TArray<bool>* Leute)
 	{
-		T = &Bahn; W = Werte; Wer = Feld; Staerke = Stufe; Regel = Bahn.bArena ? R_ARENA : Art == R_ARENA ? R_RENNEN : Art; Runden = Regel == R_KO || Regel == R_ARENA ? 99 : Bahn.Runden; bEnde = false; Z.Initialize(Keim); const int32 n = Regel == R_ZEIT ? 1 : KARTS; K.SetNum(n); Mensch.Init(false, n); Mensch[0] = true; if (Leute) for (int32 i = 0; i < n; i++) Mensch[i] = (*Leute)[i]; HerzT.Init(0, Bahn.Herzen.Num()); H.Init(FHirn(), KARTS); G.Reset(); Kisten.Init(Regel == R_ZEIT ? 1e9 : 0, Bahn.Kisten.Num()); Naechste = 1; Meldungen.Reset(); Treffer = 0; FMemory::Memzero(Vergeben);
+		T = &Bahn; W = Werte; Wer = Feld; Staerke = Stufe; Regel = Bahn.bArena ? R_ARENA : Art == R_ARENA ? R_RENNEN : Art; Runden = Regel == R_KO || Regel == R_ARENA || Regel == R_SCHULE ? 99 : Bahn.Runden; bEnde = false; Z.Initialize(Keim); const int32 n = Regel == R_ZEIT ? 1 : Regel == R_SCHULE ? 2 : KARTS; K.SetNum(n); Mensch.Init(false, n); Mensch[0] = true; if (Leute) for (int32 i = 0; i < n; i++) Mensch[i] = (*Leute)[i]; HerzT.Init(0, Bahn.Herzen.Num()); H.Init(FHirn(), KARTS); G.Reset(); Kisten.Init(Regel == R_ZEIT ? 1e9 : 0, Bahn.Kisten.Num()); Naechste = 1; Meldungen.Reset(); Treffer = 0; FMemory::Memzero(Vergeben);
 		// Der Mensch steht in der dritten Reihe, die Gegner jedes Mal anders gemischt
 		TArray<int32> Platz; for (int32 i = 0; i < KARTS; i++) if (i != 8) Platz.Add(i); for (int32 i = Platz.Num() - 1; i > 0; i--) Platz.Swap(i, Z.RandRange(0, i));
 		static const double Quer[4] = { -7.2, -2.4, 2.4, 7.2 };
 		for (int32 i = 0; i < n; i++)
 		{
-			const int32 p = n == 1 ? 0 : i ? Platz[i - 1] : 8; Aufstellen(K[i], Bahn, 6 + (p / 4) * 6.4 + (p % 4) * 1.3, n == 1 ? 0 : Quer[p % 4]);
+			const int32 p = n == 1 ? 0 : n == 2 ? (i ? 1 : 6) : i ? Platz[i - 1] : 8; Aufstellen(K[i], Bahn, 6 + (p / 4) * 6.4 + (p % 4) * 1.3, n == 1 ? 0 : Quer[p % 4]);
 			if (T->bArena) { FKart& k = K[i]; double r; k.s = (p + .5) / n * T->Laenge; k.d = -23; T->Ort(k.s, k.d, k.x, k.y, k.z, r); k.Gier = FMath::Atan2(-k.x, -k.z); k.Weg = 0; k.Sicher = k.s; k.Herz = JAGD_START; } // rundherum am Rand, alle schauen zur Mitte
 			if (Regel == R_ZEIT) { K[i].Item = I_WURST; K[i].ItemN = 3; } K[i].Team = (i + TeamIch) % 2; Wer[i].Anwenden(K[i]); H[i].Spur = i ? ((p * 37) % 11 - 5) * 1.35 : 0; H[i].Form = Z.FRand() * .018;
 		}
@@ -74,7 +74,7 @@ namespace GK
 	}
 	void FRennen::Geben(int32 i)
 	{
-		if (bGast) return;
+		if (bGast) return; if (Regel == R_SCHULE) { K[i].Item = I_BREZEL; K[i].ItemN = 1; return; }
 		FKart& k = K[i]; const double u = K.Num() > 1 ? (k.Platz - 1) / double(K.Num() - 1) : .5; double Summe = 0; TArray<double, TInlineAllocator<12>> w;
 		int32 Zwerge = 0; for (const FKart& o : K) Zwerge += o.Item == I_ZWERG; for (const FGeschoss& g : G) Zwerge += g.Art == 2; int32 Uhren = 0, Zettel = 0; for (const FKart& o : K) { Uhren += (o.Item == I_UHR) + (o.Kuckuck > 0); Zettel += o.Item == I_ZETTEL; } if (K[Folge[0]].ZettelS > 6) Zettel++;
 		for (const FLos& l : LOSE) { const double v = (l.Item == I_ZWERG && Zwerge > 2) || (l.Item == I_UHR && Uhren > 1) || (l.Item == I_ZETTEL && Zettel > 0) ? 0 : u < .5 ? FMath::Lerp(l.Vorn, l.Mitte, u * 2) : FMath::Lerp(l.Mitte, l.Hinten, u * 2 - 1); w.Add(v); Summe += v; }
@@ -181,7 +181,7 @@ namespace GK
 		for (int32 b = 0; b < Kisten.Num(); b++)
 		{
 			if (Kisten[b] > 0) { Kisten[b] = FMath::Max(0., Kisten[b] - DT); continue; } const FStelle& o = T->Kisten[b];
-			for (int32 i = 0; i < K.Num(); i++) { FKart& k = K[i]; if (k.Fest() || FMath::Abs(k.x - o.x) >= 1.9 || FMath::Abs(k.z - o.z) >= 1.9 || FMath::Abs(k.y - o.y) >= 3) continue; Kisten[b] = 2.2; Meldungen.Add({ M_KISTE, i, b, o.x, o.y, o.z }); if (!k.Item && !(k.Los > 0) && !(k.Fertig > 0)) { k.Los = 1.1; k.Wunsch = true; } break; }
+			for (int32 i = 0; i < (Regel == R_SCHULE ? 1 : K.Num()); i++) { FKart& k = K[i]; if (k.Fest() || FMath::Abs(k.x - o.x) >= 1.9 || FMath::Abs(k.z - o.z) >= 1.9 || FMath::Abs(k.y - o.y) >= 3) continue; Kisten[b] = 2.2; Meldungen.Add({ M_KISTE, i, b, o.x, o.y, o.z }); if (!k.Item && !(k.Los > 0) && !(k.Fertig > 0)) { k.Los = 1.1; k.Wunsch = true; } break; }
 		}
 		const double Ziel = Runden * T->Laenge;
 		for (int32 i = 0; i < K.Num(); i++) { FKart& k = K[i]; if (k.Wunsch && !(k.Los > 0)) { k.Wunsch = false; Geben(i); } if (!(k.Fertig > 0) && k.Weg >= Ziel && Regel != R_ARENA) { k.Fertig = k.Uhr * DT - (k.Weg - Ziel) / FMath::Max(5., k.v); k.Item = k.ItemN = 0; k.Wunsch = false; Melde(M_ZIEL, i); } }
@@ -191,6 +191,8 @@ namespace GK
 			double Vorn = -1e9; for (int32 i = 0; i < K.Num(); i++) if (Mensch[i] && !(K[i].Raus > 0)) Vorn = FMath::Max(Vorn, K[i].Weg); if (Vorn < -1e8) for (const FKart& k : K) if (!(k.Raus > 0)) Vorn = FMath::Max(Vorn, k.Weg);
 			static const double Platzkraft[3] = { .84, .90, .955 }; for (int32 i = 0; i < K.Num(); i++) if (!Mensch[i]) K[i].Faktor = T->bArena ? Platzkraft[Staerke] + H[i].Form : Kraft[Staerke] * (1 - Kl((K[i].Weg - Vorn) / 90, -1, 1) * Band[Staerke]) + H[i].Form;
 		}
+		// Die Fahrlehrerin bleibt ein Stück voraus. Mit der Brezel in der Hand hat der Schüler sie genau vor sich
+		if (Regel == R_SCHULE && Los) { const bool Wurf = K[0].Item || G.Num(); const double Weg = K[1].Weg - K[0].Weg; K[1].Faktor = Kl(1 + ((Wurf ? 16 : 25) - Weg) / 40, .3, Weg < 5 ? 1.6 : 1.3); if (Wurf) H[1].Spur += Kl(K[0].d - H[1].Spur, -.12, .12); }
 		Reihen(); if (Regel == R_KO && Los) Fegen();
 		if (!bEnde && Regel != R_KO && Regel != R_ARENA) { bool Alle = true; for (const FKart& k : K) Alle &= k.Fertig > 0; bEnde = Alle; }
 	}
@@ -255,6 +257,7 @@ namespace GK
 			const double q = Rel(h.s, k); if (q < -h.w || q > 42) continue; auto Zu = [&](double u) { const double c = Mod(t + u + h.Phase, HAMMER_T); return c > HAMMER_ZU - .25 && c < HAMMER_AUF + .5; };
 			const double a = FMath::Max(0., q - h.w - 2) / v, b = (q + h.w + 2) / v; if (!Zu(a) && !Zu(b) && !Zu((a + b) / 2)) continue; if (h.Seite != 0) Spur = -h.Seite * p.hw * .55; else if (q > h.w && q < 24) Halt = true;
 		}
+		if (Regel == R_SCHULE && i && k.Weg - K[0].Weg > 55) Halt = true; // die Fahrlehrerin wartet
 		A.Halt = Halt;
 		for (const FGeschoss& o : G) if (o.Art == 1 || (o.Art == 3 && o.Leben < SCHILD_T)) { double s, d; FPunkt q; T->Suche(o.x, o.z, o.s, s, d, q); Meide(s, d, 3.2, 26); }
 		// Mit der Kuckucksuhr an Bord wird der Nächste gerammt, alle anderen halten Abstand

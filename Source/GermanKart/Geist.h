@@ -17,6 +17,6 @@ namespace GK
 	};
 	struct FBestzeiten
 	{
-		TArray<double> Zeiten; FFahrt Beste; void Laden(const FString& Ort); int32 Eintragen(const FString& Ort, const FFahrt& F); // gibt den Platz in der Liste zurück, 0: nicht dabei
+		static inline int32 Stand = 0; /* zählt neue Zeiten, damit das Menü sie gleich zeigt */ TArray<double> Zeiten; FFahrt Beste; void Laden(const FString& Ort); int32 Eintragen(const FString& Ort, const FFahrt& F); // gibt den Platz in der Liste zurück, 0: nicht dabei
 	};
 }

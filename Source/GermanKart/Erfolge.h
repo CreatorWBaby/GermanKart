@@ -12,7 +12,7 @@ namespace GK
 		// SPX Coins und was damit gekauft ist: Lacke, Teile und Länder-Cups. Hamburg und die Grundteile sind frei. Anpassen: nur anprobierte Teile wieder abbauen
 		int32 Muenzen = 0, Ungesichert = 0; TArray<FString> Lacke, Teile, Laender; bool TeilFrei(ETeil T, int32 i) const { return !TeilPreis(T, i) || (T == T_LACK ? Lacke.Contains(AlleLacke()[i]) : Teile.Contains(TeilId(T, i))); } bool TeilKaufen(ETeil T, int32 i); static constexpr int32 CUPPREIS = 400; bool CupFrei(int32 i) const { return !i || Laender.Contains(Cups()[i].Land); } bool CupKaufen(int32 i); void Anpassen(FStarter& W, const FStarter& Statt) const; void Muenze() { Muenzen++; Ungesichert++; }
 		TMap<FString, double> Zahl; TMap<FString, TArray<FString>> Menge; TMap<FString, FString> Frei; TArray<int32> Neu; // Neu: gerade geholt, die Anzeige blendet sie ein
-		void Laden(); void Sichern(); int32 Ist(const FErfolg& e) const; bool Hat(const FErfolg& e) const { return Frei.Contains(e.Id); }
+		void Laden(); void Sichern(); void Melden() const; /* Melden: schreibt den Stand für den Launcher */ int32 Ist(const FErfolg& e) const; bool Hat(const FErfolg& e) const { return Frei.Contains(e.Id); }
 		void Plus(const TCHAR* Id, double n = 1); void Dazu(const TCHAR* Id, const FString& Was); void Pruefe(const FString& Id);
 	};
 	FErfolge& Erfolge();

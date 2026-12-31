@@ -7,7 +7,7 @@
 namespace GK
 {
 	enum EItem : int32 { I_KEINS = 0, I_WURST = 1, I_BREZEL = 2, I_SEIL = 3, I_FASS = 4, I_SCHIRM = 5, I_BLITZER = 6, I_RAKETE = 7, I_ZWERG = 8, I_SCHILD = 9, I_UHR = 10, I_KAFFEE = 11, I_ZETTEL = 12, I_ZAHL = 13 };
-	enum ERegel : int32 { R_RENNEN, R_KO, R_TEAM, R_ARENA, R_ZEIT }; // K.-o.: der Letzte fliegt. Team: Nord gegen Süd. Arena: Lebkuchenherzen sammeln. Zeit: allein gegen die Uhr
+	enum ERegel : int32 { R_RENNEN, R_KO, R_TEAM, R_ARENA, R_ZEIT, R_SCHULE }; // Schule: Fahrschule mit der Fahrlehrerin. K.-o.: der Letzte fliegt. Team: Nord gegen Süd. Arena: Lebkuchenherzen sammeln. Zeit: allein gegen die Uhr
 	constexpr int32 KARTS = 12;
 	constexpr double KO_START = 24, KO_TAKT = 11, JAGD_T = 150, JAGD_NEU = 7, JAGD_GOLD = 25, HERZ_T = 14, SCHILD_T = 26, SCHILD_FLUG = .8; constexpr int32 JAGD_START = 3, JAGD_WERT = 5;
 	constexpr double MUENZ_T = 16; // so lange dauert es, bis eine eingesammelte Münze nachwächst

@@ -4,6 +4,7 @@
 #include "GameFramework/Pawn.h"
 #include "Erfolge.h"
 #include "Geist.h"
+#include "Schule.h"
 #include "Strecken.h"
 #include "KartFigur.generated.h"
 
@@ -24,6 +25,7 @@ public:
 	GK::FBestzeiten Bestzeiten; GK::FFahrt Aufnahme; int32 ZeitPlatz = 0; double ZeitVorher = 0; bool bNetz = false, bWartet = false, bEhrung = false; double NetzRuck = 0; void Ehrung(); // Zeitrennen, Online-Rennen, Siegerehrung
 	UOnline* Online() const; bool Zu() const { return bBereit && Rennen.Fertig(0); } // Zu: für mich ist das Rennen vorbei
 	float LosAnzeige = 0, RundenAnzeige = 0;
+	GK::FSchule Schule; bool bPad = false, bErstmals = false; float Gespuert[4] = {}, /* Testwerte */ Ruettelprobe = 0, Fuehlen[2] = {}, Stoss[2] = {}, StossRest = 0; void Vibrieren(float Dt); /* Fuehlen: großer und kleiner Motor im Controller. bPad: zuletzt mit dem Controller gespielt. bErstmals: gerade zum ersten Mal bestanden */
 	void Neustart(); void Lautstaerke();
 	void Werkstatt(bool bAuf); void Ankleiden(); // Werkstatt: das eigene Kart dreht sich auf der Strecke vor der Kamera
 	bool bWerkstatt = false;
