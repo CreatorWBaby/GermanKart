@@ -320,11 +320,19 @@ void AKartAnzeige::Karte(const AKartFigur& K)
 	else
 	{
 		// Helle Strecke direkt über dem Bild: Schatten, dunkler Rand, weiße Fahrbahn und die karierte Startlinie
-		for (int32 n = 0; n < 3; n++) for (int32 i = 0; i < T.N; i += 3)
+		// Alle Dreiecke gehen in einem Rutsch an die Grafikkarte. Einzelne Linien und Punkte wären über tausend Zeichenaufrufe je Bild. Die Form ändert sich nur mit Strecke und Auflösung
+		static TArray<FCanvasUVTri> Netz; static TArray<double> Stempel; const TArray<double> Neu = { (double)T.N, T.X[0], T.Z[0], T.X[T.N / 2], T.Z[T.N / 2], O.X, O.Y, s, (double)M };
+		if (Neu != Stempel)
 		{
-			const int32 j = (i + 3) % T.N; const FVector2D Ab(n == 0 ? 5 * M : 0, n == 0 ? 7 * M : 0), A0 = P(T.X[i], T.Z[i]) + Ab, B0 = P(T.X[j], T.Z[j]) + Ab; const float Dick = (n == 2 ? 8 : 15) * M; const FLinearColor F = n == 2 ? FLinearColor(.93f, .95f, 1) : n == 1 ? FLinearColor(.015f, .012f, .06f) : FLinearColor(0, 0, 0, .35f);
-			FCanvasLineItem L(A0, B0); L.LineThickness = Dick; L.SetColor(F); L.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(L); if (n) Punkt(B0, Dick / 2, F);
+			Stempel = Neu; Netz.Reset(); auto Dreieck = [&](const FVector2D& a, const FVector2D& b, const FVector2D& c, const FLinearColor& F) { FCanvasUVTri t; t.V0_Pos = a; t.V1_Pos = b; t.V2_Pos = c; t.V0_UV = t.V1_UV = t.V2_UV = FVector2D::ZeroVector; t.V0_Color = t.V1_Color = t.V2_Color = F; Netz.Add(t); };
+			for (int32 n = 0; n < 3; n++) for (int32 i = 0; i < T.N; i += 3)
+			{
+				const int32 j = (i + 3) % T.N; const FVector2D Ab(n == 0 ? 5 * M : 0, n == 0 ? 7 * M : 0), A0 = P(T.X[i], T.Z[i]) + Ab, B0 = P(T.X[j], T.Z[j]) + Ab; const double R = (n == 2 ? 8 : 15) * M / 2, x = B0.X >= A0.X ? R : -R, y = B0.Y >= A0.Y ? R : -R; const FLinearColor F = n == 2 ? FLinearColor(.93f, .95f, 1) : n == 1 ? FLinearColor(.015f, .012f, .06f) : FLinearColor(0, 0, 0, .35f);
+				// Dieselbe Form wie die dicken Linien der Engine: zwei Quadrate an den Enden und alles dazwischen, runde Gelenke lägen ganz darin
+				const FVector2D s0 = A0 + FVector2D(x, -y), s2 = A0 - FVector2D(x, y), s3 = A0 + FVector2D(-x, y), e0 = B0 + FVector2D(x, -y), e1 = B0 + FVector2D(x, y), e3 = B0 + FVector2D(-x, y); Dreieck(s2, s0, e0, F); Dreieck(s2, e1, e0, F); Dreieck(s2, e3, e1, F); Dreieck(s2, s3, e3, F);
+			}
 		}
+		if (Netz.Num()) { FCanvasTriangleItem L(FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, GWhiteTexture); L.TriangleList = Netz; L.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(L); }
 		const FVector2D S0 = P(T.X[0], T.Z[0]), Laengs = (P(T.X[4 % T.N], T.Z[4 % T.N]) - S0).GetSafeNormal(), Quer(-Laengs.Y, Laengs.X);
 		for (int32 i = -2; i < 2; i++) for (int32 j = 0; j < 2; j++) { const FVector2D c = S0 + Quer * ((i + .5f) * 6 * M) + Laengs * ((j - .5f) * 6 * M); Kasten(c.X - 3 * M, c.Y - 3 * M, 6 * M, 6 * M, (i + j) & 1 ? FLinearColor(.01f, .01f, .01f) : FLinearColor::White); }
 	}
