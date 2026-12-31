@@ -5,8 +5,13 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 
+struct FGestenArm { bool bAn = false, bOffen = false; FVector Ober = FVector(.3, -.7, .6), Unter = FVector(-.2, .2, 1); };
+// Haltung: je Arm Oberarm und Unterarm als Richtung (nach außen, oben, vorn), dazu Kopf und Oberkörper
+struct FGestenHaltung { FGestenArm L, R; FRotator Kopf = FRotator::ZeroRotator; float Neig = 0, Kipp = 0, Dreh = 0, Hoch = 0; };
+
 namespace
 {
+	using FArm = FGestenArm;
 	FVector Innen(double x, double y, double z) { return FVector(z * 100, -x * 100, y * 100); } // Figur: x links, y oben, z vorn
 	// Brustweite je Fahrer, wie in berufe.js: davon hängt ab, wo Schulter und Ellbogen sitzen
 	const float BRUST[24] = { 1.08f, .9f, 1.06f, .94f, 1.14f, .96f, 1.14f, .96f, .98f, 1.06f, 1.1f, .94f, .98f, 1.16f, .96f, 1.14f, .92f, 1.12f, .94f, 1.06f, 1.08f, 1.02f, .94f, 1.02f };
@@ -17,9 +22,7 @@ namespace
 		return { FMath::Lerp(S, E, .2), E, W };
 	}
 	FVector Richtung(const FVector& v) { return Innen(v.X, v.Y, v.Z).GetSafeNormal(); }
-	// Haltung: je Arm Oberarm und Unterarm als Richtung (nach außen, oben, vorn), dazu Kopf und Oberkörper
-	struct FArm { bool bAn = false, bOffen = false; FVector Ober = FVector(.3, -.7, .6), Unter = FVector(-.2, .2, 1); };
-	struct FHaltung { FArm L, R; FRotator Kopf = FRotator::ZeroRotator; float Neig = 0, Kipp = 0, Dreh = 0, Hoch = 0; };
+	using FHaltung = FGestenHaltung;
 	void Setze(FArm& a, const FVector& Ober, const FVector& Unter, bool bOffen = false) { a.bAn = true; a.Ober = Ober; a.Unter = Unter; a.bOffen = bOffen; }
 	float Welle(float t, float f) { return FMath::Sin(t * f); }
 
@@ -102,6 +105,12 @@ void AKartFigur::GestenZeigen()
 	const int32 F = GK::Ablauf().Ich.Fahrer; if (Gesten.Num() < 9 || !Gesten[0]->GetStaticMesh()) return;
 	const float t = FMath::Fmod(GestenZeit, GESTEN_RUNDE), W = Rampe(t, .2f, 1.95f), M = Rampe(t, 2.0f, 4.6f);
 	FHaltung h; if (W > 0) Winken(h, t - .2f); else if (M > 0) Move(h, F, t - 2.0f); const float g = FMath::Max(W, M);
+	GestenStellen(h, g, AUFSTEHEN);
+}
+
+void AKartFigur::GestenStellen(const FGestenHaltung& h, float g, float Auf)
+{
+	const int32 F = GK::Ablauf().Ich.Fahrer; if (Gesten.Num() < 9 || !Gesten[0]->GetStaticMesh()) return;
 	const bool bAn = g > .001f; Netze[2]->SetVisibility(!bAn); Gesten[0]->SetVisibility(bAn);
 	for (int32 a = 0; a < 2; a++)
 	{
@@ -118,8 +127,37 @@ void AKartFigur::GestenZeigen()
 	}
 	// Oberkörper beugt sich aus der Hüfte, der Kopf schaut mit
 	const FVector Huefte = Innen(0, .75, -.08), Sitz = Innen(0, .02, -.12); const FQuat Q = FRotator(-h.Neig * g, h.Dreh * g, h.Kipp * g).Quaternion();
-	Mann->SetRelativeRotation(Q); Mann->SetRelativeLocation(Sitz + Huefte - Q.RotateVector(Huefte) + FVector(0, 0, (h.Hoch + AUFSTEHEN) * g * 100));
+	Mann->SetRelativeRotation(Q); Mann->SetRelativeLocation(Sitz + Huefte - Q.RotateVector(Huefte) + FVector(0, 0, (h.Hoch + Auf) * g * 100));
 	if (bAn) Hals->SetRelativeRotation(FRotator(h.Kopf.Pitch * g, h.Kopf.Yaw * g, h.Kopf.Roll * g));
+}
+
+// Im Rennen: der eigene Fahrer reagiert auf das, was passiert. Art: 1 Jubel (überholt, Treffer gelandet), 2 Ärger (überholt worden), 3 Item bekommen, 4 Item werfen, 5 getroffen, 6 im Ziel vorn dabei
+void AKartFigur::Reagiere(int32 Art)
+{
+	static const float DAUER[7] = { 0, 1.3f, 1.2f, .9f, .6f, 1.2f, 3.5f };
+	if (Reakt > 0 && Art != 5 && Art != 6 && (Reakt >= 5 || ReaktT < .4f)) return; Reakt = Art; ReaktT = 0; ReaktDauer = DAUER[Art];
+}
+
+void AKartFigur::GestenRennen(float Dt)
+{
+	const GK::FKart& k = Kart; const bool Laeuft = k.Uhr > 4 * GK::HZ;
+	if (k.Uhr < 0) { Reakt = 0; RPlatz = k.Platz; }
+	if (Laeuft && !(k.Fertig > 0) && k.Platz != RPlatz) { RPlatzZeit += Dt; if (RPlatzZeit > .35f) { Reagiere(k.Platz < RPlatz ? 1 : 2); RPlatz = k.Platz; RPlatzZeit = 0; } } else RPlatzZeit = 0;
+	if (k.Item && !RItem) Reagiere(3); RItem = k.Item;
+	if ((k.Dreher > 0 || k.Platt > 0) && !bGetroffen) Reagiere(5); bGetroffen = k.Dreher > 0 || k.Platt > 0;
+	if (k.Fertig > 0 && !bImZiel && k.Platz <= 3) Reagiere(6); bImZiel = k.Fertig > 0;
+	if (!Reakt) return; ReaktT += Dt; if (ReaktT >= ReaktDauer || k.Rakete > 0 || k.Raus > 0) { Reakt = 0; GestenAus(); return; }
+	const float t = ReaktT, g = Rampe(t, 0, ReaktDauer); FHaltung h; h.Kopf = Hals->GetRelativeRotation();
+	switch (Reakt)
+	{
+	case 1: Setze(h.R, FVector(.75, .75, .1), FVector(.1, 1, .15 + .45 * Welle(t, 16))); h.Hoch = .07f * FMath::Abs(Welle(t, 11)); h.Kopf = FRotator(8, 0, 6 * Welle(t, 8)); break;
+	case 2: Setze(h.L, FVector(.85, .35, .2), FVector(.25 * Welle(t, 19), 1, .25)); h.Kopf = FRotator(-4, 28 * Welle(t, 13), 0); h.Neig = 6; break;
+	case 3: Setze(h.R, FVector(.55, .1, .55), FVector(-.1, .9 - .7 * FMath::Max(0.f, Welle(t, 8)), .5)); h.Kopf = FRotator(6, -10, 0); break;
+	case 4: { const float u = FMath::Min(1.f, t * 2.6f); Setze(h.R, FVector(.55, .65 - .8 * u, -.5 + 1.4 * u), FVector(.05, 1 - .8 * u, -.3 + 1.3 * u), true); h.Dreh = 18 - 36 * u; break; }
+	case 5: Setze(h.L, FVector(.8, .4 + .45 * Welle(t, 17), .1), FVector(.4, .8, .6 * Welle(t, 21)), true); Setze(h.R, FVector(.8, .4 - .45 * Welle(t, 17), .1), FVector(.4, .8, -.6 * Welle(t, 21)), true); h.Kopf = FRotator(12 * Welle(t, 14), 30 * Welle(t, 9), 14 * Welle(t, 11)); break;
+	default: Setze(h.L, FVector(.6, .8, .15), FVector(.15 + .3 * Welle(t, 12), 1, .1), true); Setze(h.R, FVector(.6, .8, .15), FVector(.15 - .3 * Welle(t, 12), 1, .1), true); h.Hoch = .1f * FMath::Abs(Welle(t, 7)); h.Kopf = FRotator(12, 0, 0); break;
+	}
+	GestenStellen(h, g, .14f);
 }
 
 void AKartFigur::GestenAus()

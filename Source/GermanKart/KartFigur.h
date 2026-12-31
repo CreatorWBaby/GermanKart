@@ -53,6 +53,6 @@ private:
 	void Schaustellen(float Dt); float SchauZeit = 0, SchauNeu = 1, SchauDreh = -28;
 	// Gesten.cpp: Winken und eigener Move in der Werkstatt
 	static constexpr float GESTEN_RUNDE = 10.f; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Gesten; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Schultern; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Ellbogen; int32 GestenFahrer = -1; float GestenZeit = 0, SchauNah = 0;
-	void GestenBauen(); void GestenKleiden(); void GestenZeigen(); void GestenAus();
+	void GestenBauen(); void GestenKleiden(); void GestenZeigen(); void GestenAus(); void GestenStellen(const struct FGestenHaltung& h, float g, float Auf); void GestenRennen(float Dt); void Reagiere(int32 Art); int32 Reakt = 0, RPlatz = 0, RItem = 0; float ReaktT = 0, ReaktDauer = 0, RPlatzZeit = 0; bool bGetroffen = false, bImZiel = false;
 	void Probe(float Dt); float ProbeZeit = 0; int32 ProbeBild = 0; double ProbeDrift = 0, ProbeRand = 0; int32 ProbeBilder = 0;
 };
