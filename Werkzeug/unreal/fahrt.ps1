@@ -1,5 +1,5 @@
 ﻿# Testfahrt mit Selbstfahrer, unsichtbar im Hintergrund. Bilder: Saved\Screenshots\fahrt*.png
-param([int]$Sekunden = 50, [int]$Bild = 8, [string]$Exe = '', [string]$Extra = '', [string]$Name = 'fahrt', [string]$Strecke = 'Reeperbahn', [int]$Breite = 1920, [int]$Hoehe = 1080)
+param([int]$Sekunden = 50, [string]$Bild = "8", [string]$Exe = '', [string]$Extra = '', [string]$Name = 'fahrt', [string]$Strecke = 'Reeperbahn', [int]$Breite = 1920, [int]$Hoehe = 1080)
 $Wurzel = (Resolve-Path "$PSScriptRoot\..\..").Path; $UE = if ($env:UE_ORDNER) { $env:UE_ORDNER } else { "$env:USERPROFILE\Epic Games\UE_5.9" }
 $log = "$Wurzel\Saved\Logs\$Name.log"; Get-ChildItem "$Wurzel\Saved\Screenshots" -Filter 'fahrt*.png' -ErrorAction SilentlyContinue | Remove-Item
 $a = @('-RenderOffscreen', '-unattended', '-nosplash', '-nopause', '-nosound', '-GKSelbst', "-GKProbe=$Sekunden", "-GKBild=$Bild", "-ResX=$Breite", "-ResY=$Hoehe", '-ForceRes', '-windowed', "-abslog=$log", "-GKStrecke=$Strecke"); $txt = "$Wurzel\Saved\testfahrt.txt"; if (Test-Path $txt) { Clear-Content $txt }; if ($Extra) { $a += $Extra }

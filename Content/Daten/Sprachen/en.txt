@@ -165,6 +165,7 @@ WASD oder Pfeile: fahren   Leertaste halten: driften   E: Item   R: zurück   Es
 Platt! => Flat!
 Abkürzung! => Shortcut!
 Letzte Runde! => Final Lap!
+Abgesoffen! Gib erst bei der 1 Gas. => Stalled! Wait for the 1 to hit the gas.
 Schirm hat gehalten! => The umbrella held!
 Kuckuck! => Cuckoo!
 Umleitung! => Detour!

@@ -233,7 +233,7 @@ namespace GK
 
 	FEingabe FRennen::Denke(int32 i)
 	{
-		FKart& k = K[i]; FHirn& A = H[i]; FEingabe E; E.Tasten = GAS; if (k.Uhr < 0) { if (k.Uhr <= -(30 + (i * 13) % 50)) E.Tasten = 0; return E; } if (k.Fest()) return E; if (T->bArena) return Jage(i); if (k.Rakete > 0) return E;
+		FKart& k = K[i]; FHirn& A = H[i]; FEingabe E; E.Tasten = GAS; if (k.Uhr < 0) { int32 Halten = 30 + (i * 13) % 50; if (Halten > 58) Halten = 12; /* verpasst den Startschub, säuft aber nicht ab */ if (!i) { static int32 Test = -1; if (Test < 0) { Test = 0; FParse::Value(FCommandLine::Get(), TEXT("GKStartgas="), Test); } if (Test > 0) Halten = Test; } if (k.Uhr <= -Halten) E.Tasten = 0; return E; } if (k.Fest()) return E; if (T->bArena) return Jage(i); if (k.Rakete > 0) return E;
 		// Wer 6 Sekunden lang keine 20 Meter vorankommt (schleift oder pendelt an der Wand), wird wie nach einem Sturz auf die Strecke gesetzt
 		if (k.Weg - A.WegAlt > 20 || k.Fertig > 0 || A.Halt) { A.WegAlt = k.Weg; A.Steht = 0; } else if ((A.Steht += DT) > 6) { A.Steht = 0; A.WegAlt = k.Weg; E.Tasten = ZURUECK; return E; }
 		if ((A.Fest = k.v < 5 && !A.Halt && !(k.Dreher > 0) ? A.Fest + 1 : 0) > 2.5 * HZ) { A.Fest = 0; E.Tasten = ZURUECK; return E; }

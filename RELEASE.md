@@ -1,8 +1,9 @@
-**SpazzerX 0.9.1, World Edition (Early Access)**: Der Sachsen-Cup ist da, und das ganze Spiel sieht deutlich detailreicher aus.
+**SpazzerX 0.9.2, World Edition (Early Access)**: Der Sachsen-Cup ist da, und das ganze Spiel sieht deutlich detailreicher aus.
 
 - Early Access: Das Spiel wächst noch. 7 von 16 Cups sind fertig (Hamburg, Berlin, Bayern, Nordrhein-Westfalen, Baden-Württemberg, Hessen, Sachsen), die übrigen neun Bundesländer kommen mit Updates
 - Neu: Sachsen-Cup mit Dresden, Bastei und Völkerschlachtdenkmal
 - Neu: Mauern, Dächer, Berge, Wasser, Schnee und Rampen mit echter Oberfläche, Züge, Türme, Schiffe und Autos mit vielen Einzelteilen, durchgehend scharfes Bild, neue Startampel
+- Neu: Burnout beim Rennstart. Gas bei der „1“ gibt einen Startschub, zu frühes Gas lässt den Motor absaufen, ohne Gas startest du ganz normal
 - 21 völlig unterschiedliche Strecken mit eigener Länge, Rundenzahl und eigenen Böden
 - Fahrzeug-Baukasten: Karosserie, Front und Heck innerhalb einer Fahrzeugklasse tauschen, dazu Motor, Fahrwerk, Aerodynamik, Auspuff, Reifen und Lack. Jedes Teil hat Stärken und Schwächen
 - SPX Coins auf allen Strecken und als Preisgeld. Damit kaufst du Teile, Lacke und neue Länder-Cups. Hamburg und die Grundteile sind frei

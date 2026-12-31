@@ -226,6 +226,7 @@ namespace GK
 		const double a = Kl(FMath::Max(FMath::Abs(Ziel - Seite), (k.d - Seite) * Vz(Seite - (Rechts + Links) / 2) * 2) / 1.8, 0, 1), Grenze = W.Drehung * k.Wendig * 1.3, Noetig = Soll + 2 * (Seite - k.d - Quer * t) / (FMath::Max(12., k.v) * t * t);
 		k.Hilft = a; if (FMath::Abs(Noetig) > Grenze * 1.15 && k.v > 16) k.v -= 14 * a * DT; return w + (Kl(Noetig, -Grenze, Grenze) - w) * a;
 	}
+	double Wanken(const FKart& k) { return k.Gebremst > 0 ? FMath::Sin((1.5 - k.Gebremst) * 11.5) * 14 * FMath::Min(1., k.Gebremst * 1.5) : 0; }
 	void Schritt(FKart& k, const FStrecke& T, const FFahrwerte& W, const FEingabe& E, double tw)
 	{
 		k.Uhr++; k.Ereignisse = 0; double st = Kl(E.Lenkung, -1, 1); uint8 b = E.Tasten; const uint8 Neu = b & ~k.Vorher; k.Vorher = b;
@@ -237,7 +238,7 @@ namespace GK
 		{
 			// Gas zum richtigen Zeitpunkt gibt einen Startschub
 			if (b & GAS) k.Gehalten += DT; else k.Gehalten = 0; if (k.Uhr > -4 * HZ && k.Uhr < 0 && k.Uhr % HZ == 0) k.Ereignisse |= E_ZAEHL;
-			if (k.Uhr == 0) { k.Ereignisse |= E_START; if (k.Gehalten > .25 && k.Gehalten < 1.05) { k.Schub = 1.1; k.SchubArt = V_START; k.Ereignisse |= E_SCHUB; } else if (k.Gehalten > 2.1) k.Gebremst = .8; k.Gehalten = 0; }
+			if (k.Uhr == 0) { k.Ereignisse |= E_START; if (k.Gehalten > .25 && k.Gehalten < 1.05) { k.Schub = 1.1; k.SchubArt = V_START; k.Ereignisse |= E_SCHUB; } else if (k.Gehalten >= 1.05) { k.Gebremst = 1.5; k.Ereignisse |= E_AB; } /* zu lange Vollgas: der Motor säuft ab und muss neu anspringen */ k.Gehalten = 0; }
 			return;
 		}
 		if (k.Weg0 > 0)
@@ -278,7 +279,7 @@ namespace GK
 
 		// Tempo
 		double vmax = W.Tempo * k.Faktor * k.Endtempo, a = W.Beschleunigung * k.Anzug; if (k.Platt > 0) vmax *= .55; if (k.Langsam > 0) vmax *= .78; if (k.Zettel > 0 && k.Zettel <= ZETTEL_AN) vmax *= .74; if (k.Kuckuck > 0) vmax *= 1.07; if (k.Zug > 0) { vmax *= 1.22; a *= 1.6; } if (k.Schub > 0) { vmax *= 1.36; a = 62; } else if (Neben) vmax *= k.Gras; if (Nass && !k.Luft) { vmax *= 1 + .02 * k.Nass; a *= 1 + .1 * k.Nass; } else if (!k.Luft && !Neben && T.Grund(k.s)) { vmax *= 1 + .09 * (k.Gras - .55); a *= 1 + .5 * (k.Gras - .55); } /* Geländereifen ziehen auf losem Boden besser */ else if (Glatt) { vmax *= 1 + .012 * k.Eis; a *= 1 + .1 * k.Eis; } if (!k.Drift && FMath::Abs(Hier.q) < .1) vmax *= 1 - .07 * FMath::Abs(k.Lenk); if (!k.Luft) vmax *= 1 + .16 * FMath::Min(.4, FMath::Abs(Hier.q)); // Steilkurven tragen: kein Tempoverlust beim Lenken
-		if (k.Gebremst > 0) k.v *= .97;
+		if (k.Gebremst > 0) k.v *= .9;
 		else if ((b & GAS) || k.Schub > 0) { if (k.v < vmax) k.v = FMath::Min(vmax, k.v + a * DT * (1 - .75 * FMath::Square(FMath::Max(0., k.v / vmax)))); }
 		else if (!(b & BREMSE)) k.v -= Vz(k.v) * FMath::Min(FMath::Abs(k.v), 7 * DT);
 		if ((b & BREMSE) && !(k.Schub > 0)) k.v = k.v > .5 ? k.v - 34 * DT : FMath::Max(-9., k.v - 12 * DT);

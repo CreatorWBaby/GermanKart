@@ -60,4 +60,9 @@ def alle(ziel):
     raus(ziel, 'schub_trick', a, .88)
     # Abkürzung: langes Pfeifen durch die Luft, erst hinauf, dann hinab
     a = feld(1.7); bogen = lambda u: sin(math.pi * min(1, u * 1.02)); rauschen(a, 0, 1.65, lambda u: 500 + 3600 * bogen(u), .22, .6, .08, .7); ton(a, .05, 1.4, lambda u: 380 + 620 * bogen(u), .3, 'sinus', .1, .5, .01); ton(a, 0, .25, lambda u: 160 - 90 * u, .7, 'saege', .003, .15); raus(ziel, 'schub_flug', a, .88)
+    # Abgesoffen: Motor stottert aus, der Anlasser orgelt, dann springt er wieder an
+    a = feld(1.55); z = random.Random(11)
+    for i, t0 in enumerate((0, .07, .155, .26, .39)): f0 = 118 - i * 13; ton(a, t0, .075 + i * .012, lambda u: f0 * (1.25 - .5 * u), .85 - i * .09, 'saege', .003, .05); rauschen(a, t0, .08, lambda u: 700 - 60 * i, .6, .6 - i * .07, .002, .06, z)
+    for i in range(6): ton(a, .58 + i * .098, .075, lambda u: 88 + 34 * sin(math.pi * u), .5, 'eckig', .012, .03); ton(a, .58 + i * .098, .07, lambda u: 610 + 90 * u, .12, 'saege', .01, .03); rauschen(a, .58 + i * .098, .05, lambda u: 2400, .5, .2, .004, .03, z)
+    ton(a, 1.17, .36, lambda u: 70 + 150 * u ** .5, .8, 'saege', .008, .2); rauschen(a, 1.17, .3, lambda u: 900 + 900 * u, .5, .45, .005, .2, z); raus(ziel, 'absauf', a, .88)
 alle(sys.argv[1])
