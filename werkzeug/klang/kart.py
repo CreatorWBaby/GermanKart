@@ -3,7 +3,7 @@
 Jede Strecke hat ihren eigenen Stil mit eigener Besetzung, eigenem Rhythmus und eigener Form: Funk, Ska und Dub, Rock 'n' Roll,
 Marsch, Elektro-House, Stadionrock, Walzer, Blaskapelle, Drum and Bass, Samba, Industrial-Metal, keltische Gigue, Barock,
 Elektro-Swing, Synthwave, Disco, römisches Filmepos, Klavier mit Wasserspielen,
-Dixieland, Wildwest, Orgel-Breakbeat, Folk-Pop, Chiptune, Mittelalter-Hip-Hop.
+Dixieland, Wildwest, Orgel-Breakbeat, Folk-Pop, Chiptune, Mittelalter-Hip-Hop, Shanty.
 Kein Vorspiel, kein Ausblenden, nahtlose Schleife. Alle Melodien sind eigene Kompositionen.
 
 Aufruf: python3 kart.py <lied> <ordner> schreibt <lied>.wav (genau eine Schleife, fürs Spiel) und <lied>.mp3 (Hörprobe)
@@ -1551,7 +1551,64 @@ def ni3():
     return schliesse(L)
 
 
-LIEDER = {'hamburg': hamburg, 'hamburg2': hamburg2, 'hamburg3': hamburg3, 'berlin': berlin, 'berlin2': berlin2, 'berlin3': berlin3, 'bayern': bayern, 'bayern2': bayern2, 'bayern3': bayern3, 'nrw': nrw, 'nrw2': nrw2, 'nrw3': nrw3, 'bw': bw, 'bw2': bw2, 'bw3': bw3, 'he': he, 'he2': he2, 'he3': he3, 'sn': sn, 'sn2': sn2, 'sn3': sn3, 'ni': ni, 'ni2': ni2, 'ni3': ni3}
+# ---------------------------------------------------------------- Niedersachsen: Leuchtturm Pilsum
+def ni4():
+    """SHANTY, 160 BPM, A-Dur, geschaukelt. Windiger Vormittag hinterm Deich: Akkordeon und Tin Whistle rufen, tiefe Bläser antworten wie eine Mannschaft, dazu Stampfen, Klatschen und Löffel"""
+    L = neu('ni4', 160, 57, .6, raster=.5, swing=.14)
+    L.spur('trommel', 40, vol=1, raum=.08, trommel=True, streu=.003, fx=lambda x: druck(x, -18, 4, .004, .08))
+    L.spur('stampf', 48, vol=4.5, raum=.2, trommel=True, breit=.3, fx=lambda x: eq(x, 'tief', 80, 4))
+    L.spur('bass', 32, vol=6, raum=.04)
+    L.spur('gitarre', 25, vol=2.5, pan=-.5, raum=.08, breit=-.5)
+    L.spur('loeffel', 0, vol=0, pan=.5, raum=.08, trommel=True, streu=.004)
+    L.spur('zieh', 23, vol=1, pan=.5, raum=.08, breit=-.3)
+    L.spur('akkordeon', 21, vol=1, pan=-.12, raum=.12, breit=-.2)
+    L.spur('pfeife', 78, 17, vol=1.5, pan=.15, raum=.25, ausdruck=True, breit=-.4, fx=lambda x: eq(x, 'lp', 7000))
+    L.spur('geige', 110, 17, vol=-1, pan=.35, raum=.18, ausdruck=True, breit=-.4)
+    L.spur('posaune', 57, 17, vol=-1, pan=-.3, raum=.2, ausdruck=True, breit=-.4)
+    L.spur('horn', 60, 17, vol=-3, pan=.3, raum=.25, ausdruck=True, breit=-.3)
+    L.spur('glocke', 14, vol=-10, pan=.4, raum=.6)
+    m = melodie
+    ruf = "5:2 1':2 1' 2' 3':2 | 5':2 3' 2' 1':2 5:2 | "
+    a = m(ruf + "6:2 1':2 4':2 3' 2' | 1':4 5:4 | 5:2 1':2 1' 2' 3':2 | 4':2 3' 2' 1':2 6:2 | 7:2 2':2 5':2 4' 3' | 2':6 -:2 | " + ruf + "6:2 1':2 4':2 6':2 | 5':2 3' 2' 1':2 3':2 | 4':2 4' 3' 2':2 1':2 | 7:2 2':2 5':2 4':2 | 1':4 5:4 | 1':6 -:2")
+    b = m("6':4 4':2 6':2 | 5':3 3' 1':4 | 2':2 3' 4' 5':2 4':2 | 3':6 1':2 | 6':4 4':2 6':2 | 5':3 3' 1':4 | 2':2 4' 3' 2':2 7:2 | 1':6 -:2")
+    c = m("""1' 3' 5' 3' 6' 5' 3' 1' | 2' 4' 6' 4' 5' 4' 2' 7 | 1' 3' 5' 3' 6' 5' 3' 5' | 4' 6' 4' 1' 6 1' 4':2 | 1' 3' 5' 3' 6' 5' 3' 1' | 2' 4' 5' 4' 2' 7 5 7 | 1' 6 4 6 1' 4' 6' 4' | 5' 4' 2' 7 1':2 -:2""")
+    A, B, C = akkorde('I I IV I I IV V V I I IV I IV V I I'), akkorde('IV I V I IV I V I'), akkorde('I V I IV I V IV V,I')
+    for i, (n, mel, akk) in enumerate((('Ruf', a, A), ('Refrain', b, B), ('Refrain', b, B), ('Tanz', c, C), ('Tanz', c, C), ('Ruf', a, A), ('Refrain', b, B), ('Refrain', b, B))):
+        nt = len(akk)
+        t = teil(L, n, nt)
+        rest = [x for x in akk if n != 'Ruf' or x[0] % 16 >= 8]     # beim Ruf schweigt die Mannschaft
+        for x in rest[::2] if n == 'Ruf' else []:
+            L.trommel('trommel', t + x[0], 2, {'K': 'x...x...', 'S': '..x...x.', 'P': '..x...x.'}, 100)
+        if n == 'Refrain' or i == 4:
+            L.trommel('trommel', t, nt, {'K': 'x...x...', 'S': '-.x--.x-', 'R': 'x.xxx.xx'}, 102, {'K': 'x...x...', 'S': 'x.xxxxxx', 'C': '......x.'})
+        L.trommel('stampf', t, nt, {'L': 'x...x...', 'K': 'x...x...', 'E': '..x...x.' if n != 'Ruf' else '......x.'}, 106)
+        if n != 'Ruf':
+            L.trommel('loeffel', t, nt, {'X': 'x.xxx.xx' if n == 'Tanz' else '..x...xx'}, 92)
+        L.bass('bass', t, rest, '1...5...' if n != 'Refrain' else '1...5..a', 108, laenge=.8)
+        L.schlag('gitarre', t, rest, 'x.xux.xu', 45, 66, 96, .2, 5, .007)
+        if n != 'Ruf':
+            L.schlag('zieh', t, akk, '..x...x.', 57, 74, 94, .16, 3, .002)
+        L.spuren['glocke'].n(t, 5, 69, 96)
+        if n == 'Ruf':                                    # zwei Takte Ruf, zwei Takte Antwort der Mannschaft
+            for q in range(0, nt * 4, 16):
+                L.singe('akkordeon', t + q, ab(a, q, q + 16), 0, 110, vib=False)
+                L.singe('pfeife', t + q, ab(a, q, q + 8), 1, 100, vib=False)
+                w = ab(a, q + 8, q + 16)
+                L.singe('posaune', t + q + 8, w, -1 if i == 0 else 0, 112); L.singe('horn', t + q + 8, w, 0, 108)
+        elif n == 'Refrain':
+            L.singe('akkordeon', t, b, 0, 110, vib=False); L.singe('geige', t, b, 0, 104)
+            L.singe('horn', t, L.zweite(b, B, -1), 0, 106); L.singe('posaune', t, gegenstimme(B, -12, 0), 0, 106)
+            if i in (2, 7):
+                L.singe('pfeife', t, b, 1, 96, vib=False)
+        else:
+            L.singe('pfeife', t, c, 1, 106, vib=False, legato=.85)
+            L.flaeche('akkordeon', t, akk, 52, 69, 76)
+            if i == 4:
+                L.singe('geige', t, c, 0, 106, vib=False, legato=.85)
+    return schliesse(L)
+
+
+LIEDER = {'hamburg': hamburg, 'hamburg2': hamburg2, 'hamburg3': hamburg3, 'berlin': berlin, 'berlin2': berlin2, 'berlin3': berlin3, 'bayern': bayern, 'bayern2': bayern2, 'bayern3': bayern3, 'nrw': nrw, 'nrw2': nrw2, 'nrw3': nrw3, 'bw': bw, 'bw2': bw2, 'bw3': bw3, 'he': he, 'he2': he2, 'he3': he3, 'sn': sn, 'sn2': sn2, 'sn3': sn3, 'ni': ni, 'ni2': ni2, 'ni3': ni3, 'ni4': ni4}
 
 
 BAND = (30, 80, 160, 320, 640, 1250, 2500, 5000, 10000, 18000)
