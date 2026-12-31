@@ -33,7 +33,7 @@
 #include "InputKeyEventArgs.h"
 #include "UnrealClient.h"
 
-static const int32 GRENZEN[] = { 30, 60, 90, 120, 144, 165, 240, 300, 400, 0 };
+static const int32 GRENZEN[] = { 60, 90, 120, 144, 165, 200, 240, 400 };
 static const TCHAR* STUFEN[] = { TEXT("Niedrig"), TEXT("Mittel"), TEXT("Hoch"), TEXT("Ultra") };
 static const FString TEIL = TEXT("GermanKart"); // Abschnitt der Spielstände, bleibt auch bei einem neuen Spielnamen
 static const TCHAR* REGEL[] = { TEXT("Rennen"), TEXT("K.-o.-Rennen"), TEXT("Team-Rennen"), TEXT("Arena-Kampf"), TEXT("Zeitrennen") }; static const TCHAR* SERIE[] = { TEXT("Länder-Cup"), TEXT("Deutschland-Tour"), TEXT("Grand-World-Cup") }; static const TCHAR* TEAMS[] = { TEXT("Nord"), TEXT("Süd") };
