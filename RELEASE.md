@@ -1,4 +1,4 @@
-**SpazzerX 0.9.0, World Edition (Early Access)**: Der Sachsen-Cup ist da, und das ganze Spiel sieht deutlich detailreicher aus.
+**SpazzerX 0.9.1, World Edition (Early Access)**: Der Sachsen-Cup ist da, und das ganze Spiel sieht deutlich detailreicher aus.
 
 - Early Access: Das Spiel wächst noch. 7 von 16 Cups sind fertig (Hamburg, Berlin, Bayern, Nordrhein-Westfalen, Baden-Württemberg, Hessen, Sachsen), die übrigen neun Bundesländer kommen mit Updates
 - Neu: Sachsen-Cup mit Dresden, Bastei und Völkerschlachtdenkmal
