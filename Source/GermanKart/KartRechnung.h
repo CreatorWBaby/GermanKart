@@ -62,8 +62,8 @@ namespace GK
 
 	enum EVonWo : int32 { V_PAD = 4, V_START, V_TRICK, V_WURST, V_KAFFEE };
 	enum EEreignis : uint32 { E_HUEPF = 1, E_SCHUB = 2, E_WAND = 4, E_RUNDE = 8, E_LANDUNG = 16, E_START = 32, E_ZAEHL = 64, E_STUFE = 128, E_DREHER = 256, E_PLATSCH = 512, E_ZURUECK = 1024, E_REMPLER = 2048, E_KRAN = 4096, E_FLUG = 8192, E_PLATT = 16384, E_AB = 32768 };
-	struct FKart; double Wanken(const FKart& k); // Schräglage in Grad, wenn der Motor beim Start abgesoffen ist
-	constexpr double UMLEITUNG_T = 3, UHR_T = 9, ZETTEL_AN = 2.4, ZETTEL_T = 3.8, ZETTEL_RUHE = 16; // Dauer der Items in Sekunden; der Zettel fliegt erst und klebt dann ZETTEL_AN Sekunden
+	struct FKart; double Wanken(const FKart& k); double Groesse(const FKart& k); // .5, solange man nach dem Felsen klein ist // Schräglage in Grad, wenn der Motor beim Start abgesoffen ist
+	constexpr double UMLEITUNG_T = 3, UHR_T = 9, ZETTEL_AN = 6, ZETTEL_T = 7.4, ZETTEL_RUHE = 20; // Dauer der Items in Sekunden; der Felsen (Zettel) fällt erst, danach ist man ZETTEL_AN Sekunden lang platt und dann klein
 
 	struct FKart
 	{

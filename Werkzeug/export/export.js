@@ -235,3 +235,58 @@ export async function sonder(name = 'Sonder') {
   await bilder('Item', Object.fromEntries([3, 9, 10, 12].map(i => [i, itemModel(i)]))); await bilder('Zeichen', { Herz: dreh(netz(H.herzGeo()), -.3), Gold: dreh(netz(H.herzGeo(true)), -.3), Muenze: dreh(netz(D.muenzGeo()), -.3) });
   return aus;
 }
+
+// Die Items ab 0.10.1: Energy Drink, Schutzhelme, die Metallrakete mit Gesicht und der Felsen. Figur-Maße: x links, y oben, z vorn
+export async function neuitems(name = 'Neu') {
+  const { Build, FIG, G, PAT } = gfx, PI = Math.PI;
+  const netz = g => { const o = new THREE.Group(); o.add(new THREE.Mesh(g, FIG)); return o; }, bau = f => { const b = new Build(); f(b); return netz(b.geo()); };
+  const drink = b => {
+    b.as(PAT.metal, () => { b.add(G.cyl(.3, .3, .86, 28), 0x14171f, 0, 0, 0); b.add(G.cyl(.25, .3, .08, 28), 0xc9d2dc, 0, .47, 0); b.add(G.cyl(.3, .25, .08, 28), 0xc9d2dc, 0, -.47, 0); b.add(G.tor(.25, .025, 8, 28), 0xe8eef5, 0, .51, 0, PI / 2); b.add(G.rbox(.09, .03, .17, .014), 0xaab4c2, 0, .525, .05); });
+    b.as(PAT.gloss, () => { b.add(G.cyl(.304, .304, .44, 28, true), 0x37e62a, 0, -.02, 0); for (const y of [.26, -.3]) b.add(G.tor(.303, .014, 6, 28), 0xffd21f, 0, y, 0, PI / 2); });
+    for (const [y, x, w, r] of [[.13, .03, .25, -.95], [0, 0, .2, .35], [-.14, -.03, .25, -.95]]) b.add(G.rbox(w, .075, .05, .02), 0xfff04a, x, y, .3, 0, 0, -r);
+  };
+  const helm = (b, c, c2) => b.as(PAT.gloss, () => {
+    b.add(G.dome(.44, 32), c, 0, -.08, 0); b.add(G.cyl(.445, .47, .07, 32), c, 0, -.1, 0); b.add(G.tor(.5, .045, 8, 36), c2, 0, -.13, .03, PI / 2);
+    b.add(G.rbox(.6, .05, .25, .024), c2, 0, -.13, .46, .14); b.add(G.tor(.425, .05, 8, 28, PI), c2, 0, -.08, 0, 0, PI / 2); for (const s of [-1, 1]) b.add(G.tor(.4, .03, 6, 24, PI), c2, s * .19, -.09, 0, 0, PI / 2);
+    b.add(G.cyl(.09, .1, .1, 18), 0x2b2f38, 0, .14, .4, PI / 2 - .5); b.add(G.ball(.075, 14, 10), 0xfff6c0, 0, .165, .44, 0, 0, 0, 1, 1, .55);
+  });
+  const jagd = b => { helm(b, 0xd4203c, 0x2b2f38); b.add(G.cyl(.11, .13, .06, 18), 0x2b2f38, 0, .37, 0); b.as(PAT.glow, () => b.add(G.dome(.1, 18), 0x3aa9ff, 0, .39, 0));
+    for (const s of [-1, 1]) { b.add(G.ball(.095, 14, 10), 0xffffff, s * .14, .03, .41, 0, 0, 0, 1, 1, .6); b.add(G.ball(.045, 10, 8), 0x14171f, s * .13, .02, .47); b.add(G.rbox(.2, .045, .05, .02), 0x14171f, s * .14, .14, .43, 0, 0, s * .45); } };
+  const rakete = b => {
+    const liegt = PI / 2;
+    b.as(PAT.metal, () => {
+      b.add(G.cyl(.92, .92, 2.3, 36), 0xb9c4d2, 0, 0, -.25, liegt); b.add(G.cyl(.68, .92, .45, 36), 0x8d99aa, 0, 0, -1.62, liegt); b.add(G.cyl(.5, .66, .34, 30), 0x3a414e, 0, 0, -1.98, liegt);
+      for (const z of [-1.2, .05]) { b.add(G.tor(.935, .06, 8, 44), 0x6d7889, 0, 0, z); for (let i = 0; i < 18; i++) { const a = i * PI / 9; b.add(G.ball(.05, 8, 6), 0xe7edf5, Math.cos(a) * .985, Math.sin(a) * .985, z); } }
+    });
+    b.as(PAT.gloss, () => {
+      b.add(G.dome(.92, 36), 0xe0342b, 0, 0, .9, liegt, 0, 0, 1, 1.15, 1); b.add(G.ball(.2, 16, 12), 0xffc21f, 0, 0, 1.98);
+      for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2; b.add(G.rbox(.09, .9, .8, .04), 0xe0342b, -Math.sin(a) * 1.1, Math.cos(a) * 1.1, -1.55, -0, 0, a); }
+      // Gesicht: große Augen unter einer Schutzbrille, Brauen und ein breites Grinsen mit Zähnen
+      for (const s of [-1, 1]) {
+        b.add(G.ball(.25, 20, 14), 0xffffff, s * .34, .42, 1.55, 0, 0, 0, 1, 1.1, .7); b.add(G.ball(.11, 14, 10), 0x1d2b52, s * .3, .41, 1.73); b.add(G.ball(.035, 8, 6), 0xffffff, s * .3 + .04, .46, 1.83);
+        b.add(G.tor(.29, .055, 10, 30), 0xffc21f, s * .34, .42, 1.69, -.2, s * .2); b.add(G.rbox(.46, .09, .12, .04), 0x2b2f38, s * .36, .77, 1.5, -.5, 0, s * .28);
+      }
+      b.add(G.rbox(.16, .06, .1, .02), 0xffc21f, 0, .44, 1.76);
+      b.add(G.ball(.42, 24, 16), 0x4a0f14, 0, -.28, 1.62, .35, 0, 0, 1.25, .5, .55); for (let i = -3; i <= 3; i++) b.add(G.rbox(.11, .13, .08, .025), 0xffffff, i * .125, -.17 - .006 * (9 - i * i), 1.86 - .02 * i * i, .25);
+      // Zwei Greifarme mit dicken Handschuhen, nach vorn gereckt
+      for (const s of [-1, 1]) {
+        b.add(G.ball(.24, 16, 12), 0x6d7889, s * .9, -.2, .1); b.add(G.caps(.13, .7, 12), 0x8d99aa, s * 1.17, -.3, .42, liegt - .15, s * .65); b.add(G.ball(.17, 14, 10), 0x6d7889, s * 1.4, -.36, .76); b.add(G.caps(.12, .6, 12), 0x8d99aa, s * 1.36, -.22, 1.14, liegt - .4, -s * .1);
+        b.add(G.tor(.17, .07, 8, 20), 0xe0342b, s * 1.33, -.05, 1.5, -.4); b.add(G.ball(.29, 20, 14), 0xffc21f, s * 1.32, .04, 1.74, 0, 0, 0, 1, .9, 1.05); for (let f = -1; f <= 1; f++) b.add(G.caps(.085, .2, 10), 0xffc21f, s * 1.32 + f * .17, .1, 2.02, liegt - .25); b.add(G.caps(.09, .16, 10), 0xffc21f, s * 1.05, .08, 1.82, liegt - .2, -s * .9);
+      }
+    });
+    b.as(PAT.glow, () => { b.add(G.cone(.46, 1.3, 20), 0xff8a1f, 0, 0, -2.75, -liegt); b.add(G.cone(.28, .9, 16), 0xffe36a, 0, 0, -2.62, -liegt); });
+  };
+  const fels = b => b.as(PAT.rock, () => {
+    const teile = [[0, 0, 0, 1, .82, .92], [.55, -.2, .2, .55, .5, .55], [-.6, -.1, -.15, .6, .55, .5], [.1, .45, -.3, .55, .45, .55], [-.2, -.3, .55, .55, .45, .5]];
+    const ecke = new THREE.DodecahedronGeometry(.9, 0); ecke.setIndex([...Array(ecke.attributes.position.count).keys()]); // kantig
+    teile.forEach(([x, y, z, sx, sy, sz], i) => b.add(ecke, [0xa79d8f, 0x8a8175, 0xb8ae9f, 0x958b7e, 0x7d756a][i], x, y, z, i * .7, i * 1.3, i * .4, sx, sy, sz));
+  });
+  const L = { Helm: bau(b => helm(b, 0xff8a1f, 0xffd43a)), Verfolger: bau(jagd), Glanzhelm: bau(b => helm(b, 0xf4f7fb, 0xdfe6f0)), Rakete: bau(rakete), Fels: bau(fels), Drink: bau(drink) };
+  const aus = await dinge(name, L), bunt = bau(b => b.as(PAT.gloss, () => {
+    const F = [0xff3b4e, 0xff9a1f, 0xffe23a, 0x3ddc4a, 0x22b8ff, 0x8a5cff];
+    F.forEach((c, i) => b.add(new THREE.SphereGeometry(.44, 8, 16, i * PI / 3, PI / 3, 0, PI / 2), c, 0, -.08, 0)); b.add(G.cyl(.445, .47, .07, 32), 0xffffff, 0, -.1, 0); b.add(G.tor(.5, .045, 8, 36), 0xffffff, 0, -.13, .03, PI / 2); b.add(G.rbox(.6, .05, .25, .024), 0xffffff, 0, -.13, .46, .14);
+  }));
+  const kopie = (o, ry, s = 1, y = 0) => { const g = new THREE.Group(), c = o.clone(); c.rotation.y = ry; c.scale.setScalar(s); c.position.y = y; g.add(c); return g; };
+  await bilder('Item', { 1: kopie(L.Drink, -.25, 1.45), 2: kopie(L.Helm, -.6, 1.6, .05), 5: kopie(bunt, -.5, 1.6, .05), 7: kopie(L.Rakete, -.95, .46), 8: kopie(L.Verfolger, -.3, 1.55), 12: kopie(L.Fels, -.4, .85) }, 256);
+  return aus;
+}

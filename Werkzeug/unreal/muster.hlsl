@@ -4,12 +4,22 @@ struct GK {
   float h21(float2 p){uint2 q=uint2(int2(floor(p*8.+.5)));uint h=(q.x*1597334677u)^(q.y*3812015801u);h=(h^(h>>15))*2246822519u;h=(h^(h>>13))*3266489917u;return float((h^(h>>16))&0xffffffu)/16777216.;}
   float vn(float2 p){float2 i=floor(p),f=frac(p);f=f*f*(3.-2.*f);return lerp(lerp(h21(i),h21(i+float2(1,0)),f.x),lerp(h21(i+float2(0,1)),h21(i+float2(1,1)),f.x),f.y);}
   float fb(float2 p){float s=0,a=.5;for(int i=0;i<4;i++){s+=a*vn(p);p=float2(1.6*p.x-1.2*p.y,1.2*p.x+1.6*p.y)+3.1;a*=.5;}return s;}
+  // Wo im Watt Wasser steht
+  float pfuetze(float2 q){return smoothstep(.53,.60,fb(q*.17+2.)*.72+vn(q*.9)*.28);}
   // xyz = Farbe, w = Höhe fürs Relief
   float4 muster(float3 c,float k,float3 p,float3 n,float w){
     // Richtung in 24 Stufen: auf runden Türmen und Säulen bleiben Fugen gerade
     float az=floor(atan2(n.z,n.x)*3.8197186+.5)*.2617994;float3 t=abs(n.y)>.96?float3(1,0,0):float3(sin(az),0,-cos(az));float3 b=cross(n,t);float2 u=float2(dot(p,t),dot(p,b));if(b.y<0)u.y=-u.y;
     float2 q,f;float r,e,v,m;
     // Brunnenbecken und Teiche: laufende Kräusel und Lichtnetz am Grund
+    // Trockener Sand: vom Wind gelegte Rippeln, Fußspuren verweht, Muschelsplitter und glitzernde Körner
+    if(k>21.5){q=n.y>.5?p.xz:u;e=1.-smoothstep(.02,.14,w);float e2=1.-smoothstep(.006,.03,w),fl=fb(q*.33),wa=fb(q*.8+5.)*3.4+vn(q*3.1)*.5,ph=dot(q,float2(.82,.57))/.24+wa;f.x=frac(ph);float ri=f.x<.68?f.x/.68:(1.-f.x)/.32;ri*=smoothstep(.30,.55,fb(q*.21+9.));float de=smoothstep(.42,.7,vn(q*1.7+3.))*smoothstep(.5,.75,fb(q*.6+20.));
+      float2 ci=floor(q/.42);float h=h21(ci),mu=h>.86?1.-smoothstep(.016,.026,length((frac(q/.42)-.5-(float2(h21(ci+7.),h21(ci+13.))-.5)*.7)*.42*float2(1.,1.6))):0;float ko=h21(floor(q*170.));
+      float3 cc=c*(.80+.20*ri*e+.42*(fl-.45)-.12*de+.18*(vn(q*37.)-.5)*e+.14*(ko-.5)*e2);cc=lerp(cc,float3(.86,.80,.72)*(.7+.3*h21(ci+3.)),mu*e*.9);return float4(cc,e*(.013*ri+.004*vn(q*37.)+.012*mu-.018*de)+.05*fl);}
+    // Watt: feuchte Rippeln, dazwischen stehende Pfützen, Kothäufchen und Algen
+    if(k>20.5){q=n.y>.5?p.xz:u;e=1.-smoothstep(.04,.3,w);float pf=pfuetze(q),wa=fb(q*.45)*4.6+vn(q*1.9)*.55,ph=dot(q,float2(.36,.93))/.46+wa;f.x=frac(ph);float ri=smoothstep(0.,.55,f.x)*(1.-smoothstep(.62,1.,f.x)),fl=fb(q*.2),al=smoothstep(.56,.72,fb(q*.9+31.))*(1-pf);
+      float2 ci=floor(q/.8);float h=h21(ci);float2 g2=(frac(q/.8)-.5-(float2(h21(ci+5.),h21(ci+11.))-.5)*.6)*.8;float ha=h>.72?1.-smoothstep(.03,.085,length(g2)+.02*sin(atan2(g2.y,g2.x)*3.+length(g2)*160.)):0;
+      float3 cc=c*(.66+.40*ri*lerp(.4,1.,e)+.55*(fl-.45)+.16*(vn(q*23.)-.5)*e);cc=lerp(cc,c*float3(.50,.62,.34),al*.45);cc=lerp(cc,c*1.16*(.8+.4*vn(q*60.)),ha*e);cc=lerp(cc,cc*float3(.46,.52,.60),pf*.8);return float4(cc,(1-pf)*(e*(.030*ri+.03*ha+.005*vn(q*23.))+.03)+.0015*vn(q*7.)*pf);}
     // Reetdach: überlappende Lagen aus Halmen mit ausgefransten Kanten, Schatten unter jeder Lage, etwas Moos
     if(k>19.5){e=1.-smoothstep(.05,.5,w);float z=vn(float2(u.x*1.1,3.))*.26+vn(float2(u.x*8.3,7.))*.11+vn(float2(u.x*31.,1.))*.06*e,y=(u.y+z)/.86;r=floor(y);float l=frac(y),h1=vn(float2(u.x*24.+r*13.,u.y*1.2)),h2=vn(float2(u.x*67.+r*5.,u.y*2.7)),fl=fb(u*.45),mo=smoothstep(.55,.72,fb(u*.8+11.));
       float3 cc=c*(.62+.36*h1+.26*h2*e+.34*(fl-.5)+.16*(h21(float2(r,9.))-.5))*lerp(1.,lerp(.42,1.12,1.-smoothstep(.78,1.,l)),.45+.55*e);return float4(lerp(cc,cc*float3(.60,.84,.42),mo*.5),e*(.055*(1-l)+.014*h1+.007*h2));}

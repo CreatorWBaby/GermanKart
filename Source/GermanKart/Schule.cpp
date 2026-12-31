@@ -31,7 +31,7 @@ namespace GK
 		case START: return k.Uhr < -HZ ? bPad ? TEXT("Drück RT erst, wenn die 1 kommt, und halt fest!") : TEXT("Drück W erst, wenn die 1 kommt, und halt fest!") : k.Uhr < 0 ? k.Vorher & GAS ? TEXT("Halten!") : TEXT("Jetzt Gas!") : TEXT("Los geht's!");
 		case DRIFT_UEBEN: return k.Drift ? k.StufeJetzt(W) ? TEXT("Jetzt loslassen!") : TEXT("Gut so! Weiter halten, bis die Funken blau sind.") : bPad ? TEXT("Lenk in die Kurve und halt dabei RB fest!") : TEXT("Lenk in die Kurve und halt dabei die Leertaste fest!");
 		case MUENZEN: return TEXT("Sammle fünf SPX Coins! Damit kaufst du Teile und neue Cups.");
-		default: return k.Los > 0 ? TEXT("Mal sehen, was drin ist ...") : k.Item ? bPad ? TEXT("Eine Wurfbrezel! Ziel auf mich und drück X!") : TEXT("Eine Wurfbrezel! Ziel auf mich und drück E!") : bWurf ? TEXT("Die Brezel fliegt ...") : TEXT("Fahr durch eine der leuchtenden Geschenkboxen!");
+		default: return k.Los > 0 ? TEXT("Mal sehen, was drin ist ...") : k.Item ? bPad ? TEXT("Ein Wurfhelm! Ziel auf mich und drück X!") : TEXT("Ein Wurfhelm! Ziel auf mich und drück E!") : bWurf ? TEXT("Der Helm fliegt ...") : TEXT("Fahr durch eine der leuchtenden Geschenkboxen!");
 		}
 	}
 	float FSchule::Anteil(const FKart& k, const FFahrwerte& W) const { return !Satz.IsEmpty() ? -1 : Lektion == DRIFT_UEBEN ? (float)FMath::Clamp(k.Ladung / W.Stufe[0], 0., 1.) : Lektion == MUENZEN ? FMath::Clamp(Zahl / (float)GENUG, 0.f, 1.f) : -1; }

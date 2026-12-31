@@ -8,7 +8,7 @@ namespace GK
 	static double Winkel(double a) { return Mod(a + PI, 2 * PI) - PI; }
 	static double Weit(double x, double z) { return FMath::Sqrt(x * x + z * z); }
 	constexpr double R_KART = 1.15, ZWERG_V = 42, ZWERG_T = 9;
-	const TCHAR* ItemName(int32 I) { switch (I) { case I_WURST: return TEXT("Currywurst"); case I_BREZEL: return TEXT("Wurfbrezel"); case I_SEIL: return TEXT("Abschleppseil"); case I_SCHILD: return TEXT("Umleitungsschild"); case I_UHR: return TEXT("Kuckucksuhr"); case I_ZETTEL: return TEXT("Strafzettel"); case I_FASS: return TEXT("Ölfass"); case I_SCHIRM: return TEXT("Regenschirm"); case I_BLITZER: return TEXT("Blitzer"); case I_RAKETE: return TEXT("Silvesterrakete"); case I_ZWERG: return TEXT("Gartenzwerg"); case I_KAFFEE: return TEXT("Kaffee to go"); } return TEXT(""); }
+	const TCHAR* ItemName(int32 I) { switch (I) { case I_WURST: return TEXT("Energy Drink"); case I_BREZEL: return TEXT("Wurfhelm"); case I_SEIL: return TEXT("Abschleppseil"); case I_SCHILD: return TEXT("Umleitungsschild"); case I_UHR: return TEXT("Kuckucksuhr"); case I_ZETTEL: return TEXT("Felsbrocken"); case I_FASS: return TEXT("Ölfass"); case I_SCHIRM: return TEXT("Glanzhelm"); case I_BLITZER: return TEXT("Blitzer"); case I_RAKETE: return TEXT("Metallrakete"); case I_ZWERG: return TEXT("Suchhelm"); case I_KAFFEE: return TEXT("Kaffee to go"); } return TEXT(""); }
 
 	// Gewichte je Item: ganz vorn, Mitte, ganz hinten. Vorn gibt es Schutz, hinten gibt es Tempo
 	struct FLos { int32 Item; double Vorn, Mitte, Hinten; };
@@ -43,7 +43,7 @@ namespace GK
 
 	void FRennen::Treffen(int32 i, double Dauer, int32 Von, int32 Art)
 	{
-		FKart& k = K[i]; if (k.Schutz > 0 || k.Rakete > 0 || k.Fest()) return; if (k.Schirm > 0) { k.Schirm = 0; k.Schutz = 1.2; Melde(M_SCHIRM, i); return; }
+		FKart& k = K[i]; if (k.Schutz > 0 || k.Rakete > 0 || k.Fest()) return; if (k.Schirm > 0) { k.Schutz = .6; Melde(M_SCHIRM, i); return; }
 		if (T->bArena) Verliere(i); k.Zug = 0; if (Von >= 0 && Von != i) Meldungen.Add({ M_TAT, Von, Art, k.x, k.y, k.z });
 		k.Dreher = Dauer; k.Schutz = Dauer + 1.4; k.Drift = 0; k.Ladung = 0; k.Schub = 0; k.v *= .6; k.Ereignisse |= E_DREHER; Treffer++; Melde(M_TREFFER, i);
 	}
@@ -56,7 +56,7 @@ namespace GK
 	}
 	void FRennen::Nimm(int32 i, int32 n) { K[i].Herz += n; K[i].HerzS = K[i].Uhr; Melde(M_HERZ, i, n); }
 	// Mit Schub rammen oder das Abschleppseil: ein Herz wechselt den Besitzer
-	void FRennen::Klau(int32 i, int32 j) { FKart& o = K[j]; if (o.Schutz > 0 || o.Rakete > 0 || o.Fest() || bEnde) return; o.Schutz = 1; if (o.Schirm > 0) { o.Schirm = 0; Melde(M_SCHIRM, j); } else if (o.Herz > 0) { o.Herz--; o.HerzS = o.Uhr; Melde(M_HERZ, j, -1); Nimm(i, 1); Melde(M_KLAU, i, j); } }
+	void FRennen::Klau(int32 i, int32 j) { FKart& o = K[j]; if (o.Schutz > 0 || o.Rakete > 0 || o.Fest() || bEnde) return; o.Schutz = 1; if (o.Schirm > 0) Melde(M_SCHIRM, j); else if (o.Herz > 0) { o.Herz--; o.HerzS = o.Uhr; Melde(M_HERZ, j, -1); Nimm(i, 1); Melde(M_KLAU, i, j); } }
 	void FRennen::Knall(int32 i) { FKart& k = K[i]; k.Kuckuck = 0; Melde(M_KNALL, i); for (int32 j = 0; j < K.Num(); j++) if (Gegen(i, j) && Weit(K[j].x - k.x, K[j].z - k.z) < 5 && FMath::Abs(K[j].y - k.y) < 3) Treffen(j, .8); Treffen(i, 1.4); }
 	void FRennen::Jagd()
 	{
@@ -89,12 +89,12 @@ namespace GK
 		{
 		case I_WURST: k.Schub = FMath::Max(k.Schub, 1.35); k.SchubArt = V_WURST; k.Ereignisse |= E_SCHUB; break;
 		case I_KAFFEE: k.Schub = FMath::Max(k.Schub, .62); k.SchubArt = V_KAFFEE; k.Ereignisse |= E_SCHUB; break;
-		case I_SCHIRM: k.Schirm = 9; break;
+		case I_SCHIRM: k.Schirm = 7; break;
 		case I_RAKETE: k.Rakete = 3.6; k.Drift = 0; k.Ladung = 0; break;
 		case I_BLITZER: k.Blitz = .7; for (int32 j = 0; j < K.Num(); j++) if (Gegen(i, j) && Weit(K[j].x - k.x, K[j].z - k.z) < 24) Treffen(j); break;
 		case I_UHR: k.Kuckuck = UHR_T; k.KuckuckS = .5; Melde(M_UHR, i); break;
-		case I_SEIL: { k.Zug = 2.6; const int32 o = Vor(i, 90); if (o < 0) break; FKart& q = K[o]; if (q.Schirm > 0) { q.Schirm = 0; Melde(M_SCHIRM, o); } else if (!(q.Schutz > 0) && !(q.Rakete > 0)) { q.Langsam = 2.6; if (T->bArena) Klau(i, o); } break; }
-		case I_ZETTEL: for (int32 o : Folge) if (Gegen(i, o) && !(K[o].Fertig > 0) && !(K[o].Raus > 0) && !(K[o].ZettelS > 0)) { K[o].Zettel = ZETTEL_T; K[o].ZettelS = ZETTEL_RUHE; break; } break;
+		case I_SEIL: { k.Zug = 2.6; const int32 o = Vor(i, 90); if (o < 0) break; FKart& q = K[o]; if (q.Schirm > 0) Melde(M_SCHIRM, o); else if (!(q.Schutz > 0) && !(q.Rakete > 0)) { q.Langsam = 2.6; if (T->bArena) Klau(i, o); } break; }
+		case I_ZETTEL: for (int32 o : Folge) if (Gegen(i, o) && !(K[o].Fertig > 0) && !(K[o].Raus > 0) && !(K[o].ZettelS > 0)) { K[o].Zettel = ZETTEL_T; K[o].ZettelS = ZETTEL_RUHE; } break; // auf jeden Gegner ein Felsen
 		case I_SCHILD: g.Art = 3; g.x = k.x + fx * (Hinten ? -3.4 : 2); g.z = k.z + fz * (Hinten ? -3.4 : 2); g.Leben = SCHILD_T + (Hinten ? 0 : SCHILD_FLUG); g.Tempo = k.v + 40; if (T->bArena && !Hinten) { g.vx = fx * (k.v + 24); g.vz = fz * (k.v + 24); } Neu(); break;
 		case I_BREZEL: { const double r = Hinten ? -1 : 1, v = Hinten ? 34 : FMath::Max(50., k.v + 18); g.Art = 0; g.x = k.x + fx * r * 2.6; g.z = k.z + fz * r * 2.6; g.vx = fx * r * v; g.vz = fz * r * v; g.Leben = 4.5; Neu(); break; }
 		case I_ZWERG: g.Art = 2; g.x = k.x + fx * 2.8; g.z = k.z + fz * 2.8; g.vx = fx * ZWERG_V; g.vz = fz * ZWERG_V; g.Leben = T->bArena ? 5 : ZWERG_T; g.Ziel = Vor(i, T->bArena ? 60 : 160); Neu(); break;
@@ -114,7 +114,7 @@ namespace GK
 		{
 			FKart &a = K[i], &b = K[j]; if (a.Fest() || b.Fest() || FMath::Abs(a.y - b.y) > 1.8) continue;
 			double dx = b.x - a.x, dz = b.z - a.z; const double l = Weit(dx, dz), R = 2 * R_KART; if (l >= R || l < 1e-6) continue; dx /= l; dz /= l;
-			if ((a.Rakete > 0) != (b.Rakete > 0)) { if (Gegen(i, j)) Treffen(a.Rakete > 0 ? j : i); continue; }
+			if ((a.Rakete > 0 || a.Schirm > 0) != (b.Rakete > 0 || b.Schirm > 0)) { if (Gegen(i, j)) Treffen(a.Rakete > 0 || a.Schirm > 0 ? j : i); if (a.Rakete > 0 || b.Rakete > 0) continue; } // Rakete und Glanzhelm fahren alles um
 			if (T->bArena && (a.Schub > 0) != (b.Schub > 0)) { const bool A = a.Schub > 0; const FKart& r = A ? a : b; if ((FMath::Sin(r.Gier) * dx + FMath::Cos(r.Gier) * dz) * (A ? 1 : -1) > .5 && r.v > 18) Klau(A ? i : j, A ? j : i); }
 			if ((a.Kuckuck > 0) != (b.Kuckuck > 0) && Gegen(i, j)) { FKart &u = a.Kuckuck > 0 ? a : b, &o = a.Kuckuck > 0 ? b : a; if (!(u.KuckuckS > 0) && !(o.KuckuckS > 0) && !(o.Fertig > 0) && !(o.Rakete > 0)) { o.Kuckuck = FMath::Max(u.Kuckuck, 1.5); u.Kuckuck = 0; u.KuckuckS = o.KuckuckS = .9; Melde(M_UHR, &o == &a ? i : j); } }
 			const double ma = b.Masse / (a.Masse + b.Masse), mb = 1 - ma, p = R - l, va = (FMath::Sin(a.Gier) * dx + FMath::Cos(a.Gier) * dz) * a.v, vb = (FMath::Sin(b.Gier) * dx + FMath::Cos(b.Gier) * dz) * b.v, Rel2 = FMath::Max(0., va - vb) * .55 + 2.5;
@@ -154,7 +154,7 @@ namespace GK
 				FKart& k = K[i]; if (G[n].Leben <= 0 || k.Fest() || (o.Von != i && o.Von >= 0 && !Gegen(o.Von, i)) || (o.Von == i && (o.Art == 2 || o.Leben > Eigen[o.Art]))) continue; if (Weit(o.x - k.x, o.z - k.z) < 1.9 && FMath::Abs(k.y - y) < 2.2)
 				{
 					G[n].Leben = 0; if (o.Art != 3) { Treffen(i, 1.1, o.Von, o.Art); continue; } if (k.Schutz > 0 || k.Rakete > 0) continue;
-					if (k.Schirm > 0) { k.Schirm = 0; k.Schutz = 1.2; Melde(M_SCHIRM, i); } else { k.Wirr = UMLEITUNG_T; Melde(M_UMLEITUNG, i); if (o.Von >= 0 && o.Von != i) Meldungen.Add({ M_TAT, o.Von, 3, k.x, k.y, k.z }); }
+					if (k.Schirm > 0) Melde(M_SCHIRM, i); else { k.Wirr = UMLEITUNG_T; Melde(M_UMLEITUNG, i); if (o.Von >= 0 && o.Von != i) Meldungen.Add({ M_TAT, o.Von, 3, k.x, k.y, k.z }); }
 				}
 			}
 		}

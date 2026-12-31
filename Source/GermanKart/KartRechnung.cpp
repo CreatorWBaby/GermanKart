@@ -118,6 +118,7 @@ namespace GK
 	{
 		k = FKart(); T.Ort(-Hinten, Seite, k.x, k.y, k.z, k.Gier); k.s = Mod(-Hinten, T.Laenge); k.d = Seite; k.Weg = -Hinten; k.Sicher = k.s; k.Uhr = -4 * HZ;
 	}
+	double Groesse(const FKart& k) { return k.Zettel > 0 && k.Zettel <= ZETTEL_AN && !(k.Platt > 0) ? FMath::Lerp(1., .5, FMath::Min(1., k.Zettel / .4)) : 1; }
 	void Schleudern(FKart& k, double Zeit) { if (k.Dreher > 0 || k.Schutz > 0 || k.Fest() || k.Rakete > 0 || k.Schirm > 0) return; k.Dreher = Zeit; k.Schutz = Zeit + .6; k.Drift = 0; k.Ladung = 0; k.Schub = 0; k.v *= .55; k.Ereignisse |= E_DREHER; }
 	static void Weg(FKart& k, double Zeit) { k.Weg0 = Zeit; k.v = 0; k.Schub = 0; k.Drift = 0; k.Ladung = 0; k.Dreher = 0; k.Trick = false; k.Ereignisse |= E_ZURUECK; }
 	static void Stossen(FKart& k, double x, double z, double r, double Kraft)
@@ -172,7 +173,7 @@ namespace GK
 		k.Weg += Mod(a.s1 - k.FlugS, T.Laenge) * (u - alt); k.Quer *= .85; k.Lenk *= .85; k.kx = k.kz = k.Gleit = 0; k.Luft = true; k.vy = 8 * FMath::Cos(PI * u);
 		if (u >= 1) { double x, y, z, r; T.Ort(a.s1, a.d1, x, y, z, r); k.Flug = 0; k.Luft = false; k.vy = 0; k.s = Mod(a.s1, T.Laenge); k.d = a.d1; k.y = a.y1; k.Gier = r; k.v = 26; k.Schub = FMath::Max(k.Schub, .5); k.Schutz = FMath::Max(k.Schutz, .8); k.Ereignisse |= E_LANDUNG; }
 	}
-	static void Treffer(FKart& k, double Zeit) { if (k.Schutz > 0 || k.Rakete > 0 || k.Fest()) return; if (k.Schirm > 0) { k.Schirm = 0; k.Schutz = 1.2; return; } k.Dreher = Zeit; k.Schutz = Zeit + 1.4; k.Drift = 0; k.Ladung = 0; k.Schub = 0; k.v *= .6; k.Ereignisse |= E_DREHER; }
+	static void Treffer(FKart& k, double Zeit) { if (k.Schutz > 0 || k.Rakete > 0 || k.Fest()) return; if (k.Schirm > 0) return; k.Dreher = Zeit; k.Schutz = Zeit + 1.4; k.Drift = 0; k.Ladung = 0; k.Schub = 0; k.v *= .6; k.Ereignisse |= E_DREHER; }
 	// Kran, Abkürzungen, rollende Fässer, Laufbänder, Züge und Hämmer
 	static void Geraete(FKart& k, const FStrecke& T, double tw)
 	{
@@ -187,7 +188,7 @@ namespace GK
 		for (const FStelle& f : T.Felsen) if (f.Da(k.Finale) && FMath::Abs(Ab(f.s)) < 6 && k.y - f.y < 4.2)
 		{
 			const double c = FelsTakt(f, t), q = FMath::Square(k.x - f.x) + FMath::Square(k.z - f.z); if (c < FELS_AUF - .05 || c > FELS_WEG - .25 || q >= FMath::Square(f.r + KartR)) continue;
-			if (c < FELS_AUF + .1 && !(k.Rakete > 0)) { if (!(k.Platt > 0) && !(k.Schutz > 0)) { if (k.Schirm > 0) { k.Schirm = 0; k.Schutz = 1.5; } else { k.Platt = 2.2; k.Schutz = 3.2; k.v *= .15; k.Schub = 0; k.Drift = 0; k.Ladung = 0; k.Ereignisse |= E_PLATT; } } }
+			if (c < FELS_AUF + .1 && !(k.Rakete > 0)) { if (!(k.Platt > 0) && !(k.Schutz > 0)) { if (!(k.Schirm > 0)) { k.Platt = 2.2; k.Schutz = 3.2; k.v *= .15; k.Schub = 0; k.Drift = 0; k.Ladung = 0; k.Ereignisse |= E_PLATT; } } }
 			else if (!(k.Platt > 0)) { Stossen(k, f.x, f.z, f.r + KartR, 8); Treffer(k, .7); }
 		}
 		for (const FStelle& z : T.Zuege)
@@ -204,7 +205,7 @@ namespace GK
 		for (const FStelle& h : T.Haemmer)
 		{
 			const double q = Ab(h.s); if (FMath::Abs(q) >= h.w + 1.4 || (h.Seite != 0 && k.d * h.Seite <= -.4) || HammerUnten(h, t) < .55) continue; const bool Drin = FMath::Abs(q) < h.w - .2;
-			if (Drin && Mod(t + h.Phase, HAMMER_T) < HAMMER_UNTEN + .12) { if (!(k.Platt > 0) && !(k.Schutz > 0)) { if (k.Schirm > 0) { k.Schirm = 0; k.Schutz = 1.5; } else { k.Platt = 2.6; k.Schutz = 3.6; k.v *= .15; k.Schub = 0; k.Drift = 0; k.Ladung = 0; k.Ereignisse |= E_PLATT; } } }
+			if (Drin && Mod(t + h.Phase, HAMMER_T) < HAMMER_UNTEN + .12) { if (!(k.Platt > 0) && !(k.Schutz > 0)) { if (!(k.Schirm > 0)) { k.Platt = 2.6; k.Schutz = 3.6; k.v *= .15; k.Schub = 0; k.Drift = 0; k.Ladung = 0; k.Ereignisse |= E_PLATT; } } }
 			else if (!Drin && !(k.Platt > 0) && !(k.Schutz > 0))
 			{
 				// Zu: der Hammer ist eine Wand
@@ -232,7 +233,7 @@ namespace GK
 		k.Uhr++; k.Ereignisse = 0; double st = Kl(E.Lenkung, -1, 1); uint8 b = E.Tasten; const uint8 Neu = b & ~k.Vorher; k.Vorher = b;
 		for (double* f : { &k.Schub, &k.Dreher, &k.Schutz, &k.Gebremst, &k.Schirm, &k.Blitz, &k.Los, &k.Platt, &k.Zug, &k.Langsam, &k.Wirr, &k.KuckuckS, &k.ZettelS }) if (*f > 0) *f = FMath::Max(0., *f - DT);
 		if (k.Kuckuck > DT) k.Kuckuck -= DT; // den Knall entscheidet das Rennen
-		if (k.Zettel > 0) { const bool Fliegt = k.Zettel > ZETTEL_AN; k.Zettel = k.Rakete > 0 ? 0 : FMath::Max(0., k.Zettel - DT); if (Fliegt && k.Zettel <= ZETTEL_AN && k.Schirm > 0) k.Zettel = k.Schirm = 0; }
+		if (k.Zettel > 0) { const bool Fliegt = k.Zettel > ZETTEL_AN; k.Zettel = k.Rakete > 0 ? 0 : FMath::Max(0., k.Zettel - DT); if (Fliegt && k.Zettel <= ZETTEL_AN) { if (k.Schirm > 0) k.Zettel = 0; else if (k.Zettel > 0) { k.Platt = 1.2; k.Schutz = FMath::Max(k.Schutz, 1.8); k.v *= .2; k.Schub = 0; k.Drift = 0; k.Ladung = 0; k.Ereignisse |= E_PLATT; } } }
 		if (k.Raus > 0) return;
 		if (k.Uhr <= 0)
 		{
@@ -278,7 +279,7 @@ namespace GK
 		else if ((b & DRIFT) && !k.Luft && FMath::Abs(st) > .25 && k.v > 14 && !Aus && !(k.Platt > 0) && k.Uhr > 6) k.Drift = st > 0 ? 1 : -1;
 
 		// Tempo
-		double vmax = W.Tempo * k.Faktor * k.Endtempo, a = W.Beschleunigung * k.Anzug; if (k.Platt > 0) vmax *= .55; if (k.Langsam > 0) vmax *= .78; if (k.Zettel > 0 && k.Zettel <= ZETTEL_AN) vmax *= .74; if (k.Kuckuck > 0) vmax *= 1.07; if (k.Zug > 0) { vmax *= 1.22; a *= 1.6; } if (k.Schub > 0) { vmax *= 1.36; a = 62; } else if (Neben) vmax *= k.Gras; if (Nass && !k.Luft) { vmax *= 1 + .02 * k.Nass; a *= 1 + .1 * k.Nass; } else if (!k.Luft && !Neben && T.Grund(k.s)) { vmax *= 1 + .09 * (k.Gras - .55); a *= 1 + .5 * (k.Gras - .55); } /* Geländereifen ziehen auf losem Boden besser */ else if (Glatt) { vmax *= 1 + .012 * k.Eis; a *= 1 + .1 * k.Eis; } if (!k.Drift && FMath::Abs(Hier.q) < .1) vmax *= 1 - .07 * FMath::Abs(k.Lenk); if (!k.Luft) vmax *= 1 + .16 * FMath::Min(.4, FMath::Abs(Hier.q)); // Steilkurven tragen: kein Tempoverlust beim Lenken
+		double vmax = W.Tempo * k.Faktor * k.Endtempo, a = W.Beschleunigung * k.Anzug; if (k.Platt > 0) vmax *= .55; if (k.Langsam > 0) vmax *= .78; if (k.Zettel > 0 && k.Zettel <= ZETTEL_AN) vmax *= .6; if (k.Schirm > 0) { vmax *= 1.18; a *= 1.3; } if (k.Kuckuck > 0) vmax *= 1.07; if (k.Zug > 0) { vmax *= 1.22; a *= 1.6; } if (k.Schub > 0) { vmax *= 1.36; a = 62; } else if (Neben) vmax *= k.Gras; if (Nass && !k.Luft) { vmax *= 1 + .02 * k.Nass; a *= 1 + .1 * k.Nass; } else if (!k.Luft && !Neben && T.Grund(k.s)) { vmax *= 1 + .09 * (k.Gras - .55); a *= 1 + .5 * (k.Gras - .55); } /* Geländereifen ziehen auf losem Boden besser */ else if (Glatt) { vmax *= 1 + .012 * k.Eis; a *= 1 + .1 * k.Eis; } if (!k.Drift && FMath::Abs(Hier.q) < .1) vmax *= 1 - .07 * FMath::Abs(k.Lenk); if (!k.Luft) vmax *= 1 + .16 * FMath::Min(.4, FMath::Abs(Hier.q)); // Steilkurven tragen: kein Tempoverlust beim Lenken
 		if (k.Gebremst > 0) k.v *= .9;
 		else if ((b & GAS) || k.Schub > 0) { if (k.v < vmax) k.v = FMath::Min(vmax, k.v + a * DT * (1 - .75 * FMath::Square(FMath::Max(0., k.v / vmax)))); }
 		else if (!(b & BREMSE)) k.v -= Vz(k.v) * FMath::Min(FMath::Abs(k.v), 7 * DT);
