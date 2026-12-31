@@ -32,3 +32,22 @@ Sachsen (Cup 7):
 | Dresdner Altstadt | zweimal über die Elbe | 1434 m, 4 | Pflaster, Wiese, Parkett, Kies | warmer Mittag | Fahrt auf dem Deck eines Raddampfers und über die Opernbühne |
 | Bastei | hinauf, über Felsen, Klamm, Fluss | 2160 m, 2 | Sand, Fels, Holz, Wasser | Westernsonne | Sprünge über Hängebrücken, Wildwasser auf der Elbe |
 | Völkerschlachtdenkmal | Schleife um den Denkmalhügel | 1118 m, 5 | Platten, Pflaster, Wasser | Fackelnacht | Ruhmeshalle, große Treppe in den See, Kanonenkugeln |
+
+Niedersachsen (Cup 8, wird 0.10.0). Verläufe sind geprüft: Runde geschlossen, Kreuzung mit genug Höhe, keine Engstellen. Kulissen fehlen noch:
+
+| Strecke | Form | Länge, Runden | Boden | Licht | Das gibt es nur hier |
+|---|---|---|---|---|---|
+| Leuchtturm Pilsum | Deich, Schnecke um den Turm, über den Deich zurück | 1844 m, 3 | Klinker, Gras, Sand | windiger Vormittag | Wendel um den rot-gelben Turm, Böen auf dem Deich |
+| Lüneburger Heide | langer Bogen über den Heideberg | 1611 m, 3 | Sand, Heide, Kopfstein | violetter Abend | Heidschnucken, Bienenkörbe, Findlinge |
+| Rammelsberg im Harz | Stadt, Berg, Stollen, zweiter Hügel | 1993 m, 2 | Pflaster, Erz, Holz, Wasser | Herbst, im Berg Lampenlicht | Fahrt durch Radkammern, gefluteter Stollen |
+
+```js
+// pilsum (tower: Mitte der Kurve 5, Abschnitt 6 kreuzt 4 auf einer Brücke)
+weg: [g(120,0,10.5),k(90,40,1,9.5),g(70,3,10),k(-90,45,5,9.5),g(230,6,9.5),k(270,42,16,8.5),g(110,11,9),f(267.2,1,11),k(-90,50,0,10),f(128.1,0,11),k(-40,60,0,10),k(80,60,0,10),k(-40,60,0,10),g(60,0,10),k(-90,45,0,10),g(140,0,10),k(-90,45,0,10.5)]
+// heide
+weg: [f(171.6,0,10),k(40,70,2,9.5),k(-120,50,6,9),f(217.9,9,9),k(150,50,14,9),g(110,19,9),k(90,35,22,9),g(35,19,10),k(-70,60,8,9.5),g(85,3,10),k(110,50,2,9.5),g(150,3,9),k(-80,45,4,9),k(80,60,3,9.5),g(60,0,10),k(160,45,0,10)]
+// harz (Stollen etwa 6.9 bis 12)
+weg: [g(110,0,10),k(90,40,4,9.5),g(60,10,9),k(-60,60,16,9),k(120,45,22,9),k(-60,60,27,9),g(60,30,9),k(-90,45,24,8.5),g(150,10,10),k(180,36,4,9),g(110,-2.5,10),k(-90,40,-2.5,10),g(70,0,9.5),k(90,45,0,10),f(145.2,2,10),k(90,45,6,9.5),g(90,12,9),k(-50,60,14,9),k(100,55,12,9),k(-50,60,8,9),f(263,0,11),k(90,40,0,10)]
+```
+
+Einbauen an diesen Stellen: `track.js` (TRACKS, CUPS), neue Datei `niedersachsen.js`, `world.js` (Import, LANDS, `vorab`-Liste), `leben.js` (Flagge, Vögel), `szenen.js` (Randszenen), in Unreal `Strecken.cpp`, `KartFigur.cpp` (Umgebungsklang), `KartRechnung.cpp` (Gegner), Musik.
