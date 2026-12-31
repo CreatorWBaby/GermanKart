@@ -51,3 +51,11 @@ weg: [g(110,0,10),k(90,40,4,9.5),g(60,10,9),k(-60,60,16,9),k(120,45,22,9),k(-60,
 ```
 
 Einbauen an diesen Stellen: `track.js` (TRACKS, CUPS), neue Datei `niedersachsen.js`, `world.js` (Import, LANDS, `vorab`-Liste), `leben.js` (Flagge, Vögel), `szenen.js` (Randszenen), in Unreal `Strecken.cpp`, `KartFigur.cpp` (Umgebungsklang), `KartRechnung.cpp` (Gegner), Musik.
+
+Schleswig-Holstein (Cup 9, wird 0.11.0). Verläufe sind geprüft, stehen mit `soon: true` in `track.js`. Kulissen fehlen noch:
+
+| Strecke | Form | Länge, Runden | Boden | Licht | Das gibt es nur hier |
+|---|---|---|---|---|---|
+| Sylt und Wattenmeer | Dünen, Sprung vom Roten Kliff, Strand, Autozug auf dem Damm, Watt | 1904 m, 3 | Muschelkies, Bohlen, Sand, Riffelblech, Watt | goldene Abendsonne | Das Wasser im Watt steigt von Runde zu Runde |
+| Holstentor Lübeck | enge Altstadt, Schleife durch die Marzipanfabrik | 1669 m, 3 | verschneites Pflaster, Marzipan, Fliesen | blaue Stunde im Schnee | Fahrt durchs Holstentor, Marzipanfabrik mit Stempeln und Bändern |
+| Kieler Förde | Kai, Schleife durch und über eine Fähre, Sprung ins Wasser, Schleuse | 1880 m, 2 | Beton, Schiffsdeck, Wasser, Stahl | klarer Mittag voller Spinnaker | Fahrt durch das Autodeck einer Fähre, Schleuse hebt das Wasser |

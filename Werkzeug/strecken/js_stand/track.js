@@ -166,6 +166,21 @@ export const TRACKS = [
     abk: [{ at: 4.3, d: -5.6, to: 7.4, d2: -3, finale: 1 }],
   },
   {
+    id: 'sylt', name: 'Schleswig-Holstein', ort: 'Sylt und Wattenmeer', soon: true, info: 'Über das Rote Kliff und durchs Watt', tip: '', shoulder: 3.6, runden: 3,
+    weg: [g(150, 0, 10.5), k(-50, 70, 4, 9.5), k(100, 50, 12, 9), g(70, 17, 9), k(-50, 60, 21, 9), g(110, 22, 10), g(75, 2.5, 11), k(110, 65, .4, 11), g(110, .4, 11), k(-50, 70, .4, 11), k(90, 55, 1, 10), f(45.1, 7, 9), k(70, 60, 8, 9), f(177, 8, 8.5), k(-70, 60, 1, 10), g(50, -.5, 11), k(130, 58, -.6, 11.5), k(-90, 55, -.5, 11.5), g(60, -.4, 11), k(60, 60, 0, 10.5), g(60, 0, 10), k(110, 50, 0, 10.5)],
+    boxes: [],
+  },
+  {
+    id: 'luebeck', name: 'Schleswig-Holstein', ort: 'Holstentor Lübeck', soon: true, info: 'Durchs Holstentor in die Marzipanfabrik', tip: '', shoulder: 3.5, runden: 3,
+    weg: [g(150, 0, 11), k(90, 32, 0, 9.5), g(80, 0, 9), k(-90, 30, 0, 9), g(60, 1, 9), k(-90, 30, 2, 9), g(110, 6, 9), k(180, 34, 10, 9), f(44.7, 10, 9.5), k(-60, 50, 6, 9.5), k(60, 50, 3, 9.5), g(60, 0, 10), k(90, 40, 0, 10), g(90, 0, 10), k(-50, 55, 0, 9.5), k(100, 48, 0, 9.5), k(-50, 55, 0, 10), f(181.6, 0, 10), k(90, 36, 0, 10), g(80, 0, 9.5), k(60, 45, 0, 10), k(-60, 45, 0, 10), k(90, 40, 0, 10.5)],
+    boxes: [],
+  },
+  {
+    id: 'kiel', name: 'Schleswig-Holstein', ort: 'Kieler Förde', soon: true, info: 'Mit der Fähre über die Förde', tip: '', shoulder: 3.5, runden: 2,
+    weg: [g(200, 0, 11), k(80, 55, 0, 10), g(90, 4, 9.5), k(-100, 45, 8, 9), g(120, 12, 9), k(200, 40, 18, 9), g(130, 24, 9), g(90, 1, 11), k(-70, 60, 0, 11), f(181.1, 0, 11), k(110, 55, 0, 10.5), f(226.8, 0, 10), k(90, 45, 6, 9.5), g(130, 9, 9), k(-60, 50, 7, 9.5), k(110, 60, 0, 10.5)],
+    boxes: [],
+  },
+  {
     id: 'sh', name: 'Schleswig-Holstein', ort: 'Wattenmeer', soon: true, info: 'Wattenmeer und Holstentor', tip: 'Bei Flut ist nur die Mitte trocken. Böen drücken dich zur Seite, ein Regenschirm hält sie ab.', shoulder: 5,
     pts: [[0, 0, 0, 9], [80, 0, 0, 9], [154, 14, 1, 9], [202, 66, 2, 9], [190, 132, 2, 8.5], [130, 160, 1, 8.5], [64, 144, 0, 9], [2, 152, 0, 9], [-44, 196, 0, 9], [-108, 208, 1, 9], [-160, 166, 2, 9], [-156, 102, 2, 9], [-178, 48, 1, 9], [-140, 4, 0, 9], [-70, 0, 0, 9]],
     ramps: [{ at: 11.3, len: 9, h: 2.5 }],
