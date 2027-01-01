@@ -214,6 +214,7 @@ const SZENEN = {
   frankfurt(L) { L.vogel = [[40, 30, 136, 80], [-60, 70, -100, 60]]; }, saalburg(L) { L.vogel = [[-74, 45, -122, 50], [160, 60, -240, 70]]; }, wilhelmshoehe(L) { L.vogel = [[40, 40, -40, 60], [-260, 70, 90, 60]]; },
   bw(L) { L.bahn({ margin: 28, over: .7, color: GOLD, trains: 4, cars: 4, v: 16, deck: 0xb8ae9c }); L.verkehr(L.strasse(54), .7); },
   kirmes(L) { L.bahn({ margin: 128, over: 7.6, color: RED, trains: 4, cars: 4, v: 16, stop: 5 }); L.vogel = [[60, 34, 40, 60], [-60, 40, -30, 70]]; },
+  luebeck(L) { L.vogel = [[60, 70, 110, 60], [230, 30, 230, 50]]; }, kiel(L) { L.vogel = [[110, 30, 120, 70], [60, 24, 340, 60], [300, 34, 300, 60], [-90, 30, 200, 40]]; },
   sh(L) { L.bahn({ margin: 34, over: .7, art: 'gueter', color: 0x1f5a8a, trains: 2, cars: 9, v: 14 }); L.verkehr(L.strasse(62), .5); },
 };
 const FLAGGE = { dresden: 'sachsen', bastei: 'sachsen', denkmal: 'sachsen', hamburg2: 'hamburg', hamburg3: 'hamburg', berlin2: 'berlin', berlin3: 'berlin', bayern2: 'bayern', bayern3: 'bayern', nrw2: 'nrw', nrw3: 'nrw', heidelberg: 'bw', schwarzwald: 'bw', stuttgart: 'bw', frankfurt: 'hessen', saalburg: 'hessen', wilhelmshoehe: 'hessen', heide: 'niedersachsen', harz: 'niedersachsen', pilsum: 'niedersachsen', sylt: 'sh', luebeck: 'sh', kiel: 'sh' };

@@ -13,6 +13,12 @@ struct GK {
     float2 q,f;float r,e,v,m;
     // Brunnenbecken und Teiche: laufende Kräusel und Lichtnetz am Grund
     // Trockener Sand: vom Wind gelegte Rippeln, Fußspuren verweht, Muschelsplitter und glitzernde Körner
+    // Zugefrorener See: dunkle Tiefe, helle Sprünge, eingefrorene Blasen, verwehter Schnee
+    if(k>23.5){q=p.xz;e=1.-smoothstep(.03,.2,w);float fl=fb(q*.22),s1=smoothstep(.035,.0,abs(fb(q*.31+7.)-.5)),s2=smoothstep(.03,.0,abs(fb(q*.9+19.)-.48))*e,wh=smoothstep(.55,.72,fb(q*.16+30.)*.8+vn(q*1.3)*.2);float2 ci=floor(q/.3);float bl=h21(ci)>.8?1.-smoothstep(.02,.05,length(frac(q/.3)-.5-(float2(h21(ci+3.),h21(ci+9.))-.5)*.6)*.3):0;
+      float3 cc=c*(.55+.6*fl)+s1*.30+s2*.16+bl*e*.16;cc=lerp(cc,float3(.86,.91,.97),wh*.85);return float4(cc,.012*wh+.004*s1);}
+    // Schnee: vom Wind geglättete Wellen, Kristalle, kleine Klumpen, im Schatten bläulich
+    if(k>22.5){q=n.y>.45?p.xz:u;e=1.-smoothstep(.02,.14,w);float e2=1.-smoothstep(.004,.02,w),fl=fb(q*.35),kl=vn(q*9.)*.6+vn(q*23.)*.4,wi=vn(float2(dot(q,float2(.8,.6))*3.2,dot(q,float2(-.6,.8))*.9)+fl*2.),gl=step(.985,h21(floor(q*140.)))*e2;
+      float3 cc=c*lerp(float3(.84,.90,.99),float3(1.02,1.02,1.02),saturate(.25+.75*fl+.3*(wi-.5)))*(1+.07*(kl-.5)*e)+gl*.22;return float4(cc,e*(.010*wi+.006*kl)+.03*fl);}
     if(k>21.5){q=n.y>.5?p.xz:u;e=1.-smoothstep(.02,.14,w);float e2=1.-smoothstep(.006,.03,w),fl=fb(q*.33),wa=fb(q*.8+5.)*3.4+vn(q*3.1)*.5,ph=dot(q,float2(.82,.57))/.24+wa;f.x=frac(ph);float ri=f.x<.68?f.x/.68:(1.-f.x)/.32;ri*=smoothstep(.30,.55,fb(q*.21+9.));float de=smoothstep(.42,.7,vn(q*1.7+3.))*smoothstep(.5,.75,fb(q*.6+20.));
       float2 ci=floor(q/.42);float h=h21(ci),mu=h>.86?1.-smoothstep(.016,.026,length((frac(q/.42)-.5-(float2(h21(ci+7.),h21(ci+13.))-.5)*.7)*.42*float2(1.,1.6))):0;float ko=h21(floor(q*170.));
       float3 cc=c*(.80+.20*ri*e+.42*(fl-.45)-.12*de+.18*(vn(q*37.)-.5)*e+.14*(ko-.5)*e2);cc=lerp(cc,float3(.86,.80,.72)*(.7+.3*h21(ci+3.)),mu*e*.9);return float4(cc,e*(.013*ri+.004*vn(q*37.)+.012*mu-.018*de)+.05*fl);}

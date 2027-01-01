@@ -65,6 +65,40 @@ def alle(ziel):
     for i, t0 in enumerate((0, .07, .155, .26, .39)): f0 = 118 - i * 13; ton(a, t0, .075 + i * .012, lambda u: f0 * (1.25 - .5 * u), .85 - i * .09, 'saege', .003, .05); rauschen(a, t0, .08, lambda u: 700 - 60 * i, .6, .6 - i * .07, .002, .06, z)
     for i in range(6): ton(a, .58 + i * .098, .075, lambda u: 88 + 34 * sin(math.pi * u), .5, 'eckig', .012, .03); ton(a, .58 + i * .098, .07, lambda u: 610 + 90 * u, .12, 'saege', .01, .03); rauschen(a, .58 + i * .098, .05, lambda u: 2400, .5, .2, .004, .03, z)
     ton(a, 1.17, .36, lambda u: 70 + 150 * u ** .5, .8, 'saege', .008, .2); rauschen(a, 1.17, .3, lambda u: 900 + 900 * u, .5, .45, .005, .2, z); raus(ziel, 'absauf', a, .88)
+# Driften in Schichten, jede eine nahtlose Schleife: Quietschen (zwei Reifen, die immer wieder greifen und rutschen), Gummi, das über den Boden schrubbt, und loser Boden. Dazu ein kurzes Aufjaulen beim Einlenken
+def schleife(a, n):                                                      # letztes Stück weich über den Anfang blenden
+    for i in range(n): u = i / n; a[i] = a[i] * math.sqrt(u) + a[len(a) - n + i] * math.sqrt(1 - u)
+    return a[:len(a) - n]
+def rau(ziel, name, a, spitze):                                          # wie raus, aber ohne Ausblenden, damit die Schleife nicht atmet
+    m = sorted(map(abs, a))[int(len(a) * .999)] or 1; a = [math.tanh(1.1 * x / m) / math.tanh(1.1) * spitze for x in a]
+    with wave.open(f'{ziel}/S_{name}.wav', 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes(struct.pack(f'<{len(a)}h', *(int(max(-1, min(1, x)) * 32767) for x in a)))
+    print(name, round(len(a) / R, 2), 's, RMS', round(math.sqrt(sum(x * x for x in a) / len(a)), 3))
+def wandern(z, n, schritt, tempo):                                       # langsam schwankender Zufallswert zwischen -1 und 1
+    v = ziel = 0; L = []
+    for i in range(n):
+        if i % schritt == 0: ziel = z.uniform(-1, 1)
+        v += (ziel - v) * tempo; L.append(v)
+    return L
+def quietschen(d, seed, f0, jaul=None):
+    n = int(d * R); z = random.Random(seed); a = [0.0] * n
+    for st, (v, g) in enumerate(((1, 1), (1.187, .7))):
+        weit, eng, kraft = wandern(z, n, 5200, .0005), wandern(z, n, 260, .012), wandern(z, n, 1900, .002); p = z.random(); b1 = l1 = b2 = l2 = 0
+        for i in range(n):
+            f = f0 * v * (1 + .05 * weit[i] + .028 * eng[i]) * (jaul(i / n) if jaul else 1); p += f / R; q = PI2 * p
+            roh = sin(q) + .62 * sin(2 * q + .4) + .46 * sin(3 * q + 1.1) + .2 * sin(4 * q) + .16 * sin(5 * q + .7); h = z.uniform(-1, 1)
+            x = math.tanh(roh * (1.1 + .5 * kraft[i])) * (.72 + .4 * kraft[i] + .22 * eng[i]) + h * .1
+            g1 = 2 * sin(math.pi * 1150 / R); k = x - l1 - .8 * b1; b1 += g1 * k; l1 += g1 * b1; g2 = 2 * sin(math.pi * 2500 / R); k = x - l2 - .7 * b2; b2 += g2 * k; l2 += g2 * b2
+            a[i] += g * (.5 * l2 + .75 * b1 + .32 * b2)
+    return a
+def drift(ziel):
+    rau(ziel, 'drift', schleife(quietschen(3.3, 21, 540), int(.3 * R)), .8)
+    n = int(2.9 * R); z = random.Random(22); a = [0.0] * n; rauschen(a, 0, 2.9, lambda u: 260, .55, 1.2, .001, .001, z); rauschen(a, 0, 2.9, lambda u: 720, .8, .5, .001, .001, z); rauschen(a, 0, 2.9, lambda u: 2100, 1, .16, .001, .001, z); ro, pu = wandern(z, n, 900, .004), wandern(z, n, 4200, .0006)
+    for i in range(n): a[i] *= (.8 + .35 * ro[i] + .3 * pu[i]) * (1 + .28 * sin(PI2 * 41 * i / R + 2 * ro[i]))
+    rau(ziel, 'drift_gummi', schleife(a, int(.3 * R)), .8)
+    a = [0.0] * n; z = random.Random(23); rauschen(a, 0, 2.9, lambda u: 480, .7, .5, .001, .001, z); rauschen(a, 0, 2.9, lambda u: 3200, 1.1, .2, .001, .001, z)
+    for i in range(1500): d = .004 + z.random() * .02; rauschen(a, z.random() * 2.86, d, lambda u, f=900 + 5200 * z.random() ** 2: f, .35, 1.4 * z.random() ** 3, .0008, d * .8, z)
+    rau(ziel, 'drift_lose', schleife(a, int(.3 * R)), .8)
+    a = quietschen(.5, 24, 560, lambda u: .78 + .5 * u ** .45); n = len(a); a = [x * min(1, i / (.012 * R)) * (1 - i / n) ** 1.1 for i, x in enumerate(a)]; rauschen(a, 0, .2, lambda u: 420, .5, .9, .002, .16); raus(ziel, 'drift_an', a, .8)
 # Gewitter: erst grollt und knistert die Wolke, dann ein peitschender Schlag mit langem Nachrollen
 def gewitter(ziel):
     a = feld(1.5); z = random.Random(5); rauschen(a, 0, 1.45, lambda u: 90 + 60 * sin(u * 9), .5, .9, .25, .3, z)
@@ -75,4 +109,4 @@ def gewitter(ziel):
     rauschen(a, .02, .5, lambda u: 2600 * (1 - u) ** 2 + 200, .35, 1.3, .002, .4, z); ton(a, .01, .5, lambda u: 120 * (1 - .65 * u), 1.1, 'saege', .003, .35)
     for i in range(5): rauschen(a, .22 + i * .3 + z.random() * .1, .75, lambda u: 210 - 110 * u, .4, .8 * .72 ** i, .1, .5, z)
     raus(ziel, 'donner', a, .95)
-gewitter(sys.argv[1]) if 'gewitter' in sys.argv else alle(sys.argv[1])
+{'gewitter': gewitter, 'drift': drift}.get(sys.argv[-1], alle)(sys.argv[1])

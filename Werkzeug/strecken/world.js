@@ -16,8 +16,10 @@ import { LANDS as BW } from './bw.js';
 import { LANDS as SACHSEN } from './sachsen.js';
 import { LANDS as NIEDERSACHSEN } from './niedersachsen.js';
 import { LANDS as SCHLESWIG, strandball, tieflader } from './schleswig.js';
+import { LANDS as LUEBECK, schneeball, kartoffel } from './luebeck.js';
+import { LANDS as KIEL, boje } from './kiel.js';
 import { LANDS as HESSEN, vorab } from './hessen.js';
-const LANDS = { ...EICHEN, ...HAMBURG, ...BERLIN, ...BAYERN, ...NRW, ...BW, ...HESSEN, ...SACHSEN, ...NIEDERSACHSEN, ...SCHLESWIG, ...KIRMES };
+const LANDS = { ...EICHEN, ...HAMBURG, ...BERLIN, ...BAYERN, ...NRW, ...BW, ...HESSEN, ...SACHSEN, ...NIEDERSACHSEN, ...SCHLESWIG, ...LUEBECK, ...KIEL, ...KIRMES };
 import { Belag, LOSE } from './belag.js';
 import { NAME } from './name.js';
 
@@ -45,7 +47,7 @@ const startampel = b => { const Z = 0x1c1d26, R = 0x343845, GELB = 0xffc21a; b.a
   for (let i = 0; i < 9; i++) b.add(G.box(.9, .035, .03), 0x4a4f5c, i % 3 * 1.9 - 1.9, 4.9 + (i / 3 | 0) * .25, .33); for (const e of [-1, 1]) { b.add(G.cyl(.11, .13, .1, 12), 0x2a2a38, e * 2.95, 6.56, 0); b.as(PAT.glow, () => b.add(G.dome(.1, 12), 0xffa02a, e * 2.95, 6.6, 0)); } };
 export class World {
   constructor(T, quality = 2) {
-    vorab(T); for (const l of [NRW.nrw3, ...Object.values(BW), ...Object.values(SACHSEN), ...Object.values(NIEDERSACHSEN), ...Object.values(SCHLESWIG)]) l.w = { T }; this.T = T; this.th = THEMES[T.def.id]; this.kinds = new Map(KINDS); if (this.th.night) for (const c of [LIT, 0xfff3b0]) this.kinds.set(c, PAT.glow); this.q = quality; this.root = new THREE.Group(); this.tick = []; this.rnd = rng(T.index * 99 + 5); this.solid = []; this.pools = [];
+    vorab(T); for (const l of [NRW.nrw3, ...Object.values(BW), ...Object.values(SACHSEN), ...Object.values(NIEDERSACHSEN), ...Object.values(SCHLESWIG), ...Object.values(LUEBECK), ...Object.values(KIEL)]) l.w = { T }; this.T = T; this.th = THEMES[T.def.id]; this.kinds = new Map(KINDS); if (this.th.night) for (const c of [LIT, 0xfff3b0]) this.kinds.set(c, PAT.glow); this.q = quality; this.root = new THREE.Group(); this.tick = []; this.rnd = rng(T.index * 99 + 5); this.solid = []; this.pools = [];
     const R = this.root; this.b = new Build(this.kinds); this.moving = [];
     this.sky(); this.landmarks(); this.terrain(); this.road(); this.tunnels(); this.crossings(); this.props(); this.gate(); this.leben = belebe(this); this.szenen = szenen(this); this.nature(); this.life(); this.leben.finish();
     R.add(this.b.mesh()); for (const m of [...R.children]) if (m.isMesh && !m.isInstancedMesh) this.cells(m, m === this.sea ? 330 : 110);
@@ -278,7 +280,7 @@ void main(){vec3 n=normalize(v);vec3 c=mix(b,a,smoothstep(-.02,.55,n.y));
     // Pakete mit Items
     this.boxes = new Boxes(T, R);
     // Rollende Fässer
-    this.rollers = T.rollers.map(r => { if (r.pendel) return this.pendel(r); if (r.look === 'heu') return this.heuballen(r); if (r.look === 'erz') return this.erzbrocken(r); if (r.look === 'bossel') return this.bosselkugel(r); if (r.look === 'strandball') return strandball(this, r); const b = new Build(); b.add(G.lathe([[0, -1.3], [1.15, -1.3], [1.45, -.5], [1.5, 0], [1.45, .5], [1.15, 1.3], [0, 1.3]]), 0xc78a4e, 0, 0, 0, PI / 2); for (const z of [-1, -.45, .45, 1]) b.add(G.tor(Math.abs(z) > .9 ? 1.3 : 1.47, .07, 8, 28), 0x4f5766, 0, 0, z); b.add(G.cyl(.4, .4, 2.7, 6), GOLD, 0, 0, 0, PI / 2); const g = new THREE.Group(), m = b.figure(.06); g.add(m); R.add(g); return { r, g, m }; });
+    this.rollers = T.rollers.map(r => { if (r.pendel) return this.pendel(r); if (r.look === 'heu') return this.heuballen(r); if (r.look === 'erz') return this.erzbrocken(r); if (r.look === 'bossel') return this.bosselkugel(r); if (r.look === 'strandball') return strandball(this, r); if (r.look === 'schneeball') return schneeball(this, r); if (r.look === 'boje') return boje(this, r); if (r.look === 'kartoffel') return kartoffel(this, r); const b = new Build(); b.add(G.lathe([[0, -1.3], [1.15, -1.3], [1.45, -.5], [1.5, 0], [1.45, .5], [1.15, 1.3], [0, 1.3]]), 0xc78a4e, 0, 0, 0, PI / 2); for (const z of [-1, -.45, .45, 1]) b.add(G.tor(Math.abs(z) > .9 ? 1.3 : 1.47, .07, 8, 28), 0x4f5766, 0, 0, z); b.add(G.cyl(.4, .4, 2.7, 6), GOLD, 0, 0, 0, PI / 2); const g = new THREE.Group(), m = b.figure(.06); g.add(m); R.add(g); return { r, g, m }; });
     // Schmiedehämmer
     this.presses = T.presses.map(pr => {
       if (pr.h) return this.kurzhammer(pr);

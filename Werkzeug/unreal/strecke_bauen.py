@@ -6,7 +6,7 @@ log = N.log; E = unreal.EditorAssetLibrary; AT = MA.AT; NAMEN = os.environ.get('
 t0 = time.time()
 
 def scharf(x):  # Bilder mit krummen Maßen bekämen sonst keine Verkleinerungsstufen: von weitem flimmern sie, von nahem sieht man Klötzchen
-    for n, v in dict(power_of_two_mode=unreal.TexturePowerOfTwoSetting.STRETCH_TO_POWER_OF_TWO, mip_gen_settings=unreal.TextureMipGenSettings.TMGS_SHARPEN2, compression_settings=unreal.TextureCompressionSettings.TC_BC7, never_stream=True).items(): x.set_editor_property(n, v)
+    for n, v in dict(power_of_two_mode=unreal.TexturePowerOfTwoSetting.STRETCH_TO_POWER_OF_TWO, mip_gen_settings=unreal.TextureMipGenSettings.TMGS_SHARPEN2, compression_settings=unreal.TextureCompressionSettings.TC_BC7, never_stream=True, flip_green_channel=False, lod_group=unreal.TextureGroup.TEXTUREGROUP_WORLD).items(): x.set_editor_property(n, v)
 def texturen(daten, ordner):
     aus, auf = {}, []
     kach = {d['tex']: d.get('kachel', 0) for d in daten['materialien'] if 'tex' in d}

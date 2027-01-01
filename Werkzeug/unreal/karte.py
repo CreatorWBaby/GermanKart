@@ -116,13 +116,13 @@ def bauen(NAME):
     def punkt(sm, d=0):
         i = int(round(sm / x['step'])) % x['n']; return V((x['x'][i] - x['tz'][i] * d) * 100, (x['z'][i] + x['tx'][i] * d) * 100, x['y'][i] * 100), math.degrees(math.atan2(x['tz'][i], x['tx'][i]))
     # Bei Tag sind Tunnel, Säle und Stollen innen beleuchtet
-    if not nacht or NAME in ('Zollverein', 'Denkmal'): # Werkhalle und Stollen brauchen auch nachts etwas Licht
+    if not nacht or NAME in ('Zollverein', 'Denkmal', 'Luebeck'): # Werkhalle und Stollen brauchen auch nachts etwas Licht
         for t in x['tunnels']:
             for i in range(max(1, round(t['len'] / 17))):
               sl = t['s'] + (i + .5) * t['len'] / max(1, round(t['len'] / 17)); o, w = punkt(sl); gr = next((g for g in x.get('grate') or [] if 0 < sl - g['s'] < g['len']), None); j = int(sl / x['step']) % x['n']; stollen = t.get('style') == 'stollen'
               # Teilt eine Trennwand den Stollen, bekommt jeder Weg seine eigenen Lampen
               for e in ([(gr['d'] - gr['w'] - x['hw'][j]) / 2, (gr['d'] + gr['w'] + x['hw'][j]) / 2] if gr else [0]):
-                a = neu(unreal.PointLight, V(o.x - x['tz'][j] * e * 100, o.y + x['tx'][j] * e * 100, o.z + (t['h'] - (3.4 if gr else 2.4)) * 100), name=f"Tunnel_{i}_{int(e)}"); setz(a.point_light_component, mobility=unreal.ComponentMobility.MOVABLE, intensity_units=unreal.LightUnits.CANDELAS, intensity=(170.0 if stollen else 60.0) if nacht else 720.0 if t.get('style') == 'radstube' else 150.0, attenuation_radius=5200.0 if t.get('style') == 'radstube' else 2800.0, source_radius=50.0, light_color=unreal.Color(*{'vitriol': (235, 222, 120, 255), 'waben': (120, 205, 255, 255), 'stollen': (165, 216, 255, 255), 'grube': (140, 205, 255, 255)}.get(t.get('style'), (196, 230, 255, 255))), cast_shadows=False)
+                a = neu(unreal.PointLight, V(o.x - x['tz'][j] * e * 100, o.y + x['tx'][j] * e * 100, o.z + (t['h'] - (3.4 if gr else 2.4)) * 100), name=f"Tunnel_{i}_{int(e)}"); setz(a.point_light_component, mobility=unreal.ComponentMobility.MOVABLE, intensity_units=unreal.LightUnits.CANDELAS, intensity=(170.0 if stollen else 190.0 if t.get('style') == 'marzipan' else 60.0) if nacht else 720.0 if t.get('style') == 'radstube' else 150.0, attenuation_radius=5200.0 if t.get('style') == 'radstube' else 2800.0, source_radius=50.0, light_color=unreal.Color(*{'vitriol': (235, 222, 120, 255), 'waben': (120, 205, 255, 255), 'stollen': (165, 216, 255, 255), 'marzipan': (178, 224, 255, 255), 'autodeck': (255, 250, 240, 255), 'grube': (140, 205, 255, 255)}.get(t.get('style'), (196, 230, 255, 255))), cast_shadows=False)
         # Führt die Strecke unter sich selbst durch, hängt unter der oberen Fahrbahn Licht. Kurze Brücken brauchen keins
         q = 15.0; m = int(x['len'] / q); P = [punkt(i * q)[0] for i in range(m)]; tief = [any((a.x - b.x) ** 2 + (a.y - b.y) ** 2 < 900 ** 2 and 450 < b.z - a.z < 3000 for b in P) for a in P]
         for i in range(m):

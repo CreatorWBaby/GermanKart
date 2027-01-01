@@ -2,7 +2,7 @@
 import { wagenseiten, drehgestell, front } from './turm.js';
 import * as THREE from 'three';
 import { G, Build, MAT, SWAY, PAT, REAL, waterMaterial } from './gfx.js';
-import { sample, place, mod, clamp, zone, inGap, trainD, trainWarn, TRAIN } from './track.js';
+import { gratAn, sample, place, mod, clamp, zone, inGap, trainD, trainWarn, TRAIN } from './track.js';
 import { schnucke, schafstall, hunte } from './niedersachsen.js';
 
 const PI = Math.PI, W = 0xffffff, DARK = 0x2a2a38, GOLD = 0xffc62e, STEEL = 0x9fb0c2;
@@ -16,13 +16,15 @@ const STYLE = {
   alex: { wall: [0x8accc4, 0x78bdb5], kind: PAT.brick, stripe: 0x1f6f78, lamp: 0xfff4dc, gap: 7, side: 9.5, out: 0xd9cdb8, outKind: PAT.stone },
   kloster: { wall: [0xf6ead0, 0xecdcb8], kind: PAT.brick, stripe: 0xb8432f, lamp: 0xffe9c0, gap: 7, side: 9.5, out: 0xd9cdb8, outKind: PAT.stone },
   speicher: { hall: 1, side: 4, wall: [0xa8432f, 0x9c3f2c], kind: PAT.brick, stripe: 0x7a3426, lamp: 0xffd9a0, gap: 9, out: 0xa8432f, outKind: PAT.brick, roof: 0x4fa58b },
-  stollen: { round: 1, rough: 1, wall: [0x5d5048, 0x4c423c], kind: 0, lamp: 0xffb95e, gap: 11, beams: 1, out: 0x6b5d52, outKind: 0 },
+  stollen: { round: 1, rough: 1, wall: [0x6d5e54, 0x5a4e46], kind: PAT.rock, lamp: 0xffb95e, gap: 11, beams: 1, out: 0x6b5d52, outKind: 0 },
   salz: { round: 1, rough: 1, wall: [0xf0b8a0, 0xe59c8c], kind: 0, lamp: 0xff9ad8, lamp2: 0x7fd6ff, gap: 9, crystals: 1, out: 0x9aa3a8, outKind: 0 },
   schloss: { wall: [0xfdfaf2, 0xf1e8d8], kind: PAT.stone, stripe: 0x3f73b8, lamp: 0xffd9a0, gap: 7, out: 0xfdfaf2, outKind: PAT.stone },
   festzelt: { wall: [0xfff6e2, 0x2f6fd0], kind: PAT.cloth, stripe: 0xd93a32, lamp: 0xffd98a, lamp2: 0xfff0c0, gap: 5, out: 0xfff6e2, outKind: PAT.cloth },
   eis: { round: 1, rough: 1, wall: [0xbfe4f6, 0x9fd0ee], kind: 0, lamp: 0x8fe0ff, lamp2: 0xffffff, gap: 8, crystals: 1, out: 0xdfeaf4, outKind: 0 },
   dom: { wall: [0x9a93a6, 0x8a8498], kind: PAT.stone, stripe: 0x6b4a8a, lamp: 0xffd9a0, gap: 6, out: 0x8a8296, outKind: PAT.stone },
   fass: { round: 1, wall: [0xa8703c, 0x8a5630], kind: PAT.wood, stripe: 0x565d6b, lamp: 0xffd08a, gap: 6, out: 0x8a5630, outKind: PAT.wood },
+  marzipan: { side: 6, leer: 1, wall: [0xf6ead6, 0xf0dcc6], kind: PAT.brick, stripe: 0xc9506a, lamp: 0xffe2b0, gap: 8, out: 0x9c3f2c, outKind: PAT.brick },
+  autodeck: { side: 4, leer: 1, wall: [0xf2f4f2, 0xdfe6e4], kind: PAT.blech, stripe: 0x1f5fa8, lamp: 0xf4f8ff, gap: 7, out: 0xf4f6f8, outKind: PAT.blech },
   uhrwerk: { wall: [0x8a5630, 0x7a4a2c], kind: PAT.wood, stripe: 0xffc62e, lamp: 0xffe0a0, gap: 7, out: 0x7a4a2c, outKind: PAT.wood },
   skywalk: { offen: 1, wall: [0xe9edf2, 0xe9edf2], kind: 0, lamp: 0xffffff, gap: 9, out: 0xe9edf2, outKind: 0 },
   oper: { wall: [0xa3182c, 0x8e1424], kind: PAT.cloth, stripe: 0xffc62e, lamp: 0xffe0a8, gap: 6, out: 0xcdb184, outKind: PAT.stone },
@@ -50,7 +52,7 @@ export const Wege = {
   // Geländehöhe über Tunneln und neben Zufahrten und Wasserwegen. undefined = normale Höhe
   special(x, z, n, land) {
     const T = this.T, q = this.tunnelAt(n.s); if (q?.haus) return;   // Gebäude über der Straße: das Gelände bleibt, wie die Landschaft es vorgibt
-    if (q) { const u = mod(n.s - q.s, T.len), m = Math.min(u, q.len - u); if (!q.hill && land < -1.5) return Math.max(land, Math.min(-3.6, n.y + q.h + 1.6)); if (!q.hill) return n.e < 24 ? Math.max(-.1, land * clamp((n.e - 14) / 10, 0, 1)) : land; const t = clamp((m + 4) / 26, 0, 1), k = clamp(1 - (n.e - 6) / 60, 0, 1); return Math.max(land, n.y - .5 + (q.h + 2 + q.hill * t * t) * (k * k * (3 - 2 * k)) * clamp((m + 6) / 14, 0, 1)); }
+    if (q) { const u = mod(n.s - q.s, T.len), m = Math.min(u, q.len - u); if (!q.hill && land < -1.5 && !this.th.zu) return Math.max(land, Math.min(-3.6, n.y + q.h + 1.6)); if (!q.hill) return n.e < 24 ? Math.max(-.1, land * clamp((n.e - 14) / 10, 0, 1)) : land; const t = clamp((m + 4) / 26, 0, 1), k = clamp(1 - (n.e - 6) / 60, 0, 1); return Math.max(land, n.y - .5 + (q.h + 2 + q.hill * t * t) * (k * k * (3 - 2 * k)) * clamp((m + 6) / 14, 0, 1)); }
     if (this.trench(n.s)) return n.e < 1.5 ? n.y - .55 : n.e < 20 ? 0 : land;
     if (this.waterAt(n.s) && this.th.river) { const [a, l] = this.th.ufer ?? [7, 15], k = clamp((n.e - a) / l, 0, 1); return -6 + ((land < -3 ? land : Math.max(land, -.2)) + 6) * k * k * (3 - 2 * k); }
   },
@@ -78,9 +80,16 @@ export const Wege = {
       if (!S.nackt) this.strip(p => { const w = p.hw + T.shoulder + 1.8 + (S.side || 0); return [[-w, -4], [-w, z.h + 1.3], [w, z.h + 1.3], [w, -4]]; }, { ...o, skip: s => !shown(s), color: () => S.out, kind: S.outKind }).castShadow = true;
       if (!S.nackt) for (const [s, dir] of [[A, -1], [E, 1]]) this.portal(z, S, s, dir, T.tunnels.find(q => q !== z && (Math.abs(q.s - s) < 2 || Math.abs(q.s + q.len - s) < 2)));
       // Lampen
-      const L = [], L2 = []; for (let s = A + S.gap / 2, i = 0; s < E; s += S.gap, i++) { const p = sample(T, s), xs = S.side ? [-6, 0, 6] : S.round ? [0] : [-4, 4]; for (const d of xs) { const q = place(T, s, d); (S.lamp2 && i % 2 ? L2 : L).push([q.x, p.y + z.h - (S.round ? .34 : .16), q.z, 1, q.yaw]); } if (S.beams || S.round && !S.rough) for (const e of [-1, 1]) { const q = place(T, s, e * (p.hw + T.shoulder)); (S.lamp2 && i % 2 ? L2 : L).push([q.x, p.y + 3.3, q.z, .55, q.yaw]); } }
+      const L = [], L2 = []; for (let s = A + S.gap / 2, i = 0; s < E; s += S.gap, i++) { const p = sample(T, s), gr = gratAn(T, s), W1 = p.hw + T.shoulder, xs = gr ? [(gr.d - gr.w - W1) / 2, (gr.d + gr.w + W1) / 2] : S.side ? [-6, 0, 6] : S.round ? [0] : [-4, 4]; for (const d of xs) { const q = place(T, s, d); (S.lamp2 && i % 2 ? L2 : L).push([q.x, p.y + (gr ? this.decke(z, p, d) : z.h) - (S.round ? .34 : .16), q.z, 1, q.yaw]); } if (S.beams || S.round && !S.rough) for (const e of [-1, 1]) { const q = place(T, s, e * (p.hw + T.shoulder)); (S.lamp2 && i % 2 ? L2 : L).push([q.x, p.y + 3.3, q.z, .55, q.yaw]); } }
       const lg = new Build().add(G.rbox(.55, .16, 2.4, .07), W).geo(), lm = c => new THREE.MeshBasicMaterial({ color: hot(c, 2.4) }); this.scatter(lg, lm(S.lamp), L); if (L2.length) this.scatter(lg, lm(S.lamp2), L2);
-      if (S.beams) { const k = new Build(), P = []; for (let s = A + 3; s < E - 2; s += 5.5) { const p = place(T, s, 0); P.push([p.x, p.y, p.z, 1, p.yaw]); } const w = T.hw[0] + T.shoulder + .2; for (const e of [-1, 1]) { k.add(G.rbox(.55, z.h - 1, .55, .1), 0x8a5630, e * w, (z.h - 1) / 2, 0); k.add(G.rbox(.4, 2.6, .4, .08), 0x9c6433, e * (w - .9), z.h - 2, 0, 0, 0, e * -.8); } k.add(G.rbox(w * 2 + 1.2, .6, .6, .1), 0x8a5630, 0, z.h - .8, 0); this.scatter(k.geo(), MAT, P, true); }
+      if (S.beams) { // Türstöcke aus Holz: überall so breit wie der Weg, in der Abzweigung einer je Seite. Eisenlaschen und Keile halten sie zusammen
+        const Pf = {}, stab = (h, e, s, d) => { const o = place(T, s, d); (Pf[h + '|' + e] ??= []).push([o.x, o.y, o.z, 1, o.yaw]); };
+        for (let s = A + 3; s < E - 2; s += 5.5) {
+          const p = sample(T, s), q = place(T, s, 0), gr = gratAn(T, s), w = p.hw + T.shoulder + .1, teil = gr && gr.w > 1.2, h = +(z.h - (teil ? 2.6 : 1.5)).toFixed(2);
+          for (const [x0, x1] of teil ? [[-w, gr.d - gr.w - .35], [gr.d + gr.w + .35, w]] : [[-w, w]]) { stab(h, 1, s, x0); stab(h, -1, s, x1); b.kind = PAT.wood; b.at(q.x, q.y, q.z, q.yaw, k => k.add(G.rbox(Math.round((x1 - x0 + 1.2) * 4) / 4, .6, .6, .1, 1), 0x8a5630, -(x0 + x1) / 2, h + .2, 0)); b.kind = 0; }
+        }
+        for (const [a, L] of Object.entries(Pf)) { const [h, e] = a.split('|').map(Number), k = new Build(); k.kind = PAT.wood; k.add(G.rbox(.55, h, .55, .1), 0x8a5630, 0, h / 2, 0); k.add(G.rbox(.4, 2.6, .4, .08), 0x9c6433, -e * .9, h - 1, 0, 0, 0, e * -.8); k.kind = PAT.metal; for (const y of [h - .35, .5]) k.add(G.rbox(.66, .16, .66, .04), 0x4a4e58, 0, y, 0); k.kind = 0; this.scatter(k.geo(), MAT, L, true); }
+      }
       if (S.crystals) { const k = new Build(); for (let i = 0; i < 6; i++) { const a = i * 1.1; k.as(PAT.gloss, () => k.add(new THREE.OctahedronGeometry(.5, 0), [0xffd9e8, 0xffffff, 0xbfe8ff][i % 3], Math.cos(a) * .45, .5 + (i % 3) * .3, Math.sin(a) * .45, Math.sin(a) * .5, a, -Math.cos(a) * .5, .5, 2.1 - (i % 3) * .4, .5)); } const P = []; for (let s = A + 5; s < E - 4; s += 6.5) { const e = this.rnd() < .5 ? -1 : 1, p = sample(T, s), q = place(T, s, e * (p.hw + T.shoulder - .1)); P.push([q.x, p.y + .1, q.z, .8 + this.rnd() * 1.1, this.rnd() * 6]); } this.scatter(k.geo(), MAT, P, true); }
       if (z.style === 'festzelt') { // Zeltdach in Streifen, Girlanden innen und Schild über dem Eingang
         const hw = sample(T, A).hw + T.shoulder + 1.8; let j = 0; for (let s = A; s < E - .1; s += 2.4, j++) { const m = Math.min(2.4, E - s), p = place(T, s + m / 2, 0); b.at(p.x, p.y, p.z, p.yaw, k => { k.kind = PAT.cloth; k.add(G.prism(2 * hw + 1.4, 5, m), j % 2 ? 0x2f6fd0 : 0xfff6e2, 0, z.h + 1.3, 0); k.kind = PAT.glow; for (let i = -5; i <= 5; i++) k.add(G.ball(.14, 6, 4), [0xffd98a, 0xff6f6f, 0x8fd0ff][(i + j + 30) % 3], i * hw * .17, z.h - .45 - Math.abs(Math.sin(i * .9)) * .35, 0); k.kind = 0; }); }
@@ -88,12 +97,45 @@ export const Wege = {
       if (S.hall) this.hall(z, S); else if (S.side && !S.leer) this.station(z, S);
       if (z.style === 'elbe') { b.kind = PAT.gloss; for (let s = A + 14; s < E - 8; s += 18) for (const e of [-1, 1]) { const p = sample(T, s), q = place(T, s, e * (p.hw + T.shoulder + .35)); b.at(q.x, q.y + 2.1, q.z, q.yaw - e * PI / 2, k => { k.add(G.rbox(2.6, 1.5, .16, .06, 2), 0x3f7d6a, 0, 0, 0); k.add(G.ball(.36, 12, 8), 0xe8e2cc, -.2, 0, .1, 0, 0, 0, 1.6, .8, .3); k.add(G.cone(.3, .5, 3), 0xe8e2cc, .55, 0, .1, 0, 0, PI / 2, 1, 1, .3); k.add(G.ball(.06, 6, 5), DARK, -.55, .06, .2); }); } b.kind = 0; }
     }
+    this.grate();
     // Stützmauern und Ränder der Zufahrten
     if (T.tunnels.length) for (const e of [-1, 1]) {
       const cr = f => (p, s) => e < 0 ? f(p, s).reverse() : f(p, s), skip = s => !this.trench(s), lip = (p, s) => .55 - p.y;
       this.strip(cr((p, s) => { const w = p.hw + T.shoulder + .62; return [[e * w, -.4], [e * w, lip(p, s)], [e * (w + .5), lip(p, s)], [e * (w + .5), -p.y - .3]]; }), { skip, step: 1.5, color: () => 0xd3ccbc, kind: PAT.stone }).castShadow = true;
       this.strip(cr((p, s) => { const w = p.hw + T.shoulder + 1; return [[e * w, -p.y + .03], [e * (w + 13), -p.y + .03]]; }), { skip, step: 1.5, color: () => new THREE.Color(this.th.ground).multiplyScalar(.8), kind: PAT.grass });
     }
+  },
+  // Höhe der Decke im runden Tunnel an der Stelle d
+  decke(z, p, d) { const w = p.hw + this.T.shoulder + .6 + (STYLE[z.style].side || 0), c = clamp(Math.abs(d) / w, 0, 1) ** (1 / .62); return 1.2 + (z.h - 1.2) * Math.sqrt(1 - c * c) ** .8 * .95; },
+  // Trennwand der Abzweigung: Felsrippe mit Kohleflöz, die oben breiter wird und in zwei Gewölbe übergeht. Vorn Prellbock, Warnstreifen und Wegweiser
+  grate() {
+    const T = this.T, b = this.b;
+    for (const g of T.grate) {
+      const z = this.tunnelAt(g.s + g.len / 2), C = new THREE.Color(), H = p => z ? z.h : 5, stufen = [0, .1, .22, .36, .5, .64, .78, .9, 1];
+      const seite = e => (p, s) => { const q = gratAn(T, clamp(s, g.s + .02, g.s + g.len - .02)) ?? { d: g.d, w: 0 }, i0 = Math.round(s / 2), R = stufen.map((v, j) => { const wulst = v > .5 ? ((v - .5) / .5) ** 2 * 3.4 : 0, rau = j ? (noise(i0, j + (e > 0 ? 20 : 0)) - .5) * .5 : 0, d = q.d + e * (q.w + (wulst + rau) * Math.min(1, q.w / g.w)); return [d, v * (z ? this.decke(z, p, d) + .5 : H(p))]; }); R[0][1] = -.3; return e < 0 ? R : R.reverse(); };
+      for (const e of [-1, 1]) this.strip(seite(e), { from: g.s, to: g.s + g.len, step: 2, kind: PAT.rock, smooth: true, color: (s, j) => { const v = e < 0 ? j : stufen.length - 2 - j, floez = v === 3 || v === 5 && noise(Math.round(s / 8), 3) > .4; return C.set(floez ? 0x23232c : [0x7a695d, 0x6a5b50][Math.floor(s / 6) % 2]).multiplyScalar(.85 + noise(Math.round(s / 2), v) * .3); } }).castShadow = true;
+      // Leitplanke mit Warnstreifen an beiden Seiten, dazwischen Grubenlampen
+      { const PL = [[], []], LA = []; for (let s = g.s + 5, n = 0; s < g.s + g.len - 4; s += 2.2, n++) { const q = gratAn(T, s); if (!q) continue; for (const e of [-1, 1]) { const o = place(T, s, q.d + e * (q.w + .22)), L = [o.x, o.y, o.z, 1, o.yaw]; PL[n % 2].push(L); if (n % 4 === 0) LA.push(L); } }
+        PL.forEach((L, i) => { const k = new Build(); k.kind = PAT.metal; k.add(G.rbox(.2, .34, 2.24, .06), i ? 0xf2c230 : 0x2a2a34, 0, .72, 0); k.add(G.rbox(.24, 1, .24, .05), 0x5a5f6d, 0, .45, 1); this.scatter(k.geo(), MAT, L, true); });
+        const k = new Build(); k.add(G.cyl(.16, .2, .16, 10), 0x4a4e58, 0, 2.5, 0); k.kind = PAT.glow; k.add(G.ball(.2, 10, 8), 0xffcf6a, 0, 2.28, 0); k.kind = 0; k.add(G.tor(.2, .03, 6, 12), 0x4a4e58, 0, 2.28, 0, PI / 2); this.scatter(k.geo(), MAT, LA); }
+      // Kopf: dicker Prellbock aus Holz und Eisen, darüber die Schilder
+      for (const [s, dir] of [[g.s + 1.2, -1], [g.s + g.len - 1.2, 1]]) { const o = place(T, s, g.d); b.at(o.x, o.y, o.z, o.yaw, k => { for (let i = 0; i < 4; i++) { k.kind = PAT.gloss; k.add(G.cyl(1.25, 1.25, .5, 22), i % 2 ? 0xf6f1e4 : 0xe0352b, 0, .27 + i * .5, dir * .7); } k.kind = PAT.metal; k.add(G.cyl(1.36, 1.36, .14, 22), 0x4a4e58, 0, 2.08, dir * .7); k.kind = PAT.glow; k.add(G.ball(.34, 14, 10), 0xffa02e, 0, 2.42, dir * .7); k.kind = 0; }); }
+      for (const [text, e, farbe] of [[g.links, -1, '#1f6f4a'], [g.rechts, 1, '#a8342a']]) if (text) { const s = g.s - 3, p = sample(T, s), W1 = p.hw + T.shoulder, d = e < 0 ? (g.d - W1) / 2 : (g.d + W1) / 2, o = place(T, s, d), br = Math.min(9.5, (e < 0 ? g.d + W1 : W1 - g.d) - 4), y = 4.9, hoch = this.decke(z, p, Math.abs(d)) - y; this.tafel(text, o.x, o.y + y, o.z, o.yaw + PI, br, 1.5, farbe, .3); b.at(o.x, o.y, o.z, o.yaw, k => { k.kind = PAT.metal; for (const x of [-br * .36, br * .36]) k.add(G.cyl(.05, .05, hoch, 8), 0x9fb0c2, x, y + hoch / 2, .12); k.kind = 0; }); }
+    }
+  },
+  // Hammer im engen Stollen: füllt nur die eigene Seite der Abzweigung und hebt nicht höher als die Decke
+  kurzhammer(pr) {
+    const T = this.T, p = sample(T, pr.s), gr = gratAn(T, pr.s), W0 = p.hw + T.shoulder, a = gr ? gr.d + gr.w + .5 : pr.side > 0 ? -.4 : -W0, z = gr || pr.side >= 0 ? W0 : .4, ra = gr ? a : -W0 - 1, rz = gr ? z : W0 + 1, rc = -(ra + rz) / 2, rw = rz - ra, g = new THREE.Group(), pl = place(T, pr.s, 0), H = pr.h; g.position.set(pl.x, pl.y, pl.z); g.rotation.y = pl.yaw; this.root.add(g);
+    const f = new Build(), cx = -(a + z) / 2, cw = z - a; f.kind = PAT.metal;
+    for (const x of [ra, rz]) { for (const q of [-1, 1]) f.add(G.rbox(.7, H + 2.4, .7, .1), 0xf2c230, -x, (H + 2.4) / 2, q * 3.6); f.add(G.rbox(.9, 1, 8.2, .15), 0x3b4055, -x, .5, 0); for (let i = 0; i < 4; i++) f.add(G.cyl(.09, .09, .2, 8), 0xd8dde6, -x, 1.05, -3 + i * 2); }
+    for (const q of [-1, 1]) { f.add(G.rbox(rw + .8, .9, .8, .12), 0x3b4055, rc, H + 2.2, q * 3.6); for (let i = 0; i < 8; i++) f.add(G.box(rw / 16, .92, .84), 0xf2c230, rc - rw / 2 + (i + .5) * rw / 8, H + 2.2, q * 3.6); } f.kind = 0; g.add(f.mesh());
+    const s = new Build(), bl = cw - 1, n = Math.round(bl / 1.5); s.kind = PAT.metal; s.add(G.rbox(bl, 2.3, pr.half * 2, .22), 0x8c98ab, cx, 1.2, 0);
+    for (const e of [-1, 1]) for (let i = 0; i < 5; i++) { const x = cx - cw / 2 + 1.2 + i * (cw - 2.4) / 4; s.add(G.rbox(.5, 2, .16, .05), 0x6d7889, x, 1.3, e * pr.half); s.add(G.cyl(.11, .11, .14, 8), 0xd8dde6, x, 2, e * (pr.half + .1), PI / 2); }
+    s.kind = 0; for (let i = 0; i < n; i++) s.add(G.box(bl / n * .5, .6, pr.half * 2 + .08), i % 2 ? 0xffd43a : DARK, cx - bl / 2 + (i + .5) * bl / n, .42, 0);
+    s.kind = PAT.metal; for (const e of [-1, 1]) { s.add(G.cyl(.55, .55, 4, 18), STEEL, cx + e * cw * .22, 4.3, 0); s.add(G.cyl(.85, .85, .6, 20), 0xe22b26, cx + e * cw * .22, 2.6, 0); } s.kind = 0; const st = s.figure(.07); g.add(st);
+    const lamp = new THREE.Mesh(G.ball(.42), new THREE.MeshBasicMaterial({ color: 0x35d15a })), l2 = lamp.clone(); lamp.position.set(-ra - .2, 3.4, -4.2); l2.position.set(-rz + .2, 3.4, -4.2); g.add(lamp, l2);
+    const mark = new THREE.Mesh(new THREE.PlaneGeometry(cw, pr.half * 2), new THREE.MeshBasicMaterial({ color: 0xff3b2e, transparent: true, opacity: .25, depthWrite: false })); mark.rotation.x = -PI / 2; mark.position.set(cx, .09, 0); g.add(mark);
+    return { pr, st, lamp, mark };
   },
   // Stirnwand mit Öffnung am Tunnelende
   portal(z, S, s, dir, next) {
@@ -138,8 +180,8 @@ export const Wege = {
     const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(x + Math.sin(ry) * .1, y, z + Math.cos(ry) * .1); q.rotation.y = ry; this.root.add(q);
   },
   // Farbiges Ladenschild mit Rahmen
-  tafel(text, x, y, z, ry, w, h, color) {
-    const key = text + color, m = (this.tafeln ??= {})[key] ??= (() => { const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const g = c.getContext('2d'), H = c.height; g.fillStyle = '#' + new THREE.Color(color).getHexString(); g.fillRect(0, 0, 1024, H); g.strokeStyle = '#fff'; g.lineWidth = Math.max(5, H * .04); g.strokeRect(H * .07, H * .07, 1024 - H * .14, H * .86); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; let f = H * .62; do g.font = `${f -= 3}px Titan`; while (g.measureText(text).width > 1000 - H * .35); g.fillText(text, 512, H * .54); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.MeshBasicMaterial({ map: t, color: hot(W, this.th.night ? 1.5 : 1) }); })();
+  tafel(text, x, y, z, ry, w, h, color, hell = this.th.night ? 1.5 : 1) {
+    const key = text + color + hell, m = (this.tafeln ??= {})[key] ??= (() => { const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const g = c.getContext('2d'), H = c.height; g.fillStyle = '#' + new THREE.Color(color).getHexString(); g.fillRect(0, 0, 1024, H); g.strokeStyle = '#fff'; g.lineWidth = Math.max(5, H * .04); g.strokeRect(H * .07, H * .07, 1024 - H * .14, H * .86); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; let f = H * .62; do g.font = `${f -= 3}px Titan`; while (g.measureText(text).width > 1000 - H * .35); g.fillText(text, 512, H * .54); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.MeshBasicMaterial({ map: t, color: hot(W, hell) }); })();
     const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(x + Math.sin(ry) * .12, y, z + Math.cos(ry) * .12); q.rotation.y = ry; this.root.add(q); this.b.at(x, y, z, ry, k => k.add(G.rbox(w + .3, h + .3, .3, .08, 2), DARK, 0, 0, -.1));
   },
   // Flüsse und Meer: ruhige Fläche nur dort, wo das Gelände darunter liegt, dazu die Dünung auf dem Fahrweg
@@ -147,7 +189,7 @@ export const Wege = {
     const T = this.T, y = this.th.water, C = 10, pos = [], idx = [], M = 420; let far = 0;
     for (let x = x0 - M; x < x1 + M; x += C) for (let z = z0 - M; z < z1 + M; z += C) {
       const cx = x + C / 2, cz = z + C / 2, in0 = cx > x0 && cx < x1 && cz > z0 && cz < z1;
-      if (in0) { const n = this.near(cx, cz); if (this.waterAt(n.s) && n.e < 4) continue; const tu = this.tunnelAt(n.s); if ((tu && n.y + tu.h + 1 > y || !tu && this.trench(n.s)) && n.e < 9 + (tu && STYLE[tu.style].side || 0)) continue; if (![[0, 0], [C, 0], [0, C], [C, C], [C / 2, C / 2]].some(([a, b]) => this.height(x + a, z + b) < y + .8)) continue; } else if (this.th.river) continue;
+      if (in0) { const n = this.near(cx, cz); if (this.waterAt(n.s) && n.e < 4) continue; const tu = this.tunnelAt(n.s); if ((tu && n.y + tu.h + 1 > y || !tu && this.trench(n.s)) && n.e < 9 + (tu && STYLE[tu.style].side || 0)) continue; if (![[0, 0], [C, 0], [0, C], [C, C], [C / 2, C / 2]].some(([a, b]) => this.height(x + a, z + b) < y + .8 + (this.th.flut ?? 0))) continue; } else if (this.th.river) continue;
       const b = pos.length / 3; pos.push(x, 0, z, x + C, 0, z, x + C, 0, z + C, x, 0, z + C); idx.push(b, b + 2, b + 1, b, b + 3, b + 2);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx);

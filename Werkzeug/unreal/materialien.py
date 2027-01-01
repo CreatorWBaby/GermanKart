@@ -93,7 +93,7 @@ float HM=k<.5?0:k<1.5?.022:k<2.5?.045:k<3.5?.016:k<4.5?.026:k>14.5&&k<15.5?.016:
 float4 m=g.muster(c,k,p,n,w);float3 t=abs(n.y)>.96?float3(1,0,0):normalize(cross(float3(0,1,0),n)),bb=cross(n,t);
 float3 nn=n;if(k<7.5&&k>-1||k>11.5&&k<12.5||k>13.5){float e=max(w,k>16.5&&k<18.5?.25:.004);float3 cc=k>5.5&&k<6.5?float3(-1,0,0):c;float h1=g.muster(cc,k,p+t*e,n,w).w,h2=g.muster(cc,k,p+bb*e,n,w).w;float2 d=clamp(float2(h1-m.w,h2-m.w)/e*1.5,-1.4,1.4);nn=normalize(n-t*d.x-bb*d.y);}
 RAUH=RAU;MET=METALL;
-if(k>7.5){if(k<8.5){MET=.9;RAUH=.32+.12*g.vn(p.xz*3+p.y);}else if(k<9.5){RAUH=.16;MET=.0;}else if(k<10.5)RAUH=.62;else if(k<11.5)RAUH=.42;else if(k<13.5)RAUH=.9;else if(k<14.5)RAUH=.5;else if(k<15.5)RAUH=.8+.15*(g.vn(p.xz*2+p.y*2)-.5);else if(k<16.5){RAUH=.34+.16*g.vn(p.xz*1.3+p.y*.8);MET=.12;}else if(k<17.5)RAUH=.92;else if(k<18.5)RAUH=.05;else if(k>21.5)RAUH=.93;else if(k>20.5)RAUH=lerp(.52+.2*g.vn(p.xz*1.7),.07,g.pfuetze(p.xz));else if(k>19.5)RAUH=.95;else RAUH=.42+.2*g.vn(p.xz*3.);}
+if(k>7.5){if(k<8.5){MET=.9;RAUH=.32+.12*g.vn(p.xz*3+p.y);}else if(k<9.5){RAUH=.16;MET=.0;}else if(k<10.5)RAUH=.62;else if(k<11.5)RAUH=.42;else if(k<13.5)RAUH=.9;else if(k<14.5)RAUH=.5;else if(k<15.5)RAUH=.8+.15*(g.vn(p.xz*2+p.y*2)-.5);else if(k<16.5){RAUH=.34+.16*g.vn(p.xz*1.3+p.y*.8);MET=.12;}else if(k<17.5)RAUH=.92;else if(k<18.5)RAUH=.05;else if(k>23.5)RAUH=.09+.3*g.vn(p.xz*.8);else if(k>21.5)RAUH=.93;else if(k>20.5)RAUH=lerp(.52+.2*g.vn(p.xz*1.7),.07,g.pfuetze(p.xz));else if(k>19.5)RAUH=.95;else RAUH=.42+.2*g.vn(p.xz*3.);}
 else if(k>.5)RAUH=.78+.16*(g.vn(p.xz*2+p.y*2)-.5);
 float oben=smoothstep(.75,.98,n.y)*NASS*(k==6||k==5||k>16.5?0:1);RAUH=lerp(RAUH,.12,oben*smoothstep(.35,.65,g.fb(p.xz*.35)));
 GLUEH=GLUT*c;if(k>12.5&&k<13.5)GLUEH=c*LEUCHT;

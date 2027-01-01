@@ -15,7 +15,8 @@ namespace GK
 			{ TEXT("Baden-Württemberg"), { { TEXT("Heidelberg"), TEXT("Heidelberger Schloss und Neckar") }, { TEXT("Titisee"), TEXT("Titisee und Schwarzwald") }, { TEXT("Fernsehturm"), TEXT("Stuttgarter Fernsehturm") } } },
 			{ TEXT("Hessen"), { { TEXT("Skyline"), TEXT("Frankfurter Skyline") }, { TEXT("Saalburg"), TEXT("Saalburg und Limes") }, { TEXT("Wilhelmshoehe"), TEXT("Bergpark Wilhelmshöhe") } } },
 			{ TEXT("Sachsen"), { { TEXT("Dresden"), TEXT("Dresdner Altstadt") }, { TEXT("Bastei"), TEXT("Bastei") }, { TEXT("Denkmal"), TEXT("Völkerschlachtdenkmal") } } },
-			{ TEXT("Niedersachsen"), { { TEXT("Pilsum"), TEXT("Leuchtturm Pilsum") }, { TEXT("Heide"), TEXT("Lüneburger Heide") }, { TEXT("Harz"), TEXT("Rammelsberg im Harz") } } } };
+			{ TEXT("Niedersachsen"), { { TEXT("Pilsum"), TEXT("Leuchtturm Pilsum") }, { TEXT("Heide"), TEXT("Lüneburger Heide") }, { TEXT("Harz"), TEXT("Rammelsberg im Harz") } } },
+			{ TEXT("Schleswig-Holstein"), { { TEXT("Sylt"), TEXT("Sylt und Wattenmeer") }, { TEXT("Luebeck"), TEXT("Lübecker Altstadt") }, { TEXT("Kiel"), TEXT("Kieler Förde") } } } };
 		return L;
 	}
 	int32 PunkteFuer(int32 Platz) { static const int32 P[KARTS] = { 15, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1 }; return Platz > 0 && Platz <= KARTS ? P[Platz - 1] : 0; }

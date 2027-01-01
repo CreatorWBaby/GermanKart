@@ -99,6 +99,8 @@ const ORTE = {
   pilsum: ['eisstand', 'fotograf', 'maler', 'bank', 'raeder', 'picknick', 'musikanten', 'wegweiser', 'panne', 'heuwagen'],
   harz: ['holzfaeller', 'wegweiser', 'maler', 'rehe', 'musikanten', 'bank', 'uhu', 'fotograf', 'picknick', 'eisstand'],
   heide: ['imker', 'maler', 'heuwagen', 'wegweiser', 'picknick', 'musikanten', 'rehe', 'bank', 'fotograf', 'brunnen', 'uhu'],
+  luebeck: ['musikanten', 'bank', 'litfass', 'fotograf', 'schach', 'uhu', 'wegweiser'],
+  kiel: ['eisstand', 'fotograf', 'maler', 'musikanten', 'raeder', 'bank', 'litfass', 'picknick', 'wegweiser'],
 };
 // Schwimmender Ponton aus Bohlen mit Pfählen, Reifen und Tauen, wo neben der Strecke Wasser liegt
 const ponton = (q, R) => { const n = Math.round(R * 2 / .34); q.as(PAT.wood, () => { for (let i = -1; i < 2; i++) q.add(G.box(.3, .34, R * 2), HOLZ3, i * R * .85, -.27, 0); for (const d of [-1, 1]) q.add(G.box(R * 2, .3, .3), HOLZ, 0, -.55, d * R * .9); }); q.as(PAT.wood, () => { for (let i = 0; i < n; i++) q.add(G.box(R * 2, .1, .31), [0x9a7048, 0x8a6240, 0xa87c50][i % 3], 0, -.05, -R + (i + .5) * R * 2 / n); }); for (const e of [-1, 1]) for (const d of [-1, 1]) { q.as(PAT.wood, () => q.add(G.cyl(.17, .24, 8.4, 12), HOLZ3, e * (R + .1), -2.7, d * (R + .1))); q.add(G.cyl(.19, .19, .14, 12), W, e * (R + .1), 1.5, d * (R + .1)); for (let i = 0; i < 3; i++) q.add(G.tor(.21, .04, 5, 14), 0xe2c48a, e * (R + .1), .5 + i * .09, d * (R + .1), PI / 2); } q.as(PAT.rubber, () => { for (let i = -1; i < 2; i++) for (const e of [-1, 1]) q.add(G.tor(.3, .11, 7, 18), 0x1d1f26, i * R * .6, -.35, e * (R + .08)); }); };

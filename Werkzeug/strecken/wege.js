@@ -23,6 +23,8 @@ const STYLE = {
   eis: { round: 1, rough: 1, wall: [0xbfe4f6, 0x9fd0ee], kind: 0, lamp: 0x8fe0ff, lamp2: 0xffffff, gap: 8, crystals: 1, out: 0xdfeaf4, outKind: 0 },
   dom: { wall: [0x9a93a6, 0x8a8498], kind: PAT.stone, stripe: 0x6b4a8a, lamp: 0xffd9a0, gap: 6, out: 0x8a8296, outKind: PAT.stone },
   fass: { round: 1, wall: [0xa8703c, 0x8a5630], kind: PAT.wood, stripe: 0x565d6b, lamp: 0xffd08a, gap: 6, out: 0x8a5630, outKind: PAT.wood },
+  marzipan: { side: 6, leer: 1, wall: [0xf6ead6, 0xf0dcc6], kind: PAT.brick, stripe: 0xc9506a, lamp: 0xffe2b0, gap: 8, out: 0x9c3f2c, outKind: PAT.brick },
+  autodeck: { side: 4, leer: 1, wall: [0xf2f4f2, 0xdfe6e4], kind: PAT.blech, stripe: 0x1f5fa8, lamp: 0xf4f8ff, gap: 7, out: 0xf4f6f8, outKind: PAT.blech },
   uhrwerk: { wall: [0x8a5630, 0x7a4a2c], kind: PAT.wood, stripe: 0xffc62e, lamp: 0xffe0a0, gap: 7, out: 0x7a4a2c, outKind: PAT.wood },
   skywalk: { offen: 1, wall: [0xe9edf2, 0xe9edf2], kind: 0, lamp: 0xffffff, gap: 9, out: 0xe9edf2, outKind: 0 },
   oper: { wall: [0xa3182c, 0x8e1424], kind: PAT.cloth, stripe: 0xffc62e, lamp: 0xffe0a8, gap: 6, out: 0xcdb184, outKind: PAT.stone },
@@ -123,15 +125,15 @@ export const Wege = {
   },
   // Hammer im engen Stollen: füllt nur die eigene Seite der Abzweigung und hebt nicht höher als die Decke
   kurzhammer(pr) {
-    const T = this.T, p = sample(T, pr.s), gr = gratAn(T, pr.s), a = gr ? gr.d + gr.w + .5 : -.4, z = p.hw + T.shoulder, g = new THREE.Group(), pl = place(T, pr.s, 0), H = pr.h; g.position.set(pl.x, pl.y, pl.z); g.rotation.y = pl.yaw; this.root.add(g);
+    const T = this.T, p = sample(T, pr.s), gr = gratAn(T, pr.s), W0 = p.hw + T.shoulder, a = gr ? gr.d + gr.w + .5 : pr.side > 0 ? -.4 : -W0, z = gr || pr.side >= 0 ? W0 : .4, ra = gr ? a : -W0 - 1, rz = gr ? z : W0 + 1, rc = -(ra + rz) / 2, rw = rz - ra, g = new THREE.Group(), pl = place(T, pr.s, 0), H = pr.h; g.position.set(pl.x, pl.y, pl.z); g.rotation.y = pl.yaw; this.root.add(g);
     const f = new Build(), cx = -(a + z) / 2, cw = z - a; f.kind = PAT.metal;
-    for (const x of [a, z]) { for (const q of [-1, 1]) f.add(G.rbox(.7, H + 2.4, .7, .1), 0xf2c230, -x, (H + 2.4) / 2, q * 3.6); f.add(G.rbox(.9, 1, 8.2, .15), 0x3b4055, -x, .5, 0); for (let i = 0; i < 4; i++) f.add(G.cyl(.09, .09, .2, 8), 0xd8dde6, -x, 1.05, -3 + i * 2); }
-    for (const q of [-1, 1]) { f.add(G.rbox(cw + .8, .9, .8, .12), 0x3b4055, cx, H + 2.2, q * 3.6); for (let i = 0; i < 8; i++) f.add(G.box(cw / 16, .92, .84), 0xf2c230, cx - cw / 2 + (i + .5) * cw / 8, H + 2.2, q * 3.6); } f.kind = 0; g.add(f.mesh());
+    for (const x of [ra, rz]) { for (const q of [-1, 1]) f.add(G.rbox(.7, H + 2.4, .7, .1), 0xf2c230, -x, (H + 2.4) / 2, q * 3.6); f.add(G.rbox(.9, 1, 8.2, .15), 0x3b4055, -x, .5, 0); for (let i = 0; i < 4; i++) f.add(G.cyl(.09, .09, .2, 8), 0xd8dde6, -x, 1.05, -3 + i * 2); }
+    for (const q of [-1, 1]) { f.add(G.rbox(rw + .8, .9, .8, .12), 0x3b4055, rc, H + 2.2, q * 3.6); for (let i = 0; i < 8; i++) f.add(G.box(rw / 16, .92, .84), 0xf2c230, rc - rw / 2 + (i + .5) * rw / 8, H + 2.2, q * 3.6); } f.kind = 0; g.add(f.mesh());
     const s = new Build(), bl = cw - 1, n = Math.round(bl / 1.5); s.kind = PAT.metal; s.add(G.rbox(bl, 2.3, pr.half * 2, .22), 0x8c98ab, cx, 1.2, 0);
     for (const e of [-1, 1]) for (let i = 0; i < 5; i++) { const x = cx - cw / 2 + 1.2 + i * (cw - 2.4) / 4; s.add(G.rbox(.5, 2, .16, .05), 0x6d7889, x, 1.3, e * pr.half); s.add(G.cyl(.11, .11, .14, 8), 0xd8dde6, x, 2, e * (pr.half + .1), PI / 2); }
     s.kind = 0; for (let i = 0; i < n; i++) s.add(G.box(bl / n * .5, .6, pr.half * 2 + .08), i % 2 ? 0xffd43a : DARK, cx - bl / 2 + (i + .5) * bl / n, .42, 0);
     s.kind = PAT.metal; for (const e of [-1, 1]) { s.add(G.cyl(.55, .55, 4, 18), STEEL, cx + e * cw * .22, 4.3, 0); s.add(G.cyl(.85, .85, .6, 20), 0xe22b26, cx + e * cw * .22, 2.6, 0); } s.kind = 0; const st = s.figure(.07); g.add(st);
-    const lamp = new THREE.Mesh(G.ball(.42), new THREE.MeshBasicMaterial({ color: 0x35d15a })), l2 = lamp.clone(); lamp.position.set(-a - .2, 3.4, -4.2); l2.position.set(-z + .2, 3.4, -4.2); g.add(lamp, l2);
+    const lamp = new THREE.Mesh(G.ball(.42), new THREE.MeshBasicMaterial({ color: 0x35d15a })), l2 = lamp.clone(); lamp.position.set(-ra - .2, 3.4, -4.2); l2.position.set(-rz + .2, 3.4, -4.2); g.add(lamp, l2);
     const mark = new THREE.Mesh(new THREE.PlaneGeometry(cw, pr.half * 2), new THREE.MeshBasicMaterial({ color: 0xff3b2e, transparent: true, opacity: .25, depthWrite: false })); mark.rotation.x = -PI / 2; mark.position.set(cx, .09, 0); g.add(mark);
     return { pr, st, lamp, mark };
   },
