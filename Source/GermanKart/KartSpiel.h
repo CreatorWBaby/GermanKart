@@ -39,6 +39,7 @@ public:
 	enum class EPunkt : uint8 { Werkstatt, Fahrer, Kart, Front, Heck, Motor, Fahrwerk, Aero, Auspuff, Reifen, Lack, Kaufen, Gesperrt, Lenkhilfe, Einzeln, Cup, Einstellungen, Beenden, WahlCup, WahlOrt, Gegner, Los, Zurueck, Weiterfahren, Neustart, Titel, Grafik, Fenster, Aufloesung, Schaerfe, Fps, VSync, Sprache, Gesamt, Musik, Effekte, Rennart, Serie, Team, Freunde, Erfolge, Name, Code, Adresse, Oeffnen, Beitreten, Bereit, Verlassen, Konto, KontoWahl, KontoNeu, Anlegen, Schule, Vibration, Teamgroesse, Latenz };
 	struct FZeile { EPunkt Punkt; FString Name, Wert; };
 	bool bMenue = false; int32 Zeile = 0, WahlCup = 0, WahlOrt = 0, WahlRegel = 0, WahlArt = 1, WahlErfolg = 0, Rolle = 0; FString Code, Adresse, Neuname; ESeite Seite = ESeite::Titel; float Laden = 0; // Laden: gleich wird die Strecke gewechselt
+	float Schleier = 1, Fortschritt = 0; bool bSzeneDa = false; double SzeneAb = 0; int32 Meiste = 0, Ruhig = 0; void Szene(float Dt); // Ladebild vor dem Menü, bis die Hintergrundszene vollständig ist
 	struct FAngebot { int32 Teil = -1, Nr = 0, Cup = -1, Preis = 0; explicit operator bool() const { return Teil >= 0 || Cup >= 0; } FString Name() const; }; FAngebot Angebot() const; // was auf dieser Seite gerade zu kaufen ist
 	bool bStand = false; // Cup: Gesamtstand statt Rennergebnis zeigen
 	TArray<FZeile> Zeilen() const; UOnline* Online() const; void Ton(const TCHAR* Name, float Laut = .4f) const; float Popup = 0; int32 PopupNr = -1; // gerade geholtes Achievement
@@ -60,7 +61,7 @@ class GERMANKART_API AKartAnzeige : public AHUD
 public:
 	AKartAnzeige();
 	virtual void BeginPlay() override;
-	virtual void DrawHUD() override; void Zeichne();
+	virtual void DrawHUD() override; void Zeichne(); void Ladebild(const AKartSteuerung& S);
 private:
 	struct FZeichen { float X = 0, Y = 0, B = 0, Vor = 0; };
 	UPROPERTY() TObjectPtr<UTexture2D> Schrift; UPROPERTY() TObjectPtr<UTexture2D> Glatt; bool bTinte = false; /* bTinte: Schrift ohne dunklen Rand, für dunkle Farben auf hellem Grund */ UPROPERTY() TMap<int32, TObjectPtr<UTexture2D>> Items; UPROPERTY() TMap<FString, TObjectPtr<UTexture2D>> Vorschau; void Bild(const FString& Ort, float X, float Y, float B, float H, bool An); void Stand();

@@ -32,6 +32,8 @@
 #include "UObject/ConstructorHelpers.h"
 #include "InputKeyEventArgs.h"
 #include "UnrealClient.h"
+#include "ContentStreaming.h"
+#include "PipelineStateCache.h"
 #include "Performance/LatencyMarkerModule.h"
 #include "Performance/MaxTickRateHandlerModule.h"
 
@@ -56,6 +58,7 @@ static void Latenzmodus()
 static void Schaerfen()
 {
 	const int32 Q = Scalability::GetQualityLevels().AntiAliasingQuality; const float H = FMath::Max(480, GSystemResolution.ResY); auto Setz = [](const TCHAR* n, float v) { if (IConsoleVariable* c = IConsoleManager::Get().FindConsoleVariable(n)) c->Set(v, ECVF_SetByGameOverride); };
+	Setz(TEXT("r.ScreenPercentage"), GK::Ablauf().Aufloesung3D); // 0: der Wert der Grafikstufe aus der nächsten Zeile gilt
 	Setz(TEXT("r.ScreenPercentage.Default"), Q >= 3 ? FMath::Clamp(144000 / H, 67.f, 85.f) : Q == 2 ? FMath::Clamp(108000 / H, 67.f, 85.f) : Q == 1 ? FMath::Clamp(84000 / H, 50.f, 78.f) : FMath::Clamp(68000 / H, 50.f, 63.f));
 	if (float P; FParse::Value(FCommandLine::Get(), TEXT("GKSchaerfe="), P)) Setz(TEXT("r.ScreenPercentage"), P); // Test: Bildgroesse in Prozent
 	Setz(TEXT("r.Tonemapper.Sharpen"), Q >= 3 ? .55f : .8f); Setz(TEXT("r.ViewTextureMipBias.Offset"), Q >= 2 ? -.6f : -.3f); Setz(TEXT("r.MotionBlurQuality"), 0);
@@ -127,9 +130,9 @@ TArray<AKartSteuerung::FZeile> AKartSteuerung::Zeilen() const
 	case ESeite::Pause: L.Add({ EPunkt::Weiterfahren, TEXT("Weiterfahren") }); if (!A.bOnline) { const bool Le = A.Regel == GK::R_SCHULE; L.Add({ EPunkt::Neustart, Le ? TEXT("Von vorn anfangen") : TEXT("Rennen neu starten") }); if (A.Regel != GK::R_ZEIT && !Le) L.Add(Geg); } L.Append({ { EPunkt::Einstellungen, TEXT("Einstellungen") }, { EPunkt::Titel, A.bOnline ? TEXT("Raum verlassen") : TEXT("Zum Hauptmenü") }, { EPunkt::Beenden, TEXT("Spiel beenden") } }); return L;
 	default: break;
 	}
-	const UGameUserSettings* E = GEngine->GetGameUserSettings(); const FIntPoint G = E->GetScreenResolution(); const int32 Q = E->GetOverallScalabilityLevel(), F = FMath::RoundToInt32(E->GetFrameRateLimit()); const EWindowMode::Type W = E->GetFullscreenMode(); const float S = E->GetResolutionScaleNormalized() * 100;
+	const UGameUserSettings* E = GEngine->GetGameUserSettings(); const FIntPoint G = E->GetScreenResolution(); const int32 Q = E->GetOverallScalabilityLevel(), F = FMath::RoundToInt32(E->GetFrameRateLimit()); const EWindowMode::Type W = E->GetFullscreenMode(); const int32 S3 = GK::Ablauf().Aufloesung3D;
 	auto Laut = [](int32 i) { const int32 n = GK::Ablauf().Laut[i]; return n ? FString::Printf(TEXT("%d%%"), n * 10) : FString(TEXT("Aus")); };
-	return { { EPunkt::Gesamt, TEXT("Gesamtlautstärke"), Laut(0) }, { EPunkt::Musik, TEXT("Musik"), Laut(1) }, { EPunkt::Effekte, TEXT("Soundeffekte"), Laut(2) }, { EPunkt::Grafik, TEXT("Grafik"), Q >= 0 && Q < 4 ? STUFEN[Q] : TEXT("Eigene") }, { EPunkt::Fenster, TEXT("Fenster"), W == EWindowMode::Fullscreen ? TEXT("Vollbild") : W == EWindowMode::WindowedFullscreen ? TEXT("Randlos") : TEXT("Fenster") }, { EPunkt::Aufloesung, TEXT("Auflösung"), FString::Printf(TEXT("%d x %d"), G.X, G.Y) }, { EPunkt::Schaerfe, TEXT("Renderschärfe"), S <= 0 ? FString(TEXT("Auto")) : FString::Printf(TEXT("%.0f%%"), S) }, { EPunkt::Fps, TEXT("FPS-Limit"), F <= 0 ? FString(TEXT("Aus")) : FString::FromInt(F) }, { EPunkt::VSync, TEXT("VSync"), E->IsVSyncEnabled() ? TEXT("An") : TEXT("Aus") }, { EPunkt::Latenz, TEXT("Niedrige Latenz"), !Reflex() ? TEXT("Nur mit NVIDIA-Karte") : GK::Ablauf().Latenz == 0 ? TEXT("Aus") : GK::Ablauf().Latenz == 1 ? TEXT("An") : TEXT("An + Boost") }, { EPunkt::Lenkhilfe, TEXT("Lenkhilfe"), GK::Ablauf().bHilfe ? TEXT("An") : TEXT("Aus") }, { EPunkt::Vibration, TEXT("Controller-Vibration"), GK::Ablauf().bVibration ? TEXT("An") : TEXT("Aus") }, { EPunkt::Sprache, TEXT("Sprache"), GK::Sprachname() }, { EPunkt::Zurueck, TEXT("Zurück") } };
+	return { { EPunkt::Gesamt, TEXT("Gesamtlautstärke"), Laut(0) }, { EPunkt::Musik, TEXT("Musik"), Laut(1) }, { EPunkt::Effekte, TEXT("Soundeffekte"), Laut(2) }, { EPunkt::Grafik, TEXT("Grafik"), Q >= 0 && Q < 4 ? STUFEN[Q] : TEXT("Eigene") }, { EPunkt::Fenster, TEXT("Fenster"), W == EWindowMode::Fullscreen ? TEXT("Vollbild") : W == EWindowMode::WindowedFullscreen ? TEXT("Randlos") : TEXT("Fenster") }, { EPunkt::Aufloesung, TEXT("Auflösung"), FString::Printf(TEXT("%d x %d"), G.X, G.Y) }, { EPunkt::Schaerfe, TEXT("3D-Auflösung"), S3 ? FString::Printf(TEXT("%d%%"), S3) : FString::Printf(TEXT("Auto (%.0f%%)"), IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage.Default"))->GetFloat()) }, { EPunkt::Fps, TEXT("FPS-Limit"), F <= 0 ? FString(TEXT("Aus")) : FString::FromInt(F) }, { EPunkt::VSync, TEXT("VSync"), E->IsVSyncEnabled() ? TEXT("An") : TEXT("Aus") }, { EPunkt::Latenz, TEXT("Niedrige Latenz"), !Reflex() ? TEXT("Nur mit NVIDIA-Karte") : GK::Ablauf().Latenz == 0 ? TEXT("Aus") : GK::Ablauf().Latenz == 1 ? TEXT("An") : TEXT("An + Boost") }, { EPunkt::Lenkhilfe, TEXT("Lenkhilfe"), GK::Ablauf().bHilfe ? TEXT("An") : TEXT("Aus") }, { EPunkt::Vibration, TEXT("Controller-Vibration"), GK::Ablauf().bVibration ? TEXT("An") : TEXT("Aus") }, { EPunkt::Sprache, TEXT("Sprache"), GK::Sprachname() }, { EPunkt::Zurueck, TEXT("Zurück") } };
 }
 void AKartSteuerung::Oeffnen(bool bAuf) { bMenue = bAuf; Zeige(ESeite::Pause); SetPause(bAuf && !GK::Ablauf().bOnline); }
 void AKartSteuerung::Zurueck() { if (Seite == ESeite::Einstellungen) Zeige(Vorige); else if (Seite == ESeite::Pause) Oeffnen(false); else if (Seite == ESeite::Freunde) { if (Online()->Rolle == UOnline::ERolle::Suche) Online()->Verlassen(); Online()->Fehler.Reset(); GK::Ablauf().Merken(); Zeige(ESeite::Titel); } else if (Seite == ESeite::KontoNeu) { if (GK::Konten().Liste.Num()) Zeige(ESeite::Konten); } else if (Seite == ESeite::Konten) { if (GK::Konten().Da()) Zeige(ESeite::Titel); } else if (Seite != ESeite::Wahl && Seite != ESeite::Raum) Zeige(ESeite::Titel); }
@@ -255,11 +258,20 @@ void AKartSteuerung::Aendern(int32 R)
 	case EPunkt::Grafik: E->SetOverallScalabilityLevel(((FMath::Clamp(E->GetOverallScalabilityLevel(), 0, 3) + R) % 4 + 4) % 4); break;
 	case EPunkt::Fenster: { const EWindowMode::Type L[] = { EWindowMode::Fullscreen, EWindowMode::WindowedFullscreen, EWindowMode::Windowed }; int32 i = 0; while (i < 2 && L[i] != E->GetFullscreenMode()) i++; i = (i + R + 3) % 3; E->SetFullscreenMode(L[i]); if (i == 1) E->SetScreenResolution(E->GetDesktopResolution()); else if (i == 2) E->SetScreenResolution(E->GetDesktopResolution() * 3 / 4); break; }
 	case EPunkt::Aufloesung: { TArray<FIntPoint> L; UKismetSystemLibrary::GetSupportedFullscreenResolutions(L); if (!L.Num()) return; int32 i = L.IndexOfByKey(E->GetScreenResolution()); i = i == INDEX_NONE ? L.Num() - 1 : (i + R + L.Num()) % L.Num(); if (E->GetFullscreenMode() == EWindowMode::WindowedFullscreen) E->SetFullscreenMode(EWindowMode::Fullscreen); E->SetScreenResolution(L[i]); break; }
-	case EPunkt::Schaerfe: { const int32 S = FMath::RoundToInt32(E->GetResolutionScaleNormalized() * 10); E->SetResolutionScaleValueEx(10.f * FMath::Clamp(S + R, 5, 10)); break; }
+	case EPunkt::Schaerfe: { int32& S = GK::Ablauf().Aufloesung3D; const int32 i = ((S ? (S - 45) / 5 : 0) + R + 12) % 12; S = i ? 45 + i * 5 : 0; GK::Ablauf().Merken(); Schaerfen(); return; } // Auto, 50 bis 100 %
 	case EPunkt::Fps: { int32 i = 0; const int32 F = FMath::RoundToInt32(E->GetFrameRateLimit()), n = UE_ARRAY_COUNT(GRENZEN); while (i < n - 1 && GRENZEN[i] != F) i++; E->SetFrameRateLimit(GRENZEN[(i + R + n) % n]); break; }
 	case EPunkt::VSync: E->SetVSyncEnabled(!E->IsVSyncEnabled()); break; default: return;
 	}
 	Uebernehmen();
+}
+// Das Menü erscheint erst, wenn die Grafikkarte alle Oberflächen der Szene vorbereitet hat und die Texturen scharf sind. Höchstens 25 Sekunden, damit nie etwas hängen bleibt
+void AKartSteuerung::Szene(float Dt)
+{
+	if (!GK::Ablauf().bTitel) return; if (bSzeneDa) { Schleier = FMath::Max(0.f, Schleier - FMath::Min(Dt, .05f) * 2.5f); return; }
+	const double Jetzt = FPlatformTime::Seconds(); if (SzeneAb == 0) SzeneAb = Jetzt; const float t = Jetzt - SzeneAb; const AKartFigur* K = Cast<AKartFigur>(GetPawn());
+	const int32 Offen = PipelineStateCache::NumActivePrecacheRequests(), Matsch = IStreamingManager::Get().GetTextureStreamingManager().GetNumWantingResources(); Meiste = FMath::Max(Meiste, Offen); Ruhig = K && K->bBereit && Offen == 0 ? Ruhig + 1 : 0;
+	Fortschritt = FMath::Max(Fortschritt, FMath::Min(.97f, Meiste ? (1 - (float)Offen / Meiste) * .8f + .2f * FMath::Min(1.f, Ruhig / 20.f) : t / 2)); bSzeneDa = (Ruhig > 20 && t > .8f && (Matsch == 0 || t > 6)) || t > 25;
+	static const bool bTest = FParse::Param(FCommandLine::Get(), TEXT("GKSchleier")); static int32 Nr = 0; if (bTest && (bSzeneDa || t > Nr * .4f)) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrtS%02d.png"), Nr++), true, false); FFileHelper::SaveStringToFile(FString::Printf(TEXT("GK Szene: %.2f s, offen %d von %d, unscharf %d, fertig %d\n"), t, Offen, Meiste, Matsch, (int32)bSzeneDa), *(FPaths::ProjectSavedDir() / TEXT("testfahrt.txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), Nr > 1 ? FILEWRITE_Append : 0); }
 }
 void AKartSteuerung::PlayerTick(float Dt)
 {
@@ -270,6 +282,7 @@ void AKartSteuerung::PlayerTick(float Dt)
 		if (!K->bWerkstatt) K->Werkstatt(true); const auto& Li = GK::Konten().Liste; if (Seite == ESeite::Konten && Zeile != GezeigtesKonto) { GezeigtesKonto = Zeile; if (Li.IsValidIndex(Zeile) && Li[Zeile].Heil) Umziehen(Li[Zeile].Id == GK::Konten().Id ? Echt : Li[Zeile].Wer); }
 	}
 	Tests(Dt); if (Laden > 0) { Laden -= FMath::Min(Dt, .04f); if (Laden <= 0) { Laden = -1; UGameplayStatics::OpenLevel(this, FName(*GK::Kartenpfad(Ziel))); } return; } if (Laden < 0) return;
+	Szene(Dt); if (GK::Ablauf().bTitel && !bSzeneDa) return;
 	if (Probe == 0) { Probe = FParse::Param(FCommandLine::Get(), TEXT("GKMenue")) ? 1 : -1; int32 g; if (FParse::Value(FCommandLine::Get(), TEXT("GKGrafik="), g)) GEngine->GetGameUserSettings()->SetOverallScalabilityLevel(g), GEngine->GetGameUserSettings()->ApplyNonResolutionSettings(); }
 	auto Tippe = [&](FKey k) { InputKey(FInputKeyEventArgs::CreateSimulated(k, IE_Pressed, 1.f)); InputKey(FInputKeyEventArgs::CreateSimulated(k, IE_Released, 0.f)); }; auto Foto = [](const TCHAR* N) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrt%s.png"), N), true, false); };
 	// Test: klickt sich mit echten Tasten durch alle Seiten und startet zuletzt ein Rennen auf einer anderen Strecke
@@ -579,11 +592,28 @@ void AKartAnzeige::Namensschilder(const AKartFigur& K)
 }
 void AKartAnzeige::DrawHUD()
 {
-	Super::DrawHUD(); Zeichne(); const AKartSteuerung* S = Cast<AKartSteuerung>(GetOwningPlayerController()); if (!Canvas) return; const float B = Canvas->ClipX;
+	Super::DrawHUD(); Zeichne(); const AKartSteuerung* S = Cast<AKartSteuerung>(GetOwningPlayerController()); if (!Canvas) return; const float B = Canvas->ClipX; if (S && GK::Ablauf().bTitel && S->bSzeneDa && S->Schleier > 0 && S->Laden == 0) Ladebild(*S);
 	if (S && S->Popup > 0 && S->PopupNr >= 0 && S->Laden == 0) { const GK::FErfolg& e = GK::AlleErfolge()[S->PopupNr]; const float u = FMath::Min3(1.f, S->Popup * 4, (4.5f - S->Popup) * 4), b = FMath::Max(Breite(e.Name, 34 * M), Breite(e.Text, 24 * M)) + 130 * M, X = B - (b + 30 * M) * u, Y = Canvas->ClipY - 330 * M; Kasten(X, Y, b, 96 * M, FLinearColor(.01f, .008f, .05f, .9f)); Kasten(X, Y, 8 * M, 96 * M, MEDAILLE[e.Stufe]); FCanvasNGonItem R(FVector2D(X + 56 * M, Y + 48 * M), FVector2D(28 * M), 28, MEDAILLE[e.Stufe]); Canvas->DrawItem(R); Text(e.Name, X + 104 * M, Y + 14 * M, 34 * M, FLinearColor(1, .85f, .3f)); Text(e.Text, X + 104 * M, Y + 56 * M, 24 * M); }
+}
+// Ladebild: Logo, ein rollender Reifen auf einer Zielflaggen-Bahn und ein Tipp
+void AKartAnzeige::Ladebild(const AKartSteuerung& S)
+{
+	const float D = FMath::SmoothStep(0.f, 1.f, S.Schleier), B = Canvas->ClipX, H = Canvas->ClipY, X0 = B / 2 - 480 * M, L = 960 * M, Y = H * .69f, R = 74 * M; const double t = FPlatformTime::Seconds(); Kasten(0, 0, B, H, FLinearColor(.012f, .007f, .045f, D));
+	for (int32 i = -2; i < 16; i++) { const float x = (i + FMath::Frac(t * .12)) * B / 14, s = H * .28f; FCanvasTriangleItem a(FVector2D(x + s, 0), FVector2D(x + s + 60 * M, 0), FVector2D(x - s, H), GWhiteTexture), b(FVector2D(x + s + 60 * M, 0), FVector2D(x - s, H), FVector2D(x - s + 60 * M, H), GWhiteTexture); for (FCanvasTriangleItem* q : { &a, &b }) { q->SetColor(FLinearColor(.16f, .07f, .34f, .16f * D)); q->BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(*q); } }
+	if (D < .98f) return; Kopf(H * .2f, 150 * M, true); const float g = 15 * M, P = FMath::Clamp(S.Fortschritt, 0.f, 1.f), xr = X0 + L * P;
+	Kasten(X0 - 8 * M, Y - 8 * M, L + 16 * M, 2 * g + 16 * M, FLinearColor(.02f, .015f, .06f, 1)); for (int32 i = 0; i < 64; i++) for (int32 j = 0; j < 2; j++) { const bool An = i * g < L * P, W = (i + j) % 2 == 0; Kasten(X0 + i * g, Y + j * g, g + .5f, g + .5f, An ? W ? FLinearColor(1, .50f, .04f) : FLinearColor(1, .78f, .16f) : W ? FLinearColor(.20f, .18f, .32f) : FLinearColor(.07f, .06f, .14f)); }
+	const FVector2D Mi(xr, Y - R + 2 * M); const float w = FMath::Fmod(L * P / R + t * 2.2, (double)UE_TWO_PI); auto Kreis = [&](float r, FLinearColor F) { FCanvasNGonItem N(Mi, FVector2D(r), 48, F); Canvas->DrawItem(N); };
+	auto Strebe = [&](float a, float r0, float r1, float b0, float b1, FLinearColor F) { const FVector2D u(FMath::Cos(a), FMath::Sin(a)), q(-u.Y, u.X); const FVector2D p[4] = { Mi + u * r0 - q * b0, Mi + u * r0 + q * b0, Mi + u * r1 + q * b1, Mi + u * r1 - q * b1 }; FCanvasTriangleItem x(p[0], p[1], p[2], GWhiteTexture), y(p[0], p[2], p[3], GWhiteTexture); for (FCanvasTriangleItem* k : { &x, &y }) { k->SetColor(F); Canvas->DrawItem(*k); } };
+	for (int32 i = 0; i < 22; i++) Strebe(w + i * UE_TWO_PI / 22, R * .9f, R * 1.06f, R * .1f, R * .075f, FLinearColor(.018f, .018f, .024f)); Kreis(R, FLinearColor(.03f, .03f, .038f)); Kreis(R * .93f, FLinearColor(.012f, .012f, .017f)); // Profil und Flanke
+	for (int32 i = 0; i < 4; i++) for (int32 j = -2; j <= 2; j++) Strebe(w + i * UE_HALF_PI + j * .13f, R * .77f, R * .86f, R * .035f, R * .035f, FLinearColor(.85f, .87f, .95f)); // heller Schriftzug
+	Kreis(R * .68f, FLinearColor(.95f, .09f, .05f)); Kreis(R * .63f, FLinearColor(.05f, .05f, .075f)); for (int32 i = 0; i < 6; i++) { Strebe(w + i * UE_TWO_PI / 6, R * .1f, R * .61f, R * .11f, R * .065f, FLinearColor(.38f, .42f, .52f)); Strebe(w + i * UE_TWO_PI / 6 - .03f, R * .1f, R * .6f, R * .05f, R * .025f, FLinearColor(.82f, .86f, .95f)); }
+	Kreis(R * .21f, FLinearColor(.3f, .33f, .42f)); Kreis(R * .16f, FLinearColor(1, .45f, .03f)); for (int32 i = 0; i < 5; i++) Strebe(w + i * UE_TWO_PI / 5, R * .08f, R * .12f, R * .02f, R * .02f, FLinearColor(.25f, .08f, .01f));
+	Text(TEXT("Lädt ..."), B / 2, Y + 62 * M, 44 * M, FLinearColor::White, .5f); static const TCHAR* TIPP[] = { TEXT("Tipp: Lange driften bringt beim Loslassen einen stärkeren Schub."), TEXT("Tipp: Mit SPX Coins kaufst du neue Teile und weitere Cups."), TEXT("Tipp: In der Werkstatt kannst du Teile zwischen Fahrzeugen tauschen.") };
+	static const int32 n = FMath::Rand() % UE_ARRAY_COUNT(TIPP); Text(TIPP[n], B / 2, Y + 132 * M, 30 * M, FLinearColor(1, .88f, .55f), .5f);
 }
 void AKartAnzeige::Zeichne()
 {
+	if (const AKartSteuerung* L = Cast<AKartSteuerung>(GetOwningPlayerController()); Canvas && L && GK::Ablauf().bTitel && L->Laden == 0 && !L->bSzeneDa) { M = Canvas->ClipY / 1080; Ladebild(*L); return; }
 	 const AKartFigur* K = Cast<AKartFigur>(GetOwningPawn()); if (!Canvas || !K || !K->bBereit) return; M = Canvas->ClipY / 1080; const float B = Canvas->ClipX, H = Canvas->ClipY; const GK::FKart& k = K->Kart; const AKartSteuerung* S = Cast<AKartSteuerung>(GetOwningPlayerController()); static const bool bOhne = FParse::Param(FCommandLine::Get(), TEXT("GKOhneAnzeige")); if (bOhne) return; // für die Vorschaubilder
 	if (S && S->Laden != 0) { Kasten(0, 0, B, H, FLinearColor(.01f, .006f, .035f)); Text(TEXT("Lädt ..."), B / 2, H * .46f, 64 * M, FLinearColor::White, .5f); return; }
 	if (S && S->bMenue) { Menue(*S); return; } if (K->bVorfuehrung) return; const GK::FAblauf& A = GK::Ablauf(); const bool Arena = K->Rennen.Regel == GK::R_ARENA;

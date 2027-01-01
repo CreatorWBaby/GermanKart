@@ -73,7 +73,7 @@ Fenster => Window
 Vollbild => Fullscreen
 Randlos => Borderless
 Auflösung => Resolution
-Renderschärfe => Render Scale
+3D-Auflösung => 3D Resolution
 FPS-Limit => FPS Limit
 An => On
 Aus => Off
@@ -591,3 +591,6 @@ Auf dem Deich schiebt dich der Rückenwind. Rund um den Leuchtturm geht es die g
 Im Bienenkorb klebt Honig auf der Straße, weich den Pfützen aus! Blinkt das Licht, rennt die Schnuckenherde los. Auf dem Moorsteg schießen Schlammblasen hoch! => Sticky honey covers the road inside the beehive, so dodge the puddles! When the light flashes, the flock of heath sheep charges across. On the moor boardwalk mud bubbles shoot up!
 Oben in der Erzwäsche schlagen Pochstempel im Takt. Im Berg geht es steil an den großen Wasserrädern vorbei, und unten steht der Stollen unter Wasser! => Up in the ore mill the stamps pound in rhythm. Inside the mountain you race steeply past the great water wheels, and down below the tunnel is flooded!
 Gewitterblitz => Thunderbolt
+Tipp: Lange driften bringt beim Loslassen einen stärkeren Schub. => Tip: Longer drifts give you a stronger boost when you let go.
+Tipp: Mit SPX Coins kaufst du neue Teile und weitere Cups. => Tip: Use SPX Coins to buy new parts and more cups.
+Tipp: In der Werkstatt kannst du Teile zwischen Fahrzeugen tauschen. => Tip: You can swap parts between vehicles in the workshop.
