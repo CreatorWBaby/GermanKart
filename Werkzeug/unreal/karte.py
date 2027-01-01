@@ -67,13 +67,12 @@ def bauen(NAME):
     # Zuschauer: die Plätze kommen aus der Strecke, die Menschen aus Menschen.glb. Nachbarn sehen nie gleich aus
     BEW = {m['name']: m['bewegt'] for m in D['materialien']}; Z = random.Random(7); PLATZ = [i['t'][j:j + 10] for i in D['instanzen'] if BEW.get(i['mat']) == 2 for j in range(0, len(i['t']), 10)]; WER = [[] for _ in range(16)]; steht = []
     STOFF = [(.035, .06, .14), (.30, .025, .035), (.10, .13, .06), (.46, .25, .035), (.09, .09, .105), (.02, .16, .19), (.55, .52, .46), (.16, .08, .045), (.25, .30, .38), (.012, .012, .016), (.42, .11, .03), (.16, .05, .17), (.05, .20, .42), (.36, .30, .22)]
-    # Wer nah an der Straße steht, schaut auch hin. Auf der Tribüne stehen dieselben Leute (Plätze aus Werkzeug/verkehr/tribuene.py)
+    # Alle schauen zur Straße, auch an breiten Straßen und auf Brücken (die Höhe zählt mit). Fertige Karten dreht blick.py nach. Auf der Tribüne stehen dieselben Leute (Plätze aus Werkzeug/verkehr/tribuene.py)
     tr = os.path.join(N.QUELLE, NAME + '_Tribuene.json'); S_ = D['strecke']; TRIB = json.load(open(tr, encoding='utf8')) if os.path.exists(tr) else []; PLATZ += [[x * 100, z * 100, y * 100, 0, 0, 0, 1, 1, 1, 1] for x, y, z in TRIB]
-    def hin(t, immer):
-        x, y = t[0] / 100, t[1] / 100; k = min(range(0, S_['n'], 2), key=lambda k: (S_['x'][k] - x) ** 2 + (S_['z'][k] - y) ** 2); dx, dy = S_['x'][k] - x, S_['z'][k] - y
-        if not immer and dx * dx + dy * dy > 400: return t
+    def hin(t):
+        x, y, h = t[0] / 100, t[1] / 100, t[2] / 100; k = min(range(S_['n']), key=lambda k: (S_['x'][k] - x) ** 2 + (S_['z'][k] - y) ** 2 + 2.56 * (S_['y'][k] - h) ** 2); dx, dy = S_['x'][k] - x, S_['z'][k] - y
         w = math.atan2(dy, dx) - math.pi / 2; return [*t[0:3], 0, 0, math.sin(w / 2), math.cos(w / 2), *t[7:10]]
-    PLATZ = [hin(t, i >= len(PLATZ) - len(TRIB)) for i, t in enumerate(PLATZ)] if S_.get('n') else PLATZ
+    PLATZ = list({(round(t[0] / 4), round(t[1] / 4), round(t[2] / 40)): t for t in PLATZ}.values()); PLATZ = [hin(t) for t in PLATZ] if S_.get('n') else PLATZ
     for t in PLATZ:
         nah = {w for x_, y_, w in steht if abs(x_ - t[0]) + abs(y_ - t[1]) < 900}; frei = [w for w in range(16) if w not in nah and (w < 14 or Z.random() < .6)] or list(range(14)); w = Z.choice(frei); steht.append((t[0], t[1], w)); WER[w].append((t, Z.choice(STOFF), 1.12 + Z.random() * .13, Z.uniform(-14, 14)))
     for w, leute in enumerate(WER):
