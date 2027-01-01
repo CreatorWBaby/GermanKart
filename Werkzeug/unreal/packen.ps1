@@ -22,4 +22,5 @@ finally { Remove-Item $ini, $siegel, $epic -ErrorAction SilentlyContinue }
 "$([int]((Get-Date) - $t).TotalSeconds) s, Ende $LASTEXITCODE"
 Select-String -Path "$Wurzel\Saved\Logs\packen.log" -Pattern 'Error:|error C|BUILD (SUCCESSFUL|FAILED)|AutomationTool exiting' | Select-Object -Unique -First 25 | ForEach-Object { $_.Line.Substring(0, [math]::Min(320, $_.Line.Length)) }
 $name = ([regex]::Match([IO.File]::ReadAllText("$Wurzel\Config\DefaultGame.ini"), 'ProjectDisplayedTitle=NSLOCTEXT\("[^"]*", "[^"]*", "([^"]*)"\)')).Groups[1].Value # der angezeigte Name steht nur dort
-$f = "$Wurzel\Fertig\Windows"; if (Test-Path "$f\GermanKart.exe") { Move-Item "$f\GermanKart.exe" "$f\$name.exe" -Force; Copy-Item "$Wurzel\Lizenzen" $f -Recurse -Force }
+$f = "$Wurzel\Fertig\Windows"; if (Test-Path "$f\GermanKart.exe") { Move-Item "$f\GermanKart.exe" "$f\$name.exe" -Force; Copy-Item "$Wurzel\Lizenzen" $f -Recurse -Force
+	foreach ($l in @("$Wurzel\Plugins\DLSS\Source\ThirdParty\NGX\LICENSE.txt", 'LICENSE-NVIDIA.txt'), @("$Wurzel\Plugins\FSR\LICENSE.txt", 'LICENSE-FSR.txt')) { if (Test-Path $l[0]) { Copy-Item $l[0] "$f\Lizenzen\$($l[1])" -Force } } }

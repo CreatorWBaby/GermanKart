@@ -17,7 +17,7 @@ namespace GK
 	struct FAblauf
 	{
 		bool bTitel = true, bOnline = false, bGezaehlt = false; EArt Art = A_EINZELN; ERegel Regel = R_RENNEN; int32 Cup = 0, Lauf = 0, Nummer = 1, Team = 0; TArray<int32> Punkte, Laender; uint32 Besitz = ~0u; // Besitz: Länder, die mitfahren dürfen, online die des Gastgebers. Nummer: das wievielte Rennen der Serie
-		FStarter Ich; TArray<FStarter> Wer; TArray<FString> Namen; TArray<bool> Leute; TArray<uint8> Teams; int32 Feldzahl = 0; /* Online-Teamrennen: Team je Kart und wie viele Karts fahren, 0 = alle */ bool bHilfe = false, bVibration = true; int32 Latenz = 1; /* NVIDIA Reflex: 0 aus, 1 an, 2 mit Boost */ int32 Aufloesung3D = 0; /* Prozent, 0 = passend zur Grafikstufe */ int32 Laut[3] = { 10, 10, 10 }; FString Spieler; // eigene Wahl und das ganze Feld, in einer Serie bleibt es gleich. Namen und Leute nur online
+		FStarter Ich; TArray<FStarter> Wer; TArray<FString> Namen; TArray<bool> Leute; TArray<uint8> Teams; int32 Feldzahl = 0; /* Online-Teamrennen: Team je Kart und wie viele Karts fahren, 0 = alle */ bool bHilfe = false, bVibration = true; int32 Latenz = 1; /* NVIDIA Reflex: 0 aus, 1 an, 2 mit Boost */ int32 Hoch = 0, HochStufe = 0, Zwischen = 0; /* 0 Standard oder aus, 1 DLSS, 2 FSR */ int32 Aufloesung3D = 0; /* Prozent, 0 = passend zur Grafikstufe */ int32 Laut[3] = { 10, 10, 10 }; FString Spieler; // eigene Wahl und das ganze Feld, in einer Serie bleibt es gleich. Namen und Leute nur online
 		void Lesen(); void Merken() const; void Mischen(); // Mischen: neue Gegner suchen
 		void Einzeln(int32 C, int32 Ort, ERegel R = R_RENNEN) { bTitel = false; Art = A_EINZELN; Regel = R; Cup = C; Lauf = Ort; Nummer = 1; bGezaehlt = false; if (!bOnline) Wer.Reset(); }
 		void Starten(EArt A, int32 C);

@@ -46,3 +46,5 @@ Import/Verkehr.glb
 # Schlüssel der Spielstände, entsteht nur beim Packen
 Content/Daten/siegel.bin
 Content/Daten/epic.bin
+# Erweiterungen von NVIDIA (DLSS) und AMD (FSR): nie hochladen
+Plugins/
