@@ -269,9 +269,11 @@ void AKartSteuerung::Szene(float Dt)
 {
 	if (!GK::Ablauf().bTitel) return; if (bSzeneDa) { Schleier = FMath::Max(0.f, Schleier - FMath::Min(Dt, .05f) * 2.5f); return; }
 	const double Jetzt = FPlatformTime::Seconds(); if (SzeneAb == 0) SzeneAb = Jetzt; const float t = Jetzt - SzeneAb; const AKartFigur* K = Cast<AKartFigur>(GetPawn());
-	const int32 Offen = PipelineStateCache::NumActivePrecacheRequests(), Matsch = IStreamingManager::Get().GetTextureStreamingManager().GetNumWantingResources(); Meiste = FMath::Max(Meiste, Offen); Ruhig = K && K->bBereit && Offen == 0 ? Ruhig + 1 : 0;
-	Fortschritt = FMath::Max(Fortschritt, FMath::Min(.97f, Meiste ? (1 - (float)Offen / Meiste) * .8f + .2f * FMath::Min(1.f, Ruhig / 20.f) : t / 2)); bSzeneDa = (Ruhig > 20 && t > .8f && (Matsch == 0 || t > 6)) || t > 25;
-	static const bool bTest = FParse::Param(FCommandLine::Get(), TEXT("GKSchleier")); static int32 Nr = 0; if (bTest && (bSzeneDa || t > Nr * .4f)) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrtS%02d.png"), Nr++), true, false); FFileHelper::SaveStringToFile(FString::Printf(TEXT("GK Szene: %.2f s, offen %d von %d, unscharf %d, fertig %d\n"), t, Offen, Meiste, Matsch, (int32)bSzeneDa), *(FPaths::ProjectSavedDir() / TEXT("testfahrt.txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), Nr > 1 ? FILEWRITE_Append : 0); }
+	const int32 Offen = PipelineStateCache::NumActivePrecacheRequests(), Matsch = IStreamingManager::Get().GetTextureStreamingManager().GetNumWantingResources(); const int32 Neu = PipelineStateCache::GetPSORuntimeCreationStats().TotalPSOCreations;
+	// Ruhe heißt: nichts in der Warteschlange, im letzten Bild kam keine Oberfläche dazu, und das Bild hat nicht gestockt
+	if (!K || !K->bBereit || Offen > 0 || Neu != Gebaut || FApp::GetDeltaTime() > .1) RuhigAb = Jetzt; const int32 Dazu = Gebaut < 0 ? 0 : Neu - Gebaut; Gebaut = Neu; const float Ruhe = Jetzt - RuhigAb;
+	Fortschritt = FMath::Max(Fortschritt, .55f * (1 - FMath::Exp(-t / 1.5f)) + .42f * FMath::Min(1.f, Ruhe / .6f)); bSzeneDa = (Ruhe > .6f && t > 1 && (Matsch == 0 || t > 6)) || t > 25;
+	static const bool bTest = FParse::Param(FCommandLine::Get(), TEXT("GKSchleier")); static int32 Nr = 0; if (bTest && (bSzeneDa || t > Nr * .4f)) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrtS%02d.png"), Nr++), true, false); FFileHelper::SaveStringToFile(FString::Printf(TEXT("GK Szene: %.2f s, offen %d, neu %d, gesamt %d, Ruhe %.2f, unscharf %d, fertig %d\n"), t, Offen, Dazu, Neu, Ruhe, Matsch, (int32)bSzeneDa), *(FPaths::ProjectSavedDir() / TEXT("testfahrt.txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), Nr > 1 ? FILEWRITE_Append : 0); }
 }
 void AKartSteuerung::PlayerTick(float Dt)
 {
