@@ -38,12 +38,12 @@ namespace GK
 	// Fahrzeug, Lenkhilfe, Team und Name gehören zum Konto, die Lautstärke zum PC
 	void FAblauf::Lesen()
 	{
-		auto L = [](const TCHAR* N, int32& w, int32 n) { GConfig->GetInt(TEIL, N, w, GGameUserSettingsIni); w = FMath::Clamp(w, 0, n - 1); }; L(TEXT("Lautstaerke"), Laut[0], 11); L(TEXT("LautMusik"), Laut[1], 11); L(TEXT("LautEffekte"), Laut[2], 11); GConfig->GetBool(TEIL, TEXT("Vibration"), bVibration, GGameUserSettingsIni);
+		auto L = [](const TCHAR* N, int32& w, int32 n) { GConfig->GetInt(TEIL, N, w, GGameUserSettingsIni); w = FMath::Clamp(w, 0, n - 1); }; L(TEXT("Lautstaerke"), Laut[0], 11); L(TEXT("LautMusik"), Laut[1], 11); L(TEXT("LautEffekte"), Laut[2], 11); L(TEXT("Latenz"), Latenz, 3); GConfig->GetBool(TEIL, TEXT("Vibration"), bVibration, GGameUserSettingsIni);
 		const FKonten& K = Konten(); Ich = K.Wer(); Erfolge().Anpassen(Ich, FStarter()); bHilfe = K.Wert(TEXT("Lenkhilfe")) != 0; Team = K.Wert(TEXT("Team")) & 1; Spieler = K.Name;
 	}
 	void FAblauf::Merken() const
 	{
-		GConfig->SetInt(TEIL, TEXT("Lautstaerke"), Laut[0], GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("LautMusik"), Laut[1], GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("LautEffekte"), Laut[2], GGameUserSettingsIni); GConfig->SetBool(TEIL, TEXT("Vibration"), bVibration, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni);
+		GConfig->SetInt(TEIL, TEXT("Lautstaerke"), Laut[0], GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("LautMusik"), Laut[1], GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("LautEffekte"), Laut[2], GGameUserSettingsIni); GConfig->SetInt(TEIL, TEXT("Latenz"), Latenz, GGameUserSettingsIni); GConfig->SetBool(TEIL, TEXT("Vibration"), bVibration, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni);
 		FKonten& K = Konten(); if (!K.Da()) return; K.Setze(TEXT("Fahrer"), Ich.Fahrer); static const TCHAR* N[T_ZAHL] = { TEXT("Kart"), TEXT("Front"), TEXT("Heck"), TEXT("Motor"), TEXT("Fahrwerk"), TEXT("Aero"), TEXT("Auspuff"), TEXT("Reifen"), TEXT("Lack") };
 		for (int32 t = 0; t < T_ZAHL; t++) if (const ETeil T = (ETeil)t; Erfolge().TeilFrei(T, Ich.Teil(T))) K.Setze(N[t], T == T_FRONT ? Ich.Front + 1 : T == T_HECK ? Ich.Heck + 1 : Ich.Teil(T)); // was nur anprobiert wird, bleibt nicht
 		K.Setze(TEXT("Lenkhilfe"), bHilfe); K.Setze(TEXT("Team"), Team); if (const FString n = FKonten::Sauber(Spieler); !n.IsEmpty()) K.Name = n; K.Sichern();

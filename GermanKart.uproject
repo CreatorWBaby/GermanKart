@@ -7,6 +7,7 @@
   "Plugins": [
     { "Name": "AndroidFileServer", "Enabled": false },
     { "Name": "EOSShared", "Enabled": true },
+    { "Name": "Reflex", "Enabled": true, "PlatformAllowList": [ "Win64" ] },
     { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": [ "Editor" ] },
     { "Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": [ "Editor" ] },
     { "Name": "ModelingToolsEditorMode", "Enabled": false }
