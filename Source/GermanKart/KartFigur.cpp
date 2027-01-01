@@ -178,6 +178,7 @@ FEingabe AKartFigur::Lesen()
 	if (T({ EKeys::SpaceBar, EKeys::RightMouseButton, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_LeftShoulder })) E.Tasten |= GK::DRIFT; if (T({ EKeys::R, EKeys::Gamepad_Special_Left })) E.Tasten |= ZURUECK; if (T({ EKeys::E, EKeys::LeftShift, EKeys::LeftMouseButton, EKeys::Gamepad_FaceButton_Left })) E.Tasten |= NUTZEN; return E;
 }
 // Nach einer Änderung in den Einstellungen. Motor, Reifen und Belag stellen sich beim Fahren selbst ein
+void AKartFigur::Stumm(bool An) { for (UAudioComponent* k : { Musik.Get(), Umgebung.Get() }) if (k && k->bIsPaused != An) k->SetPaused(An); }
 void AKartFigur::Lautstaerke() { if (!bEnde) Musik->SetVolumeMultiplier(Musiklaut(.42f)); Umgebung->SetVolumeMultiplier(bWerkstatt ? .0001f : Effekt(.22f)); }
 void AKartFigur::Ton(FName N, float V, float H) { if (bVorfuehrung) return; if (TObjectPtr<USoundBase>* k = Klaenge.Find(N)) { Toene.FindOrAdd(N)++; UGameplayStatics::PlaySound2D(this, *k, Effekt(V), H); } else if (USoundBase* s = LoadObject<USoundBase>(nullptr, *(TEXT("/Game/Klang/S_") + N.ToString()))) { Klaenge.Add(N, s); Ton(N, V, H); } else Toene.FindOrAdd(FName(*(TEXT("FEHLT_") + N.ToString())))++; }
 void AKartFigur::Ereignis(uint32 E)

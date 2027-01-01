@@ -42,6 +42,7 @@ Crypto.json
 # baut Werkzeug/verkehr/autos.py neu
 Import/Verkehr.glb
 !Import/T_Logo.png
+!Import/T_Start_*.png
 !Import/T_SchriftGlatt.png
 # Schlüssel der Spielstände, entsteht nur beim Packen
 Content/Daten/siegel.bin

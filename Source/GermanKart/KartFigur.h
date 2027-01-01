@@ -27,7 +27,7 @@ public:
 	UOnline* Online() const; bool Zu() const { return bBereit && Rennen.Fertig(0); } // Zu: für mich ist das Rennen vorbei
 	float LosAnzeige = 0, RundenAnzeige = 0;
 	GK::FSchule Schule; bool bPad = false, bErstmals = false; float Gespuert[4] = {}, /* Testwerte */ Ruettelprobe = 0, Fuehlen[2] = {}, Stoss[2] = {}, StossRest = 0; void Vibrieren(float Dt); /* Fuehlen: großer und kleiner Motor im Controller. bPad: zuletzt mit dem Controller gespielt. bErstmals: gerade zum ersten Mal bestanden */
-	void Neustart(); void Lautstaerke();
+	void Neustart(); void Lautstaerke(); void Stumm(bool An); // Stumm: Musik und Umgebung ruhen während der Startanimation
 	void Werkstatt(bool bAuf); void Ankleiden(); // Werkstatt: das eigene Kart dreht sich auf der Strecke vor der Kamera
 	bool bWerkstatt = false;
 	bool bVorfuehrung = false; FString Ort; // Vorführung: im Titelmenü fährt das Kart von allein
