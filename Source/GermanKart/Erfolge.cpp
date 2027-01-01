@@ -96,7 +96,7 @@ namespace GK
 	void FFahrtenbuch::Schritt(const FRennen& R, const FKart& W)
 	{
 		const FKart& k = R.K[0]; if (Fertig || k.Uhr <= 0 || k.Fertig > 0 || k.Raus > 0) return; FErfolge& E = Erfolge(); const FFahrwerte F;
-		if (W.Uhr <= 0 && k.Schub > .9) E.Plus(TEXT("start")); if (W.Drift && !k.Drift && W.Ladung >= F.Stufe[2] && k.Schub > F.Schub[2] - .15) E.Plus(TEXT("drift")); if (k.Heben > 0 && !(W.Heben > 0)) E.Plus(TEXT("kaefer")); if (k.Platt > W.Platt + .2) Treffer++; Meter += FMath::Abs(k.v) * DT;
+		if (W.Uhr <= 0 && k.Schub > .9) E.Plus(TEXT("start")); if (W.Drift && !k.Drift && W.Ladung >= F.Stufe[2] && k.Schub > F.Schub[2] - .15) E.Plus(TEXT("drift")); if (k.Heben > 0 && !(W.Heben > 0)) E.Plus(TEXT("kaefer")); if (k.Platt > W.Platt + .2 || (k.Zettel > 0 && k.Zettel <= ZETTEL_AN && W.Zettel > ZETTEL_AN)) Treffer++; Meter += FMath::Abs(k.v) * DT;
 		if (R.Regel == R_KO) { const bool l = R.Letzter() == 0; const int32 n = R.Noch(); if (WarLetzter && !l && R.KoZeit() < 2.5 && n == NochAlt) E.Plus(TEXT("ko-knapp")); WarLetzter = l; NochAlt = n; } if (R.Regel == R_ARENA && k.Herz >= 20 && W.Herz < 20) E.Plus(TEXT("arena-20"));
 		if (R.Regel != R_ARENA && k.Runde > Runde) { Runde = k.Runde; if (Runde == R.Runden - 1) VorLetzte = k.Platz; } if (k.Uhr % 10 == 0 && R.T->Wasser.Num()) { const bool n = R.T->Taucht(k.s) != nullptr; if (n && !Nass) E.Plus(TEXT("tauchen")); Nass = n; }
 	}

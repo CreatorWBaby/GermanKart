@@ -12,7 +12,7 @@ namespace GK
 
 	// Gewichte je Item: ganz vorn, Mitte, ganz hinten. Vorn gibt es Schutz, hinten gibt es Tempo
 	struct FLos { int32 Item; double Vorn, Mitte, Hinten; };
-	static const FLos LOSE[] = { { I_WURST, 1, 6, 10 }, { I_BREZEL, 5, 4, 1 }, { I_FASS, 7, 2, 0 }, { I_SCHIRM, 6, 3, 1 }, { I_BLITZER, 0, 1, 1.5 }, { I_RAKETE, 0, 0, 6 }, { I_ZWERG, 0, 3, 2 }, { I_KAFFEE, 4, 5, 3 }, { I_SEIL, 0, 4, 4 }, { I_SCHILD, 3, 2, 0 }, { I_UHR, 0, 1, 1.5 }, { I_ZETTEL, 0, .5, 2 } };
+	static const FLos LOSE[] = { { I_WURST, 1, 6, 10 }, { I_BREZEL, 5, 4, 1 }, { I_FASS, 7, 2, 0 }, { I_SCHIRM, 6, 3, 1 }, { I_BLITZER, 0, 1, 1.5 }, { I_RAKETE, 0, 0, 6 }, { I_ZWERG, 0, 3, 2 }, { I_KAFFEE, 4, 5, 3 }, { I_SEIL, 0, 4, 4 }, { I_SCHILD, 3, 2, 0 }, { I_UHR, 0, 1, 1.5 }, { I_ZETTEL, 0, .15, .7 } };
 
 	double FRennen::Rel(double s, const FKart& k) const { return Mod(s - k.s + T->Laenge / 2, T->Laenge) - T->Laenge / 2; }
 	void FRennen::Melde(int32 Art, int32 Nr, int32 Wert) { const FKart& k = K[Nr]; Meldungen.Add({ Art, Nr, Wert, k.x, k.y, k.z }); }

@@ -135,7 +135,7 @@ namespace GK
 	{
 		k = FKart(); T.Ort(-Hinten, Seite, k.x, k.y, k.z, k.Gier); k.s = Mod(-Hinten, T.Laenge); k.d = Seite; k.Weg = -Hinten; k.Sicher = k.s; k.Uhr = -4 * HZ;
 	}
-	double Groesse(const FKart& k) { return k.Zettel > 0 && k.Zettel <= ZETTEL_AN && !(k.Platt > 0) ? FMath::Lerp(1., .5, FMath::Min(1., k.Zettel / .4)) : 1; }
+	double Groesse(const FKart& k) { return k.Zettel > 0 && k.Zettel <= ZETTEL_AN ? 1 - .5 * FMath::SmoothStep(0., ZETTEL_DREH, ZETTEL_AN - k.Zettel) * FMath::SmoothStep(0., .5, k.Zettel) : 1; }
 	void Schleudern(FKart& k, double Zeit) { if (k.Dreher > 0 || k.Schutz > 0 || k.Fest() || k.Rakete > 0 || k.Schirm > 0) return; k.Dreher = Zeit; k.Schutz = Zeit + .6; k.Drift = 0; k.Ladung = 0; k.Schub = 0; k.v *= .55; k.Ereignisse |= E_DREHER; }
 	static void Weg(FKart& k, double Zeit) { k.Weg0 = Zeit; k.v = 0; k.Schub = 0; k.Drift = 0; k.Ladung = 0; k.Dreher = 0; k.Trick = false; k.Ereignisse |= E_ZURUECK; }
 	static void Stossen(FKart& k, double x, double z, double r, double Kraft)
@@ -250,7 +250,7 @@ namespace GK
 		k.Uhr++; k.Ereignisse = 0; double st = Kl(E.Lenkung, -1, 1); uint8 b = E.Tasten; const uint8 Neu = b & ~k.Vorher; k.Vorher = b;
 		for (double* f : { &k.Schub, &k.Dreher, &k.Schutz, &k.Gebremst, &k.Schirm, &k.Blitz, &k.Los, &k.Platt, &k.Zug, &k.Langsam, &k.Wirr, &k.KuckuckS, &k.ZettelS }) if (*f > 0) *f = FMath::Max(0., *f - DT);
 		if (k.Kuckuck > DT) k.Kuckuck -= DT; // den Knall entscheidet das Rennen
-		if (k.Zettel > 0) { const bool Fliegt = k.Zettel > ZETTEL_AN; k.Zettel = k.Rakete > 0 ? 0 : FMath::Max(0., k.Zettel - DT); if (Fliegt && k.Zettel <= ZETTEL_AN) { if (k.Schirm > 0) k.Zettel = 0; else if (k.Zettel > 0) { k.Platt = 1.2; k.Schutz = FMath::Max(k.Schutz, 1.8); k.v *= .2; k.Schub = 0; k.Drift = 0; k.Ladung = 0; k.Ereignisse |= E_PLATT; } } }
+		if (k.Zettel > 0) { const bool Fliegt = k.Zettel > ZETTEL_AN; k.Zettel = k.Rakete > 0 ? 0 : FMath::Max(0., k.Zettel - DT); if (Fliegt && k.Zettel <= ZETTEL_AN) { if (k.Schirm > 0) k.Zettel = 0; else if (k.Zettel > 0) { if (!k.Fest()) k.Dreher = ZETTEL_DREH; k.Schutz = FMath::Max(k.Schutz, 1.8); k.v *= .4; k.Schub = 0; k.Drift = 0; k.Ladung = 0; k.Ereignisse |= E_DREHER; } } }
 		if (k.Raus > 0) return;
 		if (k.Uhr <= 0)
 		{

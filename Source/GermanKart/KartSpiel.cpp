@@ -42,11 +42,11 @@ static FString Herzen(int32 n) { return n == 1 ? FString(TEXT("1 Herz")) : FStri
 
 AKartSpielModus::AKartSpielModus() { DefaultPawnClass = AKartFigur::StaticClass(); HUDClass = AKartAnzeige::StaticClass(); PlayerControllerClass = AKartSteuerung::StaticClass(); }
 
-// Schärfe: Ultra rechnet bis 1440p in voller Auflösung, 4K wird hochgerechnet. Größer als 100 % kostet ein Drittel der Bildrate und ist kaum zu sehen
+// Schärfe: Ultra rechnet bis 1440p mit 85 %, den Rest ergänzt die Kantenglättung; 4K wird stärker hochgerechnet. Volle Größe kostet viele Bilder und ist kaum zu sehen
 static void Schaerfen()
 {
 	const int32 Q = Scalability::GetQualityLevels().AntiAliasingQuality; const float H = FMath::Max(480, GSystemResolution.ResY); auto Setz = [](const TCHAR* n, float v) { if (IConsoleVariable* c = IConsoleManager::Get().FindConsoleVariable(n)) c->Set(v, ECVF_SetByGameOverride); };
-	Setz(TEXT("r.ScreenPercentage.Default"), Q >= 3 ? FMath::Clamp(144000 / H, 67.f, 100.f) : Q == 2 ? FMath::Clamp(108000 / H, 67.f, 100.f) : Q == 1 ? FMath::Clamp(84000 / H, 50.f, 78.f) : FMath::Clamp(68000 / H, 50.f, 63.f));
+	Setz(TEXT("r.ScreenPercentage.Default"), Q >= 3 ? FMath::Clamp(144000 / H, 67.f, 85.f) : Q == 2 ? FMath::Clamp(108000 / H, 67.f, 85.f) : Q == 1 ? FMath::Clamp(84000 / H, 50.f, 78.f) : FMath::Clamp(68000 / H, 50.f, 63.f));
 	if (float P; FParse::Value(FCommandLine::Get(), TEXT("GKSchaerfe="), P)) Setz(TEXT("r.ScreenPercentage"), P); // Test: Bildgroesse in Prozent
 	Setz(TEXT("r.Tonemapper.Sharpen"), Q >= 3 ? .55f : .8f); Setz(TEXT("r.ViewTextureMipBias.Offset"), Q >= 2 ? -.6f : -.3f); Setz(TEXT("r.MotionBlurQuality"), 0);
 }
