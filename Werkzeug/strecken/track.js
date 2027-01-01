@@ -461,7 +461,7 @@ export const WIND = { period: 7, force: 8.5 };
 export const CUPS = [
   ['Hamburg', 'hamburg', 'hamburg2', 'hamburg3'], ['Berlin', 'berlin', 'berlin2', 'berlin3'],
   ['Bayern', 'bayern', 'bayern2', 'bayern3'], ['Nordrhein-Westfalen', 'nrw2', 'nrw', 'nrw3'],
-  ['Sachsen', 'dresden', 'bastei', 'denkmal'], ['Hessen', 'frankfurt', 'saalburg', 'wilhelmshoehe'], ['Baden-Württemberg', 'heidelberg', 'schwarzwald', 'stuttgart'], ['Schleswig-Holstein', 'sylt', 'Holstentor Lübeck', 'Kieler Förde'], ['Niedersachsen', 'pilsum', 'heide', 'harz'], ['Bremen'], ['Mecklenburg-Vorpommern'], ['Brandenburg'], ['Rheinland-Pfalz'], ['Saarland'], ['Thüringen'], ['Sachsen-Anhalt'],
+  ['Sachsen', 'dresden', 'bastei', 'denkmal'], ['Hessen', 'frankfurt', 'saalburg', 'wilhelmshoehe'], ['Baden-Württemberg', 'heidelberg', 'schwarzwald', 'stuttgart'], ['Schleswig-Holstein', 'sylt', 'luebeck', 'kiel'], ['Niedersachsen', 'pilsum', 'heide', 'harz'], ['Bremen'], ['Mecklenburg-Vorpommern'], ['Brandenburg'], ['Rheinland-Pfalz'], ['Saarland'], ['Thüringen'], ['Sachsen-Anhalt'],
 ].map(([name, ...orte]) => ({ name, land: 'Deutschland', places: orte.map(o => { const t = TRACKS.findIndex(q => q.id === o); return { name: t < 0 ? o : TRACKS[t].ort, track: t >= 0 && !TRACKS[t].soon ? t : -1 }; }) })).map(c => ({ ...c, tracks: c.places.map(p => p.track).filter(t => t >= 0) }));
 // Als ganzer Cup fahrbar, sobald alle drei Orte fertig sind. Einzelne fertige Orte gehen immer
 export const cupReady = i => !!CUPS[i] && CUPS[i].tracks.length === 3;
