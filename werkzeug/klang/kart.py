@@ -1746,8 +1746,136 @@ def sh3():
     return schliesse(L)
 
 
+# ---------------------------------------------------------------- Startmenü: drei Vorschläge im Synthesizerklang der Neunziger
+SMOLL = lambda t: melodie(t, MOLL, 16, .25)               # Takte aus Sechzehnteln in Moll
+
+
+def m1():
+    """SYNTHWAVE, 100 BPM, a-Moll. Nachts durch die Neonstadt: rollender Bass, Hallsnare, warme Hauptstimme, funkelnde Läufe"""
+    L = neu('m1', 100, 57, 2.2)
+    P = synth.pumpe(L, .55, .6)
+    L.spur('kick', 0, vol=5, raum=0, ton=synth.maschine, streu=0)
+    L.spur('snare', 16, vol=3, raum=.7, trommel=True, streu=.001, breit=.3)
+    L.spur('takt', 0, vol=5, pan=.2, raum=.08, ton=synth.maschine, streu=0)
+    L.spur('toms', 24, vol=-3, raum=.5, trommel=True, breit=.7, streu=.001)
+    L.spur('bass', 0, vol=5, raum=0, ton=synth.bass, streu=0, fx=kette(lambda x: eq(x, 'lp', 2200), saettigung(1.8), P))
+    L.spur('flaeche', 0, vol=-1, raum=.45, ton=synth.flaeche, streu=0, breit=.4, fx=kette(lambda x: eq(x, 'lp', 3000), P))
+    L.spur('perlen', 0, vol=-3, pan=.35, raum=.3, ton=synth.zupf, streu=0, fx=echo(60 / 100 * .75, .5, .45))
+    L.spur('lead', 0, vol=1, raum=.3, ton=synth.leit, streu=0, fx=kette(lambda x: eq(x, 'lp', 4200), echo(60 / 100 * .75, .4, .3)))
+    L.spur('glas', 5, vol=-2, pan=-.35, raum=.4, breit=.1, fx=echo(60 / 100 * .5, .4, .3))
+    a = SMOLL("""5:6 1':2 3':4 2':2 1':2 | 1':6 6:2 3':8 | 5':6 4':2 3':4 2':4 | 2':6 7:2 4':4 2':4 |
+                 5:6 1':2 3':4 5':4 | 6':6 5':2 3':8 | 4':4 6':4 1'':4 6':4 | 5':8 2':4 #7:4""")
+    b = SMOLL("3':4 1':4 6:4 1':4 | 2':4 4':4 2':8 | 5':8 3':4 1':4 | 5:12 -:4 | 3':4 1':4 6':4 5':4 | 4':4 2':4 7':8 | 5':8 3':8 | 2':8 #7:8")
+    A, B = akkorde('Im bVI bIII bVII Im bVI IVm V'), akkorde('bVI bVII Im Im bVI bVII bIII V')
+    for i, (n, mel, akk) in enumerate((('Einfahrt', None, A), ('Nacht', a, A), ('Neon', b, B), ('Tunnel', None, A), ('Nacht', a, A), ('Neon', b, B))):
+        t = teil(L, n, 8)
+        L.bass('bass', t, akk, '1.11.111.1111.11' if n != 'Neon' else '1.118.111.118.11', 108, laenge=.22)
+        L.flaeche('flaeche', t, akk, 52, 72, 92)
+        L.zupfen('perlen', t, akk, [0, 2, 1, 3, 2, 4, 3, 1] if n != 'Neon' else [4, 3, 2, 1], 64, 88, 92 if mel is None else 80, .25, .2)
+        for q in range(32):
+            if n != 'Tunnel' or q % 4 == 0:
+                L.spuren['kick'].n(t + q, .2, 36, 112)
+            L.spuren['takt'].n(t + q + .5, .05, 42, 92); L.spuren['takt'].n(t + q + .25, .05, 42, 60); L.spuren['takt'].n(t + q + .75, .05, 42, 60)
+        if n != 'Einfahrt':
+            L.trommel('snare', t, 8, {'S': '....X.......X...' if n != 'Tunnel' else '........X.......'}, 104)
+        L.trommel('toms', t + 28, 1, {'T': '........xx......', 'M': '..........xx....', 'L': '............xxxx'}, 104)
+        if mel:
+            L.singe('lead', t, mel, 0, 108, vib=False, legato=1.0)
+            if i > 3:
+                L.singe('glas', t, L.zweite(mel, akk, -1), 1, 96, vib=False)
+        else:                                             # Glasklavier deutet das Thema an
+            L.singe('glas', t, [x for x in a if x[1] >= 1], 0 if i == 0 else 1, 100, vib=False)
+    return schliesse(L)
+
+
+def m2():
+    """TRANCE, 136 BPM, h-Moll. Breite helle Synthesizer, laufende Akkordbrechungen, Bass zwischen den Schlägen, zwei große Steigerungen"""
+    L = neu('m2', 136, 59, 1.8)
+    P = lambda t: synth.pumpe(L, t, .6)
+    L.spur('kick', 0, vol=5, raum=0, ton=synth.maschine, streu=0)
+    L.spur('takt', 0, vol=-2, raum=.1, ton=synth.maschine, streu=0)
+    L.spur('anlauf', 0, vol=-7, raum=.3, ton=synth.maschine, streu=0)
+    L.spur('bass', 0, vol=5, raum=0, ton=synth.bass, streu=0, fx=lambda x: eq(x, 'lp', 1800))
+    L.spur('perlen', 0, vol=0, pan=.15, raum=.25, ton=synth.zupf, streu=0, fx=kette(echo(60 / 136 * .75, .5, .4), P(.5)))
+    L.spur('flaeche', 0, vol=-1, raum=.5, ton=synth.flaeche, streu=0, breit=.4, fx=P(.75))
+    L.spur('lead', 0, vol=1, raum=.3, ton=synth.leit, streu=0, breit=.2, fx=kette(echo(60 / 136 * .75, .45, .3), P(.4)))
+    hook = SMOLL("""5':3 5':3 3':2 4':3 3':3 2':2 | 3':3 3':3 1':2 2':3 1':3 6:2 | 5':3 5':3 3':2 7':3 5':3 4':2 | 4':3 4':3 2':2 7:3 2':3 4':2 |
+                    5':3 5':3 3':2 4':3 3':3 2':2 | 3':3 3':3 1':2 6':3 5':3 3':2 | 5':3 5':3 3':2 7':3 5':3 4':2 | 4':3 2':3 7:2 2':8""")
+    weit = SMOLL("5':12 3':4 | 6':8 5':4 3':4 | 7':12 5':4 | 4':8 2':8 | 5':12 1'':4 | 6':8 3':8 | 7':8 5':8 | 4':8 7':8")
+    A = akkorde('Im bVI bIII bVII Im bVI bIII bVII')
+    for i, n in enumerate(('Lauf', 'Aufbau', 'Höhe', 'Höhe', 'Wolken', 'Aufbau', 'Höhe', 'Höhe')):
+        t = teil(L, n, 8)
+        k, h = L.spuren['kick'], L.spuren['takt']
+        for q in range(32):
+            if n in ('Lauf', 'Höhe') or (n == 'Aufbau' and q < 28):
+                k.n(t + q, .2, 36, 112)
+            if n != 'Wolken':
+                h.n(t + q + .5, .2, 46, 92)
+                if n == 'Höhe' and q % 2:
+                    h.n(t + q, .2, 39, 104)
+                for u in (.25, .75):
+                    h.n(t + q + u, .05, 42, 66)
+        if n == 'Aufbau':                                 # Wirbel wird doppelt so schnell
+            for q in range(16):
+                h.n(t + 16 + q * .5, .1, 38, 56 + q * 2)
+            for q in range(32):
+                h.n(t + 24 + q * .25, .1, 38, 70 + q)
+            L.spuren['anlauf'].n(t + 28, 1.9, 45, 110)
+        if n != 'Wolken':
+            L.bass('bass', t, A, '..1...1...1...1.' if n != 'Höhe' else '.111.111.111.118', 108, laenge=.2)
+        L.zupfen('perlen', t, A, [0, 1, 2, 3, 1, 2, 3, 4] if n != 'Höhe' else [4, 2, 3, 1], 62, 90, 96 if n != 'Höhe' else 84, .25, .2)
+        if n != 'Lauf':
+            L.flaeche('flaeche', t, A, 54, 74, 92)
+        if n == 'Höhe':
+            L.spuren['takt'].n(t, 2, 49, 100)
+            L.singe('lead', t, hook, 0, 108, vib=False, legato=.8)
+            if i in (3, 7):
+                L.singe('lead', t, L.zweite(hook, A, -1), 0, 88, vib=False, legato=.8)
+        elif n == 'Wolken':
+            L.singe('lead', t, weit, -1, 104, vib=False, legato=1.0)
+    return schliesse(L)
+
+
+def m3():
+    """PIANO-RAVE, 130 BPM, d-Moll mit hellem Durakkord. Hüpfendes Klavier, gebrochener Takt, tiefer Synthesizerbass und ein freches Riff"""
+    L = neu('m3', 130, 62, 1.0)
+    P = lambda t: synth.pumpe(L, t, .5)
+    L.spur('kick', 0, vol=4, raum=0, ton=synth.maschine, streu=0)
+    L.spur('bruch', 16, vol=3, raum=.1, trommel=True, streu=.002, fx=lambda x: eq(druck(x, -18, 5, .003, .06), 'hoch', 5000, 3))
+    L.spur('takt', 0, vol=3, raum=.1, ton=synth.maschine, streu=0)
+    L.spur('bass', 0, vol=6, raum=0, ton=synth.bass, streu=0, fx=kette(saettigung(2), lambda x: eq(x, 'tief', 70, 3)))
+    L.spur('klavier', 1, vol=2, pan=-.1, raum=.2, breit=.3, fx=kette(heller(3000, 4), lambda x: druck(x, -18, 4)))
+    L.spur('riff', 0, vol=2, raum=.15, ton=synth.leit, streu=0, fx=kette(echo(60 / 130 * .75, .35, .25), P(.3)))
+    L.spur('weich', 0, vol=-4, raum=.4, ton=synth.flaeche, streu=0, breit=.4, fx=P(.6))
+    L.spur('glocken', 0, vol=-4, pan=.35, raum=.3, ton=synth.zupf, streu=0, fx=echo(60 / 130 * .75, .5, .4))
+    r = SMOLL("""1':2 1' 3' - 1':2 5 7:2 1':2 3':2 4':2 | 3':2 3' 5' - 3':2 7 1':2 3':2 5':2 7':2 | 4':2 4' 2' - 4':2 7 2':2 4':2 5':2 4':2 | 4':2 4' #6' - 4':2 1' 4':2 #6':2 1'':2 #6':2 |
+                 1':2 1' 3' - 1':2 5 7:2 1':2 3':2 4':2 | 3':2 3' 5' - 3':2 7 1':2 3':2 5':2 7':2 | 4':2 4' 2' - 4':2 7 2':2 4':2 5':2 7':2 | #6':4 4':4 1':4 -:4""")
+    w = SMOLL("5':8 3':4 1':4 | 3':8 5':8 | 4':8 2':4 7:4 | 1':12 -:4 | 5':8 7':4 5':4 | 3':8 7':8 | 4':8 5':4 4':4 | #6':12 -:4")
+    A = akkorde('Im bIII bVII IV Im bIII bVII IV')
+    for i, n in enumerate(('Klavier', 'Riff', 'Riff', 'Sterne', 'Klavier', 'Riff', 'Riff')):
+        t = teil(L, n, 8)
+        L.trommel('bruch', t, 8, {'K': 'x.x.......x..x..', 'S': '....X..o.o..X..o', 'H': 'x.x.x.x.x.x.x.x.'} if n != 'Sterne' else {'S': '....o.......o...', 'H': 'x.x.x.x.x.x.x.x.'}, 102, {'K': 'x.x...x...x.....', 'S': '....X..x.xx.x.xx'})
+        for q in range(32):
+            if n == 'Riff' or (n == 'Klavier' and q % 2 == 0):
+                L.spuren['kick'].n(t + q, .2, 36, 110)
+            if n == 'Riff':
+                L.spuren['takt'].n(t + q + .5, .2, 46, 92)
+        L.spuren['takt'].n(t, 2, 49, 96)
+        L.bass('bass', t, A, '1..1..1...1.1...' if n != 'Sterne' else '1...............', 108, laenge=.3 if n != 'Sterne' else 3.5)
+        L.schlag('klavier', t, A, 'x..x..x.x..x..x.' if n != 'Sterne' else 'x.......x.......', 57, 79, 108 if n != 'Riff' else 92, .2 if n != 'Sterne' else 1.8, 5, .003)
+        if n == 'Riff':
+            L.singe('riff', t, r, 0, 106, vib=False, legato=.75)
+            if i in (2, 6):
+                L.singe('glocken', t, w, 0, 96, vib=False); L.flaeche('weich', t, A, 57, 77, 84)
+        elif n == 'Sterne':
+            L.singe('glocken', t, w, 0, 106, vib=False); L.flaeche('weich', t, A, 57, 77, 92)
+            L.zupfen('glocken', t, A, [0, 2, 1, 3], 69, 93, 66, .25, .2)
+    return schliesse(L)
+
+
 LIEDER = {'hamburg': hamburg, 'hamburg2': hamburg2, 'hamburg3': hamburg3, 'berlin': berlin, 'berlin2': berlin2, 'berlin3': berlin3, 'bayern': bayern, 'bayern2': bayern2, 'bayern3': bayern3, 'nrw': nrw, 'nrw2': nrw2, 'nrw3': nrw3, 'bw': bw, 'bw2': bw2, 'bw3': bw3, 'he': he, 'he2': he2, 'he3': he3, 'sn': sn, 'sn2': sn2, 'sn3': sn3, 'ni': ni, 'ni2': ni2, 'ni3': ni3, 'ni4': ni4,
-          'sh': sh, 'sh2': sh2, 'sh3': sh3}
+          'sh': sh, 'sh2': sh2, 'sh3': sh3,
+          'm1': m1, 'm2': m2, 'm3': m3}
 
 
 BAND = (30, 80, 160, 320, 640, 1250, 2500, 5000, 10000, 18000)
