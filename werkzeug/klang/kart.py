@@ -1873,9 +1873,56 @@ def m3():
     return schliesse(L)
 
 
+def m4():
+    """REGENBOGEN-SYNTH, 138 BPM, D-Dur. Schnell und hell: durchlaufende Sechzehntel, treibender Beat, rollender Bass, hohes Funkeln und eine strahlende Hauptstimme"""
+    L = neu('m4', 138, 62, 1.5)
+    P = lambda t: synth.pumpe(L, t, .55)
+    L.spur('kick', 0, vol=6, raum=0, ton=synth.maschine, streu=0)
+    L.spur('takt', 0, vol=3, raum=.12, ton=synth.maschine, streu=0)
+    L.spur('anlauf', 0, vol=-8, raum=.3, ton=synth.maschine, streu=0)
+    L.spur('snare', 16, vol=0, raum=.45, trommel=True, streu=.001, breit=.3)
+    L.spur('bass', 0, vol=6, raum=0, ton=synth.bass, streu=0, fx=kette(saettigung(2), P(.6)))
+    L.spur('lauf', 0, vol=0, pan=-.15, raum=.2, ton=synth.zupf, streu=0, fx=kette(echo(60 / 138 * .75, .4, .35, 6000), P(.35)))
+    L.spur('funkeln', 9, vol=-3, pan=.35, raum=.5, fx=echo(60 / 138 * .75, .55, .5, 9000))
+    L.spur('flaeche', 0, vol=-2, raum=.4, ton=synth.flaeche, streu=0, breit=.4, fx=P(.7))
+    L.spur('lead', 0, vol=2, raum=.25, ton=synth.leit, streu=0, breit=.2, fx=kette(echo(60 / 138 * .75, .4, .28, 5000), P(.3)))
+    a = SECH("""3':3 6':3 5':2 3':2 1' 3' 5':4 | 4':3 1'':3 6':2 4':2 1' 4' 6':4 | 5':3 1'':3 7':2 5':2 3' 5' 1'':4 | 2':3 5':3 7':2 5':2 4' 2' 5':4 |
+                3':3 6':3 5':2 3':2 1' 3' 5':4 | 4':3 1'':3 6':2 4':2 6':2 1'':4 | 1'':3 5':3 3':2 5':4 3':4 | 2':4 4':4 5':8""")
+    b = SECH("6':8 4':4 1':4 | 5':8 2':8 | 3':6 5':2 1'':8 | 6':12 5':4 | 4':8 6':4 1'':4 | 7':8 5':8 | 1'':16 | -:8 5':4 3':4")
+    A, B = akkorde('VIm IV I V VIm IV I V'), akkorde('IV V I VIm IV V I I')
+    for i, (n, mel, akk) in enumerate((('Start', None, A), ('Regenbogen', a, A), ('Himmel', b, B), ('Regenbogen', a, A), ('Funken', None, B), ('Regenbogen', a, A), ('Himmel', b, B), ('Regenbogen', a, A))):
+        t = teil(L, n, 8)
+        k, h = L.spuren['kick'], L.spuren['takt']
+        for q in range(32):
+            if n != 'Funken' or 16 <= q < 28:
+                k.n(t + q, .2, 36, 112)
+            h.n(t + q + .5, .2, 46, 96)
+            for u in (0, .25, .75):
+                h.n(t + q + u, .05, 42, 70)
+            if q % 2 and n != 'Funken':
+                h.n(t + q, .2, 39, 100)
+        if mel:
+            L.trommel('snare', t, 8, {'S': '....x.......x...'}, 104, {'S': '....x...x.x.xxxx'})
+            h.n(t, 2, 49, 100)
+        if n == 'Funken':
+            for q in range(16):
+                h.n(t + 28 + q * .25, .1, 38, 70 + 2 * q)
+            L.spuren['anlauf'].n(t + 28, 1.9, 45, 110)
+        L.bass('bass', t, akk, '1.11811.1.118.11' if n != 'Funken' else '1.......1.......', 108, laenge=.2)
+        L.zupfen('lauf', t, akk, [0, 2, 4, 2, 1, 3, 5, 3] if mel is None else [0, 1, 2, 3, 4, 3, 2, 1], 62, 86, 100 if mel is None else 84, .25, .2)
+        L.zupfen('funkeln', t, akk, [5, None, None, 3, None, None, 4, None, None, 6, None, None, 2, None, 4, None], 81, 105, 96, .25, .3)
+        if n != 'Start':
+            L.flaeche('flaeche', t, akk, 57, 78, 92)
+        if mel:
+            L.singe('lead', t, mel, 0, 108, vib=False, legato=.85 if n == 'Regenbogen' else 1.0)
+            if i > 4:
+                L.singe('lead', t, L.zweite(mel, akk, -1), 0, 86, vib=False, legato=.85)
+    return schliesse(L)
+
+
 LIEDER = {'hamburg': hamburg, 'hamburg2': hamburg2, 'hamburg3': hamburg3, 'berlin': berlin, 'berlin2': berlin2, 'berlin3': berlin3, 'bayern': bayern, 'bayern2': bayern2, 'bayern3': bayern3, 'nrw': nrw, 'nrw2': nrw2, 'nrw3': nrw3, 'bw': bw, 'bw2': bw2, 'bw3': bw3, 'he': he, 'he2': he2, 'he3': he3, 'sn': sn, 'sn2': sn2, 'sn3': sn3, 'ni': ni, 'ni2': ni2, 'ni3': ni3, 'ni4': ni4,
           'sh': sh, 'sh2': sh2, 'sh3': sh3,
-          'm1': m1, 'm2': m2, 'm3': m3}
+          'm1': m1, 'm2': m2, 'm3': m3, 'm4': m4}
 
 
 BAND = (30, 80, 160, 320, 640, 1250, 2500, 5000, 10000, 18000)
