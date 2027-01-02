@@ -1,5 +1,5 @@
 # Hörproben für den Spielstart: vier eigene Bass-Drops mit Wasser und Meeresrauschen. Alles gerechnet, keine Aufnahmen.
-# Aufruf: python bassdrops.py <Zielordner> [1..13] [feste Spitze]   Der Einschlag liegt jeweils bei T0 Sekunden
+# Aufruf: python bassdrops.py <Zielordner> [1..15] [feste Spitze]   Der Einschlag liegt jeweils bei T0 Sekunden
 import math, random, struct, sys, wave
 R = 48000; D = 8.0; T0 = 2.0; N = int(D * R); P2 = 2 * math.pi
 def c(f): return 1 - math.exp(-P2 * f / R)
@@ -152,9 +152,21 @@ def platsch(ziel, gross, g, klatsch, loecher, blasen, dauer, tropfenzahl, nachha
 def w1(): einschlag('Wasser-1-Kleiner-Platsch', lambda b: platsch(b, .8, 1.25, 1.3, ((.055, .0125, .85, .16), (.15, .0085, .28, .2)), 420, .11, 45, .55, 51))
 def w2(): einschlag('Wasser-2-Schwerer-Platsch', lambda b: platsch(b, 1.6, 1.3, 2.0, ((.10, .0235, .95, .2), (.19, .0165, .42, .2), (.31, .0115, .22, .25)), 1100, .20, 110, .75, 52))
 def w3(): einschlag('Wasser-3-Grosser-Brocken', lambda b: platsch(b, 2.8, 1.25, 2.6, ((.16, .043, .95, .22), (.27, .029, .5, .22), (.40, .019, .26, .25)), 2400, .34, 220, 1.0, 53))
+# Echte Aufnahme: ein großer Stein fällt in ein Wasserbecken (CC0, siehe aufnahmen/QUELLEN.txt). Berührung bei 0,13 s der Datei, tempo unter 1 macht den Brocken größer
+def aufnahme(b, tempo, g, hall):
+    import os
+    w = wave.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'aufnahmen', 'platsch_bigsoundbank_1521.wav')); q = w.readframes(w.getnframes()); x = [int.from_bytes(q[i:i + 3], 'little', signed=True) / 8388608 for i in range(0, len(q), 3)]; n = len(x); lp = 0; kt = c(260); i0 = int((T0 - .13 / tempo) * R)
+    breit = [(int(.0113 * R), .22, 1), (int(.0171 * R), .17, -1), (int(.0237 * R), .13, 1)] # frühe Rückwürfe links und rechts verschieden, so wird die Aufnahme breit
+    def hol(k): p = k * tempo; j = int(p); return x[j] + (p - j) * (x[j + 1] - x[j]) if 0 <= j < n - 1 else 0.
+    for k in range(min(N - i0, int(n / tempo))):
+        y = hol(k); l = q2 = y
+        for d, a, s in breit: z = hol(k - d) * a; l += z * s; q2 -= z * s
+        aus = min(1, (n / tempo - k) / (.4 * R)); b.L[i0 + k] += l * g * aus; b.Q[i0 + k] += q2 * g * aus; b.H[i0 + k] += y * g * hall; b.J[i0 + k] += y * g * hall
+def a1(): einschlag('Echt-1-Natur', lambda b: aufnahme(b, 1., 1.5, .10))
+def a2(): einschlag('Echt-2-Groesser-und-tiefer', lambda b: aufnahme(b, .74, 1.5, .18))
 def n1(): einschlag('Drop-A-Kino-Boom', d1)
 def n2(): einschlag('Drop-B-Echter-Platscher', d2)
 def n3(): einschlag('Drop-C-Sturz-in-die-Tiefe', d3)
 def n4(): einschlag('Drop-D-Doppelschlag', d4)
 if __name__ == '__main__':
-    ZIEL = sys.argv[1]; FEST = float(sys.argv[3]) if len(sys.argv) > 3 else 0.; (v1, v2, v3, v4, v5, v6, n1, n2, n3, n4, w1, w2, w3)[int(sys.argv[2]) - 1]()
+    ZIEL = sys.argv[1]; FEST = float(sys.argv[3]) if len(sys.argv) > 3 else 0.; (v1, v2, v3, v4, v5, v6, n1, n2, n3, n4, w1, w2, w3, a1, a2)[int(sys.argv[2]) - 1]()
