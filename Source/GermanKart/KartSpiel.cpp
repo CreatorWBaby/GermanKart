@@ -39,6 +39,7 @@
 #include "DLSSLibrary.h"
 #include "StreamlineLibraryDLSSG.h"
 #endif
+#include "AudioMixerBlueprintLibrary.h"
 #include "PipelineStateCache.h"
 #include "Performance/LatencyMarkerModule.h"
 #include "Performance/MaxTickRateHandlerModule.h"
@@ -121,7 +122,8 @@ void AKartSteuerung::BeginPlay()
 	WahlCup = GK::Ablauf().Cup; WahlOrt = GK::Ablauf().Serie() ? 0 : GK::Ablauf().Lauf; WahlRegel = GK::Ablauf().bOnline || GK::Ablauf().Regel == GK::R_SCHULE ? 0 : GK::Ablauf().Regel; if (UOnline* N = Online()) { Rolle = N->Aktiv(); Code = N->Code; if (GK::Ablauf().bTitel) { bMenue = true; Zeige(N->Aktiv() ? ESeite::Raum : !N->Fehler.IsEmpty() ? ESeite::Freunde : GK::Konten().Da() ? ESeite::Titel : GK::Konten().Liste.Num() ? ESeite::Konten : ESeite::KontoNeu); } }
 }
 UOnline* AKartSteuerung::Online() const { const UGameInstance* G = GetGameInstance(); return G ? G->GetSubsystem<UOnline>() : nullptr; }
-void AKartSteuerung::Ton(const TCHAR* N, float V) const { if (USoundBase* s = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Klang/S_%s"), N))) UGameplayStatics::PlaySound2D(this, s, GK::Effekt(V)); }
+// Im Intro und im Startmenü läuft nur Musik, keine Geräusche (Wunsch von Erik)
+void AKartSteuerung::Ton(const TCHAR* N, float V) const { if (GK::Ablauf().bTitel) return; if (USoundBase* s = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Klang/S_%s"), N))) UGameplayStatics::PlaySound2D(this, s, GK::Effekt(V)); }
 void AKartSteuerung::Uebernehmen() { UGameUserSettings* E = GEngine->GetGameUserSettings(); E->ApplySettings(false); Schaerfen(); E->SaveSettings(); GConfig->Flush(false, GGameUserSettingsIni); }
 static bool Kontoseite(AKartSteuerung::ESeite S) { return S == AKartSteuerung::ESeite::Konten || S == AKartSteuerung::ESeite::KontoNeu || S == AKartSteuerung::ESeite::Schule; }
 void AKartSteuerung::Umziehen(const GK::FStarter& W) { GK::Ablauf().Ich = W; if (AKartFigur* K = Cast<AKartFigur>(GetPawn()); K && K->bBereit) K->Ankleiden(); }
@@ -347,15 +349,14 @@ bool AKartSteuerung::Vorspannen(float Dt)
 	// Die Lizenz von DLSS verlangt Logo und Nennung beim Start. Das Logo fällt als Ganzes, unverzerrt, in der Fassung für schwarzen Grund und ohne Effekte. Frühestens nach gut einer Sekunde überspringbar
 	if (GK_DLSS && Marke >= 0)
 	{
-		const float Vor = Marke; Marke += FMath::Min(Dt, 1 / 30.f); if (K) K->Stumm(true); if (Vor < MARKE_TROPFEN - .85f && Marke >= MARKE_TROPFEN - .85f) Ton(TEXT("tropfen"), 1); if (bTest) { static int32 Nr = 0; if (Marke > Nr * .1f) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrtN%02d.png"), Nr++), true, false); }
+		Marke += FMath::Min(Dt, 1 / 30.f); if (bTest) { static int32 Nr = 0; if (Marke > Nr * .1f) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrtN%02d.png"), Nr++), true, false); }
 		if (Marke >= MARKE_ENDE) Marke = -1; else if (Marke > .8f && Marke < MARKE_WEG && (WasInputKeyJustPressed(EKeys::AnyKey) || WasInputKeyJustPressed(EKeys::LeftMouseButton))) Marke = MARKE_WEG - .001f; return true;
 	}
-	const float Alt = Vorspann; Vorspann += FMath::Min(Dt, 1 / 30.f); if (K) K->Stumm(true); auto Bei = [&](float z) { return Alt < z && Vorspann >= z; };
-	for (int32 i = 0; i < 3; i++) { if (Bei(V_LANDUNG[i] - V_FAHRT)) Ton(*FString::Printf(TEXT("anfahrt%d"), i), i == 2 ? .9f : .7f); if (Bei(V_LANDUNG[i])) { Ton(TEXT("slam"), i == 2 ? .9f : .65f); if (i == 2) Ton(TEXT("knall"), .4f); } } if (Bei(V_LACK)) Ton(TEXT("splash"), .6f); if (Bei(V_GLANZ)) Ton(TEXT("glanz"), .7f);
+	const float Alt = Vorspann; Vorspann += FMath::Min(Dt, 1 / 30.f); auto Bei = [&](float z) { return Alt < z && Vorspann >= z; };
 	if (bTest) { static int32 Nr = 0; if (Vorspann > Nr * .15f) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrtV%02d.png"), Nr++), true, false); }
 	static const bool bWeg = FParse::Param(FCommandLine::Get(), TEXT("GKWeg")); if (bWeg && Bei(1)) InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::SpaceBar, IE_Pressed, 1.f)), InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::SpaceBar, IE_Released, 0.f)); // Test: überspringen
 	const bool Weg = Vorspann > .3f && (WasInputKeyJustPressed(EKeys::AnyKey) || WasInputKeyJustPressed(EKeys::LeftMouseButton)); if (Vorspann < V_ENDE && !Weg) return true;
-	Vorspann = -1; F->bDisableWorldRendering = false; if (K) K->Stumm(false); return true;
+	Vorspann = -1; F->bDisableWorldRendering = false; return true;
 }
 // Das Menü erscheint erst, wenn die Grafikkarte alle Oberflächen der Szene vorbereitet hat und die Texturen scharf sind. Höchstens 25 Sekunden, damit nie etwas hängen bleibt
 void AKartSteuerung::Szene(float Dt)
@@ -387,6 +388,7 @@ void AKartSteuerung::PlayerTick(float Dt)
 	}
 	Tests(Dt); if (Laden > 0) { Laden -= FMath::Min(Dt, .04f); if (Laden <= 0) { Laden = -1; UGameplayStatics::OpenLevel(this, FName(*GK::Kartenpfad(Ziel))); } return; } if (Laden < 0) return;
 	static double HochUhr = 0; if (FPlatformTime::Seconds() > HochUhr) { HochUhr = FPlatformTime::Seconds() + 1; Hochskalieren(); }
+	static float Bandende = -1; if (Bandende == -1) { Bandende = 0; if (FParse::Value(FCommandLine::Get(), TEXT("GKAufnahmeMenue="), Bandende)) { UAudioMixerBlueprintLibrary::StartRecordingOutput(this, Bandende); if (AKartFigur* f = Cast<AKartFigur>(GetPawn())) f->Lautstaerke(); } } if (Bandende > 0 && (Bandende -= Dt) <= 0) { Bandende = 0; UAudioMixerBlueprintLibrary::StopRecordingOutput(this, EAudioRecordingExportType::WavFile, TEXT("aufnahme"), TEXT("")); }
 	if (Vorspannen(Dt)) return;
 	Szene(Dt); if (GK::Ablauf().bTitel && !bSzeneDa) return;
 	if (Probe == 0) { Probe = FParse::Param(FCommandLine::Get(), TEXT("GKMenue")) ? 1 : -1; int32 g; if (FParse::Value(FCommandLine::Get(), TEXT("GKGrafik="), g)) GEngine->GetGameUserSettings()->SetOverallScalabilityLevel(g), GEngine->GetGameUserSettings()->ApplyNonResolutionSettings(); }

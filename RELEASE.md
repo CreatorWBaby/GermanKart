@@ -1,19 +1,19 @@
-**SpazzerX 0.11.9, World Edition (Early Access)**: neues SpazzerX-Thema im Menü und neuer Klang für den Regenbogen-Helm.
+**SpazzerX 0.11.10, World Edition (Early Access)**: Im Intro und im Startmenü läuft nur noch Musik.
 
 - Early Access: Das Spiel wächst noch. 9 von 16 Cups sind fertig (Hamburg, Berlin, Bayern, Nordrhein-Westfalen, Baden-Württemberg, Hessen, Sachsen, Niedersachsen, Schleswig-Holstein), die übrigen sieben Bundesländer kommen mit Updates
-- Neu: Der Regenbogen-Helm spielt jetzt schnelle, helle Synthesizer-Musik, solange er wirkt. Die Streckenmusik wird dabei leiser
-- Neu: Im Hauptmenü läuft das neue SpazzerX-Thema
-- Neu: Den Motor hört man jetzt richtig, passend zu Fahrzeug und Tempo, vom knatternden Zweitakter bis zum surrenden Elektromotor
+- Neu: Keine Motoren, Klicks und Geräusche mehr im Intro und im Startmenü. Das SpazzerX-Thema beginnt jetzt schon mit dem Intro
 - Alle im Online-Raum brauchen dieselbe Version des Spiels
 
 **Außerdem im Spiel**
 
+- Der Regenbogen-Helm spielt jetzt schnelle, helle Synthesizer-Musik, solange er wirkt. Die Streckenmusik wird dabei leiser
+- Im Hauptmenü läuft das neue SpazzerX-Thema
+- Den Motor hört man jetzt richtig, passend zu Fahrzeug und Tempo, vom knatternden Zweitakter bis zum surrenden Elektromotor
 - Vor dem Start siehst du die ganze Strecke als Karte, mit Abzweigungen, Abkürzungen, Geschenkboxen und Belag. Mit Enter, Leertaste, Mausklick oder A am Controller geht es sofort los
 - Q, das gedrückte Mausrad oder Y am Controller gedrückt halten und du schaust nach hinten
 - Karts in deiner Nähe hörst du jetzt. Je weiter weg, desto leiser, und aus der richtigen Richtung
 - Die Steuerung steht auch im Pausenmenü
-- Beim Spielstart fahren S, P und X mit Scheinwerfern und Motorklang von hinten heran und springen ins Logo
-- Davor fällt ein Logo mit echtem Platscher und tiefem Bass ins Wasser
+- Beim Spielstart fahren S, P und X mit Scheinwerfern von hinten heran und springen ins Logo
 - Nitro ersetzt den Kaffee. Bis zu drei kurze Schübe mit blauer Flamme und eigenem Klang
 - Ein Magnet ersetzt das Abschleppseil. Er schwebt über dem Kart und zieht dich an den Vordermann heran
 - Wer als Letzter die Metallrakete bekommt, fliegt damit, bis er Anschluss ans Feld hat oder auf Platz 6 liegt

@@ -28,7 +28,7 @@ public:
 	float LosAnzeige = 0, RundenAnzeige = 0;
 	GK::FSchule Schule; bool bPad = false, bErstmals = false; float Gespuert[4] = {}, /* Testwerte */ Ruettelprobe = 0, Fuehlen[2] = {}, Stoss[2] = {}, StossRest = 0; void Vibrieren(float Dt); /* Fuehlen: großer und kleiner Motor im Controller. bPad: zuletzt mit dem Controller gespielt. bErstmals: gerade zum ersten Mal bestanden */
 	bool Ueberblick() const { return bBereit && !bVorfuehrung && Kart.Uhr < -GK::COUNTDOWN; } void Losgehts(); // Ueberblick: die Streckenübersicht liegt auf dem Bild, Losgehts überspringt sie
-	void Neustart(); void Lautstaerke(); void Stumm(bool An); // Stumm: Musik und Umgebung ruhen während der Startanimation
+	void Neustart(); void Lautstaerke();
 	void Werkstatt(bool bAuf); void Ankleiden(); // Werkstatt: das eigene Kart dreht sich auf der Strecke vor der Kamera
 	bool bWerkstatt = false;
 	bool bVorfuehrung = false; FString Ort; // Vorführung: im Titelmenü fährt das Kart von allein
