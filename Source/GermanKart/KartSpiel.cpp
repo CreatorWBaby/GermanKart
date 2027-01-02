@@ -364,9 +364,15 @@ void AKartSteuerung::Szene(float Dt)
 	Fortschritt = FMath::Max(Fortschritt, .55f * (1 - FMath::Exp(-t / 1.5f)) + .42f * FMath::Min(1.f, Ruhe / .6f)); bSzeneDa = (Ruhe > .6f && t > 1 && (Matsch == 0 || t > 6)) || t > 25;
 	static const bool bTest = FParse::Param(FCommandLine::Get(), TEXT("GKSchleier")); static int32 Nr = 0; if (bTest && (bSzeneDa || t > Nr * .4f)) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrtS%02d.png"), Nr++), true, false); FFileHelper::SaveStringToFile(FString::Printf(TEXT("GK Szene: %.2f s, offen %d, neu %d, gesamt %d, Ruhe %.2f, unscharf %d, fertig %d\n"), t, Offen, Dazu, Neu, Ruhe, Matsch, (int32)bSzeneDa), *(FPaths::ProjectSavedDir() / TEXT("testfahrt.txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), Nr > 1 ? FILEWRITE_Append : 0); }
 }
+// In allen Menüs reichen 120 Bilder in der Sekunde. Beim Fahren gilt das eingestellte FPS-Limit, ein niedrigeres gilt auch im Menü
+static void Bildgrenze(bool bMenue)
+{
+	const float F = GEngine->GetGameUserSettings()->GetFrameRateLimit(), Soll = !bMenue ? F : F > 0 ? FMath::Min(F, 120.f) : 120.f; if (GEngine->GetMaxFPS() != Soll) GEngine->SetMaxFPS(Soll);
+	static const bool bTest = FParse::Param(FCommandLine::Get(), TEXT("GKBildgrenze")); if (!bTest) return; static double Ab = 0; static int32 n = 0; const double J = FPlatformTime::Seconds(); if (!Ab) Ab = J; n++; if (J - Ab >= 1) { UE_LOG(LogTemp, Display, TEXT("GK Bildgrenze: %s, Grenze %.0f, gemessen %.0f"), bMenue ? TEXT("Menü") : TEXT("Rennen"), Soll, n / (J - Ab)); Ab = J; n = 0; }
+}
 void AKartSteuerung::PlayerTick(float Dt)
 {
-	Super::PlayerTick(Dt); Netz(); Zeiger(); if (Popup > 0) Popup -= Dt; else if (TArray<int32>& E = GK::Erfolge().Neu; E.Num() && Laden == 0) { PopupNr = E[0]; E.RemoveAt(0); Popup = 4.5f; Ton(TEXT("erfolg"), .6f); }
+	Super::PlayerTick(Dt); Bildgrenze(bMenue); Netz(); Zeiger(); if (Popup > 0) Popup -= Dt; else if (TArray<int32>& E = GK::Erfolge().Neu; E.Num() && Laden == 0) { PopupNr = E[0]; E.RemoveAt(0); Popup = 4.5f; Ton(TEXT("erfolg"), .6f); }
 	static const bool bReihe = FCString::Strifind(FCommandLine::Get(), TEXT("GKSerie=")) != nullptr; static float Denk = 0; if (bReihe && bMenue && Laden == 0 && Seite == ESeite::Wahl) { const float a = Denk; Denk += Dt; if (a < 3 && Denk >= 3) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrtW%d.png"), GK::Ablauf().Nummer), true, false); if (Denk > 6) { Denk = 0; Zeile = 1; Waehlen(); return; } }
 	if (!Text()) UKartFenster::Getippt.Reset(); if (Kontoseite(Seite) && bMenue && Laden == 0) if (AKartFigur* K = Cast<AKartFigur>(GetPawn()); K && K->bBereit)
 	{
