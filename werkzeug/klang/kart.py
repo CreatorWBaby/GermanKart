@@ -1622,7 +1622,7 @@ def sh():
     L.spur('klavier', 0, vol=1, pan=-.25, raum=.12, breit=.2, fx=heller(2800, 3))
     L.spur('trompete', 56, 17, vol=2, pan=.1, raum=.2, ausdruck=True, breit=-.3)
     L.spur('trompete2', 56, 17, vol=0, pan=.35, raum=.2, ausdruck=True, breit=-.3)
-    L.spur('posaune', 57, 17, vol=2, pan=-.35, raum=.2, ausdruck=True, breit=-.3)
+    L.spur('posaune', 57, 17, vol=0, pan=-.35, raum=.2, ausdruck=True, breit=-.3)
     L.spur('floete', 73, 17, vol=1, pan=-.05, raum=.25, ausdruck=True, breit=-.4)
     L.spur('geige', 48, 17, vol=-3, raum=.3, ausdruck=True, breit=.3)
     a = SECH("""5:3 1':3 3':2 5' 3' 5':2 3':4 | 4':3 6':3 4':2 1':2 4' 3' 1':4 | 2':3 4':3 7:2 2':2 4' 2' 5':4 | 3':3 5':3 3':2 1':4 -:4 |
