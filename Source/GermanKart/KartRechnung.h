@@ -6,7 +6,7 @@
 
 namespace GK
 {
-	constexpr int32 HZ = 60;
+	constexpr int32 HZ = 60, COUNTDOWN = 4 * HZ, SCHAU = 6 * HZ; // Schau: so lange liegt vor dem Countdown die Streckenübersicht auf dem Bild
 	constexpr double DT = 1.0 / HZ;
 // Alle Strecken sind in der Fläche um diesen Faktor geweitet: breiter und länger. Die Karten selbst streckt Werkzeug/unreal/weiten.py, die Höhen bleiben
 constexpr double WEIT = 1.25;

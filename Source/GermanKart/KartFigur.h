@@ -27,6 +27,7 @@ public:
 	UOnline* Online() const; bool Zu() const { return bBereit && Rennen.Fertig(0); } // Zu: für mich ist das Rennen vorbei
 	float LosAnzeige = 0, RundenAnzeige = 0;
 	GK::FSchule Schule; bool bPad = false, bErstmals = false; float Gespuert[4] = {}, /* Testwerte */ Ruettelprobe = 0, Fuehlen[2] = {}, Stoss[2] = {}, StossRest = 0; void Vibrieren(float Dt); /* Fuehlen: großer und kleiner Motor im Controller. bPad: zuletzt mit dem Controller gespielt. bErstmals: gerade zum ersten Mal bestanden */
+	bool Ueberblick() const { return bBereit && !bVorfuehrung && Kart.Uhr < -GK::COUNTDOWN; } void Losgehts(); // Ueberblick: die Streckenübersicht liegt auf dem Bild, Losgehts überspringt sie
 	void Neustart(); void Lautstaerke(); void Stumm(bool An); // Stumm: Musik und Umgebung ruhen während der Startanimation
 	void Werkstatt(bool bAuf); void Ankleiden(); // Werkstatt: das eigene Kart dreht sich auf der Strecke vor der Kamera
 	bool bWerkstatt = false;
@@ -49,7 +50,7 @@ private:
 	FWolke WF, WR, WG, WS; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Gischt; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Schaum; void ImWasser(float Dt); void Burnout(float Dt); float HeckWinkel = 0; bool bFleck = false; struct FNass { float Staub = 0, Spritz = 0, Kiel = 0, Qualm = 0, Husten = 0; bool War = false; }; FNass Nass[GK::KARTS]; float Tiefgang = 0; // Bugwelle, Spritzer und Kielspur aller Karts
 	 double Rest = 0, WellenZeit = 0; bool bZweirad = false; float LenkWeich = 0, DriftWeich = 0, Neigung = 0, Kippen = 0, RadWinkel = 0, Kreisel = 0, Ueberschlag = 0, KamGier = 0, KamHoehe = 0, KamWeite = 740, KamHub = 0, KamFeld = 91.5f, Ruck = 0, Hub = 0, SpurRest = 0, Drehzahl = 0, TempoWeich = 0, FunkRest = 0, RauchRest = 0, FeuerRest = 0; bool bKamNeu = true, bSpur = false; FVector SpurAlt[2]; int32 SpurNr = 0, FunkStufe = 0; float TastenLenkung = 0;
 
-	void Druecken(APlayerController& P); GK::FEingabe Lesen(); void Ereignis(uint32 E); void Aussehen(float Dt, double a); void Verfolgen(float Dt); void Effekte(float Dt); void Klang(float Dt); void Ton(FName N, float Laut = .6f, float Hoehe = 1);
+	void Druecken(APlayerController& P); GK::FEingabe Lesen(); void Ereignis(uint32 E); void Aussehen(float Dt, double a); void Verfolgen(float Dt); void Effekte(float Dt); void Klang(float Dt); void Gegnerklang(float Dt); bool bGeschaut = false; struct FNachbar { int32 Nr = -1, Art = -1; float Laut = 0, Dreh = 1, Schrill = 0, Weg = 0; bool bDa = false; }; FNachbar Nachbarn[4]; UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Fremd; UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Fremdreifen; UPROPERTY() TArray<TObjectPtr<USoundBase>> Fremdklang; void Ton(FName N, float Laut = .6f, float Hoehe = 1);
 	void Teilchen(FWolke& W, const FVector& Ort, const FVector& Tempo, FLinearColor F, float Groesse, float Dauer, float Schwere = 0, float Wachs = 0); void Zeichne(FWolke& W, UInstancedStaticMeshComponent* C, float Dt, bool bWeich);
 	void Schaustellen(float Dt); float SchauZeit = 0, SchauNeu = 1, SchauDreh = -28;
 	// Gesten.cpp: Winken und eigener Move in der Werkstatt

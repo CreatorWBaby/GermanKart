@@ -30,6 +30,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Sound/SoundWave.h"
+#include "Sound/SoundAttenuation.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UnrealClient.h"
 #include "Misc/ConfigCacheIni.h"
@@ -66,6 +67,7 @@ AKartFigur::AKartFigur()
 	Funken = Menge(TEXT("Funken"), TEXT("/Engine/BasicShapes/Sphere"), TEXT("/Game/Materialien/M_Funke")); Rauch = Menge(TEXT("Rauch"), TEXT("/Engine/BasicShapes/Sphere"), TEXT("/Game/Materialien/M_Rauch")); Konfetti = Menge(TEXT("Konfetti"), TEXT("/Engine/BasicShapes/Plane"), TEXT("/Game/Materialien/M_Konfetti")); Gischt = Menge(TEXT("Gischt"), TEXT("/Engine/BasicShapes/Sphere"), TEXT("/Game/Materialien/M_Gischt")); Glut = Menge(TEXT("Glut"), TEXT("/Engine/BasicShapes/Plane"), TEXT("/Game/Materialien/M_Glut")); Glut->NumCustomDataFloats = 6; Schaum = Menge(TEXT("Schaum"), TEXT("/Engine/BasicShapes/Plane"), TEXT("/Game/Materialien/M_Schaum")); Spuren = Menge(TEXT("Spuren"), TEXT("/Engine/BasicShapes/Plane"), TEXT("/Game/Materialien/M_Spur"));
 	auto Laut = [&](const TCHAR* N) { UAudioComponent* c = CreateDefaultSubobject<UAudioComponent>(N); c->SetupAttachment(Wurzel); c->bAutoActivate = false; c->bAllowSpatialization = false; return c; };
 	for (int32 i = 0; i < 5; i++) Motor.Add(Laut(*FString::Printf(TEXT("Motor%d"), i))); Reifen = Laut(TEXT("Reifen")); ReifenLeicht = Laut(TEXT("ReifenLeicht")); Gummi = Laut(TEXT("Gummi")); Funkeln = Laut(TEXT("Funkeln")); Belag = Laut(TEXT("Belag")); Musik = Laut(TEXT("Musik")); Musik->bIsUISound = true; Umgebung = Laut(TEXT("Umgebung"));
+	for (int32 i = 0; i < 4; i++) { Fremd.Add(Laut(*FString::Printf(TEXT("Fremd%d"), i))); Fremdreifen.Add(Laut(*FString::Printf(TEXT("Fremdreifen%d"), i))); }
 	for (const TCHAR* n : { TEXT("Motor0a"), TEXT("Motor1a"), TEXT("Motor2a"), TEXT("Motor3a"), TEXT("Motor4a"), TEXT("count"), TEXT("go"), TEXT("hop"), TEXT("boost"), TEXT("schub_drift1"), TEXT("schub_drift2"), TEXT("schub_drift3"), TEXT("schub_pad"), TEXT("schub_start"), TEXT("schub_trick"), TEXT("schub_wurst"), TEXT("schub_nitro"), TEXT("schub_flug"), TEXT("lap"), TEXT("splash"), TEXT("rempler"), TEXT("drift"), TEXT("drift_leicht"), TEXT("drift_gummi"), TEXT("drift_lose"), TEXT("drift_an"), TEXT("funken1"), TEXT("funken2"), TEXT("funken3"), TEXT("charge1"), TEXT("charge2"), TEXT("charge3"), TEXT("asphalt"), TEXT("gras"), TEXT("wasser"), TEXT("hit"), TEXT("slam"), TEXT("box"), TEXT("use"), TEXT("nitro"), TEXT("schirm"), TEXT("rakete"), TEXT("fass"), TEXT("item"), TEXT("flash"), TEXT("zwerg"), TEXT("up"), TEXT("down"), TEXT("magnet"), TEXT("bug"), TEXT("knall"), TEXT("gib"), TEXT("tick"), TEXT("tack"), TEXT("wirr"), TEXT("grollen"), TEXT("donner"), TEXT("erfolg"), TEXT("kehr"), TEXT("piep"), TEXT("herz"), TEXT("herzweg"), TEXT("gold"), TEXT("goldda"), TEXT("move"), TEXT("ok"), TEXT("back"), TEXT("win"), TEXT("end"), TEXT("ehrung"), TEXT("last"), TEXT("schritt0"), TEXT("roul0"), TEXT("roul1"), TEXT("roul2"), TEXT("roul3"), TEXT("roul4"), TEXT("muenze0"), TEXT("muenze1"), TEXT("muenze2"), TEXT("muenze3"), TEXT("muenze4"), TEXT("absauf"), TEXT("glanz") })
 	{ ConstructorHelpers::FObjectFinder<USoundBase> f(*(FString(TEXT("/Game/Klang/S_")) + n)); if (f.Succeeded()) Klaenge.Add(n, f.Object); }
 	WF.Teile.SetNum(2000); Glueh.SetNum(4200); WR.Teile.SetNum(1100); WG.Teile.SetNum(5000); WS.Teile.SetNum(700); Schnipsel.SetNum(3200);
@@ -129,12 +131,19 @@ void AKartFigur::Neustart()
 	const FAblauf& A = Ablauf(); const ERegel Regel = bVorfuehrung ? R_RENNEN : A.Regel; Rennen.TeamIch = bNetz && !Online()->Chef() ? Online()->Ich % 2 : bNetz ? 0 : A.Team; Rennen.bGast = bNetz && !Online()->Chef(); Rennen.Teams = bNetz ? A.Teams : TArray<uint8>(); Rennen.Feldzahl = bNetz ? A.Feldzahl : 0; Rennen.Start(Strecke, Werte, FMath::Rand(), Staerke, A.Wer, Regel, bNetz ? &A.Leute : nullptr);
 	if (bNetz && Online()->Chef()) for (const UOnline::FSpieler& s : Online()->Spieler) if (s.Stelle > 0) Rennen.K[s.Stelle].Hilfe = s.Hilfe; if (Rennen.bGast) Rennen.Mensch.Init(true, Rennen.K.Num());
 	Buch = FFahrtenbuch(); for (bool b : A.Leute) Buch.Menschen += bNetz && b; if (bNetz) Buch.Menschen--; Versatz.Init(FVector4(0, 0, 0, 0), KARTS); Schrittzahl = 0; bWartet = bNetz; Piep = 0; Nachlauf = 0; FMemory::Memzero(TickAlt); if (Regel == R_ZEIT) { Bestzeiten.Laden(Strecke.Zeitname(Ort)); Aufnahme = FFahrt(); Aufnahme.Wer = A.Ich; ZeitPlatz = 0; } if (Musik->GetSound() && bEnde) Musik->SetVolumeMultiplier(Musiklaut(.42f)), Musik->FadeIn(.2f, 1); Musik->SetPitchMultiplier(1); bFinale = bEnde = bEhrung = false;
-	 Rennen.K[0].Hilfe = Ablauf().bHilfe && !bVorfuehrung; Kart = Davor = Letzt = Rennen.K[0]; Vorher = Rennen.K; ZielZeit = PlatzAnzeige = RufZeit = 0; PlatzAlt = Kart.Platz; Rest = 0; bKamNeu = true; WellenZeit = GetWorld()->GetTimeSeconds(); LosAnzeige = RundenAnzeige = 0; bSpur = bFleck = false; TastenLenkung = 0; }
+	{ static const bool bTestlauf = bSelbst && !FParse::Param(FCommandLine::Get(), TEXT("GKSchau")); if (!bVorfuehrung && !bGeschaut && !bTestlauf && Regel != R_SCHULE && Regel != R_ARENA) for (FKart& k : Rennen.K) k.Uhr -= SCHAU; if (!bVorfuehrung) bGeschaut = true; } // beim ersten Start auf der Strecke zuerst die Übersicht
+	Rennen.K[0].Hilfe = Ablauf().bHilfe && !bVorfuehrung; Kart = Davor = Letzt = Rennen.K[0]; Vorher = Rennen.K; ZielZeit = PlatzAnzeige = RufZeit = 0; PlatzAlt = Kart.Platz; Rest = 0; bKamNeu = true; WellenZeit = GetWorld()->GetTimeSeconds(); LosAnzeige = RundenAnzeige = 0; bSpur = bFleck = false; TastenLenkung = 0; }
+static const TCHAR* KLANGNAME[] = { TEXT("Motor"), TEXT("boxer"), TEXT("trecker"), TEXT("acht"), TEXT("strom") };
+static int32 Klangart(const FStarter& S)
+{
+	static const TMap<FString, int32> L = { { TEXT("Badewanne"), 3 }, { TEXT("Rasenmäher"), 1 }, { TEXT("Strandkorb"), 1 }, { TEXT("Einkaufswagen"), 4 }, { TEXT("Getränkekiste"), 1 }, { TEXT("Schubkarre"), 2 }, { TEXT("Kinderwagen"), 4 }, { TEXT("Wanderstiefel"), 1 }, { TEXT("Kirschtorte"), 3 }, { TEXT("Mülltonne"), 2 }, { TEXT("Briefkasten"), 4 }, { TEXT("Gießkanne"), 1 }, { TEXT("Sofa"), 3 }, { TEXT("U-Boot"), 2 }, { TEXT("Zeppelin"), 4 }, { TEXT("Dampflok"), 2 }, { TEXT("Konzertflügel"), 3 }, { TEXT("Werkzeugkasten"), 1 }, { TEXT("Autoscooter"), 4 }, { TEXT("Motorrad"), 3 }, { TEXT("Quad"), 1 }, { TEXT("Buggy"), 1 }, { TEXT("Schneepflug"), 2 }, { TEXT("Trike"), 3 }, { TEXT("Kabinenroller"), 1 }, { TEXT("Hochrad"), 1 }, { TEXT("Luftkissenboot"), 4 }, { TEXT("Formelflitzer"), 3 }, { TEXT("Trecker"), 2 } };
+	static const int32 KLANG[] = { 0, 3, 4, 1, 0, 2 }; return S.Motor ? KLANG[S.Motor] : L.FindRef(AlleKarts()[S.Kart].Name);
+}
+void AKartFigur::Losgehts() { if (bNetz || !Ueberblick()) return; for (FKart& k : Rennen.K) k.Uhr = -COUNTDOWN; for (FKart& k : Vorher) k.Uhr = -COUNTDOWN; Kart.Uhr = Davor.Uhr = Letzt.Uhr = -COUNTDOWN; Rest = 0; Ton(TEXT("ok")); }
 void AKartFigur::Ankleiden()
 {
 	AFeld::Einkleiden(Ablauf().Ich, Netze, true); GestenKleiden(); bZweirad = Ablauf().Ich.Raeder().Zweirad(); SchauNeu = 0; // Motorklang passend zum Kart: 0 knatternd, 1 Boxer, 2 Trecker, 3 Achtzylinder, 4 Strom
-	static const TMap<FString, int32> L = { { TEXT("Badewanne"), 3 }, { TEXT("Rasenmäher"), 1 }, { TEXT("Strandkorb"), 1 }, { TEXT("Einkaufswagen"), 4 }, { TEXT("Getränkekiste"), 1 }, { TEXT("Schubkarre"), 2 }, { TEXT("Kinderwagen"), 4 }, { TEXT("Wanderstiefel"), 1 }, { TEXT("Kirschtorte"), 3 }, { TEXT("Mülltonne"), 2 }, { TEXT("Briefkasten"), 4 }, { TEXT("Gießkanne"), 1 }, { TEXT("Sofa"), 3 }, { TEXT("U-Boot"), 2 }, { TEXT("Zeppelin"), 4 }, { TEXT("Dampflok"), 2 }, { TEXT("Konzertflügel"), 3 }, { TEXT("Werkzeugkasten"), 1 }, { TEXT("Autoscooter"), 4 }, { TEXT("Motorrad"), 3 }, { TEXT("Quad"), 1 }, { TEXT("Buggy"), 1 }, { TEXT("Schneepflug"), 2 }, { TEXT("Trike"), 3 }, { TEXT("Kabinenroller"), 1 }, { TEXT("Hochrad"), 1 }, { TEXT("Luftkissenboot"), 4 }, { TEXT("Formelflitzer"), 3 }, { TEXT("Trecker"), 2 } };
-	static const int32 KLANG[] = { 0, 3, 4, 1, 0, 2 }; const int32 Mo = Ablauf().Ich.Motor, Neu = Mo ? KLANG[Mo] : L.FindRef(AlleKarts()[Ablauf().Ich.Kart].Name); if (Neu == MotorArt) return; MotorArt = Neu; static const TCHAR* N[] = { TEXT("Motor"), TEXT("boxer"), TEXT("trecker"), TEXT("acht"), TEXT("strom") }; for (int32 i = 0; i < 5; i++) if (USoundWave* w = LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/Klang/S_%s%da"), N[Neu], i))) { w->bLooping = true; Motor[i]->SetSound(w); Motor[i]->Play(); }
+	const int32 Neu = Klangart(Ablauf().Ich); if (Neu == MotorArt) return; MotorArt = Neu; const TCHAR* const* N = KLANGNAME; for (int32 i = 0; i < 5; i++) if (USoundWave* w = LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/Klang/S_%s%da"), N[Neu], i))) { w->bLooping = true; Motor[i]->SetSound(w); Motor[i]->Play(); }
 }
 void AKartFigur::Werkstatt(bool bAuf)
 {
@@ -319,7 +328,7 @@ void AKartFigur::Tick(float Dt)
 	if (n >= (bNetz ? 30 : 8)) Rest = 0; if (bNetz) { if (Rennen.bGast) NetzStand(); const float w = Weich(Dt, 9); for (FVector4& v : Versatz) v = v * (1 - w); }
 	LosAnzeige -= Dt; RundenAnzeige -= Dt; PlatzAnzeige -= Dt; MuenzAnzeige -= Dt; RufZeit -= Dt; if (Zu()) ZielZeit += Dt; Aussehen(Dt, Rest / DT); Feld->Zeige(Rennen, Vorher, Strecke, Rest / DT, Dt, Versatz); Feld->Muenzen(Strecke, MuenzWeg, (Kart.Uhr - 1) * DT + Rest); Feld->Eigenkopf = Netze[3]; Feld->Zubehoer(0, Rennen, GetActorTransform(), Dt); if (!bVorfuehrung) Feld->Startkaefer(Kart.Uhr, GetActorTransform()); if (Rennen.Regel == R_ZEIT && !bVorfuehrung) Feld->ZeigeGeist(Bestzeiten.Beste, ZeitPlatz == 1 ? -1 : Kart.Uhr - 1 + Rest / DT, Dt, Strecke);
 	if (Buehne) { TArray<FTransform> L; TArray<bool> H; for (int32 i = 0; i < Rennen.K.Num(); i++) { L.Add(i ? Feld->Lage(i) : GetActorTransform()); H.Add(Rennen.K[i].Kran > 0); } Buehne->Geraete(Strecke, (Kart.Uhr - 1) * DT + Rest, Kart.Finale, L, H); }
-	 Gegnereffekte(Dt); Verfolgen(Dt); ImWasser(Dt); Burnout(Dt); Fest(Dt); Effekte(Dt); Klang(Dt); Vibrieren(Dt); Probe(Dt);
+	 Gegnereffekte(Dt); Verfolgen(Dt); ImWasser(Dt); Burnout(Dt); Fest(Dt); Effekte(Dt); Klang(Dt); Gegnerklang(Dt); Vibrieren(Dt); Probe(Dt);
 }
 
 // Ein Rechenschritt. Online rechnet der Gastgeber für alle, die Gäste rechnen ihr Bild voraus
@@ -530,6 +539,32 @@ void AKartFigur::Klang(float Dt)
 	Gummi->SetVolumeMultiplier(Gleite(GummiLaut, bBurn ? .12f + .22f * Halt : bRutscht ? (bLose ? .2f + .26f * Tempoanteil : .09f + .27f * Haerte) : 0)); Gummi->SetPitchMultiplier(.86f + .22f * Tempoanteil);
 	 if (St != FunkStufe) { FunkStufe = St; if (St) if (TObjectPtr<USoundBase>* q = Klaenge.Find(*FString::Printf(TEXT("funken%d"), St))) { if (USoundWave* w = Cast<USoundWave>(q->Get())) w->bLooping = true; Funkeln->SetSound(*q); Funkeln->Play(); } } Funkeln->SetVolumeMultiplier(St ? Effekt(.4f) : .0001f);
 	Belag->SetVolumeMultiplier(k.Luft ? .0001f : Effekt(.3f * FMath::Min(1.f, v / 30)));
+}
+// Die Karts in der Nähe hört man: Motor passend zum Fahrzeug, im Drift leises Quietschen. Lautstärke nach Entfernung, Richtung über die Lautsprecher, beim Vorbeifahren ändert sich die Tonhöhe. Immer deutlich leiser als das eigene Kart
+void AKartFigur::Gegnerklang(float Dt)
+{
+	constexpr float WEIT_MOTOR = 42, WEIT_REIFEN = 26, MOTOR = .15f, REIFEN = .075f; const bool Ruhe = bVorfuehrung || bEhrung || bWerkstatt || Ueberblick();
+	if (!Fremdklang.Num())
+	{
+		for (const TCHAR* n : KLANGNAME) for (int32 i : { 0, 2, 4 }) { USoundWave* w = LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/Klang/S_%s%da"), n, i)); if (w) w->bLooping = true; Fremdklang.Add(w); }
+		USoundAttenuation* A = NewObject<USoundAttenuation>(this); A->Attenuation.bAttenuate = false; A->Attenuation.bSpatialize = true; A->Attenuation.StereoSpread = 120; A->Attenuation.NonSpatializedRadiusStart = 500; A->Attenuation.NonSpatializedRadiusEnd = 200;
+		for (UAudioComponent* c : Fremd) { c->AttenuationSettings = A; c->bAllowSpatialization = true; c->SetUsingAbsoluteLocation(true); } for (UAudioComponent* c : Fremdreifen) { c->AttenuationSettings = A; c->bAllowSpatialization = true; c->SetUsingAbsoluteLocation(true); }
+	}
+	const FVector Ich = GetActorLocation(), Auge = Kamera->GetComponentLocation(); const int32 Zahl = Rennen.K.Num(); TArray<TPair<float, int32>> Nah; if (!Ruhe) for (int32 i = 1; i < Zahl; i++) if (!(Rennen.K[i].Raus > 0)) { const float w = FVector::Dist(Feld->Lage(i).GetLocation(), Ich) / 100; if (w < WEIT_MOTOR) Nah.Add({ w, i }); } Nah.Sort([](const TPair<float, int32>& a, const TPair<float, int32>& b) { return a.Key < b.Key; }); if (Nah.Num() > 4) Nah.SetNum(4);
+	for (FNachbar& n : Nachbarn) n.bDa = Nah.ContainsByPredicate([&](const TPair<float, int32>& p) { return p.Value == n.Nr; });
+	for (const TPair<float, int32>& p : Nah) if (![&] { for (const FNachbar& n : Nachbarn) if (n.Nr == p.Value) return true; return false; }()) for (FNachbar& n : Nachbarn) if (!n.bDa && n.Laut < .004f) { n = FNachbar(); n.Nr = p.Value; n.bDa = true; n.Weg = p.Key; break; } // erst ausblenden, dann den Platz neu vergeben
+	static const bool bMessen = FParse::Param(FCommandLine::Get(), TEXT("GKNachbarn")); static float Takt = 0; FString Zeile; const bool bJetzt = bMessen && (Takt += Dt) > 1; if (bJetzt) Takt = 0;
+	for (int32 j = 0; j < 4; j++)
+	{
+		FNachbar& n = Nachbarn[j]; UAudioComponent *m = Fremd[j], *r = Fremdreifen[j]; if (n.Nr < 1 || n.Nr >= Zahl) { n = FNachbar(); if (m->IsPlaying()) m->Stop(); if (r->IsPlaying()) r->Stop(); continue; }
+		const FKart& k = Rennen.K[n.Nr]; const FVector O = Feld->Lage(n.Nr).GetLocation(); const float w = FVector::Dist(O, Ich) / 100, v = FMath::Abs(k.v), Rein = FMath::Clamp(1 - w / WEIT_MOTOR, 0.f, 1.f), Nahe = FMath::Clamp(1 - w / WEIT_REIFEN, 0.f, 1.f);
+		const int32 Art = Ablauf().Wer.IsValidIndex(n.Nr) ? Klangart(Ablauf().Wer[n.Nr]) : 0, Stufe = v < 7 ? 0 : v < 20 ? 1 : 2, Neu = Art * 3 + Stufe; if (Neu != n.Art && Fremdklang.IsValidIndex(Neu) && Fremdklang[Neu]) { n.Art = Neu; m->SetSound(Fremdklang[Neu]); m->Play(FMath::FRand() * .5f); }
+		if (!r->IsPlaying()) if (TObjectPtr<USoundBase>* q = Klaenge.Find(TEXT("drift_leicht"))) { r->SetSound(*q); r->SetVolumeMultiplier(.0001f); r->Play(j * .37f); }
+		const float Annaeherung = Dt > 0 ? FMath::Clamp((n.Weg - w) / Dt, -40.f, 40.f) : 0; n.Weg = w; const float Gang[3] = { 2, 13, 29 }, Dreh = FMath::Clamp(.82f + .2f * v / Gang[Stufe], .8f, 1.25f) * (1 + Annaeherung / 260) * (1 + .012f * (n.Nr % 5 - 2)); n.Dreh = FMath::Lerp(n.Dreh, Dreh, Weich(Dt, 7));
+		n.Laut = FMath::Lerp(n.Laut, n.bDa ? MOTOR * Rein * Rein * (k.Schub > 0 ? 1.25f : 1) / (1 + .45f * FMath::Max(0, Nah.IndexOfByPredicate([&](const TPair<float, int32>& p) { return p.Value == n.Nr; }))) : 0.f, Weich(Dt, 6)); n.Schrill = FMath::Lerp(n.Schrill, n.bDa && k.Drift && !k.Luft && v > 8 ? REIFEN * Nahe * Nahe : 0.f, Weich(Dt, 9)); if (!n.bDa && n.Laut < .002f) { n.Nr = -1; }
+		m->SetWorldLocation(O); r->SetWorldLocation(O); m->SetVolumeMultiplier(FMath::Max(.0001f, Effekt(n.Laut))); m->SetPitchMultiplier(n.Dreh); r->SetVolumeMultiplier(FMath::Max(.0001f, Effekt(n.Schrill))); r->SetPitchMultiplier(.96f + .02f * j); if (bJetzt) Zeile += FString::Printf(TEXT(" | Kart %d %.0f m laut %.3f reifen %.3f hoch %.2f klang %d"), n.Nr, w, n.Laut, n.Schrill, n.Dreh, n.Art);
+	}
+	if (bJetzt) UE_LOG(LogTemp, Display, TEXT("GK Nachbarn%s"), *Zeile);
 }
 // Schreibt Messwerte in Saved/testfahrt.txt, das geht auch im fertigen Spiel
 static void Melde(const FString& T) { FFileHelper::SaveStringToFile(TEXT("GK ") + T.Replace(TEXT("GK "), TEXT("")) + LINE_TERMINATOR, *(FPaths::ProjectSavedDir() / TEXT("testfahrt.txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append); }

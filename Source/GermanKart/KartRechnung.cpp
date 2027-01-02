@@ -255,7 +255,7 @@ namespace GK
 		if (k.Uhr <= 0)
 		{
 			// Gas zum richtigen Zeitpunkt gibt einen Startschub
-			if (b & GAS) k.Gehalten += DT; else k.Gehalten = 0; if (k.Uhr > -4 * HZ && k.Uhr < 0 && k.Uhr % HZ == 0) k.Ereignisse |= E_ZAEHL;
+			if ((b & GAS) && k.Uhr > -COUNTDOWN) k.Gehalten += DT; else k.Gehalten = 0; if (k.Uhr > -COUNTDOWN && k.Uhr < 0 && k.Uhr % HZ == 0) k.Ereignisse |= E_ZAEHL;
 			if (k.Uhr == 0) { k.Ereignisse |= E_START; if (k.Gehalten > .25 && k.Gehalten < 1.05) { k.Schub = 1.1; k.SchubArt = V_START; k.Ereignisse |= E_SCHUB; } else if (k.Gehalten >= 1.05) { k.Gebremst = 1.5; k.Ereignisse |= E_AB; } /* zu lange Vollgas: der Motor säuft ab und muss neu anspringen */ k.Gehalten = 0; }
 			return;
 		}
