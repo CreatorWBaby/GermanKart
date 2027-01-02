@@ -1,19 +1,22 @@
-**SpazzerX 0.11.6, World Edition (Early Access)**: Schleswig-Holstein ist da, das Spiel läuft flüssiger, und nach dem Rennen geht es mit einem Klick weiter.
+**SpazzerX 0.11.7, World Edition (Early Access)**: neuer Spielstart, neue Lieder an der Küste und Menüs mit 120 FPS.
 
 - Early Access: Das Spiel wächst noch. 9 von 16 Cups sind fertig (Hamburg, Berlin, Bayern, Nordrhein-Westfalen, Baden-Württemberg, Hessen, Sachsen, Niedersachsen, Schleswig-Holstein), die übrigen sieben Bundesländer kommen mit Updates
-- Neu: Schleswig-Holstein-Cup mit Sylt und Wattenmeer, der verschneiten Lübecker Altstadt und der Kieler Förde
-- Neu: Nach dem Rennen bringt dich ein Pfeil direkt zur nächsten Strecke im Bundesland, der andere zurück zum Hauptmenü
-- Neu: Spielstart mit fliegenden Buchstaben und Ladebild
-- Neu: Online gegeneinander in Teams, von 1 gegen 1 bis 6 gegen 6. Über den Karts stehen die Namen deiner Freunde
-- Neu: In den Einstellungen gibt es DLSS und FSR mit Zwischenbildern, die 3D-Auflösung und „Niedrige Latenz“ (nur mit NVIDIA-Karte)
-- Neu: Blitz-Item. Getroffene Karts drehen sich, qualmen und schrumpfen für kurze Zeit
-- Neu: Platz 1 bis 3 in Gold, Silber und Bronze, besserer Driftklang
-- Verbessert: Der Prozessor hat deutlich weniger zu tun, und alle Zuschauer schauen zur Strecke
+- Neu: Beim Spielstart fahren S, P und X mit Scheinwerfern und Motorklang von hinten heran und springen ins Logo
+- Neu: eigene Lieder für Sylt, Lübeck und Kiel
+- Neu: Alle Menüs laufen mit höchstens 120 FPS, damit die Grafikkarte dort weniger arbeitet. Beim Fahren gilt dein eigenes FPS-Limit und wird jetzt genau eingehalten
+- Behoben: Die Lichter der Startampel schaukeln mit dem Gehäuse mit
 - Alle im Online-Raum brauchen dieselbe Version des Spiels
 
 **Außerdem im Spiel**
 
 - 27 völlig unterschiedliche Strecken mit eigener Länge, Rundenzahl und eigenen Böden
+- Schleswig-Holstein-Cup mit Sylt und Wattenmeer, der verschneiten Lübecker Altstadt und der Kieler Förde
+- Nach dem Rennen bringt dich ein Pfeil direkt zur nächsten Strecke im Bundesland, der andere zurück zum Hauptmenü
+- Online gegeneinander in Teams, von 1 gegen 1 bis 6 gegen 6. Über den Karts stehen die Namen deiner Freunde
+- In den Einstellungen gibt es DLSS und FSR mit Zwischenbildern, die 3D-Auflösung und „Niedrige Latenz“ (nur mit NVIDIA-Karte)
+- Blitz-Item. Getroffene Karts drehen sich, qualmen und schrumpfen für kurze Zeit
+- Platz 1 bis 3 in Gold, Silber und Bronze, besserer Driftklang
+- Der Prozessor hat deutlich weniger zu tun, und alle Zuschauer schauen zur Strecke
 - Online ohne Portfreigabe. Der Gastgeber öffnet einen Raum und gibt die vier Buchstaben weiter, das reicht zu Hause und übers Internet. Die Verbindung läuft über die Epic-Dienste, ein Epic-Konto braucht niemand. Nur beim Online-Spielen gehen dafür dein Spielername und technische Verbindungsdaten an Epic. Alle im Raum brauchen dieselbe Version des Spiels
 - Fahrer winken in der Auswahl, haben eine eigene Geste und reagieren im Rennen auf Items, Treffer und Überholen
 - Der Marienkäfer hält das Startlicht, großes „LOS!“, bessere Drift-Animation, neue Item-Anzeige und neue Streckenkarte
