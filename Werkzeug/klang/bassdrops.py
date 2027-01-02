@@ -1,5 +1,5 @@
 # Hörproben für den Spielstart: vier eigene Bass-Drops mit Wasser und Meeresrauschen. Alles gerechnet, keine Aufnahmen.
-# Aufruf: python bassdrops.py <Zielordner> [1..17] [feste Spitze]   Der Einschlag liegt jeweils bei T0 Sekunden
+# Aufruf: python bassdrops.py <Zielordner> [1..19] [feste Spitze]   Der Einschlag liegt jeweils bei T0 Sekunden
 import math, random, struct, sys, wave
 R = 48000; D = 8.0; T0 = 2.0; N = int(D * R); P2 = 2 * math.pi
 def c(f): return 1 - math.exp(-P2 * f / R)
@@ -105,9 +105,9 @@ def szene(name, von, auf, farbe): # genau im Takt der Szene: Logo fällt früh, 
 def v5(): szene('Bass-Drop-5-Bumm-und-steigend', 33, 49, 1.1)
 def v6(): szene('Bass-Drop-6-Bumm-und-tief', 52, 36.7, .8)
 # Gleiche Szene wie Probe 5, der lange Bass bleibt unverändert, nur der Einschlag ist neu
-def einschlag(name, drop, seed=6):
+def einschlag(name, drop, von=33, bis=49):
     global T0, D, N
-    T0, D = .85, 6.2; N = int(D * R); b = Bild(); meer(b, .30, ((-.6, .5, .5, .7, -.3), (1.9, .8, 1.6, .9, .3)), seed=6); drop(b); lang(b, 1., 33, 49, farbe=1.1); fertig(b, name, FEST, .8)
+    T0, D = .85, 6.2; N = int(D * R); b = Bild(); meer(b, .30, ((-.6, .5, .5, .7, -.3), (1.9, .8, 1.6, .9, .3)), seed=6); drop(b); lang(b, 1., von, bis, farbe=1.1); fertig(b, name, FEST, .8)
 def d1(b): # Kino-Boom wie im Vergleich: kein Klicken, rund, breit, rollt unter den langen Bass
     sog(b, .7, .55, .10); schlag(b, 1.15, 50, 60, 1.25, .62, .045, 3); gischt(b, .55, 4.5, .30, 90); tropfen(b, .25, .02)
 def d2(b): # Echter Platscher: flacher Aufschlag, dann schließt sich das Loch im Wasser mit einem tiefen Glucksen
@@ -153,7 +153,7 @@ def w1(): einschlag('Wasser-1-Kleiner-Platsch', lambda b: platsch(b, .8, 1.25, 1
 def w2(): einschlag('Wasser-2-Schwerer-Platsch', lambda b: platsch(b, 1.6, 1.3, 2.0, ((.10, .0235, .95, .2), (.19, .0165, .42, .2), (.31, .0115, .22, .25)), 1100, .20, 110, .75, 52))
 def w3(): einschlag('Wasser-3-Grosser-Brocken', lambda b: platsch(b, 2.8, 1.25, 2.6, ((.16, .043, .95, .22), (.27, .029, .5, .22), (.40, .019, .26, .25)), 2400, .34, 220, 1.0, 53))
 # Echte Aufnahme: ein großer Stein fällt in ein Wasserbecken (CC0, siehe aufnahmen/QUELLEN.txt). Berührung bei 0,13 s der Datei, tempo unter 1 macht den Brocken größer
-def aufnahme(b, tempo, g, hall, bass=0.): # bass hebt nur das Eintauchen an: die Tiefen der Aufnahme selbst und ein Ton darunter, der ihrer Lautstärke folgt
+def aufnahme(b, tempo, g, hall, bass=0., ton=47): # bass hebt nur das Eintauchen an: die Tiefen der Aufnahme selbst und ein Ton darunter, der ihrer Lautstärke folgt
     import os
     w = wave.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'aufnahmen', 'platsch_bigsoundbank_1521.wav')); q = w.readframes(w.getnframes()); x = [int.from_bytes(q[i:i + 3], 'little', signed=True) / 8388608 for i in range(0, len(q), 3)]; n = len(x); lp = 0; kt = c(260); i0 = int((T0 - .13 / tempo) * R)
     breit = [(int(.0113 * R), .22, 1), (int(.0171 * R), .17, -1), (int(.0237 * R), .13, 1)] # frühe Rückwürfe links und rechts verschieden, so wird die Aufnahme breit
@@ -166,9 +166,11 @@ def aufnahme(b, tempo, g, hall, bass=0.): # bass hebt nur das Eintauchen an: die
         t1 = t2 = e = ph = 0.; kb = c(125)
         for k in range(int(1.1 * R)):
             t = k / R - .13 / tempo; y = hol(k); t1 += kb * (y - t1); t2 += kb * (t1 - t2); h = abs(t2); e += (h - e) * (.004 if h > e else .00022); w = sm(-.02, .03, t) * (1 - sm(.55, .9, t))
-            ph += (47 + 26 * math.exp(-max(0, t - .22) * 9)) / R; z = bass * w * g * (1.5 * t2 + 2.1 * e * math.sin(P2 * ph)); b.L[i0 + k] += z; b.Q[i0 + k] += z; b.H[i0 + k] += z * .08; b.J[i0 + k] += z * .08
+            ph += ton * (1 + 26 / 47 * math.exp(-max(0, t - .22) * 9)) / R; z = bass * w * g * (1.5 * t2 * ton / 47 + 2.1 * (47 / ton) ** .5 * e * math.sin(P2 * ph)); b.L[i0 + k] += z; b.Q[i0 + k] += z; b.H[i0 + k] += z * .08; b.J[i0 + k] += z * .08
 def a3(): einschlag('Echt-2-mehr-Bass', lambda b: aufnahme(b, .74, 1.5, .18, .8))
 def a4(): einschlag('Echt-2-viel-Bass', lambda b: aufnahme(b, .74, 1.5, .18, 1.15))
+def a5(): einschlag('Tiefer-1-nur-Eintauchen', lambda b: aufnahme(b, .74, 1.5, .18, 1.15, 37))
+def a6(): einschlag('Tiefer-2-beide-Baesse', lambda b: aufnahme(b, .74, 1.5, .18, 1.15, 37), 28, 41)
 def a1(): einschlag('Echt-1-Natur', lambda b: aufnahme(b, 1., 1.5, .10))
 def a2(): einschlag('Echt-2-Groesser-und-tiefer', lambda b: aufnahme(b, .74, 1.5, .18))
 def n1(): einschlag('Drop-A-Kino-Boom', d1)
@@ -176,4 +178,4 @@ def n2(): einschlag('Drop-B-Echter-Platscher', d2)
 def n3(): einschlag('Drop-C-Sturz-in-die-Tiefe', d3)
 def n4(): einschlag('Drop-D-Doppelschlag', d4)
 if __name__ == '__main__':
-    ZIEL = sys.argv[1]; FEST = float(sys.argv[3]) if len(sys.argv) > 3 else 0.; (v1, v2, v3, v4, v5, v6, n1, n2, n3, n4, w1, w2, w3, a1, a2, a3, a4)[int(sys.argv[2]) - 1]()
+    ZIEL = sys.argv[1]; FEST = float(sys.argv[3]) if len(sys.argv) > 3 else 0.; (v1, v2, v3, v4, v5, v6, n1, n2, n3, n4, w1, w2, w3, a1, a2, a3, a4, a5, a6)[int(sys.argv[2]) - 1]()
