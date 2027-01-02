@@ -12,7 +12,8 @@
 using V = std::vector<float>; const int R = 48000, UE = 4; const float P2 = 6.2831853f, D = 8.4f; const int N = int(D * R);
 static float sm(float a, float b, float x) { x = std::clamp((x - a) / (b - a), 0.f, 1.f); return x * x * (3 - 2 * x); }
 // Stärke des Drifts: erst ein kurzer leichter, dann ein langer, der immer härter wird
-static float Kraft(float t) { float a = .34f * sm(.6f, .8f, t) * (1 - sm(1.75f, 1.95f, t)), b = sm(2.8f, 2.95f, t) * (1 - sm(6.75f, 6.9f, t)) * (.52f + .46f * sm(3.1f, 6.3f, t)); return std::max(a, b); }
+static float Fest = -1; static bool Anfang = false; // für die Schleifen im Spiel bleibt die Stärke gleich, beim Einlenken schießt sie kurz hoch
+static float Kraft(float t) { if (Anfang) return .95f * sm(0, .05f, t) * (1 - sm(.10f, .46f, t)); if (Fest >= 0) return Fest; float a = .34f * sm(.6f, .8f, t) * (1 - sm(1.75f, 1.95f, t)), b = sm(2.8f, 2.95f, t) * (1 - sm(6.75f, 6.9f, t)) * (.52f + .46f * sm(3.1f, 6.3f, t)); return std::max(a, b); }
 struct Irr { std::mt19937 r; float k, v = 0, w = 0, z = 0; int n, i = 0; Irr(int s, float hz, float rate) : r(s) { k = 1 - std::exp(-P2 * hz / rate); n = std::max(1, int(rate / hz / 3)); } float operator()() { if (i++ % n == 0) z = std::uniform_real_distribution<float>(-1, 1)(r); v += k * (z - v); w += k * (v - w); return 1.6f * w; } };
 static V Lade(const std::string& p) { FILE* f = fopen(p.c_str(), "rb"); if (!f) { printf("fehlt %s\n", p.c_str()); exit(1); } std::vector<uint8_t> b(50000000); b.resize(fread(b.data(), 1, b.size(), f)); fclose(f); size_t o = 12; while (std::string((char*)&b[o], 4) != "data") o += 8 + *(uint32_t*)&b[o + 4]; uint32_t n = *(uint32_t*)&b[o + 4]; V a(n / 2); for (size_t i = 0; i < a.size(); i++) a[i] = ((int16_t*)&b[o + 8])[i] / 32768.f; return a; }
 static void Reifen(int seed, float f0, float last, float quietsch, float rau, V& A)
@@ -50,8 +51,28 @@ static void Schrubben(int seed, float rau, V& A)
 		A[i] = std::pow(K, .8f) * std::max(0.f, 1 + .35f * mm + .4f * nn * K) * (1.5f * (b - c) + (3.2f + 2 * rau) * (e - l));
 	}
 }
+// Eine Spur als Schleife ohne hörbare Naht schreiben, dafür geht das Ende weich in den Anfang über
+static void Spur(const std::string& Ziel, const V& A, int von, int lang, bool Schleife, float Laut)
+{
+	const int b = Schleife ? int(.35f * R) : 0; V x(A.begin() + von, A.begin() + von + lang + b); for (int i = 0; i < b; i++) { const float u = float(i) / b; x[i] = x[i] * std::sqrt(u) + x[lang + i] * std::sqrt(1 - u); } x.resize(lang);
+	double s = 0; for (float y : x) s += y * y; const float g = Laut / std::sqrt(float(s / lang)); float m = 0; std::vector<int16_t> q(lang); for (int i = 0; i < lang; i++) { const float y = std::tanh(x[i] * g * 1.1f) / std::tanh(1.1f) * .92f; m = std::max(m, std::fabs(y)); q[i] = int16_t(y * 32000); }
+	FILE* w = fopen(Ziel.c_str(), "wb"); uint32_t G = lang * 2, H[11] = { 0x46464952, 36 + G, 0x45564157, 0x20746d66, 16, 0x00010001, (uint32_t)R, (uint32_t)R * 2, 0x00100002, 0x61746164, G }; fwrite(H, 4, 11, w); fwrite(q.data(), 2, q.size(), w); fclose(w); printf("%s %.2f s, Spitze %.2f, Naht %.3f\n", Ziel.c_str(), lang / float(R), m, std::fabs(x[0] - x[lang - 1]) * g);
+}
+// Klänge fürs Spiel: leichtes und starkes Quietschen, schrubbendes Gummi, kurzes Aufjaulen beim Einlenken. Aufruf: reifen spiel <Ziel> <griff> <grundton> <rauheit>
+static int Spiel(char** a)
+{
+	const std::string Ziel = a[2]; const float G = (float)atof(a[3]), Hz = (float)atof(a[4]), Rau = (float)atof(a[5]), f[4] = { 1, 1.13f, .86f, .955f }, last[4] = { .8f, 1.15f, .75f, 1.1f };
+	auto Alle = [&](int Saat) { V T[4], M(N, 0.f); 
+#pragma omp parallel for
+		for (int k = 0; k < 4; k++) Reifen(Saat + k * 10, Hz * f[k], last[k], G, Rau, T[k]);
+		for (int k = 0; k < 4; k++) for (int i = 0; i < N; i++) M[i] += T[k][i]; return M; };
+	Fest = .42f; Spur(Ziel + "/S_drift_leicht.wav", Alle(100), R, 4 * R, true, .22f); Fest = .92f; Spur(Ziel + "/S_drift.wav", Alle(200), R, 4 * R, true, .24f);
+	V S; Fest = .75f; Schrubben(300, Rau, S); Spur(Ziel + "/S_drift_gummi.wav", S, R, 3 * R + 700, true, .22f);
+	Anfang = true; V A = Alle(400), B; Schrubben(410, Rau, B); for (int i = 0; i < N; i++) A[i] = A[i] + .15f * B[i]; Spur(Ziel + "/S_drift_an.wav", A, 0, R / 2, false, .2f); return 0;
+}
 int main(int n, char** a)
 {
+	if (std::string(a[1]) == "spiel") return Spiel(a);
 	const std::string Ein = a[1]; const float Quietsch = (float)atof(a[3]), Hz = (float)atof(a[4]), Rau = (float)atof(a[5]); V L(N), Q(N), T[4], S[2];
 	const float f[4] = { 1, 1.13f, .86f, .955f }, last[4] = { .8f, 1.15f, .75f, 1.1f }, pan[4] = { -.35f, .45f, -.6f, .65f }; // außen liegt mehr Last
 #pragma omp parallel for

@@ -334,7 +334,7 @@ void AKartSteuerung::Aendern(int32 R)
 	Uebernehmen();
 }
 // Zeiten der Startanimation in Sekunden: die Landung von S, P und X, der Lack, der Glanz, der Flug an den Platz im Ladebild
-static constexpr float MARKE_TROPFEN = 1.45f, MARKE_WEG = 5.0f, MARKE_ENDE = 5.5f; // das Logo von NVIDIA fällt von vorn nach hinten ins Wasser, aus den Wellen wird DLSS, dann wird es schwarz
+static constexpr float MARKE_TROPFEN = .87f, MARKE_WEG = 4.5f, MARKE_ENDE = 5.0f; // das Logo von NVIDIA fällt von vorn nach hinten ins Wasser, aus den Wellen wird DLSS, dann wird es schwarz
 static constexpr float V_LANDUNG[3] = { 1.15f, 1.75f, 2.40f }, V_LACK = 2.80f, V_GLANZ = 3.80f, V_WEG = 4.70f, V_ENDE = 5.20f, V_FAHRT = .95f, V_SPRUNG = .70f; // Fahrt: so lange fährt jeder Buchstabe heran, ab dem Sprung hebt er von der Straße ab
 // Startanimation: einmal je Programmstart, jede Taste überspringt sie. Die 3D-Szene ruht so lange, damit sie auch beim allerersten Start flüssig läuft
 bool AKartSteuerung::Vorspannen(float Dt)
@@ -344,8 +344,8 @@ bool AKartSteuerung::Vorspannen(float Dt)
 	// Die Lizenz von DLSS verlangt Logo und Nennung beim Start. Das Logo fällt als Ganzes, unverzerrt, in der Fassung für schwarzen Grund und ohne Effekte. Frühestens nach gut einer Sekunde überspringbar
 	if (GK_DLSS && Marke >= 0)
 	{
-		const float Vor = Marke; Marke += FMath::Min(Dt, 1 / 30.f); if (K) K->Stumm(true); if (Vor < MARKE_TROPFEN - .6f && Marke >= MARKE_TROPFEN - .6f) Ton(TEXT("tropfen"), 1); if (bTest) { static int32 Nr = 0; if (Marke > Nr * .1f) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrtN%02d.png"), Nr++), true, false); }
-		if (Marke >= MARKE_ENDE) Marke = -1; else if (Marke > 1.3f && Marke < MARKE_WEG && (WasInputKeyJustPressed(EKeys::AnyKey) || WasInputKeyJustPressed(EKeys::LeftMouseButton))) Marke = MARKE_WEG - .001f; return true;
+		const float Vor = Marke; Marke += FMath::Min(Dt, 1 / 30.f); if (K) K->Stumm(true); if (Vor < MARKE_TROPFEN - .85f && Marke >= MARKE_TROPFEN - .85f) Ton(TEXT("tropfen"), 1); if (bTest) { static int32 Nr = 0; if (Marke > Nr * .1f) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrtN%02d.png"), Nr++), true, false); }
+		if (Marke >= MARKE_ENDE) Marke = -1; else if (Marke > .8f && Marke < MARKE_WEG && (WasInputKeyJustPressed(EKeys::AnyKey) || WasInputKeyJustPressed(EKeys::LeftMouseButton))) Marke = MARKE_WEG - .001f; return true;
 	}
 	const float Alt = Vorspann; Vorspann += FMath::Min(Dt, 1 / 30.f); if (K) K->Stumm(true); auto Bei = [&](float z) { return Alt < z && Vorspann >= z; };
 	for (int32 i = 0; i < 3; i++) { if (Bei(V_LANDUNG[i] - V_FAHRT)) Ton(*FString::Printf(TEXT("anfahrt%d"), i), i == 2 ? .9f : .7f); if (Bei(V_LANDUNG[i])) { Ton(TEXT("slam"), i == 2 ? .9f : .65f); if (i == 2) Ton(TEXT("knall"), .4f); } } if (Bei(V_LACK)) Ton(TEXT("splash"), .6f); if (Bei(V_GLANZ)) Ton(TEXT("glanz"), .7f);
@@ -760,7 +760,7 @@ void AKartAnzeige::Auftakt(float t)
 	if (!Wasserbild) if (UMaterialInterface* W = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materialien/M_Vorspannwasser"))) Wasserbild = UMaterialInstanceDynamic::Create(W, this);
 	if (Wasserbild) { Wasserbild->SetScalarParameterValue(TEXT("Zeit"), t + 20); Wasserbild->SetScalarParameterValue(TEXT("Alter"), a); Wasserbild->SetScalarParameterValue(TEXT("Form"), FMath::SmoothStep(.95f, 2.1f, a)); Wasserbild->SetScalarParameterValue(TEXT("Breite"), B / H); Wasserbild->SetScalarParameterValue(TEXT("Ruhig"), 1 - FMath::SmoothStep(-.1f, .15f, a)); FCanvasTileItem I(FVector2D(0, 0), Wasserbild->GetRenderProxy(), FVector2D(B, H)); I.BlendMode = SE_BLEND_Opaque; Canvas->DrawItem(I); }
 	// erst kurz vor der Kamera, dann fällt es immer schneller weg. Nur die Größe ändert sich, sonst nichts
-	const float p = FMath::Clamp((t - .85f) / (MARKE_TROPFEN - .85f), 0.f, 1.f), Breit = 1 / FMath::Lerp(1 / (1500.f - 90 * FMath::Min(t, .85f)), 1 / 300.f, p * p) * M; if (a < .16f) Marke(B / 2, H * FMath::Lerp(.47f, .517f, p * p), a > 0 ? Breit / (1 + a * .9f) : Breit, 1 - FMath::SmoothStep(.02f, .16f, a)); // taucht ein und verschwindet in der Tiefe
+	const float p = FMath::Clamp((t - .28f) / (MARKE_TROPFEN - .28f), 0.f, 1.f), Breit = 1 / FMath::Lerp(1 / (1500.f - 90 * FMath::Min(t, .28f)), 1 / 300.f, p * p) * M; if (a < .16f) Marke(B / 2, H * FMath::Lerp(.47f, .517f, p * p), a > 0 ? Breit / (1 + a * .9f) : Breit, 1 - FMath::SmoothStep(.02f, .16f, a)); // taucht ein und verschwindet in der Tiefe
 	// Einzelne scharfe Tropfen aus der Flüssigkeitsrechnung (Daten/Spritzer.bin: Abflugzeit, Ort, Tempo), mit derselben Kamera gesehen wie das Wasser
 	if (Tropfen.IsEmpty()) { TArray<uint8> Roh; FFileHelper::LoadFileToArray(Roh, *(FPaths::ProjectContentDir() / TEXT("Daten/Spritzer.bin"))); static_assert(sizeof(FTropfen) == 28); Tropfen.SetNumZeroed(FMath::Max(1, Roh.Num() / 28)); if (Roh.Num() >= 28) FMemory::Memcpy(Tropfen.GetData(), Roh.GetData(), Tropfen.Num() * 28); }
 	if (a > 0 && a < 2.4f)
@@ -778,7 +778,7 @@ void AKartAnzeige::Auftakt(float t)
 		if (D.Num()) { FCanvasTriangleItem I(D, GWhiteTexture); I.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(I); }
 	}
 	if (const float f = FMath::SmoothStep(1.3f, 1.8f, a); f > 0) Text(TEXT("Dieses Spiel nutzt NVIDIA DLSS."), B / 2, H * .87f, 34 * M, FLinearColor(1, 1, 1, f), .5f);
-	if (const float f = FMath::Max(1 - FMath::SmoothStep(0.f, .3f, t), FMath::SmoothStep(MARKE_WEG, MARKE_ENDE - .05f, t)); f > 0) Kasten(0, 0, B, H, FLinearColor(0, 0, 0, f));
+	if (const float f = FMath::Max(1 - FMath::SmoothStep(0.f, .2f, t), FMath::SmoothStep(MARKE_WEG, MARKE_ENDE - .05f, t)); f > 0) Kasten(0, 0, B, H, FLinearColor(0, 0, 0, f));
 }
 // Startanimation: S, P und X fahren als genietete Stahlbuchstaben auf Reifen von hinten heran, springen von der Straße an ihren Platz, schlagen auf, werden lackiert, bekommen einen Glanz und rutschen an ihren Platz im Ladebild
 void AKartAnzeige::Vorspann(const AKartSteuerung& S)
