@@ -1,14 +1,15 @@
-**SpazzerX 0.11.8, World Edition (Early Access)**: Streckenübersicht vor dem Start, Blick nach hinten und Gegner, die man hört.
+**SpazzerX 0.11.9, World Edition (Early Access)**: Der Regenbogen-Helm hat einen neuen Klang.
 
 - Early Access: Das Spiel wächst noch. 9 von 16 Cups sind fertig (Hamburg, Berlin, Bayern, Nordrhein-Westfalen, Baden-Württemberg, Hessen, Sachsen, Niedersachsen, Schleswig-Holstein), die übrigen sieben Bundesländer kommen mit Updates
-- Neu: Vor dem Start siehst du die ganze Strecke als Karte, mit Abzweigungen, Abkürzungen, Geschenkboxen und Belag. Mit Enter, Leertaste, Mausklick oder A am Controller geht es sofort los
-- Neu: Q, das gedrückte Mausrad oder Y am Controller gedrückt halten und du schaust nach hinten
-- Neu: Karts in deiner Nähe hörst du jetzt. Je weiter weg, desto leiser, und aus der richtigen Richtung
-- Neu: Die Steuerung steht auch im Pausenmenü
+- Neu: Der Regenbogen-Helm spielt jetzt schnelle, helle Synthesizer-Musik, solange er wirkt. Die Streckenmusik wird dabei leiser
 - Alle im Online-Raum brauchen dieselbe Version des Spiels
 
 **Außerdem im Spiel**
 
+- Vor dem Start siehst du die ganze Strecke als Karte, mit Abzweigungen, Abkürzungen, Geschenkboxen und Belag. Mit Enter, Leertaste, Mausklick oder A am Controller geht es sofort los
+- Q, das gedrückte Mausrad oder Y am Controller gedrückt halten und du schaust nach hinten
+- Karts in deiner Nähe hörst du jetzt. Je weiter weg, desto leiser, und aus der richtigen Richtung
+- Die Steuerung steht auch im Pausenmenü
 - Beim Spielstart fahren S, P und X mit Scheinwerfern und Motorklang von hinten heran und springen ins Logo
 - Davor fällt ein Logo mit echtem Platscher und tiefem Bass ins Wasser
 - Nitro ersetzt den Kaffee. Bis zu drei kurze Schübe mit blauer Flamme und eigenem Klang
