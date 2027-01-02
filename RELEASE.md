@@ -1,7 +1,8 @@
-**SpazzerX 0.11.9, World Edition (Early Access)**: Der Regenbogen-Helm hat einen neuen Klang.
+**SpazzerX 0.11.9, World Edition (Early Access)**: neues SpazzerX-Thema im Menü und neuer Klang für den Regenbogen-Helm.
 
 - Early Access: Das Spiel wächst noch. 9 von 16 Cups sind fertig (Hamburg, Berlin, Bayern, Nordrhein-Westfalen, Baden-Württemberg, Hessen, Sachsen, Niedersachsen, Schleswig-Holstein), die übrigen sieben Bundesländer kommen mit Updates
 - Neu: Der Regenbogen-Helm spielt jetzt schnelle, helle Synthesizer-Musik, solange er wirkt. Die Streckenmusik wird dabei leiser
+- Neu: Im Hauptmenü läuft das neue SpazzerX-Thema
 - Alle im Online-Raum brauchen dieselbe Version des Spiels
 
 **Außerdem im Spiel**
