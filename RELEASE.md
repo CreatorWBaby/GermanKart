@@ -5,6 +5,7 @@
 - Neu: Nitro ersetzt den Kaffee. Bis zu drei kurze Schübe mit blauer Flamme und eigenem Klang
 - Neu: Ein Magnet ersetzt das Abschleppseil. Er schwebt über dem Kart und zieht dich an den Vordermann heran
 - Neu: Wer als Letzter die Metallrakete bekommt, fliegt damit, bis er Anschluss ans Feld hat oder auf Platz 6 liegt
+- Neues Spiel-Icon: der Rennhelm mit SPX-Wappen
 - Neuer Driftklang: Die Reifen quietschen echt, und je härter der Drift, desto kräftiger
 - Der Gewitterblitz kommt nur noch halb so oft
 - Neu: eigene Lieder für Sylt, Lübeck und Kiel
