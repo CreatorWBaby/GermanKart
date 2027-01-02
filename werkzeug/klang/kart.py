@@ -1920,30 +1920,115 @@ def m4():
     return schliesse(L)
 
 
+RAUSCH = 9.5                                             # Pegel des Helmklangs im Menülied
+
+
+def rausch(p, l, v):
+    """Halber Takt Nummer p aus dem Helmklang, mit winziger Blende an den Schnittstellen"""
+    import wave
+    w = wave.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'regenbogen_rausch.wav'))
+    x = np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, 2) / 32768
+    halb, n = 2 * 60 / 137 * SR, int(.002 * SR)
+    a, e = int(round(p * halb)), int(round((p + 1) * halb))
+    y = x[a:e + n].copy()
+    y[-n:] *= np.linspace(1, 0, n)[:, None]
+    if p:
+        y[:n] *= np.linspace(0, 1, n)[:, None]
+    return y
+
+
+def m5():
+    """REGENBOGEN-RAUSCH, LANGE FASSUNG FÜRS MENÜ, 137 BPM, D-Dur. Der Helmklang selbst (regenbogen_rausch.wav, vier Takte) ist der Kern.
+    Darüber kommt eine eigene Melodie; Mittelteil und Atempause spielen nachgebaute Klänge in gleicher Art"""
+    L = neu('m5', 137, 62, 1.3)
+    P = lambda t: synth.pumpe(L, t, .55)
+    takt = 60 / 137
+    L.spur('kick', 0, vol=8, raum=0, ton=synth.maschine, streu=0)
+    L.spur('takt', 0, vol=3, raum=.1, ton=synth.maschine, streu=0)
+    L.spur('klatsch', 0, vol=0, raum=.3, ton=synth.maschine, streu=0)
+    L.spur('anlauf', 0, vol=-8, raum=.3, ton=synth.maschine, streu=0)
+    L.spur('bass', 0, vol=8, raum=0, ton=synth.bass, streu=0, fx=kette(saettigung(1.8), lambda x: eq(x, 'lp', 2600)))
+    L.spur('fall', 0, vol=0, pan=-.1, raum=.2, ton=synth.zupf, streu=0, fx=kette(echo(takt * .75, .35, .3, 7000), P(.3)))
+    L.spur('fall2', 0, vol=-5, pan=.4, raum=.35, ton=synth.zupf, streu=0, fx=lambda x: eq(x, 'hp', 900))
+    L.spur('funkeln', 9, vol=-4, pan=.3, raum=.5, fx=echo(takt * .75, .55, .5, 11000))
+    L.spur('flaeche', 0, vol=-3, raum=.35, ton=synth.flaeche, streu=0, breit=.4, fx=kette(lambda x: eq(x, 'hp', 220), P(.75)))
+    L.spur('lead', 0, vol=1.5, raum=.22, ton=synth.leit, streu=0, breit=.2, fx=kette(lambda x: eq(x, 'hoch', 5000, 3), echo(takt * .75, .4, .25, 7000), P(.25)))
+    L.spur('rausch', 0, vol=RAUSCH, raum=0, ton=rausch, streu=0)
+    a = SECH("""3':3 5':3 1'':4 7':2 5':4 | 6':3 5':3 3':4 1':2 3':4 | 4':3 6':3 1'':4 6':2 5':4 | 5':3 4':3 2':6 5:2 1':2 |
+                3':3 5':3 1'':4 2'':2 1'':4 | 1'':3 7':3 6':4 5':2 3':4 | 4':3 6':3 1'':6 6':2 1'':2 | 7':3 5':3 2':4 5':2 7':4""")
+    b = SECH("1'':8 6':4 4':4 | 7':8 5':8 | 1'':6 7':2 6':4 3':4 | 5':12 3':4 | 4':4 6':4 1'':8 | 7':4 2'':4 7':8 | 1'':16 | 2'':4 7':4 5':8")
+    A, B = akkorde('Imaj7 VIm7 IVmaj7 V Imaj7 VIm7 IVmaj7 V'), akkorde('IVmaj7 V VIm7 Imaj7 IVmaj7 V Imaj7 V')
+    for i, (n, mel, akk) in enumerate((('Rausch', None, A), ('Regenbogen', a, A), ('Himmel', b, B), ('Regenbogen', a, A), ('Atem', None, B), ('Rausch', None, A), ('Regenbogen', a, A),
+                                       ('Himmel', b, B), ('Regenbogen', a, A))):
+        t = teil(L, n, 8)
+        if mel:
+            L.singe('lead', t, mel, 0, 108, vib=False, legato=.85 if n == 'Regenbogen' else 1.0)
+            if i > 5:
+                L.singe('lead', t, L.zweite(mel, akk, -1), 0, 84, vib=False, legato=.85)
+        if mel or i == 5:
+            L.zupfen('funkeln', t, akk, [4, None, None, 2, None, None, 5, None, None, 3, None, None, 1, None, 4, None], 85, 109, 98, .25, .3)
+        if n in ('Rausch', 'Regenbogen'):                 # das Original, zweimal vier Takte; der Einschalteffekt nur am Anfang
+            for x in range(16):
+                L.spuren['rausch'].n(t + 2 * x, 2, 0 if x == 0 else 1 if x == 8 else x % 8, 100)
+            if mel:
+                L.flaeche('flaeche', t, akk, 57, 78, 92)
+            continue
+        k, h = L.spuren['kick'], L.spuren['takt']
+        for q in range(32):
+            if n != 'Atem' or 16 <= q < 28:
+                k.n(t + q, .2, 36, 114)
+            h.n(t + q + .5, .2, 46, 104)
+            for u in (.25, .75):
+                h.n(t + q + u, .05, 42, 74)
+            if q % 2 and n != 'Atem':
+                L.spuren['klatsch'].n(t + q, .2, 39, 106); L.spuren['klatsch'].n(t + q, .2, 38, 84)
+        h.n(t, 2, 49, 104)
+        if n == 'Atem':
+            for q in range(16):
+                L.spuren['klatsch'].n(t + 28 + q * .25, .1, 38, 70 + 2 * q)
+            L.spuren['anlauf'].n(t + 28, 1.9, 45, 110)
+            L.bass('bass', t, akk, '1...............', 104, laenge=3.4)
+        else:
+            s = L.spuren['bass']                          # drei Sechzehntel zwischen den Bassdrums, letzter Ton springt manchmal
+            for a_, d, _, _, bs in akk:
+                g = tief(L, bs, 31)
+                for q in range(int(d)):
+                    for w, u in enumerate((.25, .5, .75)):
+                        s.n(t + a_ + q + u, .2, g + (12 if q == 3 and w == 2 else 0), 110 - 4 * (w == 1))
+        lage = 69 if n != 'Himmel' else 66                # fallende Läufe
+        L.zupfen('fall', t, akk, [3, 2, 1, 0] if i % 2 else [4, 3, 2, 1, 3, 2, 1, 0], lage, lage + 19, 104 if mel is None else 86, .25, .2)
+        L.zupfen('fall2', t, akk, [None, 3, None, 1, None, 2, None, 0], 81, 97, 96, .25, .2)
+        L.flaeche('flaeche', t, akk, 57, 78, 92)
+    return schliesse(L)
+
+
 LIEDER = {'hamburg': hamburg, 'hamburg2': hamburg2, 'hamburg3': hamburg3, 'berlin': berlin, 'berlin2': berlin2, 'berlin3': berlin3, 'bayern': bayern, 'bayern2': bayern2, 'bayern3': bayern3, 'nrw': nrw, 'nrw2': nrw2, 'nrw3': nrw3, 'bw': bw, 'bw2': bw2, 'bw3': bw3, 'he': he, 'he2': he2, 'he3': he3, 'sn': sn, 'sn2': sn2, 'sn3': sn3, 'ni': ni, 'ni2': ni2, 'ni3': ni3, 'ni4': ni4,
           'sh': sh, 'sh2': sh2, 'sh3': sh3,
-          'm1': m1, 'm2': m2, 'm3': m3, 'm4': m4}
+          'm1': m1, 'm2': m2, 'm3': m3, 'm4': m4, 'm5': m5}
 
 
 BAND = (30, 80, 160, 320, 640, 1250, 2500, 5000, 10000, 18000)
 ZIEL = (-8.7, -6.1, -8.2, -9.0, -9.5, -10.7, -13.9, -18.6, -24.0)     # übliche Verteilung der Energie auf diese Bereiche in dB
 
 
-def abstimmen(s, staerke=.35, grenze=2.5):
+KLANG = {'m5': (.6, 6, (-4, -6, -11, -14, -15, -16, -18, -17, -17))}   # eigenes Klangziel (Helmklang) statt des allgemeinen: Stärke, Grenze, Ziel
+
+
+def abstimmen(s, staerke=.35, grenze=2.5, ziel=None):
     """Rückt den Klang sanft an eine warme, ausgewogene Verteilung. Rechnet im Kreis, die Schleife bleibt also nahtlos"""
     f, p = signal.welch(s.mean(1), SR, nperseg=8192)
     ist = np.array([10 * np.log10(p[(f >= a) & (f < b)].sum() / p.sum() + 1e-9) for a, b in zip(BAND, BAND[1:])])
-    g = np.clip((np.array(ZIEL) - ist) * staerke, -grenze, grenze)
+    g = np.clip((np.array(ziel or ZIEL) - ist) * staerke, -grenze, grenze)
     mitte = np.log2([np.sqrt(a * b) for a, b in zip(BAND, BAND[1:])])
     F = np.fft.rfftfreq(len(s), 1 / SR)
     k = 10 ** (np.interp(np.log2(np.maximum(F, 20)), mitte, g) / 20)
     return np.fft.irfft(np.fft.rfft(s, axis=0) * k[:, None], len(s), axis=0)
 
 
-def meistern(s, ziel=-15.0):
+def meistern(s, ziel=-15.0, klang=()):
     """Klang abstimmen, Lautheit setzen, Spitzen begrenzen; mit Rand gerechnet, damit Anfang und Ende zusammenpassen"""
     import pyloudnorm
-    s, rand = abstimmen(s), SR
+    s, rand = abstimmen(s, *klang), SR
     x = np.vstack([s[-rand:], s, s[:rand]])
     for _ in range(3):
         x = begrenze(x * 10 ** ((ziel - pyloudnorm.Meter(SR).integrated_loudness(x)) / 20))
@@ -1956,7 +2041,7 @@ def baue(name, ordner):
     ia, ie, n = int(round(L.sek(L.loop) * SR)), int(round(L.sek(L.ende) * SR)), int(.02 * SR)
     w = np.linspace(0, 1, n)[:, None]
     x[ie - n:ie] = x[ie - n:ie] * (1 - w) + x[ia - n:ia] * w           # beide Stellen sind dieselbe Musik
-    s = meistern(x[ia:ie])
+    s = meistern(x[ia:ie], klang=KLANG.get(name, ()))
     schreibe(s, f'{ordner}/{name}.wav', 'wav')
     probe = np.vstack([s, s[:int(L.sek(32) * SR)]])                     # Hörprobe: einmal ganz, dann läuft sie sichtbar weiter
     probe[-2 * SR:] *= np.linspace(1, 0, 2 * SR)[:, None]
