@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Helmklänge zum Anhören</title>
+<meta name="claude:search" content="Hörseite mit Klangproben für den Regenbogen-Helm in einem Kart-Rennspiel. Man spielt jede Probe mit einem Tipp ab, springt in der Wellenform und merkt sich Favoriten. Weiße Seite mit kräftigen Regenbogenfarben und einem gezeichneten Helm.">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17130f);--ink:light-dark(#1d1712,#fff6ea);--leise:light-dark(#5d5147,#cdbfae);--band:light-dark(#ffd21f,#5a4300);--linie:light-dark(#e9dfd2,#3a3028)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--band);padding:24px max(5vw,16px) 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:20px;align-items:end}
+h1,h2,b{font-family:"Lilita One",Nunito,sans-serif;font-weight:400}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0 0 10px}header p{margin:0 0 28px;max-width:44ch}
+header svg{width:100%;display:block}
+main{padding:24px max(5vw,16px) 60px;max-width:1240px}h2{font-size:28px;margin:26px 0 4px}
+article{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1.1fr) 48px;gap:6px 16px;align-items:center;padding:14px 0;border-bottom:2px solid var(--linie)}
+b{font-size:21px;display:block;line-height:1.15}small{font-size:15px;color:var(--leise)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible,.w:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:12px}
+.p{width:60px;height:60px;border-radius:50%;background:var(--f);display:grid;place-items:center}.p svg{width:26px;fill:#1d1712}
+.w{height:60px;display:flex;gap:2px;align-items:center;cursor:pointer}.w i{flex:1;background:var(--linie);border-radius:2px}.w i.an{background:var(--f)}
+.h{width:48px;height:48px}.h svg{width:28px;fill:none;stroke:var(--ink);stroke-width:2}.h[aria-pressed=true] svg{fill:#ff3d5a;stroke:#ff3d5a}
+@media(max-width:620px){header{grid-template-columns:minmax(0,1fr) minmax(0,120px)}article{grid-template-columns:60px minmax(0,1fr) 48px}.w{grid-column:1/-1;grid-row:2;height:48px}}
+</style></head><body>
+<header><div><h1>Helmklänge zum Anhören</h1><p>Jede Probe zeigt die 7 Sekunden, in denen der Regenbogen-Helm wirkt. Tipp zum Abspielen auf den Knopf und schreib mir die Nummer, die ins Spiel soll.</p></div>
+<svg viewBox="0 0 300 190" aria-label="Regenbogen-Helm" role="img"><clipPath id="k"><path d="M30 150C30 60 85 14 150 14s120 46 120 136z"/></clipPath><g clip-path="url(#k)"><path fill="#ff3d5a" d="M0 0h85v190H0z"/><path fill="#ff8a1f" d="M78 0h34v190H78z"/><path fill="#fff04a" d="M110 0h28v190h-28z"/><path fill="#35c95a" d="M136 0h28v190h-28z"/><path fill="#1fb4ff" d="M162 0h32v190h-32z"/><path fill="#8a5bff" d="M192 0h110v190H192z"/><path fill="#1d1712" opacity=".2" d="M215 0h90v190H30c110 0 185-60 185-190z"/><path fill="#fff" opacity=".65" d="M62 92c8-30 26-48 48-56-10 18-22 36-26 62z"/></g><path fill="#1d1712" d="M10 146h280c6 0 10 5 10 11s-4 11-10 11H10c-6 0-10-5-10-11s4-11 10-11z"/><path fill="#ffb31f" d="M12 168h276v22H12z" opacity=".0"/></svg></header>
+<main><h2>Neu: in der Art von 1 und 16</h2><section id="neu"></section><h2>Zum Vergleich</h2><section id="alt"></section></main>
+<script>{
+const D=/*DATEN*/[],F=['#ff5d74','#ff9a3d','#f2d21a','#4fd070','#45bdff','#a683ff'],$=i=>document.getElementById(i);
+const AN='<svg viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z"/></svg>',AUS='<svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg>';
+let merk=[];try{merk=JSON.parse(localStorage.getItem('helm-merk'))||[]}catch{}
+const alle=[];let jetzt=null;
+D.forEach((g,n)=>{$(n?'alt':'neu').innerHTML=g.map((p,i)=>`<article style="--f:${F[i%6]}"><button class="p" id="p${p.nr}" aria-label="Nummer ${p.nr} abspielen">${AN}</button><div><b>${p.nr}. ${p.name}</b><small>${p.text} ${p.takt} Schläge pro Minute.</small></div><div class="w" id="w${p.nr}">${p.form.map(v=>`<i style="height:${Math.max(6,v)}%"></i>`).join('')}</div><button class="h" id="h${p.nr}" aria-pressed="${merk.includes(p.nr)}" aria-label="Nummer ${p.nr} merken"><svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></svg></button></article>`).join('');
+g.forEach(p=>{const a=new Audio('klang/'+p.nr+'.wav'),k=$('p'+p.nr),w=$('w'+p.nr),b=[...w.children];a.preload='none';alle.push(a);
+const bild=()=>{const f=a.duration?a.currentTime/a.duration*b.length:0;b.forEach((e,i)=>e.classList.toggle('an',i<f));if(!a.paused)requestAnimationFrame(bild)};
+const los=()=>{alle.forEach(o=>o!==a&&(o.pause(),o.currentTime=0));a.play().catch(()=>{})};
+a.onplay=()=>{k.innerHTML=AUS;k.setAttribute('aria-label','Nummer '+p.nr+' anhalten');bild()};a.onpause=()=>{k.innerHTML=AN;k.setAttribute('aria-label','Nummer '+p.nr+' abspielen');bild()};a.onended=()=>{a.currentTime=0;bild()};a.onseeked=bild;
+k.onclick=()=>a.paused?los():a.pause();
+w.onclick=e=>{const r=w.getBoundingClientRect(),t=(e.clientX-r.left)/r.width*8;los();if(a.readyState)a.currentTime=t;else a.onloadedmetadata=()=>a.currentTime=t};
+$('h'+p.nr).onclick=e=>{const an=!merk.includes(p.nr);merk=an?[...merk,p.nr]:merk.filter(x=>x!==p.nr);e.currentTarget.setAttribute('aria-pressed',an);try{localStorage.setItem('helm-merk',JSON.stringify(merk))}catch{}}})});
+}</script></body></html>

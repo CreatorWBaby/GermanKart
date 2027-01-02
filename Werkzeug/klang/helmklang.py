@@ -1,4 +1,4 @@
-# Hörproben für den Regenbogen-Helm, nur gerechnet, eigene Tonfolgen. Aufruf: python helmklang.py <Zielordner> <1 bis 24>
+# Hörproben für den Regenbogen-Helm, nur gerechnet, eigene Tonfolgen. Aufruf: python helmklang.py <Zielordner> <1 bis 30>, ab 25 die Proben 23 bis 28
 # Der Helm wirkt 7 Sekunden: Einschalten bei 0 s, 16 Schläge zu 0,4375 s, danach fällt die Kraft ab
 import math, random, struct, sys, wave
 R = 48000; PI2 = 2 * math.pi; sin, exp, tanh = math.sin, math.exp, math.tanh; S = .4375; DAUER = 8.0; N = int(DAUER * R)
@@ -282,12 +282,27 @@ def blitz(schlaege, akkorde, ende):    # Nummer 16 in ruhigerem Tempo. Endet ein
     schluss(schlaege * S, 81)
 def dreiundzwanzig(): blitz(18, BLITZ, ((64, 80, 2), (66, 83, 2), (68, 88, 4)))
 def vierundzwanzig(): blitz(16, (*BLITZ[:3], BLITZ[4]), ((48, 80, 3), (51, 83, 3), (54, 86, 2), (56, 88, 8)))
+# Geschwister von Nummer 1 und 16 (Eriks Favoriten): heller Lauf, Ohrwurm, treibender Beat, 137 oder 154 Schläge je Minute
+VERSETZT = (None, None, 0, 0, None, None, 0, 12) * 2; ROLLT = (None, 0, 0, 12) * 4
+def stueck(schlaege, akkorde, lauf, bass, haken, start, ende, farbe=6800, glanz=.15, offen=1.9, doppelt=False):
+    tempo(schlaege); auftakt(start); rauschart(akkorde, lauf, bass, haken, 1, farbe, doppelt, glanz, offen); o = int(schlaege * S * R)
+    for i in range(o - 480, N): g = max(0, (o - i) / 480); L[i] *= g; Q[i] *= g
+    if schlaege == 18: misch(rausch(2 * S, lambda u: 600 + 8000 * u, .35, 1.5 * S, .02, 41), 16 * S, .22)
+    schluss(schlaege * S, ende)
+def neu1(): stueck(18, (*EINS, (38, (62, 66, 69, 74))), (0, 2, 3, 4, 2, 3, 5, 6), VERSETZT, ((0, 81, 2), (2, 86, 2), (4, 90, 3), (7, 88, 1), (8, 86, 4), (12, 85, 2), (14, 86, 2), (16, 83, 4), (20, 90, 3), (23, 88, 1), (24, 86, 6), (32, 86, 2), (34, 91, 2), (36, 90, 3), (39, 88, 1), (40, 86, 4), (44, 83, 2), (46, 86, 2), (48, 88, 4), (52, 85, 3), (55, 88, 1), (56, 93, 6), (64, 90, 2), (66, 93, 2), (68, 98, 4)), 74, 86)
+def neu2(): stueck(16, ((35, (62, 66, 71, 74)), (43, (62, 67, 71, 74)), (38, (62, 66, 69, 74)), (45, (61, 64, 69, 76))), (0, 1, 3, 2, 4, 3, 5, 6, 4, 5, 3, 4, 2, 3, 1, 2), ROLLT, ((0, 78, 3), (3, 83, 3), (6, 86, 4), (10, 85, 2), (12, 83, 4), (16, 79, 3), (19, 83, 3), (22, 86, 4), (26, 88, 2), (28, 86, 4), (32, 81, 3), (35, 86, 3), (38, 90, 4), (42, 88, 2), (44, 86, 4), (48, 85, 3), (51, 88, 3), (54, 93, 10)), 71, 83, 6600, .2)
+def neu3(): stueck(18, ((36, (60, 63, 67, 72)), (44, (60, 63, 68, 72)), (39, (58, 63, 67, 70)), (46, (62, 65, 70, 74)), (43, (59, 62, 67, 71))), (0, 4, 1, 5, 2, 6, 3, 5), VERSETZT, ((0, 79, 1), (1, 79, 1), (3, 84, 3), (6, 82, 2), (8, 79, 4), (12, 75, 2), (14, 79, 2), (16, 80, 1), (17, 80, 1), (19, 84, 3), (22, 87, 2), (24, 84, 6), (32, 82, 1), (33, 82, 1), (35, 87, 3), (38, 86, 2), (40, 82, 4), (44, 79, 2), (46, 82, 2), (48, 86, 3), (51, 89, 3), (54, 94, 2), (56, 89, 6), (64, 86, 2), (66, 91, 2), (68, 95, 4)), 72, 84, 7200, .12, 2)
+def neu4(): stueck(16, ((40, (64, 68, 71, 76)), (47, (63, 66, 71, 75)), (37, (64, 68, 73, 76)), (45, (64, 69, 73, 76))), (0, 2, 4, 5, 6, 5, 4, 2), VERSETZT, ((0, 83, 2), (2, 80, 2), (4, 83, 2), (6, 88, 4), (10, 87, 2), (12, 83, 4), (16, 87, 2), (18, 83, 2), (20, 87, 2), (22, 90, 4), (26, 88, 2), (28, 87, 4), (32, 88, 2), (34, 85, 2), (36, 88, 2), (38, 92, 4), (42, 90, 2), (44, 88, 4), (48, 85, 2), (50, 88, 2), (52, 93, 3), (55, 92, 1), (56, 95, 8)), 76, 88, 7000, .22)
+def neu5():
+    stueck(18, ((40, (59, 64, 67, 71)), (36, (60, 64, 67, 72)), (43, (59, 62, 67, 74)), (38, (62, 66, 69, 74)), (47, (59, 63, 66, 71))), (7, 4, 6, 3, 5, 2, 4, 1), ROLLT, ((0, 83, 3), (3, 79, 1), (4, 83, 2), (6, 88, 6), (14, 86, 2), (16, 84, 3), (19, 79, 1), (20, 84, 2), (22, 91, 6), (30, 90, 2), (32, 86, 3), (35, 83, 1), (36, 86, 2), (38, 91, 6), (46, 93, 2), (48, 90, 3), (51, 86, 1), (52, 90, 2), (54, 93, 8), (64, 90, 2), (66, 95, 2), (68, 99, 4)), 76, 88, 6400, .24)
+    for i in range(1, 18, 2): torschnare(i * S, .7)
+def neu6(): stueck(16, ((38, (62, 66, 69, 74)), (43, (62, 67, 71, 74)), (40, (64, 68, 71, 76)), (45, (64, 69, 73, 76))), (0, 1, 2, 4, 3, 5, 4, 6, 5, 7, 6, 4, 5, 3, 4, 2), (0, None, 0, 12) * 4, ((0, 78, 2), (2, 81, 1), (3, 86, 3), (6, 90, 2), (8, 88, 3), (11, 86, 3), (14, 81, 2), (16, 79, 2), (18, 83, 1), (19, 86, 3), (22, 91, 2), (24, 90, 3), (27, 86, 3), (30, 83, 2), (32, 80, 2), (34, 83, 1), (35, 88, 3), (38, 92, 2), (40, 90, 3), (43, 88, 3), (46, 83, 2), (48, 81, 2), (50, 85, 1), (51, 88, 3), (54, 93, 10)), 74, 93, 7000, .16, 1.8, True)
 if __name__ == '__main__':
-    nr = int(sys.argv[2]); (eins, zwei, drei, vier, fuenf, sechs, sieben, acht, neun, zehn, elf, zwoelf, dreizehn, vierzehn, fuenfzehn, sechzehn, siebzehn, achtzehn, neunzehn, zwanzig, einundzwanzig, zweiundzwanzig, dreiundzwanzig, vierundzwanzig)[nr - 1]()
+    nr = int(sys.argv[2]); (eins, zwei, drei, vier, fuenf, sechs, sieben, acht, neun, zehn, elf, zwoelf, dreizehn, vierzehn, fuenfzehn, sechzehn, siebzehn, achtzehn, neunzehn, zwanzig, einundzwanzig, zweiundzwanzig, dreiundzwanzig, vierundzwanzig, neu1, neu2, neu3, neu4, neu5, neu6)[nr - 1]()
     def eff(): return math.sqrt(sum(x * x + y * y for x, y in zip(L, Q)) / 2 / N)
     g = .30 / eff()                     # gleich laut, damit der Vergleich fair ist
     for a in (L, Q):
         for i, x in enumerate(a): a[i] = .94 * tanh(x * g) * min(1, (N - i) / (.05 * R))
-    name = ('Helm-1-Regenbogen-Rausch', 'Helm-2-Stahlhelm', 'Helm-3-Kraftfeld', 'Helm-4-Neonnacht', 'Helm-5-Trance', 'Helm-6-Rave', 'Helm-7-Sonnenfahrt', 'Helm-8-Nachtjagd', 'Helm-9-Spielhalle', 'Helm-10-Zuckerrausch', 'Helm-11-Sternenregen', 'Helm-12-Turbobogen', 'Helm-13-Eins-mit-Melodie', 'Helm-14-Eins-Neunziger', 'Helm-15-Eins-mit-Druck', 'Helm-16-Blitzlicht', 'Helm-17-Wolkenflug', 'Helm-18-Glasdisco', 'Helm-19-Feuerwerk', 'Helm-20-Zeitreise', 'Helm-21-Hyperantrieb', 'Helm-22-Goldregen', 'Helm-16a-Blitzlicht-etwas-langsamer', 'Helm-16b-Blitzlicht-deutlich-langsamer')[nr - 1]
+    name = ('Helm-1-Regenbogen-Rausch', 'Helm-2-Stahlhelm', 'Helm-3-Kraftfeld', 'Helm-4-Neonnacht', 'Helm-5-Trance', 'Helm-6-Rave', 'Helm-7-Sonnenfahrt', 'Helm-8-Nachtjagd', 'Helm-9-Spielhalle', 'Helm-10-Zuckerrausch', 'Helm-11-Sternenregen', 'Helm-12-Turbobogen', 'Helm-13-Eins-mit-Melodie', 'Helm-14-Eins-Neunziger', 'Helm-15-Eins-mit-Druck', 'Helm-16-Blitzlicht', 'Helm-17-Wolkenflug', 'Helm-18-Glasdisco', 'Helm-19-Feuerwerk', 'Helm-20-Zeitreise', 'Helm-21-Hyperantrieb', 'Helm-22-Goldregen', 'Helm-16a-Blitzlicht-etwas-langsamer', 'Helm-16b-Blitzlicht-deutlich-langsamer', 'Helm-23-Regenbogenblitz', 'Helm-24-Neonregen', 'Helm-25-Laserblitz', 'Helm-26-Zuckerblitz', 'Helm-27-Sternenjagd', 'Helm-28-Regenbogenbruecke')[nr - 1]
     with wave.open(f'{sys.argv[1]}/{name}.wav', 'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(R); w.writeframes(struct.pack(f'<{2 * N}h', *(int(v * 32767) for p in zip(L, Q) for v in p)))
     print(name, 'Effektivwert', round(eff(), 3), 'Spitze', round(max(max(map(abs, L)), max(map(abs, Q))), 3), 'je Sekunde', [round(math.sqrt(sum(x * x for x in L[s * R:(s + 1) * R]) / R), 2) for s in range(8)])
