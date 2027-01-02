@@ -1,4 +1,4 @@
-# Hörproben für den Regenbogen-Helm, nur gerechnet, eigene Tonfolgen. Aufruf: python helmklang.py <Zielordner> <1 bis 12>
+# Hörproben für den Regenbogen-Helm, nur gerechnet, eigene Tonfolgen. Aufruf: python helmklang.py <Zielordner> <1 bis 15>
 # Der Helm wirkt 7 Sekunden: Einschalten bei 0 s, 16 Schläge zu 0,4375 s, danach fällt die Kraft ab
 import math, random, struct, sys, wave
 R = 48000; PI2 = 2 * math.pi; sin, exp, tanh = math.sin, math.exp, math.tanh; S = .4375; DAUER = 8.0; N = int(DAUER * R)
@@ -212,12 +212,33 @@ def zwoelf():                          # Turbobogen: jeder Takt springt eine Stu
     auftakt(72); ak = [(36 + s, tuple(60 + s + v for v in (0, 4, 7, 11 if i % 2 else 12))) for i, s in enumerate((0, 2, 4, 7))]
     rauschart(ak, (0, 1, 2, 3, 1, 2, 3, 4, 2, 3, 4, 5, 3, 4, 5, 7), (0, 0, 12, 0, 0, 12, 0, 0, 12, 0, 0, 12, 0, 12, 7, 12),
         [(b * 16 + p, 72 + s + n, d) for b, s in enumerate((0, 2, 4, 7)) for p, n, d in (((0, 7, 3), (3, 12, 3), (6, 11, 2), (8, 7, 2), (10, 4, 2), (12, 9, 4)) if b % 2 == 0 else ((0, 4, 2), (2, 7, 2), (4, 11, 4), (8, 12, 3), (11, 14, 3), (14, 16, 2)))], 1, 7200, False, .17, 1.9); schluss(16 * S, 79)
+# Nummer 1 selbst, weitergedacht. Akkorde von Nummer 1: D, h, G, A
+EINS = ((38, (62, 66, 69, 74)), (35, (62, 66, 71, 74)), (43, (62, 67, 71, 74)), (45, (61, 64, 69, 73)))
+def dreizehn():                        # Nummer 1 mit Ohrwurm: darüber eine helle Melodie
+    eins(); melodie(((0, 78, 2), (2, 81, 2), (4, 86, 3), (7, 85, 1), (8, 81, 4), (12, 78, 2), (14, 81, 2), (16, 83, 3), (19, 81, 1), (20, 78, 4), (24, 74, 2), (26, 78, 2), (28, 83, 4), (32, 83, 2), (34, 86, 2), (36, 90, 3), (39, 88, 1), (40, 86, 4), (44, 83, 2), (46, 86, 2), (48, 88, 3), (51, 85, 1), (52, 81, 4), (56, 88, 2), (58, 90, 2), (60, 93, 4)), 0, .3, lambda u: 5400 - 1200 * u, 5, .012, .4)
+def vierzehn():                        # Nummer 1 als Neunziger-Hymne: Klavier-Akkorde, springender Bass, gebrochener Takt dazu
+    auftakt(74); rauschart(EINS, (0, 3, 2, 5, 1, 4, 3, 6, 2, 5, 4, 7, 3, 2, 1, 4), (0, None, 0, 12, None, 0, 12, None, 0, None, 0, 12, None, 12, 0, 12), ((32, 86, 3), (35, 83, 3), (38, 81, 2), (40, 83, 6), (46, 86, 2), (48, 88, 3), (51, 85, 3), (54, 81, 2), (56, 88, 8)), 1, 6500, False, .12, 2)
+    for b, (g, ak) in enumerate(EINS):
+        for p in (0, 3, 6, 10, 12, 14):
+            for n in (*ak, ak[0] + 12): misch(fm(hz(n), .7, 1, 2.9, .26), b * 4 * S + p * S / 4, .2, (n % 3 - 1) * .35, .22)
+        for p, l in ((3, .5), (7, .35), (10, .55), (15, .45)): klatsch(b * 4 * S + p * S / 4, l)
+    schluss(16 * S, 78)
+def fuenfzehn():                       # Nummer 1 mit Druck: dicker verzerrter Bass und breite Akkorde, in der Mitte kurz Luft, dann voll
+    auftakt(74); rauschart(EINS, (0, 4, 2, 5, 3, 6, 4, 7), (0, 0, 12, 0, 0, 12, 0, 12, 0, 0, 12, 0, 12, 0, 12, 12), (), 0, 7500, False, .2, 1.8)
+    for b, (g, ak) in enumerate(EINS):
+        t = b * 4 * S
+        for p, d in ((0, 3), (3, 3), (6, 4), (10, 2), (12, 4)):
+            if b == 2 and p < 8: continue
+            misch(hart(saege(hz(g), d * S / 4 * .9, 5, .016, lambda u: 3200 - 1700 * u, .4, .002, .02), 3), t + p * S / 4, .3, 0)
+            for n in ak: misch(saege(hz(n + 12), d * S / 4 * .9, 7, .02, lambda u: 6200 - 2600 * u, .55, .003, .04), t + p * S / 4, .12, (n % 5 - 2) * .4, .25)
+    for i in range(8): klatsch(9 * S + i * S / 8, .3 + .08 * i)
+    wumms(10 * S, 36); schluss(16 * S, 74)
 if __name__ == '__main__':
-    nr = int(sys.argv[2]); (eins, zwei, drei, vier, fuenf, sechs, sieben, acht, neun, zehn, elf, zwoelf)[nr - 1]()
+    nr = int(sys.argv[2]); (eins, zwei, drei, vier, fuenf, sechs, sieben, acht, neun, zehn, elf, zwoelf, dreizehn, vierzehn, fuenfzehn)[nr - 1]()
     def eff(): return math.sqrt(sum(x * x + y * y for x, y in zip(L, Q)) / 2 / N)
     g = .30 / eff()                     # gleich laut, damit der Vergleich fair ist
     for a in (L, Q):
         for i, x in enumerate(a): a[i] = .94 * tanh(x * g) * min(1, (N - i) / (.05 * R))
-    name = ('Helm-1-Regenbogen-Rausch', 'Helm-2-Stahlhelm', 'Helm-3-Kraftfeld', 'Helm-4-Neonnacht', 'Helm-5-Trance', 'Helm-6-Rave', 'Helm-7-Sonnenfahrt', 'Helm-8-Nachtjagd', 'Helm-9-Spielhalle', 'Helm-10-Zuckerrausch', 'Helm-11-Sternenregen', 'Helm-12-Turbobogen')[nr - 1]
+    name = ('Helm-1-Regenbogen-Rausch', 'Helm-2-Stahlhelm', 'Helm-3-Kraftfeld', 'Helm-4-Neonnacht', 'Helm-5-Trance', 'Helm-6-Rave', 'Helm-7-Sonnenfahrt', 'Helm-8-Nachtjagd', 'Helm-9-Spielhalle', 'Helm-10-Zuckerrausch', 'Helm-11-Sternenregen', 'Helm-12-Turbobogen', 'Helm-13-Eins-mit-Melodie', 'Helm-14-Eins-Neunziger', 'Helm-15-Eins-mit-Druck')[nr - 1]
     with wave.open(f'{sys.argv[1]}/{name}.wav', 'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(R); w.writeframes(struct.pack(f'<{2 * N}h', *(int(v * 32767) for p in zip(L, Q) for v in p)))
     print(name, 'Effektivwert', round(eff(), 3), 'Spitze', round(max(max(map(abs, L)), max(map(abs, Q))), 3), 'je Sekunde', [round(math.sqrt(sum(x * x for x in L[s * R:(s + 1) * R]) / R), 2) for s in range(8)])
