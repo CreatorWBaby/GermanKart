@@ -52,3 +52,7 @@ Content/Daten/siegel.bin
 Content/Daten/epic.bin
 # Erweiterungen von NVIDIA (DLSS) und AMD (FSR): nie hochladen
 Plugins/
+
+# Logo von NVIDIA, nur im Paket mit DLSS
+Content/Anzeige/T_Nvidia.uasset
+Import/T_Nvidia.png
