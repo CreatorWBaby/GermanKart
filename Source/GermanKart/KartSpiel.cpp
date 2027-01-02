@@ -79,6 +79,7 @@ static void Hochskalieren()
 static void FensterMerken() { const FString Ort = FPaths::ConvertRelativePathToFull(FPaths::GeneratedConfigDir() / TEXT("Windows/Engine.ini")); static const TCHAR* Kopf = TEXT("; SpazzerX Zwischenbilder"); FString Alt; if (FFileHelper::LoadFileToString(Alt, *Ort) && !Alt.StartsWith(Kopf)) return; if (GK::Ablauf().Zwischen == 2) FFileHelper::SaveStringToFile(FString(Kopf) + TEXT("\r\n[SystemSettings]\r\nr.FidelityFX.FI.OverrideSwapChainDX12=1\r\nr.Streamline.InitializePlugin=0\r\n"), *Ort); else IFileManager::Get().Delete(*Ort, false, true, true); }
 static void Latenzmodus()
 {
+	if (IConsoleVariable* c = Regler(TEXT("t.Streamline.Reflex.HandleMaxTickRate")); c && c->GetBool()) c->Set(false, ECVF_SetByCode); // die Erweiterung von NVIDIA hält das FPS-Limit nur ungefähr ein, die Engine genau
 	int32 n = GK::Ablauf().Latenz; FParse::Value(FCommandLine::Get(), TEXT("GKLatenz="), n); if (Bildart() == 1) n = FMath::Max(n, 1); // Zwischenbilder von NVIDIA brauchen die niedrige Latenz
 	if (IMaxTickRateHandlerModule* m = Reflex()) { m->SetFlags(n >= 2 ? 3 : n); m->SetEnabled(n > 0); }
 	for (ILatencyMarkerModule* m : IModularFeatures::Get().GetModularFeatureImplementations<ILatencyMarkerModule>(ILatencyMarkerModule::GetModularFeatureName())) if (m && m->GetAvailable()) m->SetEnabled(true);
