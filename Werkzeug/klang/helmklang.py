@@ -1,4 +1,4 @@
-# Hörproben für den Regenbogen-Helm, nur gerechnet, eigene Tonfolgen. Aufruf: python helmklang.py <Zielordner> <1 bis 22>
+# Hörproben für den Regenbogen-Helm, nur gerechnet, eigene Tonfolgen. Aufruf: python helmklang.py <Zielordner> <1 bis 24>
 # Der Helm wirkt 7 Sekunden: Einschalten bei 0 s, 16 Schläge zu 0,4375 s, danach fällt die Kraft ab
 import math, random, struct, sys, wave
 R = 48000; PI2 = 2 * math.pi; sin, exp, tanh = math.sin, math.exp, math.tanh; S = .4375; DAUER = 8.0; N = int(DAUER * R)
@@ -272,12 +272,22 @@ def zweiundzwanzig():                  # Goldregen: Läufe in Dreiergruppen, dad
     auftakt(74); rauschart(((38, (62, 66, 69, 74)), (36, (60, 64, 67, 72)), (43, (62, 67, 71, 74)), (45, (61, 64, 69, 73))), (0, 1, 2, 3, 2, 1, 2, 3, 4, 5, 4, 3), (0, None, None, 0, None, None, 0, None, None, 0, None, 0, None, 12, 0, 12), ((0, 78, 3), (3, 81, 3), (6, 86, 6), (16, 79, 3), (19, 84, 3), (22, 88, 6), (32, 83, 3), (35, 86, 3), (38, 91, 6), (48, 85, 3), (51, 88, 3), (54, 93, 10)), 1, 6200, 24, .28)
     for i in range(48): misch(glas(hz((98, 102, 105, 110, 105, 102)[i % 6] - (2 if 12 <= i < 24 else 0)), .1), i * S / 3, .07, sin(i * .7) * .9, .2)
     schluss(16 * S, 74)
+BLITZ = ((33, (57, 60, 64, 69)), (41, (60, 65, 69, 72)), (36, (60, 64, 67, 72)), (43, (59, 62, 67, 71)), (40, (59, 64, 68, 71)))
+HAKEN = ((0, 76, 2), (2, 81, 2), (4, 84, 3), (7, 83, 1), (8, 81, 4), (12, 79, 2), (14, 81, 2), (16, 77, 4), (20, 84, 3), (23, 83, 1), (24, 81, 6), (32, 79, 2), (34, 84, 2), (36, 88, 3), (39, 86, 1), (40, 84, 4), (44, 83, 2), (46, 84, 2), (48, 86, 4), (52, 83, 3), (55, 81, 1), (56, 79, 6))
+def blitz(schlaege, akkorde, ende):    # Nummer 16 in ruhigerem Tempo. Endet ein Takt auf halbem Weg, wird der Rest abgeschnitten
+    tempo(schlaege); auftakt(69); rauschart(akkorde, (0, 2, 3, 4, 2, 3, 5, 6), (None, None, 0, 0, None, None, 0, 12) * 2, HAKEN[:-len(ende)] + ende if schlaege == 16 else HAKEN + ende, 1, 7000, False, .14, 2)
+    o = int(schlaege * S * R)
+    for i in range(o - 480, N): g = max(0, (o - i) / 480); L[i] *= g; Q[i] *= g
+    if schlaege == 18: misch(rausch(2 * S, lambda u: 600 + 8000 * u, .35, 1.5 * S, .02, 41), 16 * S, .22)
+    schluss(schlaege * S, 81)
+def dreiundzwanzig(): blitz(18, BLITZ, ((64, 80, 2), (66, 83, 2), (68, 88, 4)))
+def vierundzwanzig(): blitz(16, (*BLITZ[:3], BLITZ[4]), ((48, 80, 3), (51, 83, 3), (54, 86, 2), (56, 88, 8)))
 if __name__ == '__main__':
-    nr = int(sys.argv[2]); (eins, zwei, drei, vier, fuenf, sechs, sieben, acht, neun, zehn, elf, zwoelf, dreizehn, vierzehn, fuenfzehn, sechzehn, siebzehn, achtzehn, neunzehn, zwanzig, einundzwanzig, zweiundzwanzig)[nr - 1]()
+    nr = int(sys.argv[2]); (eins, zwei, drei, vier, fuenf, sechs, sieben, acht, neun, zehn, elf, zwoelf, dreizehn, vierzehn, fuenfzehn, sechzehn, siebzehn, achtzehn, neunzehn, zwanzig, einundzwanzig, zweiundzwanzig, dreiundzwanzig, vierundzwanzig)[nr - 1]()
     def eff(): return math.sqrt(sum(x * x + y * y for x, y in zip(L, Q)) / 2 / N)
     g = .30 / eff()                     # gleich laut, damit der Vergleich fair ist
     for a in (L, Q):
         for i, x in enumerate(a): a[i] = .94 * tanh(x * g) * min(1, (N - i) / (.05 * R))
-    name = ('Helm-1-Regenbogen-Rausch', 'Helm-2-Stahlhelm', 'Helm-3-Kraftfeld', 'Helm-4-Neonnacht', 'Helm-5-Trance', 'Helm-6-Rave', 'Helm-7-Sonnenfahrt', 'Helm-8-Nachtjagd', 'Helm-9-Spielhalle', 'Helm-10-Zuckerrausch', 'Helm-11-Sternenregen', 'Helm-12-Turbobogen', 'Helm-13-Eins-mit-Melodie', 'Helm-14-Eins-Neunziger', 'Helm-15-Eins-mit-Druck', 'Helm-16-Blitzlicht', 'Helm-17-Wolkenflug', 'Helm-18-Glasdisco', 'Helm-19-Feuerwerk', 'Helm-20-Zeitreise', 'Helm-21-Hyperantrieb', 'Helm-22-Goldregen')[nr - 1]
+    name = ('Helm-1-Regenbogen-Rausch', 'Helm-2-Stahlhelm', 'Helm-3-Kraftfeld', 'Helm-4-Neonnacht', 'Helm-5-Trance', 'Helm-6-Rave', 'Helm-7-Sonnenfahrt', 'Helm-8-Nachtjagd', 'Helm-9-Spielhalle', 'Helm-10-Zuckerrausch', 'Helm-11-Sternenregen', 'Helm-12-Turbobogen', 'Helm-13-Eins-mit-Melodie', 'Helm-14-Eins-Neunziger', 'Helm-15-Eins-mit-Druck', 'Helm-16-Blitzlicht', 'Helm-17-Wolkenflug', 'Helm-18-Glasdisco', 'Helm-19-Feuerwerk', 'Helm-20-Zeitreise', 'Helm-21-Hyperantrieb', 'Helm-22-Goldregen', 'Helm-16a-Blitzlicht-etwas-langsamer', 'Helm-16b-Blitzlicht-deutlich-langsamer')[nr - 1]
     with wave.open(f'{sys.argv[1]}/{name}.wav', 'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(R); w.writeframes(struct.pack(f'<{2 * N}h', *(int(v * 32767) for p in zip(L, Q) for v in p)))
     print(name, 'Effektivwert', round(eff(), 3), 'Spitze', round(max(max(map(abs, L)), max(map(abs, Q))), 3), 'je Sekunde', [round(math.sqrt(sum(x * x for x in L[s * R:(s + 1) * R]) / R), 2) for s in range(8)])
