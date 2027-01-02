@@ -1,5 +1,5 @@
 # Hörproben für den Spielstart: vier eigene Bass-Drops mit Wasser und Meeresrauschen. Alles gerechnet, keine Aufnahmen.
-# Aufruf: python bassdrops.py <Zielordner> [1..6]   Der Einschlag liegt jeweils bei T0 Sekunden
+# Aufruf: python bassdrops.py <Zielordner> [1..13] [feste Spitze]   Der Einschlag liegt jeweils bei T0 Sekunden
 import math, random, struct, sys, wave
 R = 48000; D = 8.0; T0 = 2.0; N = int(D * R); P2 = 2 * math.pi
 def c(f): return 1 - math.exp(-P2 * f / R)
@@ -65,15 +65,15 @@ def sog(b, d, g, pause=.07):
         def f(t): x = t / d; k = .006 + .15 * x ** 3; n = r.uniform(-1, 1); z[0] += k * (n - z[0]); z[1] += k * (z[0] - z[1]); return g * z[1] * x ** 2.4 * min(1, (d - t) * 50)
         b.dazu(-d - pause, d, f, pan, .25)
 # Großer dunkler Raum aus acht Echoleitungen, danach auf gute Lautstärke bringen
-def fertig(b, name, duck=0., halb=.75):
+def fertig(b, name, fest=0., halb=.75): # fest: gleiche Verstärkung für alle Proben, damit der lange Bass überall gleich klingt
     ds = [int(x * R) for x in (.0437, .0531, .0617, .0719, .0823, .0937, .1049, .1163)]; B = [[0.] * d for d in ds]; lp = [0.] * 8; fb = [.5 ** (d / R / halb) for d in ds]; pre = int(.022 * R)
     for i in range(N):
         o = [B[j][i % ds[j]] for j in range(8)]; s = sum(o) * .25; xl = b.H[i - pre] if i >= pre else 0; xr = b.J[i - pre] if i >= pre else 0
         for j in range(8): lp[j] += .30 * ((o[j] - s) * fb[j] - lp[j]); B[j][i % ds[j]] = lp[j] + (xl if j & 1 else xr) * .5
         b.L[i] += .55 * (o[0] + o[2] - o[4] + o[6]); b.Q[i] += .55 * (o[1] - o[3] + o[5] + o[7])
-    m = max(max(map(abs, b.L)), max(map(abs, b.Q))); k = 1.35 / m; e = .93 / math.tanh(1.35); n2 = int(.3 * R)
+    m = max(max(map(abs, b.L)), max(map(abs, b.Q))); print('Spitze', round(m, 3)); k = 1.35 / (fest or m); e = .93 / math.tanh(1.35); n2 = int(.3 * R)
     L, Q = ([math.tanh(x * k) * e * min(1, (N - i) / n2) for i, x in enumerate(X)] for X in (b.L, b.Q))
-    with wave.open(f'{ZIEL}/{name}.wav', 'wb') as f: f.setnchannels(2); f.setsampwidth(2); f.setframerate(R); f.writeframes(b''.join(struct.pack('<hh', int(x * 32767), int(y * 32767)) for x, y in zip(L, Q)))
+    with wave.open(f'{ZIEL}/{name}.wav', 'wb') as f: f.setnchannels(2); f.setsampwidth(2); f.setframerate(R); f.writeframes(b''.join(struct.pack('<hh', int(max(-1, min(1, x)) * 32767), int(max(-1, min(1, y)) * 32767)) for x, y in zip(L, Q)))
     print('fertig', name, flush=True)
 def v1(): # so nah wie möglich am Vergleich, Meer und Tropfen leise darum herum
     b = Bild(); meer(b, .42, ((-1.3, .6, .7, .7, -.5), (.7, .5, 1.3, .8, .4), (3.3, .8, 1.2, .6, -.4)), seed=1); tropfen(b, .55); gischt(b, .55); schlag(b, 1.); fertig(b, 'Bass-Drop-1-Vergleich')
@@ -104,5 +104,57 @@ def szene(name, von, auf, farbe): # genau im Takt der Szene: Logo fällt früh, 
     b.dazu(0, .9, bumm, 0, .12); schlag(b, .55, 48, 80, .9, .42, .012, 31); tropfen(b, .55, .01); gischt(b, .85, 5.5, .45, 130); lang(b, 1., von, auf, farbe=farbe); fertig(b, name, halb=.8)
 def v5(): szene('Bass-Drop-5-Bumm-und-steigend', 33, 49, 1.1)
 def v6(): szene('Bass-Drop-6-Bumm-und-tief', 52, 36.7, .8)
+# Gleiche Szene wie Probe 5, der lange Bass bleibt unverändert, nur der Einschlag ist neu
+def einschlag(name, drop, seed=6):
+    global T0, D, N
+    T0, D = .85, 6.2; N = int(D * R); b = Bild(); meer(b, .30, ((-.6, .5, .5, .7, -.3), (1.9, .8, 1.6, .9, .3)), seed=6); drop(b); lang(b, 1., 33, 49, farbe=1.1); fertig(b, name, FEST, .8)
+def d1(b): # Kino-Boom wie im Vergleich: kein Klicken, rund, breit, rollt unter den langen Bass
+    sog(b, .7, .55, .10); schlag(b, 1.15, 50, 60, 1.25, .62, .045, 3); gischt(b, .55, 4.5, .30, 90); tropfen(b, .25, .02)
+def d2(b): # Echter Platscher: flacher Aufschlag, dann schließt sich das Loch im Wasser mit einem tiefen Glucksen
+    r = random.Random(77); z = [0., 0.]
+    def klatsch(t): n = r.uniform(-1, 1); z[0] += .16 * (n - z[0]); z[1] += .012 * (z[0] - z[1]); return 2.3 * (z[0] - z[1]) * math.exp(-t * 26) * min(1, t * 1500)
+    b.dazu(0, .3, klatsch, 0, .5); schlag(b, .8, 58, 45, .6, .36, .010, 12); gischt(b, 1.5, 3.6, .5, 260, 8)
+    ph = [0.]
+    def gluck(t): ph[0] += (62 + 95 * (1 - math.exp(-t * 7))) / R; return 1.05 * math.sin(P2 * ph[0]) * sm(0, .03, t) * math.exp(-t * 8.5)
+    b.dazu(.20, .7, gluck, 0, .25)
+    for k in range(26): t0 = .26 + .9 * r.random() ** 1.5; b.dazu(t0, .16, blase(r.uniform(190, 560), r.uniform(.5, 1.1), r.uniform(20, 36), .17 * r.random()), r.uniform(-.7, .7), .5)
+def d3(b): # Sub-Drop: der Ton stürzt beim Eintauchen von oben in den Keller, mit weichem Anschlag
+    sog(b, .8, .7, .03); ph = [0., 0.]
+    def sturz(t): x = 27 + 118 * math.exp(-t * 4.6); ph[0] += x / R; ph[1] += x * 1.006 / R; h = 1 + 1.4 * math.exp(-t * 5); return 1.25 * math.tanh(h * (math.sin(P2 * ph[0]) + .25 * math.sin(P2 * ph[1]))) * sm(0, .02, t) * math.exp(-t * 2.5) * (1 - sm(1.0, 1.35, t))
+    b.dazu(0, 1.35, sturz, 0, .10); schlag(b, .35, 50, 60, .9, .5, .04, 15); gischt(b, .75, 5, .42, 120); tropfen(b, .35, .01)
+def d4(b): # Doppelschlag wie ein Herzschlag unter Wasser: erst der Aufprall, kurz danach der große dumpfe Boom mit Nachhall
+    schlag(b, .55, 70, 90, .4, .22, .008, 41); gischt(b, .9, 7, .48, 120); tropfen(b, .5, 0.); schlag(b, 1.2, 43, 50, 1.3, .55, .03, 42, .21); ph = [0.]
+    def dumpf(t): ph[0] += (38 + 46 * math.exp(-t * 12)) / R; return .75 * math.sin(P2 * ph[0]) * sm(0, .025, t) * math.exp(-t * 4)
+    b.dazu(.21, 1.2, dumpf, 0, .35)
+# Etwas fällt ins Wasser, ganz ohne Trommel: Der Klang besteht aus Luftblasen. Jede klingt nach ihrer Größe (3,26 / Radius in Metern = Hertz) und verstummt so schnell wie in echtem Wasser
+def luftblase(b, t0, radius, g, pan, steigt=.1, hall=.3, an=.0006):
+    f0 = 3.26 / radius; ab = .13 / radius + .0072 * radius ** -1.5; ph = [0.]
+    def f(t): ph[0] += f0 * (1 + steigt * ab * t) / R; return g * math.sin(P2 * ph[0]) * math.exp(-ab * t) * min(1, t / an)
+    b.dazu(t0, min(1.2, 6.5 / ab), f, pan, hall)
+def platsch(ziel, gross, g, klatsch, loecher, blasen, dauer, tropfenzahl, nachhall, seed):
+    b = Bild()
+    r = random.Random(seed)
+    for s, pan in ((1, -.35), (2, .35)): # Aufschlag: kurzes Klatschen der Oberfläche
+        q = random.Random(seed * 3 + s); z = [0.] * 4; k2 = c(160 / gross)
+        def f(t): k = c(700 + 5200 * math.exp(-t * 55)); z[0] += k * (q.uniform(-1, 1) - z[0]); z[1] += k * (z[0] - z[1]); z[2] += k2 * (z[1] - z[2]); return g * klatsch * (z[1] - z[2]) * math.exp(-t * 30 / gross) * min(1, t / .0012)
+        b.dazu(0, .3, f, pan, .35)
+    for t0, radius, a, steigt in loecher: luftblase(b, t0, radius, g * a, r.uniform(-.12, .12), steigt, .35, .006) # das Loch im Wasser schließt sich: tiefes Plumpsen
+    for k in range(blasen): # die Krone: viele hundert Blasen, erst dicht, dann immer weniger
+        t0 = .006 + r.expovariate(1 / dauer); radius = .0005 * (.012 * gross / .0005) ** (r.random() ** 1.7)
+        if t0 < 3: luftblase(b, t0, radius, g * .30 * r.random() ** 2.2 * (radius / .003) ** .12 * math.exp(-t0 * .9), r.uniform(-.85, .85), r.uniform(0, .22), .3)
+    gischt(b, g * 1.5 * gross ** .35, 6.5 / gross ** .55, .55, 0, seed) # feiner Sprühregen dazwischen
+    for k in range(tropfenzahl): # hochgeschleuderte Tropfen fallen zurück, jeder macht einen kleinen Plitsch
+        t0 = .30 * gross ** .5 + r.gammavariate(2.2, nachhall / 2.2)
+        if t0 < 4: luftblase(b, t0, r.uniform(.0009, .0032), g * .24 * r.random() ** 2 * math.exp(-t0 * .45), r.uniform(-.95, .95), r.uniform(.05, .3), .5)
+    m = 1.55 / max(max(map(abs, b.L)), max(map(abs, b.Q))) # jede Größe gleich laut
+    for X, Y in ((ziel.L, b.L), (ziel.Q, b.Q), (ziel.H, b.H), (ziel.J, b.J)):
+        for i in range(N): X[i] += Y[i] * m
+def w1(): einschlag('Wasser-1-Kleiner-Platsch', lambda b: platsch(b, .8, 1.25, 1.3, ((.055, .0125, .85, .16), (.15, .0085, .28, .2)), 420, .11, 45, .55, 51))
+def w2(): einschlag('Wasser-2-Schwerer-Platsch', lambda b: platsch(b, 1.6, 1.3, 2.0, ((.10, .0235, .95, .2), (.19, .0165, .42, .2), (.31, .0115, .22, .25)), 1100, .20, 110, .75, 52))
+def w3(): einschlag('Wasser-3-Grosser-Brocken', lambda b: platsch(b, 2.8, 1.25, 2.6, ((.16, .043, .95, .22), (.27, .029, .5, .22), (.40, .019, .26, .25)), 2400, .34, 220, 1.0, 53))
+def n1(): einschlag('Drop-A-Kino-Boom', d1)
+def n2(): einschlag('Drop-B-Echter-Platscher', d2)
+def n3(): einschlag('Drop-C-Sturz-in-die-Tiefe', d3)
+def n4(): einschlag('Drop-D-Doppelschlag', d4)
 if __name__ == '__main__':
-    ZIEL = sys.argv[1]; (v1, v2, v3, v4, v5, v6)[int(sys.argv[2]) - 1]()
+    ZIEL = sys.argv[1]; FEST = float(sys.argv[3]) if len(sys.argv) > 3 else 0.; (v1, v2, v3, v4, v5, v6, n1, n2, n3, n4, w1, w2, w3)[int(sys.argv[2]) - 1]()
