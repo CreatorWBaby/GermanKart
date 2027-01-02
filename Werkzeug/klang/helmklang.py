@@ -1,4 +1,4 @@
-# Hörproben für den Regenbogen-Helm, nur gerechnet, eigene Tonfolgen. Aufruf: python helmklang.py <Zielordner> <1 bis 15>
+# Hörproben für den Regenbogen-Helm, nur gerechnet, eigene Tonfolgen. Aufruf: python helmklang.py <Zielordner> <1 bis 22>
 # Der Helm wirkt 7 Sekunden: Einschalten bei 0 s, 16 Schläge zu 0,4375 s, danach fällt die Kraft ab
 import math, random, struct, sys, wave
 R = 48000; PI2 = 2 * math.pi; sin, exp, tanh = math.sin, math.exp, math.tanh; S = .4375; DAUER = 8.0; N = int(DAUER * R)
@@ -188,7 +188,7 @@ def rauschart(akkorde, lauf, bass, haken, klang=1, farbe=6500, doppelt=False, gl
         for n in ak: misch(saege(hz(n), 4 * S, 4, .01, lambda u: 1300 + 900 * b + 2400 * u, .8, .01, .06), t, .1, (n % 5 - 2) * .3, 0, .75)
         for i, v in enumerate(bass):
             if v is not None: misch(hart(saege(hz(g + v), S / 4 * .95, 2, .005, lambda u: 1900 * exp(-u * 2.8) + 200, .55, .002, .015), 1.3), t + i * S / 4, .44, .001)
-        k = 32 if doppelt else 16
+        k = doppelt if doppelt > 1 else 32 if doppelt else 16
         for i in range(k):
             o, h = divmod(lauf[i % len(lauf)], len(ak)); misch(saege(hz(ak[h] + 12 + 12 * o), 4 * S / k * .9, 2, .005, lambda u: farbe * exp(-u * 2.4) + 500, .5, .002, .025), t + i * 4 * S / k, .1 if doppelt else .125, .6 * sin(i * 1.9 + b), .3)
         for i in range(8): misch(glas(hz(ak[(i * 5 + b) % len(ak)] + 24 + 12 * (i % 3 == 2)), .2), t + (i + .5 * (i % 2)) * S / 2, glanz, .8 * (-1) ** i, .35)
@@ -198,7 +198,7 @@ def rauschart(akkorde, lauf, bass, haken, klang=1, farbe=6500, doppelt=False, gl
     for i, (p, n, d) in enumerate(haken):
         for o, l in ((0, .19), (12, .07)): misch(saege(hz(n + o), d * S / 4 * .9, 5, .012, lambda u: 5600 - 1500 * u, .5, .003, .04), p * S / 4, l, .2 * (-1) ** i, .36, .4)
         if klang: misch(glas(hz(n + 12), .25), p * S / 4, .1, -.3 * (-1) ** i, .3)
-    misch(rausch(2 * S, lambda u: 600 + 8000 * u, .35, 1.5 * S, .02, 41), 14 * S, .22)
+    misch(rausch(2 * S, lambda u: 600 + 8000 * u, .35, 1.5 * S, .02, 41), (4 * len(akkorde) - 2) * S, .22)
 def zehn():                            # Zuckerrausch: hüpfender Oktavbass, doppelt so schneller Lauf
     auftakt(76); rauschart(((40, (64, 68, 71, 76)), (45, (64, 69, 73, 76)), (37, (64, 68, 73, 76)), (47, (63, 66, 71, 75))), (0, 2, 4, 1, 3, 5, 2, 4, 6, 3, 5, 7, 4, 2, 3, 1), (0, None, 12, 0, None, 0, 12, None, 0, None, 12, 0, None, 12, 0, 12),
         ((0, 80, 2), (2, 83, 2), (5, 85, 1), (6, 83, 2), (10, 80, 1), (11, 83, 4), (16, 81, 2), (18, 85, 2), (21, 88, 1), (22, 85, 4), (28, 83, 3), (32, 80, 2), (34, 85, 2), (37, 87, 1), (38, 88, 5), (46, 87, 2), (48, 87, 2), (50, 90, 2), (53, 92, 1), (54, 90, 3), (58, 87, 2), (60, 95, 4)), 1, 7000, True); schluss(16 * S, 76)
@@ -233,12 +233,51 @@ def fuenfzehn():                       # Nummer 1 mit Druck: dicker verzerrter B
             for n in ak: misch(saege(hz(n + 12), d * S / 4 * .9, 7, .02, lambda u: 6200 - 2600 * u, .55, .003, .04), t + p * S / 4, .12, (n % 5 - 2) * .4, .25)
     for i in range(8): klatsch(9 * S + i * S / 8, .3 + .08 * i)
     wumms(10 * S, 36); schluss(16 * S, 74)
+def tempo(schlaege):                   # andere Geschwindigkeit, die 7 Sekunden bleiben
+    global S; S = 7 / schlaege
+def sechzehn():                        # Blitzlicht: 171 Schläge je Minute, Moll, rasend schnell und fröhlich-wild
+    tempo(20); auftakt(69); rauschart(((33, (57, 60, 64, 69)), (41, (60, 65, 69, 72)), (36, (60, 64, 67, 72)), (43, (59, 62, 67, 71)), (40, (59, 64, 68, 71))), (0, 2, 3, 4, 2, 3, 5, 6), (None, None, 0, 0, None, None, 0, 12) * 2,
+        ((0, 76, 2), (2, 81, 2), (4, 84, 3), (7, 83, 1), (8, 81, 4), (12, 79, 2), (14, 81, 2), (16, 77, 4), (20, 84, 3), (23, 83, 1), (24, 81, 6), (32, 79, 2), (34, 84, 2), (36, 88, 3), (39, 86, 1), (40, 84, 4), (44, 83, 2), (46, 84, 2), (48, 86, 4), (52, 83, 3), (55, 81, 1), (56, 79, 6), (64, 80, 3), (67, 83, 3), (70, 88, 2), (72, 92, 8)), 1, 7000, False, .14, 2); schluss(20 * S, 81)
+def siebzehn():                        # Wolkenflug: weite, schwebende Akkorde, der Lauf wandert von Ohr zu Ohr
+    auftakt(77); rauschart(((41, (65, 69, 72, 79)), (38, (65, 69, 74, 77)), (46, (65, 70, 74, 77)), (48, (64, 67, 72, 79))), (0, 2, 1, 3, 2, 4, 3, 5, 4, 6, 5, 7, 6, 4, 3, 2), (0, None, None, 0, None, 0, None, None, 0, None, 0, None, 0, None, 12, None),
+        ((4, 84, 4), (8, 81, 4), (12, 79, 4), (16, 81, 6), (22, 86, 2), (24, 84, 8), (32, 86, 4), (36, 89, 4), (40, 86, 4), (44, 82, 4), (48, 84, 6), (54, 88, 2), (56, 91, 8)), 1, 5200, False, .22)
+    for i in range(7): misch(rausch(.9, lambda u: 700 + 3000 * sin(math.pi * u) ** 2, .3, .35, .4, 60 + i), i * .98, .2, .9 * (-1) ** i)
+    schluss(16 * S, 77)
+def achtzehn():                        # Glasdisco: Discobass in Oktaven, Gitarren-artige Synthesizer-Schläge, viel Glitzer
+    auftakt(76); ak = ((40, (64, 67, 71, 74)), (45, (64, 67, 69, 73)), (38, (62, 66, 69, 73)), (47, (63, 66, 69, 71)))
+    rauschart(ak, (3, 5, 4, 6, 5, 7, 4, 6), (0, None, 12, None) * 4, ((3, 79, 1), (4, 83, 2), (6, 86, 3), (11, 83, 1), (12, 81, 3), (19, 79, 1), (20, 81, 2), (22, 85, 3), (27, 81, 1), (28, 79, 3), (35, 78, 1), (36, 81, 2), (38, 85, 3), (43, 86, 1), (44, 90, 3), (51, 87, 1), (52, 90, 2), (54, 93, 3), (59, 90, 1), (60, 87, 4)), 1, 6000, False, .26, 2.6)
+    for b, (g, a) in enumerate(ak):
+        for p in (2, 3, 6, 9, 10, 13, 15):
+            for n in a: misch(saege(hz(n + 12), S / 4 * .55, 2, .006, lambda u: 5200 * exp(-u * 3) + 700, .3, .001, .02), b * 4 * S + p * S / 4, .16, (n % 3 - 1) * .6, .2)
+    schluss(16 * S, 76)
+def neunzehn():                        # Feuerwerk: kurze Läufe schießen hoch und platzen in Funken
+    auftakt(79); rauschart(((43, (62, 67, 71, 74)), (36, (64, 67, 72, 76)), (40, (64, 67, 71, 76)), (38, (62, 66, 69, 78))), (0, 1, 2, 3, 4, 5, 6, 7, 7, 5, 6, 4, 5, 3, 4, 2), (0, None, None, 12, None, None, 0, None, 0, None, None, 12, None, 0, 12, 12), ((0, 83, 3), (3, 86, 5), (16, 84, 3), (19, 88, 5), (32, 86, 3), (35, 91, 5), (48, 90, 3), (51, 93, 5), (60, 90, 4)), 1, 6800, False, .15)
+    z = random.Random(4)
+    for b in range(4):
+        t = (b * 4 + 2) * S
+        for i, n in enumerate((67, 71, 74, 79, 83, 86, 91)): misch(saege(hz(n + (5 if b == 1 else 0)), .07, 3, .01, lambda u: 6500, .5, .002, .02), t + i * S / 8, .2, -.6 + i * .2, .2)
+        misch(rausch(.3, lambda u: 6500 - 3500 * u, .6, .001, .25, 70 + b), t + 7 * S / 8, .5)
+        for i in range(14): misch(glas(hz(91 + z.choice((0, 3, 5, 7, 12))), .12), t + 7 * S / 8 + z.random() * S * 1.1, .12, z.uniform(-.9, .9), .2)
+    schluss(16 * S, 79)
+def zwanzig():                         # Zeitreise: Nummer 1 trifft Neonnacht, rollender Bass und Hall-Trommel unter hellen Läufen
+    auftakt(74); rauschart(EINS, (0, 2, 4, 6, 3, 5, 7, 4), (0, 12, 0, 12) * 4, ((0, 81, 4), (4, 78, 2), (6, 81, 2), (8, 86, 6), (16, 86, 3), (19, 85, 1), (20, 83, 4), (24, 78, 6), (30, 81, 2), (32, 83, 4), (36, 86, 2), (38, 88, 2), (40, 90, 6), (48, 88, 3), (51, 90, 1), (52, 88, 4), (56, 85, 8)), 0, 5400, False, .12, 1.6)
+    for i in range(1, 16, 2): torschnare(i * S, 1)
+    for i in range(6): torschnare(15 * S + i * S / 6, .4 + .08 * i)
+    schluss(16 * S, 78)
+def einundzwanzig():                   # Hyperantrieb: 171 Schläge je Minute, steigt fünf Stufen, zum Schluss volle Kraft
+    tempo(20); auftakt(72); st = (0, 2, 3, 5, 7); rauschart([(36 + s, (60 + s, 64 + s if s in (3, 5, 7) else 63 + s, 67 + s, 72 + s)) for s in st], (0, 3, 1, 4, 2, 5, 3, 6), (0, 0, 12, 0) * 4,
+        [(b * 16 + p, 72 + s + n, d) for b, s in enumerate(st) for p, n, d in ((0, 7, 2), (2, 12, 2), (4, 7, 2), (6, 15 if s < 3 else 16, 4), (10, 14, 2), (12, 12, 4))], 1, 7400, True, .12, 2)
+    misch(saege(hz(48), 20 * S, 3, .012, lambda u: 300 + 3800 * u * u, .35, .3, .05, hz(67)), 0, .14, 0, 0, .7); schluss(20 * S, 79)
+def zweiundzwanzig():                  # Goldregen: Läufe in Dreiergruppen, dadurch wiegt sich der Takt
+    auftakt(74); rauschart(((38, (62, 66, 69, 74)), (36, (60, 64, 67, 72)), (43, (62, 67, 71, 74)), (45, (61, 64, 69, 73))), (0, 1, 2, 3, 2, 1, 2, 3, 4, 5, 4, 3), (0, None, None, 0, None, None, 0, None, None, 0, None, 0, None, 12, 0, 12), ((0, 78, 3), (3, 81, 3), (6, 86, 6), (16, 79, 3), (19, 84, 3), (22, 88, 6), (32, 83, 3), (35, 86, 3), (38, 91, 6), (48, 85, 3), (51, 88, 3), (54, 93, 10)), 1, 6200, 24, .28)
+    for i in range(48): misch(glas(hz((98, 102, 105, 110, 105, 102)[i % 6] - (2 if 12 <= i < 24 else 0)), .1), i * S / 3, .07, sin(i * .7) * .9, .2)
+    schluss(16 * S, 74)
 if __name__ == '__main__':
-    nr = int(sys.argv[2]); (eins, zwei, drei, vier, fuenf, sechs, sieben, acht, neun, zehn, elf, zwoelf, dreizehn, vierzehn, fuenfzehn)[nr - 1]()
+    nr = int(sys.argv[2]); (eins, zwei, drei, vier, fuenf, sechs, sieben, acht, neun, zehn, elf, zwoelf, dreizehn, vierzehn, fuenfzehn, sechzehn, siebzehn, achtzehn, neunzehn, zwanzig, einundzwanzig, zweiundzwanzig)[nr - 1]()
     def eff(): return math.sqrt(sum(x * x + y * y for x, y in zip(L, Q)) / 2 / N)
     g = .30 / eff()                     # gleich laut, damit der Vergleich fair ist
     for a in (L, Q):
         for i, x in enumerate(a): a[i] = .94 * tanh(x * g) * min(1, (N - i) / (.05 * R))
-    name = ('Helm-1-Regenbogen-Rausch', 'Helm-2-Stahlhelm', 'Helm-3-Kraftfeld', 'Helm-4-Neonnacht', 'Helm-5-Trance', 'Helm-6-Rave', 'Helm-7-Sonnenfahrt', 'Helm-8-Nachtjagd', 'Helm-9-Spielhalle', 'Helm-10-Zuckerrausch', 'Helm-11-Sternenregen', 'Helm-12-Turbobogen', 'Helm-13-Eins-mit-Melodie', 'Helm-14-Eins-Neunziger', 'Helm-15-Eins-mit-Druck')[nr - 1]
+    name = ('Helm-1-Regenbogen-Rausch', 'Helm-2-Stahlhelm', 'Helm-3-Kraftfeld', 'Helm-4-Neonnacht', 'Helm-5-Trance', 'Helm-6-Rave', 'Helm-7-Sonnenfahrt', 'Helm-8-Nachtjagd', 'Helm-9-Spielhalle', 'Helm-10-Zuckerrausch', 'Helm-11-Sternenregen', 'Helm-12-Turbobogen', 'Helm-13-Eins-mit-Melodie', 'Helm-14-Eins-Neunziger', 'Helm-15-Eins-mit-Druck', 'Helm-16-Blitzlicht', 'Helm-17-Wolkenflug', 'Helm-18-Glasdisco', 'Helm-19-Feuerwerk', 'Helm-20-Zeitreise', 'Helm-21-Hyperantrieb', 'Helm-22-Goldregen')[nr - 1]
     with wave.open(f'{sys.argv[1]}/{name}.wav', 'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(R); w.writeframes(struct.pack(f'<{2 * N}h', *(int(v * 32767) for p in zip(L, Q) for v in p)))
     print(name, 'Effektivwert', round(eff(), 3), 'Spitze', round(max(max(map(abs, L)), max(map(abs, Q))), 3), 'je Sekunde', [round(math.sqrt(sum(x * x for x in L[s * R:(s + 1) * R]) / R), 2) for s in range(8)])
