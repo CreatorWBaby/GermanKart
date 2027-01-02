@@ -1,0 +1,192 @@
+# Hörproben für den Regenbogen-Helm, nur gerechnet, eigene Tonfolgen. Aufruf: python helmklang.py <Zielordner> <1 bis 9>
+# Der Helm wirkt 7 Sekunden: Einschalten bei 0 s, 16 Schläge zu 0,4375 s, danach fällt die Kraft ab
+import math, random, struct, sys, wave
+R = 48000; PI2 = 2 * math.pi; sin, exp, tanh = math.sin, math.exp, math.tanh; S = .4375; DAUER = 8.0; N = int(DAUER * R)
+L, Q = [0.0] * N, [0.0] * N            # links, rechts
+def hz(n): return 440 * 2 ** ((n - 69) / 12)
+def misch(a, t0, laut=1, seite=0, echo=0, pumpe=0):   # seite -1 bis 1. echo: Anteil, im Wechsel links und rechts. pumpe: duckt sich auf jeden Schlag
+    o = int(t0 * R); l, r = laut * math.sqrt((1 - seite) / 2) * 1.2, laut * math.sqrt((1 + seite) / 2) * 1.2
+    for k in range(4 if echo else 1):
+        g = echo ** k; v = o + int(k * S * .75 * R); x, y = (l, r) if k % 2 == 0 else (r, l); h = int(.011 * R) if seite == 0 else 0
+        for i, s in enumerate(a):
+            j = v + i
+            if j >= N: break
+            if pumpe: s *= 1 - pumpe * exp(-((j / R) % S) * 11)
+            L[j] += s * g * x
+            if j + h < N: Q[j + h] += s * g * y
+def saege(f, d, zahl=3, breit=.006, auf=lambda u: 3000, guete=.7, an=.004, aus=.05, f2=None, rund=random.Random(1)):   # verstimmte Sägezähne durch einen wandernden Tiefpass
+    n = int(d * R); ph = [rund.random() for _ in range(zahl)]; st = [1 + breit * (2 * i / max(1, zahl - 1) - 1) if zahl > 1 else 1 for i in range(zahl)]; a = []; l = b = 0; g = 0
+    for i in range(n):
+        u = i / n; x = 0
+        if i % 32 == 0: g = 2 * sin(math.pi * min(.15, auf(u) / R)); c = (f if f2 is None else f * (f2 / f) ** u) / R
+        for k in range(zahl):
+            w = c * st[k]; p = ph[k] + w; p -= p >= 1; ph[k] = p; s = 2 * p - 1
+            if p < w: q = p / w; s -= q + q - q * q - 1
+            elif p > 1 - w: q = (p - 1) / w; s -= q * q + q + q + 1
+            x += s
+        h = x / zahl - l - guete * b; b += g * h; l += g * b; a.append(l * min(1, i / R / an) * min(1, (n - i) / R / aus))
+    return a
+def rausch(d, mitte, q=.5, an=.004, aus=.1, saat=5, hoch=False):
+    z = random.Random(saat); n = int(d * R); l = b = 0; a = []; g = 0
+    for i in range(n):
+        if i % 32 == 0: g = 2 * sin(math.pi * min(.16, mitte(i / n) / R))
+        h = z.uniform(-1, 1) - l - q * b; b += g * h; l += g * b; a.append((h if hoch else b) * min(1, i / R / an) * min(1, (n - i) / R / aus))
+    return a
+def sinus(d, f, an=.002, aus=.05, kling=None):
+    p = 0; n = int(d * R); a = []
+    for i in range(n): u = i / R; p += f(u) / R; a.append(sin(PI2 * p) * min(1, u / an) * min(1, (n - i) / R / aus) * (exp(-u / kling) if kling else 1))
+    return a
+def glas(f, kling=.3):
+    n = int(kling * 5 * R); t = [(1, 1), (2.76, .45), (5.4, .2)]; return [sum(v * exp(-i / R / (kling / m)) * sin(PI2 * f * m * i / R) for m, v in t if f * m < 18000) * min(1, i / 60) for i in range(n)]
+def hart(a, g): return [tanh(x * g) for x in a]
+def trommel(t, laut=1): misch([tanh(1.6 * x) for x in sinus(.3, lambda u: 47 + 150 * exp(-u * 38), .001, .1, .13)], t, .75 * laut, 0.001); misch(rausch(.014, lambda u: 3500, .6, .0005, .01), t, .35 * laut, 0.001)
+def klatsch(t, laut=1): misch([x * exp(-i / R * 17) for i, x in enumerate(rausch(.24, lambda u: 1900, .8, .0008, .08, 9))], t, .75 * laut, .001); misch(sinus(.12, lambda u: 185 + 60 * exp(-u * 40), .001, .05, .05), t, .45 * laut, .001)
+def becken(t, laut=1, d=.045): misch(rausch(d, lambda u: 7600, .5, .0006, d * .8, int(t * 999), True), t, .11 * laut, .25)
+def wumms(t, tief=38): misch([tanh(1.8 * x) for x in sinus(1.3, lambda u: tief + 110 * exp(-u * 9), .002, .6, .42)], t, .8, .001); misch(rausch(.9, lambda u: 5200 * (1 - u) ** 2 + 250, .6, .001, .7, 3), t, .55)
+def schluss(t, n):                     # Kraft fällt ab
+    misch(saege(hz(n), .75, 3, .01, lambda u: 4200 * (1 - u) ** 2 + 120, .5, .003, .3, hz(n - 24)), t, .4); misch(rausch(.8, lambda u: 5200 * (1 - u) ** 2 + 200, .4, .01, .5, 8), t, .3); misch(sinus(.6, lambda u: 60 + 90 * exp(-u * 8), .002, .3, .25), t, .6, .001)
+def eins():                            # Regenbogen-Rausch: heller, schneller Synthesizer mit Funkeln
+    wumms(0); misch(rausch(.5, lambda u: 700 + 7000 * u, .3, .02, .1), 0, .35)
+    for i, n in enumerate((62, 66, 69, 73, 76, 78, 81, 85)): misch(glas(hz(n + 12), .22), i * S / 8, .16, (-1) ** i * .6, .35)
+    akk = ((50, 57, 62, 66, 73), (47, 54, 62, 66, 69), (43, 55, 59, 66, 69), (45, 57, 61, 64, 71))
+    for b, ak in enumerate(akk):
+        t = b * 4 * S
+        for n in ak[1:]: misch(saege(hz(n), 4 * S, 3, .008, lambda u: 1200 + 1100 * b + 2600 * u, .8, .01, .06), t, .1, 0, 0, .75)
+        for i in range(16):
+            d = S / 4
+            if i % 4: misch(saege(hz(ak[0] - 12), d, 2, .005, lambda u: 1500 * exp(-u * 3) + 180, .6, .003, .02), t + i * d, .42, .001)
+            n = ak[1:][(i * 3) % 4] + (24 if i % 8 in (3, 6) else 12); misch(saege(hz(n), d * .9, 2, .004, lambda u: 6500 * exp(-u * 2.5) + 500, .5, .002, .03), t + i * d, .13, .5 * sin(i * 1.9), .3)
+        for i in range(4):
+            trommel(t + i * S); becken(t + (i + .5) * S, 1.5, .09); becken(t + (i + .25) * S, .6); becken(t + (i + .75) * S, .6)
+            if i % 2: klatsch(t + i * S, .8)
+    schluss(16 * S, 74)
+def zwei():                            # Stahlhelm: harte verzerrte Bässe, schwere Trommeln
+    wumms(0, 33); misch(glas(415, .5), 0, .3, .2, .3); misch(glas(622, .4), 0, .2, -.3, .3)
+    riff = ((0, 0, 2), (2, 0, 1), (3, 3, 2), (5, 0, 1), (6, 7, 2), (8, 5, 1), (9, 3, 2), (11, 1, 2), (13, 0, 1), (14, -2, 2)); z = (0, 0, 3, 1)
+    for b in range(4):
+        t = b * 4 * S
+        for p, n, d in riff:
+            for v, g in ((0, .5), (7, .3), (12, .26)): misch(hart(saege(hz(40 + n + z[b] + v), d * S / 4 * .92, 3, .009, lambda u: 3400 - 1900 * u, .45, .002, .02), 3.2), t + p * S / 4, g * .42, 0)
+            misch(sinus(d * S / 4, lambda u: hz(28 + n + z[b]), .003, .03), t + p * S / 4, .34, .001)
+        for p in (0, 3, 6, 9, 11): trommel(t + p * S / 4, 1.1)
+        for p in (4, 12): klatsch(t + p * S / 4, 1.25)
+        for p in range(0, 16, 2): becken(t + p * S / 4, 1.5, .07 if p % 4 else .14)
+        if b % 2: misch(saege(hz(76), S * 1.6, 3, .012, lambda u: 5200, .4, .004, .2, hz(88)), t + 2.4 * S, .15, 0, .35)
+    for i in range(6): klatsch(15 * S + i * S / 6, .5 + i * .12)
+    schluss(16 * S, 64)
+def drei():                            # Kraftfeld: ein Schild lädt auf, wummert im Takt und knistert
+    wumms(0, 30); misch(saege(hz(33), .6, 3, .01, lambda u: 300 + 6000 * u, .25, .004, .1, hz(69)), 0, .4); misch(glas(1760, .5), .42, .22, .3, .45)
+    for b, n in enumerate((33, 33, 29, 31)):
+        t = b * 4 * S
+        for v, g in ((0, .5), (12, .32), (19, .2)):
+            schnell = (4, 4, 6, 8)[b]; misch(hart(saege(hz(n + v), 4 * S, 3, .007, lambda u, s=schnell: 220 + 2900 * (.5 - .5 * math.cos(PI2 * u * 4 * s / 2)) ** 2, .28, .01, .04), 1.7), t, g, 0)
+        misch(sinus(4 * S, lambda u: hz(n), .01, .05), t, .32, .001); trommel(t); trommel(t + 2.5 * S, .8); klatsch(t + 2 * S, .7)
+    z = random.Random(12)
+    for i in range(7): a = rausch(.9, lambda u: 500 + 3800 * sin(math.pi * u) ** 2, .25, .3, .4, 20 + i); misch(a, .3 + i * .93, .42, (-1) ** i * .8)
+    for i in range(46): misch(rausch(.012 + z.random() * .02, lambda u: 5200, .4, .0005, .01, 50 + i), .3 + z.random() * 6.6, .5 * z.random(), z.uniform(-.9, .9), .3)
+    for i in range(14): misch(glas(hz((81, 88, 84, 93, 86, 91, 96)[i % 7]), .35), .875 + i * S, .1, (-1) ** i * .7, .45)
+    schluss(16 * S, 69)
+def auftakt(n):                        # gemeinsames Einschalten: Schlag, Luft nach oben, heller Lauf
+    wumms(0); misch(rausch(.45, lambda u: 700 + 7000 * u, .3, .02, .08), 0, .3)
+    for i, v in enumerate((0, 3, 7, 12, 15, 19, 24)): misch(glas(hz(n + v), .2), i * S / 8, .14, (-1) ** i * .6, .35)
+def torschnare(t, laut=1):             # Trommel mit großem Hall, der hart abreißt
+    a = rausch(.27, lambda u: 2300 - 700 * u, .9, .0008, .018, int(t * 997)); misch([x * (.55 + .45 * exp(-i / R * 30)) for i, x in enumerate(a)], t, .62 * laut); misch(sinus(.14, lambda u: 178 + 90 * exp(-u * 45), .001, .05, .07), t, .6 * laut, .001)
+def melodie(noten, oktave, laut, auf, zahl=7, breit=.014, echo=.38, kurz=.92, guete=.5):   # (Beginn, Ton, Länge) in Sechzehnteln
+    for i, (p, n, d) in enumerate(noten): misch(saege(hz(n + oktave), d * S / 4 * kurz, zahl, breit, auf, guete, .004, .04), p * S / 4, laut, .25 * (-1) ** i, echo, .45)
+def vier():                            # Neonnacht: rollender Oktavbass, Tor-Hall auf der Trommel, warme Bläser aus dem Synthesizer
+    auftakt(76)
+    for b, (g, ak) in enumerate(((40, (64, 67, 71, 78)), (36, (64, 67, 71, 74)), (43, (62, 67, 71, 74)), (38, (62, 66, 69, 76)))):
+        t = b * 4 * S
+        for n in ak: misch(saege(hz(n), 4 * S, 4, .011, lambda u: 700 + 2300 * sin(math.pi * min(1, u * 1.3 + .1)), .7, .03, .09), t, .15, (n % 5 - 2) * .3, 0, .6)
+        for i in range(16): misch(saege(hz(g + 12 * (i % 2) - 12 * (i % 4 == 0)), S / 4 * .9, 2, .006, lambda u: 2100 * exp(-u * 3.2) + 220, .42, .002, .015), t + i * S / 4, .62, .001)
+        for i in range(4): trommel(t + i * S, 1.05); becken(t + (i + .5) * S, 1.6, .1)
+        torschnare(t + S); torschnare(t + 3 * S)
+    melodie(((2, 71, 2), (4, 76, 3), (7, 78, 1), (8, 79, 4), (12, 78, 2), (14, 76, 2), (16, 79, 3), (19, 76, 3), (22, 74, 2), (24, 76, 8), (34, 74, 2), (36, 79, 3), (39, 81, 1), (40, 83, 4), (44, 81, 2), (46, 79, 2), (48, 78, 3), (51, 81, 3), (54, 86, 2), (56, 85, 4), (60, 86, 4)), 0, .26, lambda u: 2600 + 2400 * exp(-u * 4), 3, .009, .4)
+    for i in range(5): torschnare(15 * S + i * S / 5, .45 + .1 * i)
+    schluss(16 * S, 76)
+def fuenf():                           # Loveparade: breite Trance-Sägezähne, Bass auf der Zwei dazwischen, steigender Filter
+    auftakt(69)
+    for b, (g, ak) in enumerate(((33, (57, 60, 64, 69)), (29, (57, 60, 65, 69)), (36, (55, 60, 64, 67)), (31, (55, 59, 62, 67)))):
+        t = b * 4 * S
+        for i in range(4):
+            trommel(t + i * S, 1.2); becken(t + (i + .5) * S, 2, .13)
+            if i % 2: klatsch(t + i * S, .7)
+            for k in (1, 2, 3): misch(hart(saege(hz(g + (12 if k == 2 else 0)), S / 4 * .95, 2, .005, lambda u: 1700 * exp(-u * 2.5) + 240, .5, .002, .015), 1.6), t + (i + k / 4) * S, .36 if k != 2 else .46, .001)
+        for p in (0, 3, 6, 8, 11, 14):
+            for n in ak: misch(saege(hz(n + 12), S / 4 * 1.7, 5, .017, lambda u, h=1500 + 1500 * b: h * exp(-u * 1.6) * 1.5 + 500, .6, .002, .05), t + p * S / 4, .15, (n % 3 - 1) * .5, .3, .4)
+    melodie(((0, 76, 3), (3, 81, 3), (6, 84, 2), (8, 83, 3), (11, 81, 3), (14, 79, 2), (16, 81, 3), (19, 77, 3), (22, 76, 2), (24, 77, 6), (30, 79, 2), (32, 79, 3), (35, 84, 3), (38, 88, 2), (40, 86, 3), (43, 84, 3), (46, 83, 2), (48, 83, 3), (51, 86, 3), (54, 91, 2), (56, 88, 4), (60, 86, 4)), 0, .24, lambda u: 5200 - 1400 * u, 7, .016, .42)
+    misch(rausch(3.5, lambda u: 500 + 7500 * u * u, .4, 2.6, .02, 31), 8 * S, .2); schluss(16 * S, 81)
+def sechs():                           # Lagerhalle: Rave-Akkorde, gebrochener Takt und eine zwitschernde Säurelinie
+    auftakt(72); lauf = (0, 0, 12, 0, 3, 0, 10, 12, 0, 15, 0, 7, 12, 0, 10, 3)
+    for b, g in enumerate((36, 36, 39, 34)):
+        t = b * 4 * S
+        for i, n in enumerate(lauf): misch(hart(saege(hz(g + n), S / 4 * (1.02 if i % 4 == 2 else .8), 1, 0, lambda u, h=700 + 900 * b + 1500 * (i % 4 == 2): h * 1.7 * exp(-u * 3.4) + 230, .13, .002, .012), 2.4), t + i * S / 4, .34, .3 * sin(i + b), .18)
+        for i in range(8): misch(sinus(S / 2 * .8, lambda u: hz(g - 12 if g > 35 else g), .004, .03), t + i * S / 2, .38, .001)
+        for p in ((0, 6, 9, 14) if b % 2 else (0, 3, 6, 11)):
+            for v in (0, 7, 10, 15, 19): misch(hart(saege(hz(g + 24 + v), S / 4 * 1.3, 5, .02, lambda u: 5600 * exp(-u * 1.8) + 400, .5, .002, .04), 1.3), t + p * S / 4, .13, (v % 3 - 1) * .6, .33)
+        for p in (0, 2, 7, 10): trommel(t + p * S / 4, 1.15)
+        for p, l in ((4, 1.1), (7, .3), (9, .35), (12, 1.1), (15, .4)): klatsch(t + p * S / 4, l)
+        for p in range(16): becken(t + p * S / 4, 1.5 if p % 4 == 2 else .9, .11 if p % 4 == 2 else .04)
+    misch(saege(hz(60), 2 * S, 7, .025, lambda u: 4200, .4, .01, .1, hz(84)), 14 * S, .3, 0, .3); schluss(16 * S, 72)
+def fm(f, d, zahl, tiefe, kling, an=.002):    # Glocken und Klaviere, wie sie die Synthesizer damals über Frequenzmodulation bauten
+    n = int(d * R); w = PI2 * f / R; return [sin(w * i + tiefe * exp(-i / R / kling * 2.2) * sin(w * zahl * i)) * exp(-i / R / kling) * min(1, i / R / an) * min(1, (n - i) / R / .03) for i in range(n)]
+def puls(f, d, breite=.25, vib=0):     # Rechteckton aus der Spielhalle, vierfach abgetastet gegen Kratzen
+    n = int(d * R); p = 0; a = []
+    for i in range(n):
+        u = i / R; w = f * (1 + vib * min(1, u * 5) * sin(PI2 * 6.5 * u)) / R / 4; s = 0
+        for _ in range(4): p = (p + w) % 1; s += 1 if p < breite else -1
+        a.append(s / 4 * min(1, i / 90) * min(1, (n - i) / 300))
+    return a
+def sieben():                          # Sonnenfahrt: fröhliches Dur, Glockenläufe, Klavier auf den Zwischenschlägen
+    auftakt(74)
+    for b, (g, ak) in enumerate(((38, (62, 66, 69, 73)), (45, (61, 64, 69, 71)), (35, (62, 66, 69, 71)), (43, (62, 66, 67, 71)))):
+        t = b * 4 * S
+        for n in ak: misch(saege(hz(n), 4 * S, 5, .013, lambda u: 1300 + 2200 * u, .8, .02, .08), t, .12, (n % 5 - 2) * .35, 0, .7)
+        for i in range(8): misch(hart(saege(hz(g if i % 4 != 3 else g + 12), S / 2 * .85, 2, .005, lambda u: 1900 * exp(-u * 2.6) + 200, .5, .002, .02), 1.3), t + i * S / 2, .55, .001)
+        for i in range(16): misch(fm(hz(ak[(i * 3 + i // 8) % 4] + 12 * (1 + (i % 5 == 4))), .5, 3, 1.6, .16), t + i * S / 4, .17, .7 * sin(i * 2.1), .33)
+        for p in (2, 6, 10, 13):
+            for n in ak: misch(fm(hz(n + 12), .6, 1, 2.2, .24), t + p * S / 4, .15, (n % 3 - 1) * .3, .2)
+        for i in range(4): trommel(t + i * S, 1.15); becken(t + (i + .5) * S, 1.9, .12)
+        torschnare(t + S, .9); torschnare(t + 3 * S, .9)
+    melodie(((0, 78, 3), (3, 81, 3), (6, 85, 2), (8, 86, 6), (14, 85, 2), (16, 83, 3), (19, 81, 3), (22, 76, 2), (24, 81, 6), (30, 83, 2), (32, 86, 3), (35, 85, 1), (36, 83, 4), (40, 81, 3), (43, 78, 3), (46, 81, 2), (48, 83, 3), (51, 86, 3), (54, 90, 2), (56, 88, 4), (60, 90, 4)), 0, .22, lambda u: 4300 - 1200 * u, 5, .012, .4)
+    schluss(16 * S, 78)
+def acht():                            # Nachtjagd: düster und schwer, verzerrter Galopp im Bass, Sirene im Hintergrund
+    auftakt(71)
+    for b, g in enumerate((35, 35, 31, 30)):
+        t = b * 4 * S
+        for i in range(16):
+            if i % 4 == 1: continue
+            misch(hart(saege(hz(g), S / 4 * .9, 3, .011, lambda u, h=1500 + 500 * b + 1400 * (i % 4 == 0): h * exp(-u * 1.7) + 200, .38, .002, .012), 3.4), t + i * S / 4, .3, 0)
+            misch(sinus(S / 4 * .9, lambda u: hz(g), .002, .02), t + i * S / 4, .32, .001)
+        for v in (24, 27 if b < 2 else 28, 31, 36): misch(hart(saege(hz(g + v), 4 * S, 5, .018, lambda u: 500 + 2900 * u * u, .5, .05, .05), 1.5), t, .12, (v % 4 - 1.5) * .45, 0, .8)
+        for i in range(4): trommel(t + i * S, 1.3); becken(t + (i + .25) * S, .8); becken(t + (i + .5) * S, 1.4, .08); becken(t + (i + .75) * S, .8)
+        torschnare(t + S, 1.15); torschnare(t + 3 * S, 1.15)
+        for p, n in ((0, 0), (3, 7), (6, 3), (10, 2), (12, 8 if b % 2 else 5), (14, 7)): misch(fm(hz(g + 48 + n), .9, 3.5, 2.6, .3), t + p * S / 4, .2, .5 * (-1) ** p, .42)
+    a = []; p = 0
+    for i in range(int(8 * S * R)): u = i / R; p += hz(78) * 2 ** (.25 * sin(PI2 * u / (4 * S))) / R; a.append((2 * (p % 1) - 1) * min(1, u / 2) * min(1, (8 * S - u) / .1))
+    l = 0
+    for i, x in enumerate(a): l += .16 * (x - l); a[i] = l
+    misch(a, 8 * S, .1, -.5, .4); schluss(16 * S, 71)
+def neun():                            # Spielhalle: schnelle Rechteckläufe wie am Automaten, darunter ein fetter moderner Beat
+    auftakt(72)
+    for b, (g, ak) in enumerate(((36, (60, 64, 67)), (33, (60, 64, 69)), (41, (60, 65, 69)), (43, (62, 67, 71)))):
+        t = b * 4 * S
+        for i in range(32): misch(puls(hz(ak[i % 3] + 12 * (1 + (i // 3) % 2)), S / 8 * .95, .125 if i % 2 else .25), t + i * S / 8, .085, .6 * sin(i * .8), .25)
+        for i in range(8):
+            misch(hart(saege(hz(g + 12 * (i % 2)), S / 2 * .8, 2, .006, lambda u: 2500 * exp(-u * 2.4) + 220, .45, .002, .02), 1.8), t + i * S / 2, .44, .001); misch(puls(hz(g + 12 * (i % 2)), S / 2 * .7, .5), t + i * S / 2, .12, .001)
+        for n in ak: misch(saege(hz(n), 4 * S, 4, .012, lambda u: 1000 + 1700 * u, .8, .02, .06), t, .1, (n % 3 - 1) * .5, 0, .75)
+        for p in (0, 4, 7, 8, 12): trommel(t + p * S / 4, 1.1)
+        for p in (4, 12): klatsch(t + p * S / 4, 1.05); torschnare(t + p * S / 4, .45)
+        for p in range(2, 16, 4): becken(t + p * S / 4, 1.8, .1)
+    for i, (p, n, d) in enumerate(((0, 79, 2), (2, 76, 1), (3, 79, 3), (6, 84, 4), (10, 83, 2), (12, 79, 4), (16, 81, 2), (18, 76, 1), (19, 81, 3), (22, 88, 4), (26, 86, 2), (28, 84, 4), (32, 89, 3), (35, 86, 3), (38, 84, 2), (40, 81, 3), (43, 84, 3), (46, 86, 2), (48, 91, 3), (51, 86, 3), (54, 83, 2), (56, 86, 2), (58, 88, 2), (60, 91, 4))): misch(puls(hz(n), d * S / 4 * .92, .5, .008), p * S / 4, .15, .15 * (-1) ** i, .36)
+    for i, n in enumerate((84, 88, 91, 96)): misch(puls(hz(n), .07, .5), 15.5 * S + i * .055, .16, 0, .3)
+    schluss(16 * S, 72)
+if __name__ == '__main__':
+    nr = int(sys.argv[2]); (eins, zwei, drei, vier, fuenf, sechs, sieben, acht, neun)[nr - 1]()
+    def eff(): return math.sqrt(sum(x * x + y * y for x, y in zip(L, Q)) / 2 / N)
+    g = .30 / eff()                     # gleich laut, damit der Vergleich fair ist
+    for a in (L, Q):
+        for i, x in enumerate(a): a[i] = .94 * tanh(x * g) * min(1, (N - i) / (.05 * R))
+    name = ('Helm-1-Regenbogen-Rausch', 'Helm-2-Stahlhelm', 'Helm-3-Kraftfeld', 'Helm-4-Neonnacht', 'Helm-5-Trance', 'Helm-6-Rave', 'Helm-7-Sonnenfahrt', 'Helm-8-Nachtjagd', 'Helm-9-Spielhalle')[nr - 1]
+    with wave.open(f'{sys.argv[1]}/{name}.wav', 'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(R); w.writeframes(struct.pack(f'<{2 * N}h', *(int(v * 32767) for p in zip(L, Q) for v in p)))
+    print(name, 'Effektivwert', round(eff(), 3), 'Spitze', round(max(max(map(abs, L)), max(map(abs, Q))), 3), 'je Sekunde', [round(math.sqrt(sum(x * x for x in L[s * R:(s + 1) * R]) / R), 2) for s in range(8)])
