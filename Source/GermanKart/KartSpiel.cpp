@@ -334,7 +334,7 @@ void AKartSteuerung::Aendern(int32 R)
 	Uebernehmen();
 }
 // Zeiten der Startanimation in Sekunden: die Landung von S, P und X, der Lack, der Glanz, der Flug an den Platz im Ladebild
-static constexpr float MARKE_TROPFEN = .60f, MARKE_WEG = 2.75f, MARKE_ENDE = 3.1f; // das Logo von NVIDIA fällt wie ein Tropfen ins Wasser, bleibt stehen, dann wird es schwarz
+static constexpr float MARKE_TROPFEN = 1.45f, MARKE_WEG = 4.5f, MARKE_ENDE = 4.9f; // das Logo von NVIDIA fällt von vorn nach hinten ins Wasser, aus den Wellen wird DLSS, dann wird es schwarz
 static constexpr float V_LANDUNG[3] = { 1.15f, 1.75f, 2.40f }, V_LACK = 2.80f, V_GLANZ = 3.80f, V_WEG = 4.70f, V_ENDE = 5.20f, V_FAHRT = .95f, V_SPRUNG = .70f; // Fahrt: so lange fährt jeder Buchstabe heran, ab dem Sprung hebt er von der Straße ab
 // Startanimation: einmal je Programmstart, jede Taste überspringt sie. Die 3D-Szene ruht so lange, damit sie auch beim allerersten Start flüssig läuft
 bool AKartSteuerung::Vorspannen(float Dt)
@@ -345,7 +345,7 @@ bool AKartSteuerung::Vorspannen(float Dt)
 	if (GK_DLSS && Marke >= 0)
 	{
 		const float Vor = Marke; Marke += FMath::Min(Dt, 1 / 30.f); if (K) K->Stumm(true); if (Vor < MARKE_TROPFEN && Marke >= MARKE_TROPFEN) Ton(TEXT("tropfen"), .95f); if (bTest) { static int32 Nr = 0; if (Marke > Nr * .1f) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrtN%02d.png"), Nr++), true, false); }
-		if (Marke >= MARKE_ENDE) Marke = -1; else if (Marke > 1.2f && Marke < MARKE_WEG && (WasInputKeyJustPressed(EKeys::AnyKey) || WasInputKeyJustPressed(EKeys::LeftMouseButton))) Marke = MARKE_WEG - .001f; return true;
+		if (Marke >= MARKE_ENDE) Marke = -1; else if (Marke > 1.3f && Marke < MARKE_WEG && (WasInputKeyJustPressed(EKeys::AnyKey) || WasInputKeyJustPressed(EKeys::LeftMouseButton))) Marke = MARKE_WEG - .001f; return true;
 	}
 	const float Alt = Vorspann; Vorspann += FMath::Min(Dt, 1 / 30.f); if (K) K->Stumm(true); auto Bei = [&](float z) { return Alt < z && Vorspann >= z; };
 	for (int32 i = 0; i < 3; i++) { if (Bei(V_LANDUNG[i] - V_FAHRT)) Ton(*FString::Printf(TEXT("anfahrt%d"), i), i == 2 ? .9f : .7f); if (Bei(V_LANDUNG[i])) { Ton(TEXT("slam"), i == 2 ? .9f : .65f); if (i == 2) Ton(TEXT("knall"), .4f); } } if (Bei(V_LACK)) Ton(TEXT("splash"), .6f); if (Bei(V_GLANZ)) Ton(TEXT("glanz"), .7f);
@@ -753,35 +753,23 @@ void AKartAnzeige::Fein(const AKartSteuerung& S)
 	UCanvas* Echt = Canvas; const float m = M; Canvas = Gross; M = m * 2; bLinear = true; Malen(); bLinear = false; Canvas = Echt; M = m; UKismetRenderingLibrary::EndDrawCanvasToRenderTarget(this, Z);
 	FCanvasTileItem I(FVector2D(0, 0), Leinwand->GetResource(), FVector2D(B, H), FLinearColor::White); I.BlendMode = SE_BLEND_Opaque; Canvas->DrawItem(I);
 }
-// Pflichthinweis von NVIDIA: Das Logo fällt wie ein Tropfen in schwarzes Wasser, taucht wieder auf und steht dann still, während die Ringe auslaufen. Danach wird es schwarz
+// Pflichthinweis von NVIDIA: Das Logo steht gut lesbar vor echtem Wasser, fällt als Ganzes von vorn nach hinten hinein, und aus den Wellen formt sich DLSS. Danach wird es schwarz
 void AKartAnzeige::Auftakt(float t)
 {
-	const float B = Canvas->ClipX, H = Canvas->ClipY, Auf = FMath::SmoothStep(0.f, .35f, t), a = t - MARKE_TROPFEN, Hz = H * .63f; const FVector2D W(B / 2, H * .785f); TArray<FCanvasUVTri> D;
-	auto Ecke = [&](FVector2D p, FVector2D q, FVector2D r, FLinearColor fa, FLinearColor fb, FLinearColor fc) { FCanvasUVTri x; x.V0_Pos = p; x.V1_Pos = q; x.V2_Pos = r; x.V0_Color = fa; x.V1_Color = fb; x.V2_Color = fc; D.Add(x); };
-	auto Viereck = [&](FVector2D p, FVector2D q, FVector2D r, FVector2D s, FLinearColor fa, FLinearColor fb, FLinearColor fc, FLinearColor fd) { Ecke(p, q, r, fa, fb, fc); Ecke(p, r, s, fa, fc, fd); };
-	auto Malen = [&](ESimpleElementBlendMode M2) { if (D.Num()) { if (M2 == SE_BLEND_Additive) for (FCanvasUVTri& x : D) for (FLinearColor* f : { &x.V0_Color, &x.V1_Color, &x.V2_Color }) *f = FLinearColor(f->R * f->A, f->G * f->A, f->B * f->A, 1); FCanvasTriangleItem I(D, GWhiteTexture); I.BlendMode = M2; Canvas->DrawItem(I); D.Reset(); } }; auto Mit = [](FLinearColor F, float f) { F.A = f; return F; };
-	Kasten(0, 0, B, H, FLinearColor::Black); const float Stoss = a > 0 ? FMath::Exp(-3.2f * a) : 0; const FLinearColor Blau(.10f, .42f, .85f), Eis(.42f, .80f, 1);
-	// Wasserfläche: oben schwarz, nach vorn tiefblau, mit flirrenden Lichtstrichen. Beim Aufschlag hellt sie kurz auf
-	Viereck(FVector2D(0, Hz), FVector2D(B, Hz), FVector2D(B, H), FVector2D(0, H), FLinearColor(0, 0, 0), FLinearColor(0, 0, 0), FLinearColor(.006f + .03f * Stoss, .024f + .09f * Stoss, .06f + .20f * Stoss), FLinearColor(.006f + .03f * Stoss, .024f + .09f * Stoss, .06f + .20f * Stoss)); Malen(SE_BLEND_Translucent);
-	FRandomStream Z(3); for (int32 i = 0; i < 260; i++) { const float n = FMath::Square(Z.FRand()), y = Hz + H * .012f + (H - Hz) * n, x = Z.FRand() * B + FMath::Sin(t * 1.3f + i) * 14 * M * (.3f + n), l = (18 + 150 * n) * M * Z.FRandRange(.5f, 1.3f), h = (.6f + 2.6f * n) * M, f = FMath::Square(FMath::Max(0.f, FMath::Sin(t * Z.FRandRange(2, 5) + i * 2.4f))) * (.05f + .16f * n + .5f * Stoss) * Auf * FMath::Exp(-FMath::Square((x - B / 2) / (B * .36f))); for (int32 s = -1; s < 2; s += 2) Viereck(FVector2D(x, y - h), FVector2D(x + s * l, y), FVector2D(x + s * l, y), FVector2D(x, y + h), Mit(Eis, f), Mit(Blau, 0), Mit(Blau, 0), Mit(Eis, f)); }
-	// Ringe: laufen flach über das Wasser nach außen, jeder mit heller Kante und weichem Rücken
-	if (a > 0) for (int32 k = 0; k < 7; k++)
+	const float B = Canvas->ClipX, H = Canvas->ClipY, a = t - MARKE_TROPFEN; Kasten(0, 0, B, H, FLinearColor::Black);
+	if (!Wasserbild) if (UMaterialInterface* W = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materialien/M_Vorspannwasser"))) Wasserbild = UMaterialInstanceDynamic::Create(W, this);
+	if (Wasserbild) { Wasserbild->SetScalarParameterValue(TEXT("Zeit"), t + 20); Wasserbild->SetScalarParameterValue(TEXT("Alter"), a); Wasserbild->SetScalarParameterValue(TEXT("Form"), FMath::SmoothStep(.55f, 1.5f, a)); Wasserbild->SetScalarParameterValue(TEXT("Breite"), B / H); Wasserbild->SetScalarParameterValue(TEXT("Ruhig"), 1 - FMath::SmoothStep(-.1f, .15f, a)); FCanvasTileItem I(FVector2D(0, 0), Wasserbild->GetRenderProxy(), FVector2D(B, H)); I.BlendMode = SE_BLEND_Opaque; Canvas->DrawItem(I); }
+	// erst kurz vor der Kamera, dann fällt es immer schneller weg. Nur die Größe ändert sich, sonst nichts
+	const float p = FMath::Clamp((t - .85f) / (MARKE_TROPFEN - .85f), 0.f, 1.f), Breit = 1 / FMath::Lerp(1 / (1500.f - 90 * FMath::Min(t, .85f)), 1 / 300.f, p * p) * M; if (a < .05f) Marke(B / 2, H * .47f, Breit);
+	// Spritzer fliegen auf die Kamera zu und fallen nach unten weg
+	if (a > 0 && a < 1.1f)
 	{
-		const float u = a - k * .15f; if (u <= 0) continue; const float R = B * .36f * FMath::Pow(u, .8f), d = (9 + 20 * u) * M, f = FMath::Exp(-1.05f * u) * FMath::Exp(-.16f * k) * FMath::Min(1.f, u * 12) * (k % 2 ? .6f : 1.f); if (f < .01f) continue;
-		for (int32 s = 0; s < 96; s++) { const float w0 = s * UE_TWO_PI / 96, w1 = (s + 1) * UE_TWO_PI / 96; auto P = [&](float w, float r) { const FVector2D p = W + FVector2D(FMath::Cos(w) * r, FMath::Sin(w) * r * .17f); return FVector2D(p.X, FMath::Max(p.Y, Hz)); }; auto L = [&](float w, float v) { return v * (.45f + .55f * FMath::Square(FMath::Sin(w * .5f + .8f))) * f; };
-			Viereck(P(w0, R - d * 1.8f), P(w1, R - d * 1.8f), P(w1, R), P(w0, R), Mit(Blau, 0), Mit(Blau, 0), Mit(Eis, L(w1, .95f)), Mit(Eis, L(w0, .95f))); Viereck(P(w0, R), P(w1, R), P(w1, R + d * .3f), P(w0, R + d * .3f), Mit(Eis, L(w0, .95f)), Mit(Eis, L(w1, .95f)), Mit(Blau, 0), Mit(Blau, 0)); }
+		TArray<FCanvasUVTri> D; auto Ecke = [&](FVector2D x, FVector2D y, FVector2D z, FLinearColor fa, FLinearColor fb, FLinearColor fc) { FCanvasUVTri T; T.V0_Pos = x; T.V1_Pos = y; T.V2_Pos = z; T.V0_Color = fa; T.V1_Color = fb; T.V2_Color = fc; D.Add(T); }; FRandomStream R(19);
+		for (int32 k = 0; k < 420; k++) { const float w = R.FRandRange(0, UE_TWO_PI), v = 1500 * FMath::Pow(R.FRand(), 1.4f) * M + 120 * M, nah = 1 + a * R.FRandRange(0, 2.4f), g = (1 + 6.5f * FMath::Pow(R.FRand(), 4)) * nah * M, Le = R.FRandRange(.35f, 1.1f); if (a > Le) continue; const FVector2D V(FMath::Cos(w) * v, FMath::Sin(w) * v * .55f - v * .62f), P = FVector2D(B / 2, H * .5f) + FVector2D(FMath::Cos(w) * 110, FMath::Sin(w) * 38) * M + V * a * nah + FVector2D(0, 1700 * M * a * a), J = V + FVector2D(0, 3400 * M * a), q = J.GetSafeNormal(), m(-q.Y, q.X); const float f = FMath::Clamp((Le - a) * 6, 0.f, 1.f) * R.FRandRange(.35f, .85f), l = 1 + FMath::Min(3.f, J.Size() / (900 * M)); auto Kr = [&](int32 n) { const float x = n * UE_TWO_PI / 10; return P + q * FMath::Cos(x) * g * l + m * FMath::Sin(x) * g; }; for (int32 e = 0; e < 10; e++) Ecke(P - FVector2D(0, g * .3f), Kr(e), Kr(e + 1), FLinearColor(.92f, .98f, 1, f), FLinearColor(.25f, .45f, .55f, f * .55f), FLinearColor(.25f, .45f, .55f, f * .55f)); }
+		if (D.Num()) { FCanvasTriangleItem I(D, GWhiteTexture); I.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(I); }
 	}
-	// Spritzkrone: links und rechts des Logos fliegen Tropfen hoch und fallen zurück
-	if (a > 0 && a < .7f) // der Wasserkranz, der beim Aufschlag kurz hochsteht
-	{
-		const float h = H * .17f * FMath::Sin(FMath::Min(1.f, a / .7f) * UE_PI), br = (430 + 420 * a) * M, f = .55f * (1 - a / .7f); for (int32 s = 0; s < 360; s++) { auto P = [&](int32 n, float o) { const float w = n * UE_TWO_PI / 360, z = .38f + .12f * FMath::Sin(w * 5 + 1) + (.42f + .16f * FMath::Sin(w * 7)) * FMath::Pow(.5f + .5f * FMath::Sin(w * 26 + .8f * FMath::Sin(w * 9)), 2.5f); /* runde Wasserfinger, ungleich hoch */ return W + FVector2D(FMath::Cos(w) * br * (1 + .16f * o), FMath::Sin(w) * br * .17f - h * z * o); }; Viereck(P(s, 1), P(s + 1, 1), P(s + 1, 0), P(s, 0), Mit(Eis, f), Mit(Eis, f), Mit(Blau, f * .25f), Mit(Blau, f * .25f)); }
-	}
-	if (a > 0 && a < 1.2f) { FRandomStream R(19); for (int32 k = 0; k < 240; k++) { const float s = k & 1 ? 1 : -1, v = R.FRandRange(350, 1650) * M, w = R.FRandRange(.45f, 1.3f), g = R.FRandRange(2.f, 11) * M; const FVector2D V(s * FMath::Cos(w) * v, -FMath::Sin(w) * v * 1.15f), P = W + FVector2D(s * R.FRandRange(60, 470) * M, R.FRandRange(-16, 16) * M) + V * a + FVector2D(0, 1900 * M * a * a), J = V + FVector2D(0, 3800 * M * a); if (P.Y > W.Y + 30 * M) continue; const FVector2D q = J.GetSafeNormal(), m(-q.Y, q.X); const float f = FMath::Clamp((1.1f - a) * 3, 0.f, 1.f) * .85f; for (int32 e = 0; e < 12; e++) { auto Kr = [&](int32 n) { const float x = n * UE_TWO_PI / 12, c = FMath::Cos(x); return P + q * c * g * (c < 0 ? 2.4f : 1) + m * FMath::Sin(x) * g * (c < 0 ? 1 + c * .55f : 1); }; Ecke(P, Kr(e), Kr(e + 1), Mit(Eis, f), Mit(Blau, f * .55f), Mit(Blau, f * .55f)); } } }
-	Malen(SE_BLEND_Additive);
-	// Das Logo: freier Fall, Eintauchen, Auftauchen mit Nachfedern
-	const float Ruhe = H * .40f, Tief = H * .70f, Y = a < 0 ? FMath::Lerp(-H * .22f, Tief, FMath::Square(FMath::Clamp(t / MARKE_TROPFEN, 0.f, 1.f))) : Ruhe + (Tief - Ruhe) * FMath::Exp(-3.6f * a) * FMath::Cos(6.2f * a); Marke(B / 2, Y, 980 * M);
-	if (const float f = FMath::SmoothStep(.55f, .95f, a); f > 0) Text(TEXT("Dieses Spiel nutzt NVIDIA DLSS."), B / 2, H * .565f, 28 * M, FLinearColor(.80f, .84f, .90f, f), .5f);
-	if (const float f = FMath::SmoothStep(MARKE_WEG, MARKE_ENDE - .05f, t); f > 0) Kasten(0, 0, B, H, FLinearColor(0, 0, 0, f));
+	if (const float f = FMath::SmoothStep(1.3f, 1.8f, a); f > 0) Text(TEXT("Dieses Spiel nutzt NVIDIA DLSS."), B / 2, H * .87f, 34 * M, FLinearColor(1, 1, 1, f), .5f);
+	if (const float f = FMath::Max(1 - FMath::SmoothStep(0.f, .3f, t), FMath::SmoothStep(MARKE_WEG, MARKE_ENDE - .05f, t)); f > 0) Kasten(0, 0, B, H, FLinearColor(0, 0, 0, f));
 }
 // Startanimation: S, P und X fahren als genietete Stahlbuchstaben auf Reifen von hinten heran, springen von der Straße an ihren Platz, schlagen auf, werden lackiert, bekommen einen Glanz und rutschen an ihren Platz im Ladebild
 void AKartAnzeige::Vorspann(const AKartSteuerung& S)

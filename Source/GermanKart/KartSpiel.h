@@ -63,7 +63,7 @@ class GERMANKART_API AKartAnzeige : public AHUD
 public:
 	AKartAnzeige();
 	virtual void BeginPlay() override;
-	virtual void DrawHUD() override; void Zeichne(); void Ladebild(const AKartSteuerung& S); void Vorspann(const AKartSteuerung& S); void Marke(float X, float Y, float Breit); void Auftakt(float t); void Abspann(const AKartSteuerung& S); void Fein(const AKartSteuerung& S); UPROPERTY() TObjectPtr<class UTextureRenderTarget2D> Leinwand; // Fein: zeichnet Startanimation und Ladebild doppelt so groß und verkleinert, damit alle Kanten glatt sind
+	virtual void DrawHUD() override; void Zeichne(); void Ladebild(const AKartSteuerung& S); void Vorspann(const AKartSteuerung& S); void Marke(float X, float Y, float Breit); void Auftakt(float t); UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Wasserbild; void Abspann(const AKartSteuerung& S); void Fein(const AKartSteuerung& S); UPROPERTY() TObjectPtr<class UTextureRenderTarget2D> Leinwand; // Fein: zeichnet Startanimation und Ladebild doppelt so groß und verkleinert, damit alle Kanten glatt sind
 private:
 	struct FZeichen { float X = 0, Y = 0, B = 0, Vor = 0; };
 	UPROPERTY() TObjectPtr<UTexture2D> Schrift; UPROPERTY() TObjectPtr<UTexture2D> Glatt; bool bTinte = false; /* bTinte: Schrift ohne dunklen Rand, für dunkle Farben auf hellem Grund */ UPROPERTY() TMap<int32, TObjectPtr<UTexture2D>> Items; UPROPERTY() TMap<FString, TObjectPtr<UTexture2D>> Vorschau; void Bild(const FString& Ort, float X, float Y, float B, float H, bool An); void Stand();
