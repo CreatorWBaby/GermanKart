@@ -43,6 +43,9 @@
 #include "Performance/LatencyMarkerModule.h"
 #include "Performance/MaxTickRateHandlerModule.h"
 
+// Steuerung in einer Zeile, beim Rennstart und im Pausenmenü
+static const TCHAR* Steuerhilfe(bool bPad) { return bPad ? TEXT("RT: Gas   LT: Bremse   RB halten: driften   X: Item   Y halten: nach hinten schauen   Menütaste: Pause") : TEXT("WASD oder Pfeile: fahren   Leertaste halten: driften   E: Item   Q halten: nach hinten schauen   R: zurück   Esc: Menü"); }
+
 static const int32 GRENZEN[] = { 60, 90, 120, 144, 165, 200, 240, 400 };
 static const TCHAR* STUFEN[] = { TEXT("Niedrig"), TEXT("Mittel"), TEXT("Hoch"), TEXT("Ultra") };
 static const FString TEIL = TEXT("GermanKart"); // Abschnitt der Spielstände, bleibt auch bei einem neuen Spielnamen
@@ -373,6 +376,8 @@ static void Bildgrenze(bool bMenue)
 }
 void AKartSteuerung::PlayerTick(float Dt)
 {
+	static const bool bHinten = FParse::Param(FCommandLine::Get(), TEXT("GKHinten")); if (bHinten && !bMenue) { static bool bDruck = false; const bool Soll = FMath::Fmod(GetWorld()->GetTimeSeconds(), 4.) > 2; if (Soll != bDruck) { bDruck = Soll; InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::Q, Soll ? IE_Pressed : IE_Released, Soll ? 1.f : 0.f)); } } /* Test: hält alle vier Sekunden zwei Sekunden lang Q */
+	static const bool bPauseTest = FParse::Param(FCommandLine::Get(), TEXT("GKPause")); if (bPauseTest && GetPawn() && Laden == 0) { static float u = 0; const float v = u; u += FMath::Min(Dt, .05f); if (v < 9 && u >= 9) Oeffnen(true); if (v < 11 && u >= 11) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/fahrtP.png"), true, false); if (u > 12) FPlatformMisc::RequestExit(false); } /* Test: Bild vom Pausenmenü */
 	Super::PlayerTick(Dt); Bildgrenze(bMenue); Netz(); Zeiger(); if (Popup > 0) Popup -= Dt; else if (TArray<int32>& E = GK::Erfolge().Neu; E.Num() && Laden == 0) { PopupNr = E[0]; E.RemoveAt(0); Popup = 4.5f; Ton(TEXT("erfolg"), .6f); }
 	static const bool bReihe = FCString::Strifind(FCommandLine::Get(), TEXT("GKSerie=")) != nullptr; static float Denk = 0; if (bReihe && bMenue && Laden == 0 && Seite == ESeite::Wahl) { const float a = Denk; Denk += Dt; if (a < 3 && Denk >= 3) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrtW%d.png"), GK::Ablauf().Nummer), true, false); if (Denk > 6) { Denk = 0; Zeile = 1; Waehlen(); return; } }
 	if (!Text()) UKartFenster::Getippt.Reset(); if (Kontoseite(Seite) && bMenue && Laden == 0) if (AKartFigur* K = Cast<AKartFigur>(GetPawn()); K && K->bBereit)
@@ -490,6 +495,7 @@ void AKartAnzeige::Kopf(float Y, float G, bool Start)
 void AKartAnzeige::Menue(const AKartSteuerung& S)
 {
 	using ES = AKartSteuerung::ESeite; using EP = AKartSteuerung::EPunkt; S.Felder.Reset(); if (S.Seite == ES::Werkstatt) { Werkstatt(S); return; } if (S.Seite == ES::Erfolge) { Erfolge(S); return; } if (S.Seite == ES::Abspann) { Abspann(S); return; } if (Kontoseite(S.Seite)) { Konten(S); return; } const float B = Canvas->ClipX, H = Canvas->ClipY; const bool Wahl = S.Seite == ES::Einzeln || S.Seite == ES::Cup || S.Seite == ES::Wahl, Arena = S.Seite == ES::Einzeln && S.WahlRegel == GK::R_ARENA, Welt = S.Seite == ES::Cup && S.WahlArt == GK::A_WELT, Ganz = S.Seite != ES::Einzeln; Kasten(0, 0, B, H, FLinearColor(.005f, .003f, .02f, S.Seite == ES::Titel ? .30f : .62f)); Kopf(H * (Wahl ? .045f : S.Seite == ES::Titel ? .075f : .1f), (S.Seite == ES::Titel ? 120 : 84) * M, S.Seite == ES::Titel); const auto L = S.Zeilen(); float Y = H * (S.Seite == ES::Titel ? .32f : S.Seite == ES::Einstellungen ? .2f : .24f);
+	if (S.Seite == ES::Pause) if (const AKartFigur* F = Cast<AKartFigur>(S.GetPawn())) Text(Steuerhilfe(F->bPad), B / 2, H - 104 * M, 24 * M, FLinearColor(.85f, .87f, 1), .5f);
 	if (S.Seite == ES::Raum) { Raum(S); Y = H * .585f; } if (S.Angebot()) Coins(GK::Erfolge().Muenzen, B - 60 * M, 44 * M, 50 * M);
 	if (S.Seite == ES::Freunde) { const UOnline* N = S.Online(); const bool Sucht = N->Rolle == UOnline::ERolle::Suche; Text(Sucht ? FString::Printf(TEXT("Suche Raum %s ..."), *N->Code) : N->Fehler, B / 2, H * .72f, 36 * M, Sucht ? FLinearColor(1, .82f, .2f) : FLinearColor(1, .35f, .25f), .5f); const bool Ep = Epos::Moeglich(); Text(Ep ? TEXT("Die vier Buchstaben reichen, zu Hause und übers Internet. Niemand muss am Router etwas einstellen.") : TEXT("Im selben Heimnetz reichen die vier Buchstaben. Übers Internet braucht ihr zusätzlich die Adresse des Gastgebers."), B / 2, H * .82f, 26 * M, FLinearColor(.8f, .82f, 1), .5f); Text(Ep ? TEXT("Die Verbindung läuft über die Epic-Dienste. Ein Epic-Konto braucht ihr dafür nicht.") : TEXT("Der Gastgeber muss dafür in seinem Router den UDP-Port 7787 auf seinen PC weiterleiten."), B / 2, H * .855f, 26 * M, FLinearColor(.8f, .82f, 1), .5f); }
 	if (Wahl)
@@ -913,6 +919,6 @@ void AKartAnzeige::Zeichne()
 			Rand(17 * M, FLinearColor(.02f, .02f, .09f, Deck)); Rand(10 * M, FLinearColor(1, 1, 1, Deck)); Text(Z, x, y + 3 * M, g, FLinearColor(Farbe[i % 4].R * .45f, Farbe[i % 4].G * .45f, Farbe[i % 4].B * .45f, Deck), .5f); Text(Z, x, y - 4 * M, g, FLinearColor(Farbe[i % 4].R, Farbe[i % 4].G, Farbe[i % 4].B, Deck), .5f);
 		}
 	} if (K->RundenAnzeige > 0) Text(TEXT("Rundenzeit ") + Zeit(k.Letzte), B / 2, H * .22f, 62 * M, FLinearColor(1, .85f, .35f, FMath::Min(1.f, K->RundenAnzeige * 2)), .5f);
-	if (k.Uhr < 0 && !Lernt && !K->Strecke.Hinweis.IsEmpty()) Text(K->Strecke.Hinweis, B / 2, H - 88 * M, 23 * M * FMath::Min(1.f, B * .66f / FMath::Max(1.f, Breite(K->Strecke.Hinweis, 23 * M))), FLinearColor(1, .88f, .5f), .5f); if (!Lernt && K->Rennzeit() < 9 && k.Uhr < 9 * GK::HZ) Text(K->bPad ? TEXT("RT: Gas   LT: Bremse   RB halten: driften   X: Item   Menütaste: Pause") : TEXT("WASD oder Pfeile: fahren   Leertaste halten: driften   E: Item   R: zurück   Esc: Menü"), B / 2, H - 46 * M, 24 * M, FLinearColor(.85f, .87f, 1), .5f);
+	if (k.Uhr < 0 && !Lernt && !K->Strecke.Hinweis.IsEmpty()) Text(K->Strecke.Hinweis, B / 2, H - 88 * M, 23 * M * FMath::Min(1.f, B * .66f / FMath::Max(1.f, Breite(K->Strecke.Hinweis, 23 * M))), FLinearColor(1, .88f, .5f), .5f); if (!Lernt && K->Rennzeit() < 9 && k.Uhr < 9 * GK::HZ) Text(Steuerhilfe(K->bPad), B / 2, H - 46 * M, 24 * M, FLinearColor(.85f, .87f, 1), .5f);
 	BildZeit = FMath::Lerp(BildZeit <= 0 ? GetWorld()->GetDeltaSeconds() : BildZeit, GetWorld()->GetDeltaSeconds(), .05f); Text(FString::Printf(TEXT("%.0f FPS"), 1 / FMath::Max(.0005f, BildZeit)), 32 * M, 28 * M, 24 * M, FLinearColor(.75f, 1, .75f));
 }

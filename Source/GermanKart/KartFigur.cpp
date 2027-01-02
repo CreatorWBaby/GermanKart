@@ -371,7 +371,7 @@ void AKartFigur::Aussehen(float Dt, double a)
 
 void AKartFigur::Verfolgen(float Dt)
 {
-	const FKart& k = Kart; const FVector P = GetActorLocation(); const float Ziel = GetActorRotation().Yaw + FMath::RadiansToDegrees(k.Quer) * -.62f; const bool Zurueck = [&] { const APlayerController* C = Cast<APlayerController>(GetController()); return C && (C->IsInputKeyDown(EKeys::Q) || C->IsInputKeyDown(EKeys::Gamepad_FaceButton_Top)); }();
+	const FKart& k = Kart; const FVector P = GetActorLocation(); const float Ziel = GetActorRotation().Yaw + FMath::RadiansToDegrees(k.Quer) * -.62f; const bool Zurueck = [&] { const APlayerController* C = Cast<APlayerController>(GetController()); return C && (C->IsInputKeyDown(EKeys::Q) || C->IsInputKeyDown(EKeys::MiddleMouseButton) || C->IsInputKeyDown(EKeys::Gamepad_FaceButton_Top)); }();
 	if (bKamNeu) { KamGier = Ziel; KamHoehe = P.Z; bKamNeu = false; } KamGier += FMath::FindDeltaAngleDegrees(KamGier, Ziel) * Weich(Dt, k.Drift ? 4.4f : 6.5f); KamHoehe = FMath::Lerp(KamHoehe, (float)P.Z, Weich(Dt, 11));
 	const bool Schnell = k.Schub > 0; KamWeite = FMath::Lerp(KamWeite, Schnell ? 820.f : 740.f, Weich(Dt, 5)); KamFeld = FMath::Lerp(KamFeld, Schnell ? 106.f : 91.5f, Weich(Dt, Schnell ? 7 : 3.5f)); Ruck = FMath::Max(0.f, Ruck - Dt * 1.8f);
 	const FRotator R(0, KamGier + (Zurueck ? 180 : 0), 0); FVector O = FVector(P.X, P.Y, KamHoehe) - R.Vector() * KamWeite + FVector(0, 0, 320);
