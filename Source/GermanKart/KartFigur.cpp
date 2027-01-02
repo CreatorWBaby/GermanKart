@@ -188,6 +188,7 @@ FEingabe AKartFigur::Lesen()
 	if (T({ EKeys::SpaceBar, EKeys::RightMouseButton, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_LeftShoulder })) E.Tasten |= GK::DRIFT; if (T({ EKeys::R, EKeys::Gamepad_Special_Left })) E.Tasten |= ZURUECK; if (T({ EKeys::E, EKeys::LeftShift, EKeys::LeftMouseButton, EKeys::Gamepad_FaceButton_Left })) E.Tasten |= NUTZEN; return E;
 }
 // Nach einer Änderung in den Einstellungen. Motor, Reifen und Belag stellen sich beim Fahren selbst ein
+void AKartFigur::Stumm(bool An) { for (UAudioComponent* k : { Musik.Get(), Umgebung.Get() }) if (k && k->bIsPaused != An) k->SetPaused(An); }
 // Test: -GKAufnahme schreibt den fertigen Ton als Datei, -GKSolo lässt dabei nur Motor und Reifen übrig
 static bool Solo() { static const bool b = FParse::Param(FCommandLine::Get(), TEXT("GKSolo")); return b; }
 void AKartFigur::Lautstaerke() { if (Solo()) { Musik->SetVolumeMultiplier(.0001f); Umgebung->SetVolumeMultiplier(.0001f); return; } if (!bEnde) Musik->SetVolumeMultiplier(Musiklaut(.42f * Ducken)); Umgebung->SetVolumeMultiplier(bWerkstatt || bVorfuehrung ? .0001f : Effekt(.22f)); }
@@ -527,7 +528,7 @@ void AKartFigur::Effekte(float Dt)
 }
 void AKartFigur::Klang(float Dt)
 {
-	if (bVorfuehrung) { for (UAudioComponent* c : Motor) c->SetVolumeMultiplier(.0001f); for (UAudioComponent* c : { Reifen.Get(), ReifenLeicht.Get(), Gummi.Get(), Funkeln.Get(), Belag.Get() }) c->SetVolumeMultiplier(.0001f); return; } // im Startmenü läuft nur die Musik
+	if (bVorfuehrung) { for (UAudioComponent* c : Motor) c->SetVolumeMultiplier(.0001f); for (UAudioComponent* c : { Reifen.Get(), ReifenLeicht.Get(), Gummi.Get(), Funkeln.Get(), Belag.Get() }) c->SetVolumeMultiplier(.0001f); return; } // die Hintergrundszene im Startmenü bleibt still
 	static const float LO[] = { 1500, 900, 620, 800, 300 }, HI[] = { 7600, 5200, 2900, 5600, 9000 }; const FKart& k = Kart; const float v = FMath::Abs(k.v), G[4] = { 9, 16.5f, 24.5f, 41 }; int32 g = 0; while (g < 3 && v > G[g] * .96f) g++; const float Unten = g ? G[g - 1] * .52f : 0, Leer = LO[MotorArt], Voll = HI[MotorArt]; const bool Gas = k.Vorher & GAS;
 	float Soll = Leer + (Voll - Leer) * FMath::Clamp((v - Unten) / (G[g] - Unten), 0.f, 1.f); if (MotorArt == 4) Soll = Leer + (Voll - Leer) * FMath::Min(1.f, v / 38); if (k.Uhr <= 0) Soll = Gas ? Leer + (Voll - Leer) * .6f + (Voll - Leer) * .05f * FMath::Sin(GetWorld()->GetTimeSeconds() * 31) : Leer; if (k.Uhr <= 0 && Gas) Soll *= 1 + .35f * FMath::Min(1.f, (float)k.Gehalten); if (k.Gebremst > .3) Soll = Leer * .55f; if (k.Luft && Gas) Soll *= 1.12f; Drehzahl = FMath::Lerp(Drehzahl < 1 ? Leer : Drehzahl, Soll, Weich(Dt, 9));
 	const float Lage = FMath::Loge(Drehzahl / Leer) / FMath::Loge(Voll / Leer) * 4, Laut = k.Gebremst > .3 ? .04f : Gas || k.Schub > 0 ? .6f : .38f; const bool bBurn = k.Uhr <= 0 && k.Gehalten > .08 && !k.ImWasser; for (int32 i = 0; i < 5; i++) { const float w = FMath::Clamp(1 - FMath::Abs(Lage - i), 0.f, 1.f); Motor[i]->SetVolumeMultiplier(Effekt(FMath::Sqrt(w) * Laut)); Motor[i]->SetPitchMultiplier(FMath::Clamp(Drehzahl / (Leer * FMath::Pow(Voll / Leer, i / 4.f)), .5f, 2.f)); }

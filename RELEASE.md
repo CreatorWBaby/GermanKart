@@ -1,7 +1,7 @@
-**SpazzerX 0.11.10, World Edition (Early Access)**: Im Intro und im Startmenü läuft nur noch Musik.
+**SpazzerX 0.11.10, World Edition (Early Access)**: Die Hintergrundszene im Startmenü ist jetzt still.
 
 - Early Access: Das Spiel wächst noch. 9 von 16 Cups sind fertig (Hamburg, Berlin, Bayern, Nordrhein-Westfalen, Baden-Württemberg, Hessen, Sachsen, Niedersachsen, Schleswig-Holstein), die übrigen sieben Bundesländer kommen mit Updates
-- Neu: Keine Motoren, Klicks und Geräusche mehr im Intro und im Startmenü. Das SpazzerX-Thema beginnt jetzt schon mit dem Intro
+- Neu: Die Karts in der Hintergrundszene des Startmenüs machen keine Geräusche mehr, dort läuft nur das SpazzerX-Thema
 - Alle im Online-Raum brauchen dieselbe Version des Spiels
 
 **Außerdem im Spiel**
@@ -13,7 +13,8 @@
 - Q, das gedrückte Mausrad oder Y am Controller gedrückt halten und du schaust nach hinten
 - Karts in deiner Nähe hörst du jetzt. Je weiter weg, desto leiser, und aus der richtigen Richtung
 - Die Steuerung steht auch im Pausenmenü
-- Beim Spielstart fahren S, P und X mit Scheinwerfern von hinten heran und springen ins Logo
+- Beim Spielstart fahren S, P und X mit Scheinwerfern und Motorklang von hinten heran und springen ins Logo
+- Davor fällt ein Logo mit echtem Platscher und tiefem Bass ins Wasser
 - Nitro ersetzt den Kaffee. Bis zu drei kurze Schübe mit blauer Flamme und eigenem Klang
 - Ein Magnet ersetzt das Abschleppseil. Er schwebt über dem Kart und zieht dich an den Vordermann heran
 - Wer als Letzter die Metallrakete bekommt, fliegt damit, bis er Anschluss ans Feld hat oder auf Platz 6 liegt
