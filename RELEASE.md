@@ -3,6 +3,7 @@
 - Early Access: Das Spiel wächst noch. 9 von 16 Cups sind fertig (Hamburg, Berlin, Bayern, Nordrhein-Westfalen, Baden-Württemberg, Hessen, Sachsen, Niedersachsen, Schleswig-Holstein), die übrigen sieben Bundesländer kommen mit Updates
 - Neu: Der Regenbogen-Helm spielt jetzt schnelle, helle Synthesizer-Musik, solange er wirkt. Die Streckenmusik wird dabei leiser
 - Neu: Im Hauptmenü läuft das neue SpazzerX-Thema
+- Neu: Den Motor hört man jetzt richtig, passend zu Fahrzeug und Tempo, vom knatternden Zweitakter bis zum surrenden Elektromotor
 - Alle im Online-Raum brauchen dieselbe Version des Spiels
 
 **Außerdem im Spiel**
