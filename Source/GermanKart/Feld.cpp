@@ -101,11 +101,11 @@ void AFeld::Muenzen(const FStrecke& T, const TArray<double>& Weg, double Uhr)
 void AFeld::Verstecke(int32 i, bool b) { if (i > 0) Halter[i - 1]->SetVisibility(!b, true); if (b) { Schirme[i]->SetVisibility(false); Raketen[i]->SetVisibility(false); for (int32 a = 0; a < D_ZAHL; a++) Weg(i, (EDing)a); } }
 FString AFeld::Dingpfad(EDing Art, int32 Team)
 {
-	static const TCHAR* N[] = { TEXT("Sonder/Sonder_Schild"), TEXT("Sonder/Sonder_Uhr"), TEXT("Items/Wetter_Wolke"), TEXT("Sonder/Sonder_Kaefer"), TEXT("Sonder/Sonder_Seil"), TEXT("Sonder/Sonder_Flagge0"), TEXT("Items/Wetter_Blitz") }; return FString(TEXT("/Game/")) + (Art == D_FLAGGE && Team ? TEXT("Sonder/Sonder_Flagge1") : N[Art]);
+	static const TCHAR* N[] = { TEXT("Sonder/Sonder_Schild"), TEXT("Sonder/Sonder_Uhr"), TEXT("Items/Wetter_Wolke"), TEXT("Sonder/Sonder_Kaefer"), TEXT("Items/Kraft_Feld"), TEXT("Sonder/Sonder_Flagge0"), TEXT("Items/Wetter_Blitz"), TEXT("Items/Kraft_Magnet") }; return FString(TEXT("/Game/")) + (Art == D_FLAGGE && Team ? TEXT("Sonder/Sonder_Flagge1") : N[Art]);
 }
 UStaticMeshComponent* AFeld::Ding(int32 i, EDing Art, int32 Team)
 {
-	TObjectPtr<UStaticMeshComponent>& c = Dinge[i * D_ZAHL + Art]; if (!c) { c = Netz(Wurzel, Dingpfad(Art, Team)); if (Art == D_BLITZ || Art == D_ZETTEL) c->SetCastShadow(false); } c->SetVisibility(true); return c;
+	TObjectPtr<UStaticMeshComponent>& c = Dinge[i * D_ZAHL + Art]; if (!c) { c = Netz(Wurzel, Dingpfad(Art, Team)); if (Art == D_BLITZ || Art == D_ZETTEL || Art == D_SEIL) c->SetCastShadow(false); } c->SetVisibility(true); return c;
 }
 void AFeld::Weg(int32 i, EDing Art) { if (UStaticMeshComponent* c = Dinge[i * D_ZAHL + Art]) c->SetVisibility(false); }
 void AFeld::Zubehoer(int32 i, const FRennen& R, const FTransform& X, float Dt)
@@ -130,9 +130,10 @@ void AFeld::Zubehoer(int32 i, const FRennen& R, const FTransform& X, float Dt)
 	if (Da && R.Regel == R_TEAM) Setze(D_FLAGGE, Innen(.56, .5, -1.02), FRotator(0, FMath::Sin(t * 7 + i) * 9, 0), FVector(1), k.Team); else Weg(i, D_FLAGGE);
 	// Der Käfer trägt das Kart zurück und fliegt danach weg
 	float& B = KaeferZeit[i]; B = k.Heben > 0 ? 0 : B + Dt; if (B < 1.3f) { const float w = B * 3 + B * B * 7; Setze(D_KAEFER, Innen(0, 3.15 + FMath::Sin(t * 9) * .06 + w, B * 5), FRotator(0, 0, FMath::Sin(t * 5) * 4), FVector(1)); } else Weg(i, D_KAEFER);
-	// Seil zum Vordermann, der gerade gebremst wird
+	// Magnet über dem Fahrer, damit man ihn auch von hinten sieht. Seine Feldlinien laufen zum Vordermann, der gerade gebremst wird
+	if (Nah && k.Zug > 0) { const float Auf = FMath::Min(1.f, FMath::Min((float)(2.6 - k.Zug) / .18f, (float)k.Zug / .25f)); Setze(D_MAGNET, Innen(FMath::Sin(t * 43) * .015, 2.95 + FMath::Sin(t * 5) * .05, .25), FRotator(-34 + FMath::Sin(t * 31) * 1.5f, 0, FMath::Sin(t * 27) * 2.5f), FVector(1.3f * FMath::Max(.05f, Auf))); } else Weg(i, D_MAGNET);
 	int32 o = -1; if (Da && k.Zug > 0) { double g = 1e9; for (int32 j = 0; j < R.K.Num(); j++) { const FKart& q = R.K[j]; const double w = R.Regel == R_ARENA ? FMath::Sqrt(FMath::Square(q.x - k.x) + FMath::Square(q.z - k.z)) : q.Weg - k.Weg; if (j != i && q.Langsam > 0 && w > 0 && w < g) { g = w; o = j; } } }
-	if (o >= 0) { const FVector A = X.TransformPosition(FVector(110, 0, 70)), E = Lagen[o].TransformPosition(FVector(-120, 0, 70)), V = E - A; if (V.Size() < 14000) Ding(i, D_SEIL)->SetWorldTransform(FTransform(V.ToOrientationQuat() * FRotator(0, -90, 0).Quaternion(), A, FVector(1, V.Size() / 100, 1))); else Weg(i, D_SEIL); } else Weg(i, D_SEIL);
+	if (o >= 0) { const FVector A = X.TransformPosition(FVector(128, 0, 258)), E = Lagen[o].TransformPosition(FVector(-120, 0, 70)), V = E - A; if (V.Size() < 14000) Ding(i, D_SEIL)->SetWorldTransform(FTransform(V.ToOrientationQuat() * FRotator(0, -90, 0).Quaternion(), A, FVector(1.45f + .1f * FMath::Sin(t * 19), V.Size() / 100, 1.3f + .1f * FMath::Sin(t * 23)))); else Weg(i, D_SEIL); } else Weg(i, D_SEIL);
 }
 // Arena: Herzen auf ihren Plätzen, verlorene Herzen, das goldene mit Lichtsäule und die Krone über dem Führenden
 void AFeld::ZeigeHerzen(const FRennen& R, float Dt)

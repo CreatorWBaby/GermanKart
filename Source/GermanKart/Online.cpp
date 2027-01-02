@@ -11,7 +11,7 @@
 #include "Sockets.h"
 
 using namespace GK;
-constexpr uint32 KENNWORT = 0x314F4B47; constexpr int32 VERSION = 10, PORT = 7787, PORTE = 4, STUECK = 1100; // VERSION erhöhen, sobald sich Pakete oder Fahrphysik ändern
+constexpr uint32 KENNWORT = 0x314F4B47; constexpr int32 VERSION = 11, PORT = 7787, PORTE = 4, STUECK = 1100; // VERSION erhöhen, sobald sich Pakete oder Fahrphysik ändern
 constexpr double STILLE = 25; // Sekunden ohne Lebenszeichen, dann gilt jemand als weg. So lang, weil beim Laden einer Strecke niemand sendet
 enum EPaket : uint8 { P_SUCHE, P_GEFUNDEN, P_HALLO, P_RAUM, P_EINGABE, P_STAND, P_NEIN, P_TSCHUESS };
 
@@ -23,7 +23,7 @@ static void Starter(FArchive& A, FStarter& W) { Byte(A, W.Fahrer, AlleFahrer().N
 // Zustand eines Karts. Nur was nicht null ist, wird geschickt
 static void Kart(FArchive& A, FKart& k)
 {
-	double* const Z[] = { &k.x, &k.y, &k.z, &k.Gier, &k.v, &k.kx, &k.kz, &k.vy, &k.s, &k.d, &k.Weg, &k.Lenk, &k.Dreh, &k.Quer, &k.Gleit, &k.Ladung, &k.Schub, &k.Dreher, &k.Schutz, &k.Weg0, &k.Heben, &k.Gehalten, &k.Gebremst, &k.Sicher, &k.RundenStart, &k.Letzte, &k.Beste, &k.Schirm, &k.Rakete, &k.Blitz, &k.Los, &k.Fertig, &k.Faktor, &k.Hilft, &k.Kran, &k.KranS, &k.KranD, &k.Flug, &k.FlugS, &k.fx, &k.fy, &k.fz, &k.Platt, &k.Zug, &k.Langsam, &k.Wirr, &k.Kuckuck, &k.KuckuckS, &k.Zettel, &k.ZettelS, &k.Raus, &k.HerzS };
+	double* const Z[] = { &k.x, &k.y, &k.z, &k.Gier, &k.v, &k.kx, &k.kz, &k.vy, &k.s, &k.d, &k.Weg, &k.Lenk, &k.Dreh, &k.Quer, &k.Gleit, &k.Ladung, &k.Schub, &k.Dreher, &k.Schutz, &k.Weg0, &k.Heben, &k.Gehalten, &k.Gebremst, &k.Sicher, &k.RundenStart, &k.Letzte, &k.Beste, &k.Schirm, &k.Rakete, &k.Aufholen, &k.Blitz, &k.Los, &k.Fertig, &k.Faktor, &k.Hilft, &k.Kran, &k.KranS, &k.KranD, &k.Flug, &k.FlugS, &k.fx, &k.fy, &k.fz, &k.Platt, &k.Zug, &k.Langsam, &k.Wirr, &k.Kuckuck, &k.KuckuckS, &k.Zettel, &k.ZettelS, &k.Raus, &k.HerzS };
 	static_assert(UE_ARRAY_COUNT(Z) <= 64); uint64 Maske = 0; if (A.IsSaving()) for (int32 i = 0; i < (int32)UE_ARRAY_COUNT(Z); i++) if (*Z[i] != 0) Maske |= 1ull << i; A << Maske; for (int32 i = 0; i < (int32)UE_ARRAY_COUNT(Z); i++) { float f = 0; if (Maske >> i & 1) { f = (float)*Z[i]; A << f; if (!FMath::IsFinite(f)) { f = 0; A.SetError(); } } if (A.IsLoading()) *Z[i] = f; }
 	int8 g[8] = { (int8)k.Drift, (int8)k.Runde, (int8)k.Hoechste, (int8)k.Item, (int8)k.ItemN, (int8)k.Platz, (int8)k.FlugNr, (int8)k.Team }; uint8 h = k.Herz, b = (int32)k.Luft | k.Trick << 1 | k.ImGras << 2 | k.ImWasser << 3 | k.Wunsch << 4 | k.Finale << 5; A.Serialize(g, 8); A << h << b << k.Vorher << k.Uhr;
 	if (A.IsLoading()) { k.Drift = FMath::Clamp<int32>(g[0], -1, 1); k.Runde = g[1]; k.Hoechste = g[2]; k.Item = FMath::Clamp<int32>(g[3], 0, I_ZAHL - 1); k.ItemN = g[4]; k.Platz = g[5]; k.FlugNr = g[6]; k.Team = g[7] & 1; k.Herz = h; k.Luft = b & 1; k.Trick = b & 2; k.ImGras = b & 4; k.ImWasser = b & 8; k.Wunsch = b & 16; k.Finale = b & 32; }

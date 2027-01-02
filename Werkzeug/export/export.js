@@ -293,6 +293,54 @@ export async function neuitems(name = 'Neu') {
   await bilder('Item', { 1: kopie(L.Drink, -.25, 1.45), 2: kopie(L.Helm, -.6, 1.6, .05), 5: kopie(bunt, -.5, 1.6, .05), 7: kopie(L.Rakete, -.95, .46), 8: kopie(L.Verfolger, -.3, 1.55), 12: kopie(L.Fels, -.4, .85) }, 256);
   return aus;
 }
+// Nitroflasche, Magnet und sein Magnetfeld (0.11.7). Das Feld liegt von z = 0 (Magnet) bis z = 1 (Vordermann) und wird im Spiel gestreckt
+export async function kraftitems(name = 'Kraft') {
+  const { Build, FIG, G, PAT } = gfx, PI = Math.PI, bau = f => { const b = new Build(); f(b); const o = new THREE.Group(); o.add(new THREE.Mesh(b.geo(), FIG)); return o; };
+  const nummern = g => { g.setIndex([...Array(g.attributes.position.count).keys()]); return g; };
+  const nitro = b => {
+    const BLAU = 0x1260ff, STAHL = 0xc9d2dc, MESSING = 0xe0a63a, r = .36;
+    b.as(PAT.gloss, () => {
+      b.add(G.cyl(r, r, .98, 40), BLAU, 0, -.22, 0); b.add(G.dome(r, 40), BLAU, 0, .27, 0, 0, 0, 0, 1, .82, 1); b.add(G.ball(r, 32, 16), BLAU, 0, -.7, 0, 0, 0, 0, 1, .36, 1);
+      for (const y of [.2, -.62]) b.add(G.tor(r + .004, .016, 8, 44), 0xffffff, 0, y, 0, PI / 2);
+      b.add(G.cyl(r + .006, r + .006, .3, 40, true), 0xffffff, 0, -.36, 0); b.add(G.cyl(r + .008, r + .008, .25, 40, true), 0x0b1f5c, 0, -.36, 0);
+      // Schriftzug aus Balken, rund um die Flasche gelegt
+      const Z = { N: [[-.045, 0, .026, .17], [.045, 0, .026, .17], [0, 0, .024, .18, .46]], I: [[0, 0, .028, .17]], T: [[0, .072, .12, .028], [0, -.01, .028, .15]], R: [[-.042, 0, .026, .17], [.008, .072, .08, .026], [.045, .04, .026, .08], [.008, .003, .08, .026], [.022, -.045, .026, .1, .5]], O: [[-.045, 0, .026, .13], [.045, 0, .026, .13], [0, .072, .08, .026], [0, -.072, .08, .026]] };
+      [...'NITRO'].forEach((c, i) => { const m = [-.33, -.185, -.055, .09, .255][i]; for (const [x, y, w, h, q = 0] of Z[c]) { const a = (m + x) / r * 1.02; b.add(G.rbox(w, h, .03, .006), 0xffffff, Math.sin(a) * (r + .01), -.36 + y * 1.05, Math.cos(a) * (r + .01), 0, a, q); } });
+      // Flamme als Zeichen darüber
+      const fl = s => { const f = new THREE.Shape(); f.moveTo(0, -.13 * s); f.bezierCurveTo(.13 * s, -.13 * s, .12 * s, .02 * s, .05 * s, .06 * s); f.bezierCurveTo(.06 * s, .01 * s, .03 * s, 0, .02 * s, .02 * s); f.bezierCurveTo(.03 * s, .1 * s, -.02 * s, .15 * s, -.05 * s, .18 * s); f.bezierCurveTo(-.04 * s, .08 * s, -.13 * s, .04 * s, -.1 * s, -.06 * s); f.bezierCurveTo(-.09 * s, -.11 * s, -.05 * s, -.13 * s, 0, -.13 * s); return nummern(new THREE.ExtrudeGeometry(f, { depth: .03, bevelEnabled: true, bevelSize: .008, bevelThickness: .008, bevelSegments: 2, curveSegments: 10 })); };
+      b.add(fl(1), 0x8fe8ff, .01, .0, r - .005); b.add(fl(.55), 0xffffff, .012, -.045, r + .018);
+    });
+    b.as(PAT.metal, () => {
+      // Hals, Ventil mit Handrad, Druckanzeige und Stahlschlauch
+      b.add(G.cyl(.12, .15, .1, 24), STAHL, 0, .59, 0); for (let i = 0; i < 3; i++) b.add(G.tor(.118, .012, 6, 24), 0x8d99aa, 0, .565 + i * .03, 0, PI / 2);
+      b.add(G.cyl(.085, .095, .2, 6), MESSING, 0, .73, 0); b.add(G.cyl(.05, .05, .3, 14), MESSING, .12, .74, 0, 0, 0, PI / 2); b.add(G.cyl(.075, .075, .08, 6), MESSING, .25, .74, 0, 0, 0, PI / 2); b.add(G.cyl(.022, .022, .16, 10), STAHL, 0, .88, 0);
+      for (let i = 0; i < 26; i++) { const a = i / 25 * PI * .96; b.add(G.tor(.042, .018, 6, 14), i % 2 ? 0xaab4c2 : 0x6d7889, .29 + .0 + .17 * (1 - Math.cos(a)) * .9, .74 + .16 * Math.sin(a) - Math.max(0, i - 14) * .035, 0, 0, PI / 2, a - PI / 2); }
+      for (const y of [.09, -.57]) { b.add(G.cyl(r + .022, r + .022, .075, 40, true), 0x2b2f38, 0, y, 0); b.add(G.rbox(.16, .1, .12, .02), 0x2b2f38, -r - .05, y, 0); for (const z of [-.03, .03]) b.add(G.cyl(.018, .018, .14, 6), STAHL, -r - .08, y, z); }
+      b.add(G.cyl(.1, .1, .05, 28), STAHL, -.02, .74, .13, PI / 2); b.add(G.cyl(.03, .03, .08, 10), MESSING, -.02, .74, .09, PI / 2);
+    });
+    b.as(PAT.gloss, () => {
+      b.add(G.tor(.15, .032, 10, 32), 0xe0342b, 0, .95, 0, PI / 2); for (let i = 0; i < 3; i++) b.add(G.rbox(.28, .03, .035, .01), 0xe0342b, 0, .95, 0, 0, i * PI / 3); b.add(G.ball(.045, 12, 8), 0xffc21f, 0, .965, 0);
+      b.add(G.cyl(.084, .084, .012, 28), 0xffffff, -.02, .74, .158, PI / 2); b.add(G.rbox(.012, .07, .008, .003), 0xe0342b, -.005, .76, .168, 0, 0, -.7); for (let i = 0; i < 7; i++) { const a = -2.1 + i * .7; b.add(G.box(.007, .02, .006), i > 4 ? 0xe0342b : 0x14171f, -.02 + Math.sin(a) * .066, .74 + Math.cos(a) * .066, .166, 0, 0, -a); }
+    });
+  };
+  const bogen = (ya, yb, rund) => { const s = new THREE.Shape(), A = .62, I = .29; if (rund) { s.moveTo(A, yb); s.lineTo(A, 0); s.absarc(0, 0, A, 0, -PI, true); s.lineTo(-A, yb); s.lineTo(-I, yb); s.lineTo(-I, 0); s.absarc(0, 0, I, -PI, 0, false); s.lineTo(I, yb); } else { s.moveTo(I, ya); s.lineTo(A, ya); s.lineTo(A, yb); s.lineTo(I, yb); } s.closePath(); return nummern(new THREE.ExtrudeGeometry(s, { depth: .26, bevelEnabled: true, bevelSize: .035, bevelThickness: .035, bevelSegments: 4, curveSegments: 28 })); };
+  const magnet = (b, blitze) => {
+    const H = PI / 2, y = .13, rot = bogen(0, .26, true), pol = bogen(.36, .62);
+    b.as(PAT.gloss, () => b.add(rot, 0xe0202b, 0, y, -.1, H));
+    b.as(PAT.metal, () => { b.add(pol, 0xd6dee8, 0, y, -.1, H); b.add(pol, 0xd6dee8, -.91, y, -.1, H);
+      for (const s of [-1, 1]) { b.add(G.rbox(.46, .38, .06, .02), 0xffc21f, s * .455, 0, .215); for (const q of [-1, 1]) { b.add(G.cyl(.035, .035, .03, 6), 0x8d99aa, s * .455 + q * .15, .19, .215); b.add(G.cyl(.045, .045, .03, 12), 0x8d99aa, s * .455, .172, .34 + q * .1); } for (let i = 0; i < 3; i++) b.add(G.rbox(.3, .012, .02, .004), 0x8d99aa, s * .455, .165, .42 + i * .05); }
+      // Kupferspule im Scheitel und Halter
+      for (let i = -4; i <= 4; i++) { const a = -H + i * .11; b.add(G.tor(.225, .028, 8, 26), i % 2 ? 0xd98548 : 0xb8642c, Math.cos(a) * .455, 0, -.1 + Math.sin(a) * .455, 0, H - a - H, 0, 1, .98, 1); }
+      b.add(G.rbox(.2, .12, .34, .03), 0x2b2f38, 0, -.1, -.72); for (const s of [-1, 1]) b.add(G.cyl(.03, .03, .04, 6), 0xc9d2dc, s * .06, -.02, -.72);
+    });
+    b.as(PAT.gloss, () => { for (const s of [-1, 1]) b.add(G.rbox(.13, .012, .13, .004), 0xffffff, s * .455, .172, .06); b.add(G.rbox(.028, .016, .1, .004), 0xe0202b, .455, .178, .06); b.add(G.rbox(.028, .016, .1, .004), 0xe0202b, -.455, .178, .06); b.add(G.rbox(.1, .016, .028, .004), 0xe0202b, .455, .178, .06); });
+    if (blitze) { const f = new THREE.Shape([[.1, .5], [-.16, -.02], [.0, -.02], [-.1, -.46], [.2, .1], [.04, .1], [.18, .5]].map(p => new THREE.Vector2(...p))), g = nummern(new THREE.ExtrudeGeometry(f, { depth: .05, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 2 })); b.as(PAT.gloss, () => { for (const [x, z, w] of [[0, .78, 0], [-.52, .92, .35], [.52, .92, -.35]]) b.add(g, 0x6fe3ff, x, .03, z, H, 0, w, .62); }); }
+  };
+  const feld = b => { for (let i = 0; i < 12; i++) { const s = i % 2 ? 1 : -1, a = i * 2.4, w = .16 + .5 * ((i * 5 % 12) / 11), P = []; for (let j = 0; j <= 20; j++) { const u = j / 20, h = Math.sin(u * PI) ** .8; P.push(new THREE.Vector3(s * .42 * (1 - u) + Math.cos(a) * (w * h + .3 * u), Math.sin(a) * (w * h + .3 * u), u)); } b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 40, .02, 6), 0xffffff, 0, 0, 0); } };
+  const L = { Nitro: bau(nitro), Magnet: bau(b => magnet(b, false)), Feld: bau(feld) }, aus = await dinge(name, L);
+  const halter = (o, rx, ry, rz, s, y = 0) => { const g = new THREE.Group(); o.rotation.set(rx, ry, rz); o.scale.setScalar(s); o.position.y = y; g.add(o); return g; };
+  await bilder('Item', { 11: halter(bau(nitro), .1, -.12, -.3, 1.2, -.08), 3: halter(bau(b => magnet(b, true)), -PI / 2 + .5, .0, 0, 1.22, -.22) }, 256); return aus;
+}
 // Startlicht, das der Marienkäfer an seinen vier Schnüren hält (die Schnüre enden bei y = -2.5)
 export async function startlicht(name = 'Licht') {
   const { Build, FIG, G, PAT } = gfx, PI = Math.PI, b = new Build(), Z = 0x1c1d26, R = 0x343845, GELB = 0xffc21a, STAHL = 0xaab4c2;

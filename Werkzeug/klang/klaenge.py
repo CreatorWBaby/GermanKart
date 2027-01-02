@@ -46,10 +46,17 @@ def alle(ziel):
     for i in range(46): rauschen(a, z.random() * .95, .012, lambda u: 6500, .3, .5 * z.random(), .001, .01, z)
     for v in (1, 1.26): ton(a, .05, .75, lambda u: 130 * v * (1 + .75 * min(1, u * 2.2)), .42, 'saege', .015, .35, .012)
     raus(ziel, 'schub_wurst', a, .9)
-    # Kaffee: zwei Blubber, dann pfeift der Kessel kurz hoch
-    a = feld(.85)
-    for i, f in enumerate((300, 410, 360)): ton(a, i * .06, .07, lambda u: f * (1 + 1.3 * u), .6, 'sinus', .006, .03)
-    ton(a, .17, .55, lambda u: 1250 + 1150 * u ** .5, .38, 'sinus', .03, .3, .015); ton(a, .17, .55, lambda u: 1870 + 1730 * u ** .5, .2, 'sinus', .03, .3, .015); rauschen(a, .15, .6, lambda u: 6000, .8, .3, .03, .4); raus(ziel, 'schub_kaffee', a, .8)
+    # Nitro: das Ventil knackt und zischt kalt auf, dann zündet es mit einem tiefen Schlag und einer brüllenden blauen Flamme
+    a = feld(.55); z = random.Random(21); rauschen(a, 0, .012, lambda u: 5200, .3, 1, .0005, .008, z); glocke(a, .004, 2350, .35, .05); rauschen(a, .02, .5, lambda u: 7200 - 3600 * u, .55, .7, .01, .3, z); rauschen(a, .02, .42, lambda u: 2400 + 2600 * u, .8, .3, .03, .2, z); raus(ziel, 'nitro', a, .7)
+    a = feld(1.25); z = random.Random(22); ton(a, .03, .5, lambda u: 46 + 120 * exp(-u * 9), 1.1, 'sinus', .002, .3); rauschen(a, .03, .09, lambda u: 2600 * (1 - u) + 300, .5, 1, .001, .05, z)
+    rauschen(a, .05, 1.15, lambda u: 620 + 900 * sin(math.pi * min(1, u * 1.15)), .42, .75, .02, .6, z); rauschen(a, .05, 1.05, lambda u: 3200 + 2400 * u, .5, .3, .05, .6, z); ton(a, .05, 1, lambda u: 74 + 96 * u ** .6, .42, 'saege', .02, .5, .02); ton(a, .06, .9, lambda u: 148 + 192 * u ** .6, .2, 'saege', .03, .5, .025)
+    for i in range(16): rauschen(a, .1 + z.random() * .8, .018, lambda u: 1400, .4, .35 * z.random(), .001, .012, z)
+    raus(ziel, 'schub_nitro', a, .9)
+    # Magnet: das Eisen klackt an, dann summt das Feld pulsierend und zieht immer höher
+    a = feld(1.5); z = random.Random(23); glocke(a, 0, 520, .5, .09, ((1, 1), (2.31, .7), (4.1, .5), (6.7, .3))); ton(a, 0, .12, lambda u: 150 - 90 * u, .8, 'sinus', .002, .07)
+    b = feld(1.5); ton(b, .05, 1.35, lambda u: 82 * (1 + .9 * u), .6, 'saege', .05, .5, .01); ton(b, .05, 1.35, lambda u: 123.5 * (1 + .9 * u), .4, 'saege', .06, .5, .012); ton(b, .05, 1.35, lambda u: 330 * (1 + 1.1 * u), .22, 'eckig', .08, .5, .02); rauschen(b, .05, 1.3, lambda u: 1100 + 2300 * u, .18, .35, .08, .5, z)
+    for i, x in enumerate(b): u = i / R; a[i] += x * (.55 + .45 * sin(PI2 * (9 * u + 4 * u * u)))
+    raus(ziel, 'magnet', a, .82)
     # Traumstart: Motor heult auf, die Gänge greifen
     a = feld(1.35)
     for t0, d, u0, u1 in ((0, .3, 95, 240), (.27, .36, 150, 330), (.6, .65, 200, 460)): ton(a, t0, d, lambda u: u0 + (u1 - u0) * u, .6, 'saege', .01, .09); ton(a, t0, d, lambda u: (u0 + (u1 - u0) * u) * 1.505, .25, 'eckig', .01, .09); rauschen(a, t0, .09, lambda u: 1800, .5, .7, .002, .07)
@@ -109,4 +116,4 @@ def gewitter(ziel):
     rauschen(a, .02, .5, lambda u: 2600 * (1 - u) ** 2 + 200, .35, 1.3, .002, .4, z); ton(a, .01, .5, lambda u: 120 * (1 - .65 * u), 1.1, 'saege', .003, .35)
     for i in range(5): rauschen(a, .22 + i * .3 + z.random() * .1, .75, lambda u: 210 - 110 * u, .4, .8 * .72 ** i, .1, .5, z)
     raus(ziel, 'donner', a, .95)
-{'gewitter': gewitter, 'drift': drift}.get(sys.argv[-1], alle)(sys.argv[1])
+if __name__ == '__main__': {'gewitter': gewitter, 'drift': drift}.get(sys.argv[-1], alle)(sys.argv[1])

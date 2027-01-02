@@ -334,7 +334,7 @@ void AKartSteuerung::Aendern(int32 R)
 	Uebernehmen();
 }
 // Zeiten der Startanimation in Sekunden: die Landung von S, P und X, der Lack, der Glanz, der Flug an den Platz im Ladebild
-static constexpr float MARKE_TROPFEN = 1.45f, MARKE_WEG = 4.5f, MARKE_ENDE = 4.9f; // das Logo von NVIDIA fällt von vorn nach hinten ins Wasser, aus den Wellen wird DLSS, dann wird es schwarz
+static constexpr float MARKE_TROPFEN = 1.45f, MARKE_WEG = 5.0f, MARKE_ENDE = 5.5f; // das Logo von NVIDIA fällt von vorn nach hinten ins Wasser, aus den Wellen wird DLSS, dann wird es schwarz
 static constexpr float V_LANDUNG[3] = { 1.15f, 1.75f, 2.40f }, V_LACK = 2.80f, V_GLANZ = 3.80f, V_WEG = 4.70f, V_ENDE = 5.20f, V_FAHRT = .95f, V_SPRUNG = .70f; // Fahrt: so lange fährt jeder Buchstabe heran, ab dem Sprung hebt er von der Straße ab
 // Startanimation: einmal je Programmstart, jede Taste überspringt sie. Die 3D-Szene ruht so lange, damit sie auch beim allerersten Start flüssig läuft
 bool AKartSteuerung::Vorspannen(float Dt)
@@ -344,7 +344,7 @@ bool AKartSteuerung::Vorspannen(float Dt)
 	// Die Lizenz von DLSS verlangt Logo und Nennung beim Start. Das Logo fällt als Ganzes, unverzerrt, in der Fassung für schwarzen Grund und ohne Effekte. Frühestens nach gut einer Sekunde überspringbar
 	if (GK_DLSS && Marke >= 0)
 	{
-		const float Vor = Marke; Marke += FMath::Min(Dt, 1 / 30.f); if (K) K->Stumm(true); if (Vor < MARKE_TROPFEN && Marke >= MARKE_TROPFEN) Ton(TEXT("tropfen"), .95f); if (bTest) { static int32 Nr = 0; if (Marke > Nr * .1f) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrtN%02d.png"), Nr++), true, false); }
+		const float Vor = Marke; Marke += FMath::Min(Dt, 1 / 30.f); if (K) K->Stumm(true); if (Vor < MARKE_TROPFEN - .6f && Marke >= MARKE_TROPFEN - .6f) Ton(TEXT("tropfen"), 1); if (bTest) { static int32 Nr = 0; if (Marke > Nr * .1f) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fahrtN%02d.png"), Nr++), true, false); }
 		if (Marke >= MARKE_ENDE) Marke = -1; else if (Marke > 1.3f && Marke < MARKE_WEG && (WasInputKeyJustPressed(EKeys::AnyKey) || WasInputKeyJustPressed(EKeys::LeftMouseButton))) Marke = MARKE_WEG - .001f; return true;
 	}
 	const float Alt = Vorspann; Vorspann += FMath::Min(Dt, 1 / 30.f); if (K) K->Stumm(true); auto Bei = [&](float z) { return Alt < z && Vorspann >= z; };
@@ -357,7 +357,7 @@ bool AKartSteuerung::Vorspannen(float Dt)
 // Das Menü erscheint erst, wenn die Grafikkarte alle Oberflächen der Szene vorbereitet hat und die Texturen scharf sind. Höchstens 25 Sekunden, damit nie etwas hängen bleibt
 void AKartSteuerung::Szene(float Dt)
 {
-	if (!GK::Ablauf().bTitel) return; if (bSzeneDa) { Schleier = FMath::Max(0.f, Schleier - FMath::Min(Dt, .05f) * 2.5f); return; }
+	if (!GK::Ablauf().bTitel) return; if (bSzeneDa) { Schleier = FMath::Max(0.f, Schleier - FMath::Min(Dt, .05f) * 1.15f); return; }
 	const double Jetzt = FPlatformTime::Seconds(); if (SzeneAb == 0) SzeneAb = Jetzt; const float t = Jetzt - SzeneAb; const AKartFigur* K = Cast<AKartFigur>(GetPawn());
 	const int32 Offen = PipelineStateCache::NumActivePrecacheRequests(), Matsch = IStreamingManager::Get().GetTextureStreamingManager().GetNumWantingResources(); const int32 Neu = PipelineStateCache::GetPSORuntimeCreationStats().TotalPSOCreations;
 	// Ruhe heißt: nichts in der Warteschlange, im letzten Bild kam keine Oberfläche dazu, und das Bild hat nicht gestockt
@@ -615,7 +615,7 @@ void AKartAnzeige::Coins(int32 n, float X, float Y, float G) { const FString T =
 void AKartAnzeige::Zeichen_(const TCHAR* N, float X, float Y, float G) { if (const TObjectPtr<UTexture2D>* t = Vorschau.Find(N)) { FCanvasTileItem T(FVector2D(X, Y), (*t)->GetResource(), FVector2D(G, G), FLinearColor::White); T.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(T); } }
 static const FLinearColor MEDAILLE[3] = { FLinearColor(1, .62f, .06f), FLinearColor(.62f, .7f, .8f), FLinearColor(.72f, .32f, .1f) };
 // Logo von NVIDIA, unverändert und immer auf ruhigem Weiß mit dem vorgeschriebenen Abstand, der Rand gehört schon zum Bild
-void AKartAnzeige::Marke(float X, float Y, float Breit) { if (const TObjectPtr<UTexture2D>* t = Vorschau.Find(TEXT("Nvidia")); t && *t) { FCanvasTileItem I(FVector2D(X - Breit / 2, Y - Breit / 8), (*t)->GetResource(), FVector2D(Breit, Breit / 4), FLinearColor::White); I.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(I); } }
+void AKartAnzeige::Marke(float X, float Y, float Breit, float Deck) { if (const TObjectPtr<UTexture2D>* t = Vorschau.Find(TEXT("Nvidia")); t && *t) { FCanvasTileItem I(FVector2D(X - Breit / 2, Y - Breit / 8), (*t)->GetResource(), FVector2D(Breit, Breit / 4), FLinearColor(1, 1, 1, Deck)); I.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(I); } }
 // Mitwirkende und die Nennungen, die die Lizenzen verlangen
 void AKartAnzeige::Abspann(const AKartSteuerung& S)
 {
@@ -701,7 +701,7 @@ void AKartAnzeige::Regeln(const AKartFigur& K)
 void AKartAnzeige::Gefahr(const AKartFigur& K)
 {
 	const GK::FKart& k = K.Kart; if (K.Zu()) return; int32 I = 0; FString T, W; bool Eilig = false; const double Zw = K.Rennen.Verfolger(0);
-	if (k.Kuckuck > 0) { I = GK::I_UHR; T = TEXT("Remple jemanden an!"); W = FString::FromInt(FMath::CeilToInt32(k.Kuckuck)); Eilig = k.Kuckuck < 3; } else if (k.Zettel > GK::ZETTEL_AN) { I = GK::I_ZETTEL; T = TEXT("Gewitter über dir"); Eilig = true; } else if (Zw > 0) { I = GK::I_ZWERG; T = TEXT("Suchhelm hinter dir"); W = FString::Printf(TEXT("%.0f m"), Zw); Eilig = Zw < 25; } else if (k.Wirr > 0) { I = GK::I_SCHILD; T = TEXT("Links ist rechts, rechts ist links"); } else if (k.Zettel > 0) { I = GK::I_ZETTEL; T = TEXT("Geschrumpft, du fährst langsamer"); } if (!I) return;
+	if (k.Rakete > 0 && k.Aufholen > 0) { I = GK::I_RAKETE; T = K.Rennen.Aufholziel() == 6 ? TEXT("Aufholjagd bis Platz 6") : TEXT("Aufholjagd, bis du Anschluss hast"); W = FString::Printf(TEXT("%d."), k.Platz); } else if (k.Kuckuck > 0) { I = GK::I_UHR; T = TEXT("Remple jemanden an!"); W = FString::FromInt(FMath::CeilToInt32(k.Kuckuck)); Eilig = k.Kuckuck < 3; } else if (k.Zettel > GK::ZETTEL_AN) { I = GK::I_ZETTEL; T = TEXT("Gewitter über dir"); Eilig = true; } else if (Zw > 0) { I = GK::I_ZWERG; T = TEXT("Suchhelm hinter dir"); W = FString::Printf(TEXT("%.0f m"), Zw); Eilig = Zw < 25; } else if (k.Wirr > 0) { I = GK::I_SCHILD; T = TEXT("Links ist rechts, rechts ist links"); } else if (k.Zettel > 0) { I = GK::I_ZETTEL; T = TEXT("Geschrumpft, du fährst langsamer"); } if (!I) return;
 	const float B = Canvas->ClipX, Y = Canvas->ClipY - 190 * M, w = Breite(T, 34 * M) + (W.IsEmpty() ? 0 : Breite(W, 46 * M) + 30 * M) + 120 * M, X = B / 2 - w / 2; Kasten(X, Y, w, 76 * M, Eilig ? FLinearColor(.7f, .02f, .01f, .85f) : FLinearColor(.01f, .008f, .05f, .75f)); ItemBild(I, X + 8 * M, Y + 4 * M, 68 * M); Text(T, X + 90 * M, Y + 22 * M, 34 * M); if (!W.IsEmpty()) Text(W, X + w - 22 * M, Y + 15 * M, 46 * M, FLinearColor(1, .85f, .3f), 1);
 }
 // Gerade geholte Achievements liegen über allem anderen
@@ -758,22 +758,22 @@ void AKartAnzeige::Auftakt(float t)
 {
 	const float B = Canvas->ClipX, H = Canvas->ClipY, a = t - MARKE_TROPFEN; Kasten(0, 0, B, H, FLinearColor::Black);
 	if (!Wasserbild) if (UMaterialInterface* W = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materialien/M_Vorspannwasser"))) Wasserbild = UMaterialInstanceDynamic::Create(W, this);
-	if (Wasserbild) { Wasserbild->SetScalarParameterValue(TEXT("Zeit"), t + 20); Wasserbild->SetScalarParameterValue(TEXT("Alter"), a); Wasserbild->SetScalarParameterValue(TEXT("Form"), FMath::SmoothStep(.55f, 1.5f, a)); Wasserbild->SetScalarParameterValue(TEXT("Breite"), B / H); Wasserbild->SetScalarParameterValue(TEXT("Ruhig"), 1 - FMath::SmoothStep(-.1f, .15f, a)); FCanvasTileItem I(FVector2D(0, 0), Wasserbild->GetRenderProxy(), FVector2D(B, H)); I.BlendMode = SE_BLEND_Opaque; Canvas->DrawItem(I); }
+	if (Wasserbild) { Wasserbild->SetScalarParameterValue(TEXT("Zeit"), t + 20); Wasserbild->SetScalarParameterValue(TEXT("Alter"), a); Wasserbild->SetScalarParameterValue(TEXT("Form"), FMath::SmoothStep(.95f, 2.1f, a)); Wasserbild->SetScalarParameterValue(TEXT("Breite"), B / H); Wasserbild->SetScalarParameterValue(TEXT("Ruhig"), 1 - FMath::SmoothStep(-.1f, .15f, a)); FCanvasTileItem I(FVector2D(0, 0), Wasserbild->GetRenderProxy(), FVector2D(B, H)); I.BlendMode = SE_BLEND_Opaque; Canvas->DrawItem(I); }
 	// erst kurz vor der Kamera, dann fällt es immer schneller weg. Nur die Größe ändert sich, sonst nichts
-	const float p = FMath::Clamp((t - .85f) / (MARKE_TROPFEN - .85f), 0.f, 1.f), Breit = 1 / FMath::Lerp(1 / (1500.f - 90 * FMath::Min(t, .85f)), 1 / 300.f, p * p) * M; if (a < .05f) Marke(B / 2, H * .47f, Breit);
-	// Gischt: tausende feine Tropfen aus zerreißenden Wasserfäden, geworfen wie im echten Raum und mit derselben Kamera gesehen wie das Wasser
-	if (a > 0 && a < 1.5f)
+	const float p = FMath::Clamp((t - .85f) / (MARKE_TROPFEN - .85f), 0.f, 1.f), Breit = 1 / FMath::Lerp(1 / (1500.f - 90 * FMath::Min(t, .85f)), 1 / 300.f, p * p) * M; if (a < .16f) Marke(B / 2, H * FMath::Lerp(.47f, .517f, p * p), a > 0 ? Breit / (1 + a * .9f) : Breit, 1 - FMath::SmoothStep(.02f, .16f, a)); // taucht ein und verschwindet in der Tiefe
+	// Einzelne scharfe Tropfen aus der Flüssigkeitsrechnung (Daten/Spritzer.bin: Abflugzeit, Ort, Tempo), mit derselben Kamera gesehen wie das Wasser
+	if (Tropfen.IsEmpty()) { TArray<uint8> Roh; FFileHelper::LoadFileToArray(Roh, *(FPaths::ProjectContentDir() / TEXT("Daten/Spritzer.bin"))); static_assert(sizeof(FTropfen) == 28); Tropfen.SetNumZeroed(FMath::Max(1, Roh.Num() / 28)); if (Roh.Num() >= 28) FMemory::Memcpy(Tropfen.GetData(), Roh.GetData(), Tropfen.Num() * 28); }
+	if (a > 0 && a < 2.4f)
 	{
-		TArray<FCanvasUVTri> D; D.Reserve(24000); FRandomStream R(19); const FVector3f Au(0, 3.7f, -2.75f), Fw = (FVector3f(0, .1f, .05f) - Au).GetSafeNormal(), Ob = FVector3f::CrossProduct(Fw, FVector3f(1, 0, 0)); const float G = 15;
+		TArray<FCanvasUVTri> D; D.Reserve(20000); FRandomStream R(19); const FVector3f A0(0, 3.7f, -2.75f), Au = A0 + FVector3f(.07f * FMath::Sin(t * .8f), -.035f * t, .02f * t), Fw = (FVector3f(0, .1f, .05f) - A0).GetSafeNormal(), Ob = FVector3f::CrossProduct(Fw, FVector3f(1, 0, 0)); const float G = 13, Zug = .5f;
 		auto Sicht = [&](const FVector3f& P, float& z) { const FVector3f d = P - Au; z = FMath::Max(.3f, FVector3f::DotProduct(d, Fw)); return FVector2D(B / 2 + d.X / z * 1.55f * H / 2, H / 2 - FVector3f::DotProduct(d, Ob) / z * 1.55f * H / 2); };
-		for (int32 k = 0; k < 3400; k++)
+		for (const FTropfen& T0 : Tropfen)
 		{
-			const int32 Fd = k % 34; FRandomStream F(Fd * 77 + 5); const bool bDunst = k % 9 == 0; const float w = Fd * UE_TWO_PI / 34 + F.FRandRange(-.12f, .12f) + R.FRandRange(-.07f, .07f) * (1 + 3 * R.FRand()), Kr = F.FRandRange(.5f, 1.15f), St = FMath::Pow(R.FRand(), .7f);
-			const float Ab = R.FRandRange(0, .10f), t2 = a - Ab, vr = (.5f + 2.3f * St) * Kr * (bDunst ? .6f : 1), vy = (1.4f + 5.0f * St) * Kr * (bDunst ? .55f : 1), r0 = R.FRandRange(.25f, .5f), Zug = bDunst ? 3.2f : .7f; if (t2 <= 0) continue;
-			auto Ort = [&](float u) { const float e = (1 - FMath::Exp(-Zug * u)) / Zug; return FVector3f(FMath::Cos(w) * (r0 + vr * e), .05f + (vy + G / Zug) * e - G / Zug * u, FMath::Sin(w) * (r0 + vr * e)); };
-			const FVector3f P = Ort(t2); if (P.Y < -.05f) continue; float z0, z1; const FVector2D p0 = Sicht(Ort(FMath::Max(0.f, t2 - .009f)), z0), p1 = Sicht(Ort(t2 + .009f), z1), Mi = (p0 + p1) / 2; FVector2D q = p1 - p0; const float Lg = q.Size() / 2; q = Lg > .01f ? q / (2 * Lg) : FVector2D(1, 0); const FVector2D m(-q.Y, q.X);
-			const float g = (bDunst ? R.FRandRange(.05f, .13f) * (1 + 1.6f * t2) : .0045f + .017f * FMath::Pow(R.FRand(), 5.f)) * 1.55f * H / 2 / z1, l = g + Lg, f = bDunst ? .10f * FMath::Clamp(1.1f - t2, 0.f, 1.f) : FMath::Min(1.f, g / (1.1f * M)) * R.FRandRange(.45f, .95f) * FMath::Sqrt(g / l) * FMath::Clamp((1.5f - a) * 4, 0.f, 1.f), gr = FMath::Max(g, 1.1f * M);
-			const FLinearColor K(.80f, .90f, .96f, f), N0(.70f, .84f, .92f, 0); const int32 n = bDunst ? 12 : 6; auto Rd = [&](int32 e) { const float y = e * UE_TWO_PI / n; return Mi + q * FMath::Cos(y) * (bDunst ? g : FMath::Max(l, gr)) * 1.25f + m * FMath::Sin(y) * gr * 1.25f; }; for (int32 e = 0; e < n; e++) { FCanvasUVTri T; T.V0_Pos = Mi; T.V1_Pos = Rd(e); T.V2_Pos = Rd(e + 1); T.V0_Color = K; T.V1_Color = T.V2_Color = N0; D.Add(T); if (!bDunst) D.Add(T); }
+			const float gr0 = FMath::Pow(R.FRand(), 4.f), Hell = R.FRandRange(.35f, .9f), u = a - T0.T; if (u <= 0 || u > 1.3f) continue;
+			auto Ort = [&](float s) { const float e = (1 - FMath::Exp(-Zug * s)) / Zug; return FVector3f(T0.X.X + T0.V.X * e, T0.X.Y + (T0.V.Y + G / Zug) * e - G / Zug * s, T0.X.Z + T0.V.Z * e); };
+			const FVector3f P = Ort(u); if (P.Y < -.02f) continue; float z0, z1; const FVector2D p0 = Sicht(Ort(FMath::Max(0.f, u - .007f)), z0), p1 = Sicht(Ort(u + .007f), z1), Mi = (p0 + p1) / 2; if (z1 < 1.2f) continue; FVector2D q = p1 - p0; const float Lg = q.Size() / 2; q = Lg > .01f ? q / (2 * Lg) : FVector2D(1, 0); const FVector2D m(-q.Y, q.X);
+			const float g = (.0035f + .010f * gr0) * 1.55f * H / 2 / z1, l = g + Lg, f = FMath::Min(1.f, g / (1.1f * M)) * Hell * FMath::Sqrt(g / l) * FMath::Min(1.f, u * 20), gr = FMath::Max(g, 1.1f * M); const FLinearColor K(.84f, .92f, .97f, f), N0(.70f, .84f, .92f, 0); auto Rd = [&](int32 e) { const float y = e * UE_TWO_PI / 6; return Mi + q * FMath::Cos(y) * FMath::Max(l, gr) * 1.25f + m * FMath::Sin(y) * gr * 1.25f; };
+			for (int32 e = 0; e < 6; e++) { FCanvasUVTri T; T.V0_Pos = Mi; T.V1_Pos = Rd(e); T.V2_Pos = Rd(e + 1); T.V0_Color = K; T.V1_Color = T.V2_Color = N0; D.Add(T); D.Add(T); }
 		}
 		if (D.Num()) { FCanvasTriangleItem I(D, GWhiteTexture); I.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(I); }
 	}
@@ -785,7 +785,7 @@ void AKartAnzeige::Vorspann(const AKartSteuerung& S)
 {
 	if (GK_DLSS && S.Marke >= 0) { Auftakt(S.Marke); return; }
 	static constexpr float ORT[3][4] = { { .0181f, .0055f, .3525f, .9932f }, { .3149f, .0055f, .6667f, .9828f }, { .6157f, .0172f, .9941f, .9828f } }; // Ausschnitte im Logo, von vorspann.ps1 ausgegeben
-	const float t = S.Vorspann, B = Canvas->ClipX, H = Canvas->ClipY, q = FMath::SmoothStep(V_WEG, V_ENDE - .08f, t); auto Weich = [](float a, float b, float x) { return FMath::SmoothStep(a, b, x); };
+	const float t = S.Vorspann, B = Canvas->ClipX, H = Canvas->ClipY, q = 0; auto Weich = [](float a, float b, float x) { return FMath::SmoothStep(a, b, x); };
 	TArray<FCanvasUVTri> D; auto Ecke = [&](FVector2D a, FVector2D b, FVector2D c, FLinearColor fa, FLinearColor fb, FLinearColor fc) { FCanvasUVTri x; x.V0_Pos = a; x.V1_Pos = b; x.V2_Pos = c; x.V0_Color = fa; x.V1_Color = fb; x.V2_Color = fc; D.Add(x); };
 	auto Viereck = [&](FVector2D a, FVector2D b, FVector2D c, FVector2D d, FLinearColor fa, FLinearColor fb, FLinearColor fc, FLinearColor fd) { Ecke(a, b, c, fa, fb, fc); Ecke(a, c, d, fa, fc, fd); };
 	auto Malen = [&](ESimpleElementBlendMode W) { if (D.Num()) { if (W == SE_BLEND_Additive) for (FCanvasUVTri& x : D) for (FLinearColor* f : { &x.V0_Color, &x.V1_Color, &x.V2_Color }) *f = FLinearColor(f->R * f->A, f->G * f->A, f->B * f->A, 1); /* diese Mischung kennt keine Deckkraft */ FCanvasTriangleItem I(D, GWhiteTexture); I.BlendMode = W; Canvas->DrawItem(I); D.Reset(); } }; auto Mit = [](FLinearColor F, float a) { F.A = a; return F; };
@@ -860,12 +860,14 @@ void AKartAnzeige::Vorspann(const AKartSteuerung& S)
 	for (int32 k = 0; k < 4; k++) { static constexpr float STELLE[4][4] = { { .30f, .10f, .22f, 90 }, { .62f, .22f, .42f, 80 }, { .70f, .86f, .50f, 70 }, { .955f, .09f, .62f, 210 } }; const float a = (t - V_GLANZ - STELLE[k][2]) / .45f; if (a > 0 && a < 1) Stern(LO + FVector2D(STELLE[k][0] * LB, STELLE[k][1] * LH), STELLE[k][3] * M * FMath::Sin(a * UE_PI), a * 1.6f, FMath::Sin(a * UE_PI)); }
 	if (Blitz > .02f) Viereck(FVector2D(0, 0), FVector2D(B, 0), FVector2D(B, H), FVector2D(0, H), Mit(FLinearColor(.72f, .50f, 1), Blitz * .45f), Mit(FLinearColor(.72f, .50f, 1), Blitz * .45f), Mit(FLinearColor(.72f, .50f, 1), Blitz * .45f), Mit(FLinearColor(.72f, .50f, 1), Blitz * .45f)); Malen(SE_BLEND_Additive);
 	if (const TObjectPtr<UTexture2D>* Lo = Vorschau.Find(TEXT("Logo")); Lo && q > .35f) { FCanvasTileItem I(LO, (*Lo)->GetResource(), FVector2D(LB, LH), FLinearColor(1, 1, 1, Weich(.35f, 1, q))); I.BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(I); }
-	if (t < .4f) Kasten(0, 0, B, H, FLinearColor(0, 0, 0, 1 - Weich(0, .4f, t))); // aus dem Schwarz
+	if (const float f = FMath::Max(1 - Weich(0, .4f, t), Weich(V_WEG, V_ENDE - .06f, t)); f > 0) Kasten(0, 0, B, H, FLinearColor(0, 0, 0, f)); // aus dem Schwarz und am Ende wieder ins Schwarz
 }
 // Ladebild: Logo, ein rollender Reifen auf einer Zielflaggen-Bahn und ein Tipp
 void AKartAnzeige::Ladebild(const AKartSteuerung& S)
 {
-	const float D = FMath::SmoothStep(0.f, 1.f, S.Schleier), B = Canvas->ClipX, H = Canvas->ClipY, X0 = B / 2 - 480 * M, L = 960 * M, Y = H * .69f, R = 74 * M; const double t = FPlatformTime::Seconds(); Kasten(0, 0, B, H, FLinearColor(.012f, .007f, .045f, D));
+	// Erst wird das Ladebild schwarz, dann kommt das Spiel aus dem Schwarz
+	if (S.Schleier < .5f) { Kasten(0, 0, Canvas->ClipX, Canvas->ClipY, FLinearColor(0, 0, 0, FMath::SmoothStep(0.f, .5f, S.Schleier))); return; }
+	const float D = 1, B = Canvas->ClipX, H = Canvas->ClipY, X0 = B / 2 - 480 * M, L = 960 * M, Y = H * .69f, R = 74 * M; const double t = FPlatformTime::Seconds(); Kasten(0, 0, B, H, FLinearColor(.012f, .007f, .045f, D));
 	for (int32 i = -2; i < 16; i++) { const float x = (i + FMath::Frac(t * .12)) * B / 14, s = H * .28f; FCanvasTriangleItem a(FVector2D(x + s, 0), FVector2D(x + s + 60 * M, 0), FVector2D(x - s, H), GWhiteTexture), b(FVector2D(x + s + 60 * M, 0), FVector2D(x - s, H), FVector2D(x - s + 60 * M, H), GWhiteTexture); for (FCanvasTriangleItem* q : { &a, &b }) { q->SetColor(FLinearColor(.16f, .07f, .34f, (bLinear ? .087f : .16f) * D)); q->BlendMode = SE_BLEND_Translucent; Canvas->DrawItem(*q); } }
 	if (D < .98f) return; Kopf(H * .2f, 150 * M, true); const float g = 15 * M, P = FMath::Clamp(S.Fortschritt, 0.f, 1.f), xr = X0 + L * P;
 	Kasten(X0 - 8 * M, Y - 8 * M, L + 16 * M, 2 * g + 16 * M, FLinearColor(.02f, .015f, .06f, 1)); for (int32 i = 0; i < 64; i++) for (int32 j = 0; j < 2; j++) { const bool An = i * g < L * P, W = (i + j) % 2 == 0; Kasten(X0 + i * g, Y + j * g, g + .5f, g + .5f, An ? W ? FLinearColor(1, .50f, .04f) : FLinearColor(1, .78f, .16f) : W ? FLinearColor(.20f, .18f, .32f) : FLinearColor(.07f, .06f, .14f)); }
@@ -877,6 +879,7 @@ void AKartAnzeige::Ladebild(const AKartSteuerung& S)
 	Kreis(R * .21f, FLinearColor(.3f, .33f, .42f)); Kreis(R * .16f, FLinearColor(1, .45f, .03f)); for (int32 i = 0; i < 5; i++) Strebe(w + i * UE_TWO_PI / 5, R * .08f, R * .12f, R * .02f, R * .02f, FLinearColor(.25f, .08f, .01f));
 	Text(TEXT("Lädt ..."), B / 2, Y + 62 * M, 44 * M, FLinearColor::White, .5f); static const TCHAR* TIPP[] = { TEXT("Tipp: Lange driften bringt beim Loslassen einen stärkeren Schub."), TEXT("Tipp: Mit SPX Coins kaufst du neue Teile und weitere Cups."), TEXT("Tipp: In der Werkstatt kannst du Teile zwischen Fahrzeugen tauschen.") };
 	static const int32 n = FMath::Rand() % UE_ARRAY_COUNT(TIPP); Text(TIPP[n], B / 2, Y + 132 * M, 30 * M, FLinearColor(1, .88f, .55f), .5f);
+	if (const float f = FMath::Max(1 - FMath::SmoothStep(.5f, 1.f, S.Schleier), S.SzeneAb > 0 ? 1 - FMath::SmoothStep(.05f, .45f, float(FPlatformTime::Seconds() - S.SzeneAb)) : 1); f > 0) Kasten(0, 0, B, H, FLinearColor(0, 0, 0, f));
 }
 void AKartAnzeige::Zeichne()
 {

@@ -79,11 +79,11 @@ constexpr double WEIT = 1.25;
 		double RundenStart = 0, Letzte = 0, Beste = 0;
 		uint32 Ereignisse = 0;
 		// Nur im Rennen mit Gegnern: Items, Platz und Zielzeit
-		double Schirm = 0, Rakete = 0, Blitz = 0, Los = 0, Fertig = 0, Faktor = 1, Masse = 1, Endtempo = 1, Anzug = 1, Wendig = 1, Gras = .5, Lade = 1, Nass = 0, Eis = 0, Sprung = 0, Hilft = 0; bool Hilfe = false; // aus Kart und Reifen, dazu die Lenkhilfe
+		double Schirm = 0, Rakete = 0, Blitz = 0, Los = 0, Fertig = 0, Faktor = 1, Masse = 1, Endtempo = 1, Anzug = 1, Wendig = 1, Gras = .5, Lade = 1, Nass = 0, Eis = 0, Sprung = 0, Hilft = 0, Aufholen = 0; bool Letzter = false; /* hat die Rakete als Letzter bekommen */ bool Hilfe = false; // aus Kart und Reifen, dazu die Lenkhilfe
 		 int32 Item = 0, ItemN = 0, Platz = 1; bool Wunsch = false, Finale = false;
 		// Kran, Abkürzung und Hammer
 		double Kran = 0, KranS = 0, KranD = 0, Flug = 0, FlugS = 0, fx = 0, fy = 0, fz = 0, Platt = 0; int32 FlugNr = 0; bool Fest() const { return Weg0 > 0 || Heben > 0 || Kran > 0 || Flug > 0 || Raus > 0; }
-		// Abschleppseil, Umleitung, Kuckucksuhr und Strafzettel. Raus: von der Kehrmaschine geholt (Rennzeit). Herz: Lebkuchenherzen im Arena-Kampf
+		// Magnet, Umleitung, Kuckucksuhr und Strafzettel. Raus: von der Kehrmaschine geholt (Rennzeit). Herz: Lebkuchenherzen im Arena-Kampf
 		double Zug = 0, Langsam = 0, Wirr = 0, Kuckuck = 0, KuckuckS = 0, Zettel = 0, ZettelS = 0, Raus = 0, HerzS = 0; int32 Herz = 0, Team = 0;
 		int32 StufeJetzt(const FFahrwerte& W) const { return Ladung >= W.Stufe[2] ? 3 : Ladung >= W.Stufe[1] ? 2 : Ladung >= W.Stufe[0] ? 1 : 0; }
 	};

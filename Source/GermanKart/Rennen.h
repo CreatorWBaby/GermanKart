@@ -31,6 +31,7 @@ namespace GK
 		void Schritt(TConstArrayView<FEingabe> Eingaben, double WellenZeit, bool bKi = false); // je Mensch eine Eingabe
 		bool Fertig(int32 i) const { return K[i].Fertig > 0 || K[i].Raus > 0 || bEnde; }
 		// K.-o.: wie viele noch fahren, wann die Kehrmaschine kommt und wer dann dran ist. Arena: Restzeit. Team: Punkte nach dem Stand gerade
+		int32 Aufholziel() const { return FMath::Clamp(Noch() / 2, 1, 6); } // bis zu diesem Platz zieht die Rakete den Letzten
 		int32 Noch() const { int32 n = 0; for (const FKart& k : K) n += !(k.Raus > 0); return n; }
 		double KoZeit() const { return KO_START + (K.Num() - Noch()) * KO_TAKT - K[0].Uhr * DT; } int32 Letzter() const { for (int32 i = Folge.Num() - 1; i >= 0; i--) if (!(K[Folge[i]].Raus > 0)) return Folge[i]; return 0; }
 		double Rest() const { return FMath::Clamp(JAGD_T - K[0].Uhr * DT, 0., JAGD_T); } void TeamPunkte(int32 (&P)[2]) const; int32 TeamSieger() const;

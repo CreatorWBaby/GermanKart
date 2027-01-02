@@ -8,11 +8,11 @@ namespace GK
 	static double Winkel(double a) { return Mod(a + PI, 2 * PI) - PI; }
 	static double Weit(double x, double z) { return FMath::Sqrt(x * x + z * z); }
 	constexpr double R_KART = 1.15, ZWERG_V = 42, ZWERG_T = 9;
-	const TCHAR* ItemName(int32 I) { switch (I) { case I_WURST: return TEXT("Energy Drink"); case I_BREZEL: return TEXT("Wurfhelm"); case I_SEIL: return TEXT("Abschleppseil"); case I_SCHILD: return TEXT("Umleitungsschild"); case I_UHR: return TEXT("Kuckucksuhr"); case I_ZETTEL: return TEXT("Gewitterblitz"); case I_FASS: return TEXT("Ölfass"); case I_SCHIRM: return TEXT("Glanzhelm"); case I_BLITZER: return TEXT("Blitzer"); case I_RAKETE: return TEXT("Metallrakete"); case I_ZWERG: return TEXT("Suchhelm"); case I_KAFFEE: return TEXT("Kaffee to go"); } return TEXT(""); }
+	const TCHAR* ItemName(int32 I) { switch (I) { case I_WURST: return TEXT("Energy Drink"); case I_BREZEL: return TEXT("Wurfhelm"); case I_SEIL: return TEXT("Magnet"); case I_SCHILD: return TEXT("Umleitungsschild"); case I_UHR: return TEXT("Kuckucksuhr"); case I_ZETTEL: return TEXT("Gewitterblitz"); case I_FASS: return TEXT("Ölfass"); case I_SCHIRM: return TEXT("Glanzhelm"); case I_BLITZER: return TEXT("Blitzer"); case I_RAKETE: return TEXT("Metallrakete"); case I_ZWERG: return TEXT("Suchhelm"); case I_KAFFEE: return TEXT("Nitro"); } return TEXT(""); }
 
 	// Gewichte je Item: ganz vorn, Mitte, ganz hinten. Vorn gibt es Schutz, hinten gibt es Tempo
 	struct FLos { int32 Item; double Vorn, Mitte, Hinten; };
-	static const FLos LOSE[] = { { I_WURST, 1, 6, 10 }, { I_BREZEL, 5, 4, 1 }, { I_FASS, 7, 2, 0 }, { I_SCHIRM, 6, 3, 1 }, { I_BLITZER, 0, 1, 1.5 }, { I_RAKETE, 0, 0, 6 }, { I_ZWERG, 0, 3, 2 }, { I_KAFFEE, 4, 5, 3 }, { I_SEIL, 0, 4, 4 }, { I_SCHILD, 3, 2, 0 }, { I_UHR, 0, 1, 1.5 }, { I_ZETTEL, 0, .15, .7 } };
+	static const FLos LOSE[] = { { I_WURST, 1, 6, 10 }, { I_BREZEL, 5, 4, 1 }, { I_FASS, 7, 2, 0 }, { I_SCHIRM, 6, 3, 1 }, { I_BLITZER, 0, 1, 1.5 }, { I_RAKETE, 0, 0, 6 }, { I_ZWERG, 0, 3, 2 }, { I_KAFFEE, 4, 5, 3 }, { I_SEIL, 0, 4, 4 }, { I_SCHILD, 3, 2, 0 }, { I_UHR, 0, 1, 1.5 }, { I_ZETTEL, 0, .07, .35 } };
 
 	double FRennen::Rel(double s, const FKart& k) const { return Mod(s - k.s + T->Laenge / 2, T->Laenge) - T->Laenge / 2; }
 	void FRennen::Melde(int32 Art, int32 Nr, int32 Wert) { const FKart& k = K[Nr]; Meldungen.Add({ Art, Nr, Wert, k.x, k.y, k.z }); }
@@ -55,7 +55,7 @@ namespace GK
 		int32 Da = 0; for (int32 q = G.Num() - 1; q >= 0; q--) if (G[q].Art == 4 && G[q].Wert == 1 && ++Da > 72) G[q].Leben = 0; // die ältesten verschwinden zuerst
 	}
 	void FRennen::Nimm(int32 i, int32 n) { K[i].Herz += n; K[i].HerzS = K[i].Uhr; Melde(M_HERZ, i, n); }
-	// Mit Schub rammen oder das Abschleppseil: ein Herz wechselt den Besitzer
+	// Mit Schub rammen oder der Magnet: ein Herz wechselt den Besitzer
 	void FRennen::Klau(int32 i, int32 j) { FKart& o = K[j]; if (o.Schutz > 0 || o.Rakete > 0 || o.Fest() || bEnde) return; o.Schutz = 1; if (o.Schirm > 0) Melde(M_SCHIRM, j); else if (o.Herz > 0) { o.Herz--; o.HerzS = o.Uhr; Melde(M_HERZ, j, -1); Nimm(i, 1); Melde(M_KLAU, i, j); } }
 	void FRennen::Knall(int32 i) { FKart& k = K[i]; k.Kuckuck = 0; Melde(M_KNALL, i); for (int32 j = 0; j < K.Num(); j++) if (Gegen(i, j) && Weit(K[j].x - k.x, K[j].z - k.z) < 5 && FMath::Abs(K[j].y - k.y) < 3) Treffen(j, .8); Treffen(i, 1.4); }
 	void FRennen::Jagd()
@@ -79,7 +79,7 @@ namespace GK
 		int32 Zwerge = 0; for (const FKart& o : K) Zwerge += o.Item == I_ZWERG; for (const FGeschoss& g : G) Zwerge += g.Art == 2; int32 Uhren = 0, Zettel = 0; for (const FKart& o : K) { Uhren += (o.Item == I_UHR) + (o.Kuckuck > 0); Zettel += o.Item == I_ZETTEL; } if (K[Folge[0]].ZettelS > 6) Zettel++;
 		for (const FLos& l : LOSE) { const double v = (l.Item == I_ZWERG && Zwerge > 2) || (l.Item == I_UHR && Uhren > 1) || (l.Item == I_ZETTEL && Zettel > 0) ? 0 : u < .5 ? FMath::Lerp(l.Vorn, l.Mitte, u * 2) : FMath::Lerp(l.Mitte, l.Hinten, u * 2 - 1); w.Add(v); Summe += v; }
 		double r = Z.FRand() * Summe; int32 n = 0; while (n < w.Num() - 1 && (r -= w[n]) > 0) n++;
-		k.Item = LOSE[n].Item; k.ItemN = k.Item == I_KAFFEE || (k.Item == I_WURST && u > .6) ? 3 : 1; Vergeben[FMath::Min(2, (k.Platz - 1) * 3 / K.Num())][k.Item]++;
+		k.Item = LOSE[n].Item; k.Letzter = k.Item == I_RAKETE && !T->bArena && K.Num() > 2 && k.Platz == Noch(); k.ItemN = k.Item == I_KAFFEE || (k.Item == I_WURST && u > .6) ? 3 : 1; Vergeben[FMath::Min(2, (k.Platz - 1) * 3 / K.Num())][k.Item]++;
 	}
 	void FRennen::Nutzen(int32 i, bool Hinten)
 	{
@@ -90,7 +90,7 @@ namespace GK
 		case I_WURST: k.Schub = FMath::Max(k.Schub, 1.35); k.SchubArt = V_WURST; k.Ereignisse |= E_SCHUB; break;
 		case I_KAFFEE: k.Schub = FMath::Max(k.Schub, .62); k.SchubArt = V_KAFFEE; k.Ereignisse |= E_SCHUB; break;
 		case I_SCHIRM: k.Schirm = 7; break;
-		case I_RAKETE: k.Rakete = 3.6; k.Drift = 0; k.Ladung = 0; break;
+		case I_RAKETE: k.Rakete = 3.6; k.Aufholen = k.Letzter ? 20 : 0; k.Letzter = false; k.Drift = 0; k.Ladung = 0; break;
 		case I_BLITZER: k.Blitz = .7; for (int32 j = 0; j < K.Num(); j++) if (Gegen(i, j) && Weit(K[j].x - k.x, K[j].z - k.z) < 24) Treffen(j); break;
 		case I_UHR: k.Kuckuck = UHR_T; k.KuckuckS = .5; Melde(M_UHR, i); break;
 		case I_SEIL: { k.Zug = 2.6; const int32 o = Vor(i, 90); if (o < 0) break; FKart& q = K[o]; if (q.Schirm > 0) Melde(M_SCHIRM, o); else if (!(q.Schutz > 0) && !(q.Rakete > 0)) { q.Langsam = 2.6; if (T->bArena) Klau(i, o); } break; }
@@ -194,6 +194,12 @@ namespace GK
 		// Die Fahrlehrerin bleibt ein Stück voraus. Mit der Brezel in der Hand hat der Schüler sie genau vor sich
 		if (Regel == R_SCHULE && Los) { const bool Wurf = K[0].Item || G.Num(); const double Weg = K[1].Weg - K[0].Weg; K[1].Faktor = Kl(1 + ((Wurf ? 16 : 25) - Weg) / 40, .3, Weg < 5 ? 1.6 : 1.3); if (Wurf) H[1].Spur += Kl(K[0].d - H[1].Spur, -.12, .12); }
 		Reihen(); if (Regel == R_KO && Los) Fegen();
+		// Rakete für den Letzten: Sie fliegt weiter, bis drei Karts dicht voraus sind (Anschluss) oder der Zielplatz erreicht ist, höchstens 20 Sekunden
+		if (!bGast) for (FKart& k : K) if (k.Aufholen > 0)
+		{
+			int32 Nah = 0; for (const FKart& o : K) Nah += &o != &k && !(o.Raus > 0) && !(o.Fertig > 0) && o.Weg > k.Weg && o.Weg - k.Weg < 25;
+			if (!(k.Rakete > 0) || k.Fertig > 0 || k.Platz <= Aufholziel() || Nah >= FMath::Min(3, k.Platz - 1)) k.Aufholen = 0; else { k.Aufholen = FMath::Max(0., k.Aufholen - DT); k.Rakete = FMath::Max(k.Rakete, .5); }
+		}
 		if (!bEnde && Regel != R_KO && Regel != R_ARENA) { bool Alle = true; for (const FKart& k : K) Alle &= k.Fertig > 0; bEnde = Alle; }
 	}
 
@@ -301,10 +307,10 @@ namespace GK
 		FString Aus; static const TCHAR* Name[3] = { TEXT("leicht"), TEXT("mittel"), TEXT("stark") };
 		for (int32 St = 0; St < 3; St++)
 		{
-			double Platz = 0, Zeit = 0, Abstand = 0, Treffer = 0, Wechsel = 0; int32 Siege = 0, Offen = 0, Podest = 0, Los[3][I_ZAHL] = {}, Sieger[KARTS] = {}; double Bau[18][3] = {}, Rei[9][3] = {}, Tei[4][6][3] = {}, Herzen[3] = {}; int32 Nord = 0; double Zaehl[7] = {}; double WegZeit[2] = {}, WegZahl[2] = {}, WegHieb[2] = {}; TMap<int32, int32> Wo; static const uint32 ART[7] = { E_KRAN, E_FLUG, E_PLATT, E_DREHER, E_ZURUECK, E_WAND, E_STUFE };
+			double Platz = 0, Zeit = 0, Abstand = 0, Treffer = 0, Wechsel = 0; int32 Siege = 0, Offen = 0, Podest = 0, Los[3][I_ZAHL] = {}, Sieger[KARTS] = {}; double Bau[18][3] = {}, Rei[9][3] = {}, Tei[4][6][3] = {}, Herzen[3] = {}; int32 Nord = 0; double Zaehl[7] = {}, Auf[5] = {}; double WegZeit[2] = {}, WegZahl[2] = {}, WegHieb[2] = {}; TMap<int32, int32> Wo; static const uint32 ART[7] = { E_KRAN, E_FLUG, E_PLATT, E_DREHER, E_ZURUECK, E_WAND, E_STUFE };
 			for (int32 n = 0; n < Zahl; n++)
 			{
-				FRennen R; TArray<FStarter> Feld; FRandomStream Zf(77 + n + St * 1000 + (int32)T.Laenge * 7919 + (int32)Regel * 313); Auffuellen(Feld, KARTS, Zf); R.Start(T, W, 1000 + n, St, Feld, Regel); double Rein[KARTS] = {}, Seite[KARTS] = {}, Hieb[KARTS] = {}; int32 Erster = -1, m = 0; const int32 Ende = 480 * HZ; for (; m < Ende; m++) { R.Meldungen.Reset(); R.Schritt(FEingabe(), m * DT, true); if (R.Folge[0] != Erster) { Erster = R.Folge[0]; Wechsel += R.K[0].Uhr > 0; } if (T.Grate.Num()) for (int32 i = 0; i < KARTS; i++)
+				FRennen R; TArray<FStarter> Feld; FRandomStream Zf(77 + n + St * 1000 + (int32)T.Laenge * 7919 + (int32)Regel * 313); Auffuellen(Feld, KARTS, Zf); R.Start(T, W, 1000 + n, St, Feld, Regel); double Rein[KARTS] = {}, Seite[KARTS] = {}, Hieb[KARTS] = {}, AufT[KARTS] = {}; int32 AufP[KARTS] = {}; int32 Erster = -1, m = 0; const int32 Ende = 480 * HZ; for (; m < Ende; m++) { R.Meldungen.Reset(); R.Schritt(FEingabe(), m * DT, true); for (int32 i = 0; i < KARTS; i++) { const FKart& k = R.K[i]; if (k.Rakete > 0 && k.Aufholen > 0 && !(AufT[i] > 0)) { AufP[i] = k.Platz; AufT[i] = DT; } else if (AufT[i] > 0) { if (k.Rakete > 0) AufT[i] += DT; else { Auf[0]++; Auf[1] += AufT[i]; Auf[2] += AufP[i]; Auf[3] += k.Platz; Auf[4] = FMath::Max(Auf[4], AufT[i]); AufT[i] = 0; } } } if (R.Folge[0] != Erster) { Erster = R.Folge[0]; Wechsel += R.K[0].Uhr > 0; } if (T.Grate.Num()) for (int32 i = 0; i < KARTS; i++)
 				{ // Abzweigung: Zeit und Treffer auf jedem der beiden Wege
 					const FKart& k = R.K[i]; const FStelle& g = T.Grate[0]; const double u = Mod(g.s - k.s + T.Laenge / 2, T.Laenge) - T.Laenge / 2; if (u > 40 && u < 60 && k.Fertig <= 0) { Rein[i] = m; Seite[i] = Hieb[i] = 0; } if (Rein[i] > 0) { Hieb[i] += (k.Ereignisse & E_PLATT) != 0; if (u < -20 && u > -g.len + 20) Seite[i] = k.d > g.d ? 1 : -1; if (u < -g.len - 20) { if (Seite[i] != 0) { const int32 a = Seite[i] > 0; WegZeit[a] += (m - Rein[i]) * DT; WegZahl[a]++; WegHieb[a] += Hieb[i]; } Rein[i] = 0; } }
 				}
@@ -313,6 +319,7 @@ namespace GK
 			}
 			Aus += FString::Printf(TEXT("GK Gegner %s, %d Rennen: Mensch im Schnitt Platz %.1f, Siege %d, Podest %d, Zeit %.1f s, Erster bis Letzter %.1f s, Treffer je Kart %.1f, Führungswechsel %.1f, nicht beendet %d\n"), Name[St], Zahl, Platz / Zahl, Siege, Podest, Zeit / Zahl, Abstand / Zahl, Treffer / Zahl, Wechsel / Zahl, Offen);
 			if (WegZahl[0] + WegZahl[1] > 0) Aus += FString::Printf(TEXT("GK Wege: links %.0f mal, im Schnitt %.2f s, platt %.2f, rechts %.0f mal, %.2f s, platt %.2f\n"), WegZahl[0], WegZeit[0] / FMath::Max(1., WegZahl[0]), WegHieb[0] / FMath::Max(1., WegZahl[0]), WegZahl[1], WegZeit[1] / FMath::Max(1., WegZahl[1]), WegHieb[1] / FMath::Max(1., WegZahl[1]));
+			if (Auf[0] > 0) Aus += FString::Printf(TEXT("GK Aufholjagd: %.2f je Rennen, %.1f s, längste %.1f s, Platz %.1f auf %.1f\n"), Auf[0] / Zahl, Auf[1] / Auf[0], Auf[4], Auf[2] / Auf[0], Auf[3] / Auf[0]);
 			if (T.bArena) Aus += FString::Printf(TEXT("GK Herzen: Mensch %.1f, Erster %.1f, Letzter %.1f\n"), Herzen[0] / Zahl, Herzen[1] / Zahl, Herzen[2] / Zahl); if (Regel == R_TEAM) Aus += FString::Printf(TEXT("GK Team Nord gewinnt %d von %d\n"), Nord, Zahl);
 			Aus += TEXT("GK je Kart:"); static const TCHAR* WAS[7] = { TEXT("Kran"), TEXT("Abkürzung"), TEXT("platt"), TEXT("Dreher"), TEXT("zurückgesetzt"), TEXT("Wand"), TEXT("Funkenstufe") }; for (int32 a = 0; a < 7; a++) Aus += FString::Printf(TEXT(" %s %.2f"), WAS[a], Zaehl[a] / Zahl / KARTS); Wo.ValueSort([](int32 a, int32 b) { return a > b; }); int32 q = 0; for (const auto& w : Wo) if (q++ < 4) Aus += FString::Printf(TEXT(" [s=%d: %d]"), w.Key, w.Value); Aus += TEXT("\n");
 			if (St == 1) for (int32 a = 0; a < 3; a++) { Aus += a == 0 ? TEXT("GK Items vorn:") : a == 1 ? TEXT("GK Items Mitte:") : TEXT("GK Items hinten:"); for (const FLos& l : LOSE) Aus += FString::Printf(TEXT(" %s %.1f"), ItemName(l.Item), Los[a][l.Item] / double(Zahl)); Aus += TEXT("\n"); }

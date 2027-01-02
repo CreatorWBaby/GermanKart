@@ -1,7 +1,11 @@
-**SpazzerX 0.11.7, World Edition (Early Access)**: neuer Spielstart, neue Lieder an der Küste und Menüs mit 120 FPS.
+**SpazzerX 0.11.7, World Edition (Early Access)**: neuer Spielstart, Nitro und Magnet als neue Items, neue Lieder an der Küste und Menüs mit 120 FPS.
 
 - Early Access: Das Spiel wächst noch. 9 von 16 Cups sind fertig (Hamburg, Berlin, Bayern, Nordrhein-Westfalen, Baden-Württemberg, Hessen, Sachsen, Niedersachsen, Schleswig-Holstein), die übrigen sieben Bundesländer kommen mit Updates
 - Neu: Beim Spielstart fahren S, P und X mit Scheinwerfern und Motorklang von hinten heran und springen ins Logo
+- Neu: Nitro ersetzt den Kaffee. Bis zu drei kurze Schübe mit blauer Flamme und eigenem Klang
+- Neu: Ein Magnet ersetzt das Abschleppseil. Er schwebt über dem Kart und zieht dich an den Vordermann heran
+- Neu: Wer als Letzter die Metallrakete bekommt, fliegt damit, bis er Anschluss ans Feld hat oder auf Platz 6 liegt
+- Der Gewitterblitz kommt nur noch halb so oft
 - Neu: eigene Lieder für Sylt, Lübeck und Kiel
 - Neu: Alle Menüs laufen mit höchstens 120 FPS, damit die Grafikkarte dort weniger arbeitet. Beim Fahren gilt dein eigenes FPS-Limit und wird jetzt genau eingehalten
 - Behoben: Die Lichter der Startampel schaukeln mit dem Gehäuse mit
